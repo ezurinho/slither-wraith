@@ -1,29 +1,74 @@
 name: Release
 
+# The tag is pushed by the owner. This job builds the files, checks them and
+# fills a release that already exists. It never creates the release: a release
+# created with the workflow token shows github-actions[bot] as its author, and
+# every release in this account belongs to ezurinho.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: npm run build
-      - run: npm run check
-      - name: Publish the tag with the script, meta and checksums
+
+      - name: Check the tag against the package version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json ${version}"
+            exit 1
+          fi
+
+      - name: Build the meta file and the checksums
+        run: npm run build
+
+      - name: Run the tests and the build check
+        run: npm run check
+
+      - name: Keep the checksum list on LF
+        run: |
+          # A CRLF list breaks `sha256sum -c` on Linux: the file name keeps a
+          # trailing carriage return. The build writes LF; this proves it.
+          if grep -q $'\r' SHA256SUMS.txt; then
+            echo "::error::SHA256SUMS.txt has CRLF line endings"
+            exit 1
+          fi
+
+      - name: Fail early when the release is missing
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "Slither Wraith ${GITHUB_REF_NAME#v}" \
-            --generate-notes \
+          # Create the release as ezurinho before this job runs, then run it
+          # again. The error names the exact command.
+          if ! gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "::error::release ${GITHUB_REF_NAME} is missing; create it as ezurinho: gh release create ${GITHUB_REF_NAME} --title \"Slither Wraith ${GITHUB_REF_NAME#v}\" --generate-notes"
+            exit 1
+          fi
+
+      - name: Upload the script, the meta and the checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" \
             slither-wraith.user.js \
             slither-wraith.meta.js \
-            SHA256SUMS.txt
+            SHA256SUMS.txt \
+            --clobber
