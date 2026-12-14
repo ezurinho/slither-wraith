@@ -21,9 +21,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "Slither Wraith ${GITHUB_REF_NAME#v}" \
-            --generate-notes \
-            slither-wraith.user.js \
-            slither-wraith.meta.js \
-            SHA256SUMS.txt
+          # A tag can be re-run: the first attempt may have created the release
+          # and then failed on a later step. Creating it again exits 1 with
+          # "a release with the same tag name already exists", so an existing
+          # release gets the rebuilt assets and keeps its notes.
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" \
+              slither-wraith.user.js \
+              slither-wraith.meta.js \
+              SHA256SUMS.txt \
+              --clobber
+            gh release edit "${GITHUB_REF_NAME}" \
+              --title "Slither Wraith ${GITHUB_REF_NAME#v}"
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "Slither Wraith ${GITHUB_REF_NAME#v}" \
+              --generate-notes \
+              slither-wraith.user.js \
+              slither-wraith.meta.js \
+              SHA256SUMS.txt
+          fi
