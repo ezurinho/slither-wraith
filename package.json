@@ -1,0 +1,12 @@
+{
+  "name": "slither-wraith",
+  "version": "6.0.1",
+  "private": true,
+  "description": "Slither.io autopilot userscript with a predictive body model and a visible update badge.",
+  "license": "MIT",
+  "author": "ezurinho",
+  "scripts": {
+    "build": "node tools/build.js",
+    "check": "node --check slither-wraith.user.js && node tools/build.js --check && node --test tests/*.test.js"
+  }
+}

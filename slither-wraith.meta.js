@@ -1,0 +1,17 @@
+// ==UserScript==
+// @name         Slither Wraith
+// @namespace    https://github.com/ezurinho/slither-wraith
+// @version      6.0.1
+// @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
+// @author       ezurinho
+// @homepageURL  https://github.com/ezurinho/slither-wraith
+// @supportURL   https://github.com/ezurinho/slither-wraith/issues
+// @updateURL    https://github.com/ezurinho/slither-wraith/releases/latest/download/slither-wraith.meta.js
+// @downloadURL  https://github.com/ezurinho/slither-wraith/releases/latest/download/slither-wraith.user.js
+// @license      MIT
+// @match        *://slither.io/*
+// @match        *://www.slither.io/*
+// @run-at       document-idle
+// @grant        none
+// @noframes
+// ==/UserScript==

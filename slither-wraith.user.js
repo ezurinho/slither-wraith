@@ -1,0 +1,2139 @@
+// ==UserScript==
+// @name         Slither Wraith
+// @namespace    https://github.com/ezurinho/slither-wraith
+// @version      6.0.1
+// @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
+// @author       ezurinho
+// @homepageURL  https://github.com/ezurinho/slither-wraith
+// @supportURL   https://github.com/ezurinho/slither-wraith/issues
+// @updateURL    https://github.com/ezurinho/slither-wraith/releases/latest/download/slither-wraith.meta.js
+// @downloadURL  https://github.com/ezurinho/slither-wraith/releases/latest/download/slither-wraith.user.js
+// @license      MIT
+// @match        *://slither.io/*
+// @match        *://www.slither.io/*
+// @run-at       document-idle
+// @grant        none
+// @noframes
+// ==/UserScript==
+
+(function () {
+  "use strict";
+
+  const GUARD = Symbol.for("f7a1");
+  if (document[GUARD]) return;
+  document[GUARD] = 1;
+
+  /* ---------------- config ---------------- */
+
+  const KEY = "sl.ui";
+  const BUDGET_KEY = "sl.sess";
+  const VERSION = "6.0.1";
+  const REPO = "ezurinho/slither-wraith";
+  const UPDATE_MS = 6 * 60 * 60 * 1000;
+  const UPDATE_KEY = "sl.upd.at";
+
+  const PRESETS = {
+    safe: { caution: 1.35, hunt: false, horizonMs: 560, turnW: 3.2, boostDuty: 0.2 },
+    normal: { caution: 1.0, hunt: false, horizonMs: 520, turnW: 2.2, boostDuty: 0.34 },
+    aggro: { caution: 0.82, hunt: true, horizonMs: 470, turnW: 1.5, boostDuty: 0.45 },
+  };
+
+  const HUMAN_DEFAULTS = {
+    stealth: true,
+    fatigue: true,
+    turnRate: 6.2,
+    reactMs: [110, 260],
+    overshoot: 0.09,
+    settle: 0.22,
+    burstMin: 350,
+    burstMax: 1800,
+    burstPauseMin: 600,
+    burstPauseMax: 3200,
+    respawnMin: 400,
+    respawnMax: 1800,
+    sessionMin: 6,
+    sessionMax: 26,
+    breakMin: 45,
+    breakMax: 260,
+    dailyMin: 55,
+    dailyMax: 140,
+    scoreCap: 60000,
+    deathPerMin: 0.03,
+  };
+
+  const DEFAULTS = {
+    preset: "normal",
+    enabled: true,
+    boost: true,
+    hunt: false,
+    breaks: true,
+    caution: 1.0,
+
+    perceiveHz: 15,
+    thinkHz: 20,
+    steerHz: 60,
+    jitter: 0.008,
+
+    horizonMs: 1100,
+    steps: 0,
+    samplePx: 20,
+    turnStep: 0.26,
+    maxTurn: 0.25,
+
+    rewardW: 6,
+    dangerW: 58,
+    turnW: 2.2,
+    wallW: 120,
+    hysteresis: 1.6,
+
+    escW: 30,
+    escHoldMs: 900,
+    panicDanger: 0.5,
+    dangerReject: 0.85,
+
+    wallRadius: 21600,
+    wallSoft: 0.85,
+
+    padExtra: 26,
+    headReach: 420,
+    senseRadius: 1000,
+
+    boostMinSize: 320,
+    boostDuty: 0.34,
+    boostWindowMs: 20000,
+
+    reactionMs: [50, 160],
+    idleChance: 0.0005,
+    idleMs: [180, 480],
+    takeOverMs: 2000,
+
+    huntBonus: 48,
+    roamW: 8,
+    loopW: 12,
+    hotW: 20,
+    killW: 16,
+    baitW: 10,
+    cutW: 22,
+    encircle: true,
+
+    human: Object.assign({}, HUMAN_DEFAULTS),
+  };
+
+  function loadCfg() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      const o = Object.assign({}, DEFAULTS, raw ? JSON.parse(raw) : {});
+      o.human = Object.assign(
+        {},
+        HUMAN_DEFAULTS,
+        o.human && typeof o.human === "object" ? o.human : {}
+      );
+      return o;
+    } catch (e) {
+      return Object.assign({}, DEFAULTS, { human: Object.assign({}, HUMAN_DEFAULTS) });
+    }
+  }
+
+  const CFG = loadCfg();
+
+  function saveCfg() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(CFG));
+    } catch (e) {}
+  }
+
+  /* ---------------- utils ---------------- */
+
+  const TAU = Math.PI * 2;
+  const now = () => performance.now();
+  const wrap = (a) => ((a % TAU) + TAU) % TAU;
+  const angDiff = (a, b) => {
+    let d = wrap(a - b);
+    return d > Math.PI ? d - TAU : d;
+  };
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const hyp = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+
+  function node(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  const commas = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const clock = (ms) => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  };
+
+  function sanitizeCfg(c) {
+    const num = (k, lo, hi) => {
+      const v = Number(c[k]);
+      c[k] = Number.isFinite(v) ? clamp(v, lo, hi) : Number(DEFAULTS[k]);
+    };
+    num("caution", 0.5, 2.0);
+    num("perceiveHz", 5, 60);
+    num("thinkHz", 5, 60);
+    num("steerHz", 10, 60);
+    num("jitter", 0, 0.05);
+    num("horizonMs", 200, 2000);
+    num("steps", 0, 24);
+    num("samplePx", 8, 80);
+    num("turnStep", 0.02, 0.6);
+    num("maxTurn", 0.05, 0.6);
+    num("rewardW", 0, 30);
+    num("dangerW", 0, 300);
+    num("turnW", 0, 10);
+    num("wallW", 0, 600);
+    num("hysteresis", 0, 10);
+    num("escW", 0, 120);
+    num("escHoldMs", 0, 4000);
+    num("panicDanger", 0, 1.5);
+    num("dangerReject", 0, 1.5);
+    num("wallRadius", 1000, 40000);
+    num("wallSoft", 0.5, 0.99);
+    num("padExtra", 0, 80);
+    num("headReach", 20, 300);
+    num("senseRadius", 200, 2000);
+    num("boostMinSize", 0, 5000);
+    num("boostDuty", 0, 1);
+    num("boostWindowMs", 2000, 120000);
+    num("takeOverMs", 0, 10000);
+    num("huntBonus", 0, 200);
+    num("roamW", 0, 60);
+    num("loopW", 0, 60);
+    num("hotW", 0, 60);
+    num("killW", 0, 80);
+    num("baitW", 0, 60);
+    num("cutW", 0, 90);
+
+    if (!Array.isArray(c.reactionMs) || c.reactionMs.length !== 2) c.reactionMs = DEFAULTS.reactionMs.slice();
+    if (!Array.isArray(c.idleMs) || c.idleMs.length !== 2) c.idleMs = DEFAULTS.idleMs.slice();
+    c.reactionMs = c.reactionMs.map((v) => clamp(Number(v) || 0, 0, 1000));
+    c.idleMs = c.idleMs.map((v) => clamp(Number(v) || 0, 0, 5000));
+
+    c.enabled = !!c.enabled;
+    c.boost = !!c.boost;
+    c.hunt = !!c.hunt;
+    c.breaks = !!c.breaks;
+    c.encircle = c.encircle !== false;
+    if (!PRESETS[c.preset] && c.preset !== "custom") c.preset = "normal";
+
+    const h = c.human && typeof c.human === "object" ? c.human : {};
+    const hn = (k, lo, hi) => {
+      const v = Number(h[k]);
+      h[k] = Number.isFinite(v) ? clamp(v, lo, hi) : HUMAN_DEFAULTS[k];
+    };
+    hn("turnRate", 1, 14);
+    hn("overshoot", 0, 0.35);
+    hn("settle", 0.05, 0.6);
+    hn("burstMin", 150, 4000);
+    hn("burstMax", 200, 6000);
+    hn("burstPauseMin", 200, 10000);
+    hn("burstPauseMax", 300, 20000);
+    hn("respawnMin", 100, 3000);
+    hn("respawnMax", 200, 6000);
+    hn("sessionMin", 2, 90);
+    hn("sessionMax", 3, 180);
+    hn("breakMin", 10, 900);
+    hn("breakMax", 20, 3600);
+    hn("dailyMin", 10, 400);
+    hn("dailyMax", 20, 600);
+    hn("scoreCap", 1000, 500000);
+    hn("deathPerMin", 0, 0.5);
+
+    if (h.burstMax < h.burstMin) h.burstMax = h.burstMin;
+    if (h.burstPauseMax < h.burstPauseMin) h.burstPauseMax = h.burstPauseMin;
+    if (h.respawnMax < h.respawnMin) h.respawnMax = h.respawnMin;
+    if (h.sessionMax < h.sessionMin) h.sessionMax = h.sessionMin;
+    if (h.breakMax < h.breakMin) h.breakMax = h.breakMin;
+    if (h.dailyMax < h.dailyMin) h.dailyMax = h.dailyMin;
+
+    h.reactMs =
+      Array.isArray(h.reactMs) && h.reactMs.length === 2
+        ? h.reactMs.map((v) => clamp(Number(v) || 110, 40, 900))
+        : HUMAN_DEFAULTS.reactMs.slice();
+    if (h.reactMs[1] < h.reactMs[0]) h.reactMs.reverse();
+
+    h.stealth = !!h.stealth;
+    h.fatigue = !!h.fatigue;
+    c.human = h;
+  }
+
+  sanitizeCfg(CFG);
+
+  /* ---------------- grid ---------------- */
+
+  class Grid {
+    constructor(cell, stride) {
+      this.cell = cell;
+      this.stride = stride || 3;
+      this.cells = new Map();
+    }
+    clear() {
+      this.cells.clear();
+    }
+    add(x, y, r, vx, vy) {
+      const k = Math.floor(x / this.cell) + "|" + Math.floor(y / this.cell);
+      let a = this.cells.get(k);
+      if (!a) {
+        a = [];
+        this.cells.set(k, a);
+      }
+      if (this.stride === 5) a.push(x, y, r, vx || 0, vy || 0);
+      else a.push(x, y, r);
+    }
+    near(x, y, r, cb) {
+      const c = this.cell;
+      const s = this.stride;
+      const x0 = Math.floor((x - r) / c);
+      const x1 = Math.floor((x + r) / c);
+      const y0 = Math.floor((y - r) / c);
+      const y1 = Math.floor((y + r) / c);
+      for (let ix = x0; ix <= x1; ix++) {
+        for (let iy = y0; iy <= y1; iy++) {
+          const a = this.cells.get(ix + "|" + iy);
+          if (!a) continue;
+          for (let i = 0; i < a.length; i += s) cb(a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4]);
+        }
+      }
+    }
+  }
+
+  const bodyGrid = new Grid(80, 5);
+  const foodGrid = new Grid(96);
+
+  /* ---------------- state ---------------- */
+
+  const S = {
+    alive: false,
+    x: 0,
+    y: 0,
+    size: 0,
+    peak: 0,
+    rad: 14.5,
+    ptsLen: 0,
+
+    lastX: 0,
+    lastY: 0,
+    lastMove: 0,
+
+    speed: 0.32,
+    speedBase: 0.32,
+    spX: 0,
+    spY: 0,
+    spAt: 0,
+
+    cursor: 0,
+    target: 0,
+    want: 0,
+    cmdWant: null,
+    pendingWant: null,
+    latencyUntil: 0,
+    suppressUntil: 0,
+
+    nextSteer: 0,
+    nextThink: 0,
+    nextPerceive: 0,
+    percAt: 0,
+
+    heads: [],
+    hunt: [],
+    threat: 0,
+    esc: false,
+    gain: 0,
+
+    prey: null,
+    preyAt: 0,
+    preyPath: [],
+    ghost: null,
+    bait: false,
+
+    boosting: false,
+    boostLog: [],
+    burstEnd: 0,
+    burstReady: 0,
+
+    state: "STARTING",
+    kind: "off",
+    fps: 0,
+    frames: 0,
+    fpsAt: 0,
+
+    startedAt: Date.now(),
+    breakUntil: 0,
+    sessionStart: 0,
+    sessionEnd: 0,
+    playedMs: 0,
+    flushAt: 0,
+    budgetLeft: 0,
+    halted: false,
+
+    hist: [],
+    histAt: 0,
+
+    zones: new Map(),
+    trail: [],
+    trailAt: 0,
+    zoneAt: 0,
+    roam: null,
+    hotspots: [],
+    prevSeen: [],
+    deadZones: [],
+
+    frameT: 0,
+    fatigue: 0,
+    aimBias: 0,
+    mistakeUntil: 0,
+    wakeAt: 0,
+
+    uBest: 0,
+    escDir: null,
+    escAt: 0,
+    log: [],
+    logAt: 0,
+
+    noiseA: Math.random() * 100,
+    noiseB: Math.random() * 100,
+  };
+
+  const tracks = new WeakMap();
+
+  /* ---------------- api ---------------- */
+
+  function api() {
+    const self = window.slither;
+    if (!self || self.dead) return null;
+    if (window.playing === false) return null;
+
+    const snakes = window.slithers || window.snakes || [];
+    const foods = window.foods || [];
+    const foodCount =
+      typeof window.foods_c === "number" ? Math.min(window.foods_c, foods.length) : foods.length;
+
+    return { self: self, snakes: snakes, foods: foods, foodCount: foodCount };
+  }
+
+  function radiusOf(s) {
+    const sc = typeof s.sc === "number" ? s.sc : 1;
+    return Math.max(6, sc * 14.5);
+  }
+
+  /* ---------------- perception ---------------- */
+
+  function updateSpeed(x, y) {
+    const t = now();
+    const dt = t - S.spAt;
+    if (dt < 5) return;
+    const d = hyp(x, y, S.spX, S.spY);
+    if (d > 0.5) S.speed = clamp(lerp(S.speed, d / dt, 0.25), 0.05, 0.7);
+    if (!S.boosting) S.speedBase = S.speed;
+    S.spX = x;
+    S.spY = y;
+    S.spAt = t;
+  }
+
+  function perceive(w) {
+    bodyGrid.clear();
+    foodGrid.clear();
+
+    const self = w.self;
+    S.x = self.xx;
+    S.y = self.yy;
+
+    const pts = self.pts || [];
+    const count = typeof self.sct === "number" ? self.sct : pts.length;
+    S.size = count * 10;
+    S.ptsLen = pts.length;
+    S.rad = radiusOf(self);
+    if (S.size > S.peak) S.peak = S.size;
+
+    updateSpeed(self.xx, self.yy);
+
+    const t = now();
+    S.percAt = t;
+    const heads = [];
+    const senseR2 = CFG.senseRadius * CFG.senseRadius;
+
+    for (let i = 0; i < w.snakes.length; i++) {
+      const s = w.snakes[i];
+      if (!s || s === self || typeof s.xx !== "number") continue;
+      if (s.dead) continue;
+      if (typeof s.alive_amt === "number" && s.alive_amt < 0.99) continue;
+
+      const rad = radiusOf(s);
+      const body = s.pts || [];
+
+      let tr = tracks.get(s);
+      if (!tr) {
+        tr = { x: s.xx, y: s.yy, vx: 0, vy: 0, last: t };
+        tracks.set(s, tr);
+      }
+      const dtS = Math.max(4, t - tr.last);
+      const dxS = s.xx - tr.x;
+      const dyS = s.yy - tr.y;
+      const jump = Math.hypot(dxS, dyS);
+      if (jump > 400) {
+        tr.vx = 0;
+        tr.vy = 0;
+      } else if (jump > 1) {
+        tr.vx = clamp(lerp(tr.vx, dxS / dtS, 0.45), -0.35, 0.35);
+        tr.vy = clamp(lerp(tr.vy, dyS / dtS, 0.45), -0.35, 0.35);
+      }
+      tr.x = s.xx;
+      tr.y = s.yy;
+      tr.last = t;
+
+      for (let p = 0; p < body.length; p++) {
+        const bp = body[p];
+        if (!bp || bp.dying) continue;
+        const dx = bp.xx - S.x;
+        const dy = bp.yy - S.y;
+        if (dx * dx + dy * dy > senseR2) continue;
+        bodyGrid.add(bp.xx, bp.yy, rad, tr.vx, tr.vy);
+      }
+
+      const d = hyp(s.xx, s.yy, S.x, S.y);
+      if (d < 2200) heads.push({ s: s, x: s.xx, y: s.yy, vx: tr.vx, vy: tr.vy, rad: rad, len: body.length, d: d });
+    }
+
+    for (let i = 0; i < S.prevSeen.length; i++) {
+      const e = S.prevSeen[i];
+      if (w.snakes.indexOf(e.s) !== -1) continue;
+      if (t - e.t > 3000) continue;
+      if (hyp(e.x, e.y, S.x, S.y) > 1500) continue;
+      S.hotspots.push({ x: e.x, y: e.y, until: t + 75000 });
+      if (S.hotspots.length > 12) S.hotspots.shift();
+    }
+
+    S.prevSeen = [];
+    for (let i = 0; i < w.snakes.length; i++) {
+      const s = w.snakes[i];
+      if (!s || typeof s.xx !== "number" || s === w.self) continue;
+      if (hyp(s.xx, s.yy, S.x, S.y) > 1600) continue;
+      S.prevSeen.push({ s: s, x: s.xx, y: s.yy, t: t });
+    }
+
+    heads.sort((a, b) => a.d - b.d);
+    S.heads = heads.slice(0, 32);
+
+    for (let i = 0; i < w.foodCount; i++) {
+      const f = w.foods[i];
+      if (!f || typeof f.xx !== "number") continue;
+      const dx = f.xx - S.x;
+      const dy = f.yy - S.y;
+      if (dx * dx + dy * dy > senseR2) continue;
+      foodGrid.add(f.xx, f.yy, f.sz || 1);
+    }
+  }
+
+  function ownPad() {
+    // The ramp has to start before the arc the turn rate can actually fly.
+    // Turn radius is speed / angular rate; a 90-degree swerve spends about one
+    // radius of forward travel, so a body closer than that is unavoidable.
+    const omega = Math.max(0.6, CFG.human.turnRate * (1 - 0.25 * S.fatigue));
+    const turnR = (Math.max(0.05, S.speed) * 1000) / omega;
+    // Human reaction lag: the cursor keeps the old heading for reactMs before a
+    // new steering decision is committed, so the snake keeps flying forward for
+    // that distance before the turn even begins.
+    const react = Math.max(0.05, S.speed) * ((CFG.human.reactMs[0] + CFG.human.reactMs[1]) / 2);
+    return Math.max(S.rad * 2 + CFG.padExtra, S.rad + turnR * 1.5 + react);
+  }
+
+  function riskOf(d, r) {
+    // d is clearance to the surface. 0 at the edge of the pad, 1 on contact,
+    // >1 once actually overlapping, so the planner always has a gradient.
+    if (d >= r) return 0;
+    if (d <= 0) return 1 + Math.min(4, -d / r) * 2;
+    return 1 - d / r;
+  }
+
+  function dangerAt(x, y, pad, tMs, lag) {
+    let worst = 0;
+    // body points are sampled at perceiveHz; between samples they slide along
+    // the owner's trail at ~its head speed. shift them by the sample age too.
+    const shift = tMs + (lag || 0);
+    bodyGrid.near(x, y, pad, (bx, by, br, vx, vy) => {
+      const px = bx + vx * shift;
+      const py = by + vy * shift;
+      const d = hyp(px, py, x, y) - br;
+      if (d < pad) {
+        const w = riskOf(d, pad);
+        if (w > worst) worst = w;
+      }
+    });
+    return worst;
+  }
+
+  function headDangerAt(x, y, tMs, reach) {
+    let worst = 0;
+    const r = reach || CFG.headReach;
+    for (let i = 0; i < S.heads.length; i++) {
+      const h = S.heads[i];
+      const hx = h.x + h.vx * tMs;
+      const hy = h.y + h.vy * tMs;
+      const d = hyp(hx, hy, x, y) - h.rad;
+      if (d < r) {
+        const w = riskOf(d, r);
+        if (w > worst) worst = w;
+      }
+    }
+    return worst;
+  }
+
+  function foodAt(x, y, r) {
+    let v = 0;
+    let n = 0;
+    foodGrid.near(x, y, r, (fx, fy, fs) => {
+      const d = hyp(fx, fy, x, y);
+      if (d < r) {
+        n++;
+        v += (fs + 0.6) / (1 + d / 45);
+      }
+    });
+    return n ? v * (1 + 0.22 * Math.log2(n)) : 0;
+  }
+
+  function topFoods(n) {
+    const out = [];
+    foodGrid.near(S.x, S.y, 620, (fx, fy, fs) => {
+      const d = hyp(fx, fy, S.x, S.y) + 1;
+      const score = (fs + 1) / d;
+      if (out.length < n) {
+        out.push({ x: fx, y: fy, score: score });
+        out.sort((a, b) => a.score - b.score);
+      } else if (score > out[0].score) {
+        out[0] = { x: fx, y: fy, score: score };
+        out.sort((a, b) => a.score - b.score);
+      }
+    });
+    return out;
+  }
+
+  /* ---------------- map memory ---------------- */
+
+  const ZONE = 1200;
+
+  function zoneKey(x, y) {
+    return Math.floor(x / ZONE) + "|" + Math.floor(y / ZONE);
+  }
+
+  function foodCluster(x, y, r) {
+    let n = 0;
+    let w = 0;
+    foodGrid.near(x, y, r, (fx, fy, fs) => {
+      const d = hyp(fx, fy, x, y);
+      if (d > r) return;
+      n++;
+      w += (fs + 0.6) / (1 + d / 60);
+    });
+    return n ? (w * Math.sqrt(n)) / 6 : 0;
+  }
+
+  function visitZone(t) {
+    const k = zoneKey(S.x, S.y);
+    const z = S.zones.get(k) || { at: 0, food: 0, seen: 0 };
+    z.at = t;
+    const f = foodCluster(S.x, S.y, 650);
+    z.food = z.seen ? lerp(z.food, f, 0.25) : f;
+    z.seen++;
+    S.zones.set(k, z);
+
+    if (S.zones.size > 1200) {
+      let oldKey = null;
+      let oldAt = Infinity;
+      S.zones.forEach((v, key) => {
+        if (v.at < oldAt) {
+          oldAt = v.at;
+          oldKey = key;
+        }
+      });
+      if (oldKey) S.zones.delete(oldKey);
+    }
+  }
+
+  function pickRoam(t) {
+    S.deadZones = S.deadZones.filter((d) => d.until > t);
+
+    const lim = CFG.wallRadius * CFG.wallSoft * 0.92;
+    let best = null;
+
+    for (let i = 0; i < 26; i++) {
+      const a = rand(0, TAU);
+      const d = rand(1100, 4200);
+      const x = clamp(S.x + Math.cos(a) * d, -lim, lim);
+      const y = clamp(S.y + Math.sin(a) * d, -lim, lim);
+      if (Math.hypot(x, y) > lim) continue;
+
+      const z = S.zones.get(zoneKey(x, y));
+      const fresh = z ? clamp((t - z.at) / 60000, 0, 1) : 1;
+      const known = z ? clamp(z.food / 3, 0, 1) : 0;
+      const back = Math.cos(angDiff(Math.atan2(y - S.y, x - S.x), S.cursor));
+
+      let risk = 0;
+      for (let q = 0; q < S.deadZones.length; q++) {
+        const dz = S.deadZones[q];
+        if (dz.until < t) continue;
+        if (hyp(dz.x, dz.y, x, y) < 1400) risk += 1;
+      }
+
+      const score = fresh * 2.2 + known * 1.4 + back * 0.5 - d / 6000 - risk * 1.8;
+      if (!best || score > best.score) best = { x: x, y: y, at: t, score: score };
+    }
+    return best;
+  }
+
+  function routeTo(tx, ty, t) {
+    const lim = CFG.wallRadius * CFG.wallSoft * 0.95;
+    let x = S.x;
+    let y = S.y;
+    let hop = null;
+
+    for (let step = 0; step < 5; step++) {
+      let best = null;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * TAU;
+        const nx = x + Math.cos(a) * 1000;
+        const ny = y + Math.sin(a) * 1000;
+        if (Math.hypot(nx, ny) > lim) continue;
+
+        const z = S.zones.get(zoneKey(nx, ny));
+        const fresh = z ? clamp((t - z.at) / 60000, 0, 1) : 1;
+        const cost = hyp(nx, ny, tx, ty) - fresh * 240;
+
+        if (!best || cost < best.cost) best = { cost: cost, x: nx, y: ny };
+      }
+      if (!best) break;
+      if (!hop) hop = best;
+      x = best.x;
+      y = best.y;
+    }
+
+    const goal = hop || { x: tx, y: ty };
+    return Math.atan2(goal.y - S.y, goal.x - S.x);
+  }
+
+  /* ---------------- scoring ---------------- */
+
+  function escapeDir() {
+    let vx = 0;
+    let vy = 0;
+    const lag = clamp(now() - S.percAt, 0, 140);
+    for (let i = 0; i < S.heads.length; i++) {
+      const h = S.heads[i];
+      const dx = S.x - h.x;
+      const dy = S.y - h.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < 440) {
+        const w = (440 - d) / 440;
+        vx += (dx / d) * w;
+        vy += (dy / d) * w;
+      }
+    }
+    // bodies are walls: repel from the nearest surface, shifted for sample age
+    bodyGrid.near(S.x, S.y, 340, (bx, by, br, bvx, bvy) => {
+      const px = bx + bvx * lag;
+      const py = by + bvy * lag;
+      const dx = S.x - px;
+      const dy = S.y - py;
+      const d = Math.hypot(dx, dy) || 1;
+      const clear = d - br;
+      if (clear < 300) {
+        const w = ((300 - clear) / 300) * 0.8;
+        vx += (dx / d) * w;
+        vy += (dy / d) * w;
+      }
+    });
+    if (Math.hypot(vx, vy) < 1e-3) return null;
+    return Math.atan2(vy, vx);
+  }
+
+  function huntTargets() {
+    const out = [];
+    if (!CFG.hunt || S.ptsLen < 26) return out;
+    for (let i = 0; i < S.heads.length && out.length < 6; i++) {
+      const h = S.heads[i];
+      if (h.len > S.ptsLen * 0.8 || h.d > 520) continue;
+      out.push({ x: h.x + h.vx * 420, y: h.y + h.vy * 420, d: h.d });
+    }
+    return out;
+  }
+
+  function huntScore(dir) {
+    if (!S.hunt.length) return 0;
+    let best = 0;
+    for (let i = 0; i < S.hunt.length; i++) {
+      const q = S.hunt[i];
+      const a = Math.atan2(q.y - S.y, q.x - S.x);
+      const align = Math.cos(angDiff(a, dir));
+      if (align <= 0.25) continue;
+      const v = align * clamp(1 - q.d / 620, 0, 1);
+      if (v > best) best = v;
+    }
+    return best * CFG.huntBonus;
+  }
+
+  function adaptive() {
+    const s = clamp((S.size - 1200) / 6800, 0, 1);
+    return { hot: lerp(1.35, 0.6, s), hunt: lerp(0.25, 1.25, s) };
+  }
+
+  function coilScore(h) {
+    const own = window.slither;
+    const pts = own && own.pts;
+    if (!pts) return 0;
+    for (let j = 0; j < pts.length; j += 8) {
+      const b = pts[j];
+      if (b && hyp(b.xx, b.yy, h.x, h.y) < 260) return 0.55;
+    }
+    return 0;
+  }
+
+  function pickPrey() {
+    let best = null;
+    for (let i = 0; i < S.heads.length && i < 10; i++) {
+      const h = S.heads[i];
+      if (!h.s || h.d > 760) continue;
+      if (h.len > S.ptsLen * 0.72) continue;
+      const score = (1 - h.d / 760) * (1 - h.len / Math.max(4, S.ptsLen)) + coilScore(h);
+      if (!best || score > best.score) best = h;
+    }
+    return best;
+  }
+
+  function orbitDirs(p) {
+    const a = Math.atan2(p.y - S.y, p.x - S.x);
+    const d = hyp(p.x, p.y, S.x, S.y);
+    const out = [];
+    if (d < 150) out.push(wrap(a + Math.PI));
+    out.push(wrap(a + Math.PI / 2));
+    out.push(wrap(a - Math.PI / 2));
+    out.push(wrap(a + Math.PI / 2.4));
+    out.push(wrap(a - Math.PI / 2.4));
+    return out;
+  }
+
+  function killScore(dir) {
+    const p = S.prey;
+    if (!p) return 0;
+    const a = Math.atan2(p.y - S.y, p.x - S.x);
+    const d = hyp(p.x, p.y, S.x, S.y);
+    const flank = 1 - clamp(Math.abs(Math.abs(angDiff(dir, a)) - Math.PI / 2) / (Math.PI / 2), 0, 1);
+    return flank * clamp(1 - d / 760, 0, 1) * CFG.killW;
+  }
+
+  function baitCheck() {
+    const own = window.slither;
+    if (!own) return 0;
+    const pts = own.pts || [];
+    if (pts.length < 24) return 0;
+
+    // Graded, not boolean: the fraction of a rival's projected head path that
+    // our current body already covers. Holding the line is worth more than
+    // grazing one sample, and the planner needs a slope to climb.
+    let best = 0;
+    const n = Math.min(3, S.heads.length);
+    for (let i = 0; i < n; i++) {
+      const h = S.heads[i];
+      if (h.d > 800) continue;
+
+      // si su trayectoria pasa por nuestra cabeza, es choque frontal, no bait
+      const rx = S.x - h.x;
+      const ry = S.y - h.y;
+      const vv = h.vx * h.vx + h.vy * h.vy;
+      let missD;
+      if (vv < 1e-9) {
+        missD = Math.hypot(rx, ry);
+      } else {
+        const tt = clamp((rx * h.vx + ry * h.vy) / vv, 0, 900);
+        missD = Math.hypot(rx - h.vx * tt, ry - h.vy * tt);
+      }
+      if (missD < h.rad + S.rad * 1.7) continue;
+
+      let hits = 0;
+      let total = 0;
+      for (let k = 3; k <= 6; k++) {
+        const hx = h.x + h.vx * k * 110;
+        const hy = h.y + h.vy * k * 110;
+        total++;
+        for (let j = 8; j < pts.length; j += 4) {
+          const b = pts[j];
+          if (!b || b.dying) continue;
+          if (hyp(b.xx, b.yy, hx, hy) < h.rad + S.rad) {
+            hits++;
+            break;
+          }
+        }
+      }
+      if (total) {
+        const v = hits / total;
+        if (v > best) best = v;
+      }
+    }
+    return best;
+  }
+
+  function roamScore(dir) {
+    if (!S.roam) return 0;
+    const a =
+      typeof S.roam.way === "number"
+        ? S.roam.way
+        : Math.atan2(S.roam.y - S.y, S.roam.x - S.x);
+    const align = Math.cos(angDiff(a, dir));
+    return align > 0.15 ? align * CFG.roamW : 0;
+  }
+
+  function hotspotScore(dir) {
+    if (!S.hotspots.length) return 0;
+    let best = 0;
+    for (let i = 0; i < S.hotspots.length; i++) {
+      const h = S.hotspots[i];
+      const d = hyp(h.x, h.y, S.x, S.y);
+      if (d > 2600) continue;
+      const a = Math.atan2(h.y - S.y, h.x - S.x);
+      const align = Math.cos(angDiff(a, dir));
+      if (align <= 0.2) continue;
+      const v = align * clamp(1 - d / 2600, 0, 1);
+      if (v > best) best = v;
+    }
+    return best * CFG.hotW;
+  }
+
+  function loopPenalty(dir, speed) {
+    if (!S.trail.length) return 0;
+    const px = S.x + Math.cos(dir) * speed * CFG.horizonMs;
+    const py = S.y + Math.sin(dir) * speed * CFG.horizonMs;
+    const t = now();
+    let worst = 0;
+
+    for (let i = 0; i < S.trail.length; i++) {
+      const p = S.trail[i];
+      if (t - p.t < 7000) continue;
+      const d = hyp(px, py, p.x, p.y);
+      if (d < 520) {
+        const w = 1 - d / 520;
+        if (w > worst) worst = w;
+      }
+    }
+    return worst * CFG.loopW;
+  }
+
+  /* ---------------- planning ---------------- */
+
+  function simSteps(speed) {
+    if (CFG.steps >= 4) return Math.round(CFG.steps);
+    const reach = Math.max(80, speed * CFG.horizonMs);
+    const n = Math.ceil(reach / Math.max(8, CFG.samplePx));
+    return clamp(n, 6, 24);
+  }
+
+  function simulate(targetDir, speed) {
+    let x = S.x;
+    let y = S.y;
+    let h = S.cursor;
+    let reward = 0;
+    let danger = 0;
+    let wall = 0;
+    let cut = 0;
+
+    const lag = clamp(now() - S.percAt, 0, 140);
+    const pad = ownPad() + S.speed * lag;
+    const lim = CFG.wallRadius * CFG.wallSoft;
+    const steps = simSteps(speed);
+    const stepMs = CFG.horizonMs / steps;
+    const maxTurn = Math.min(CFG.turnStep, CFG.human.turnRate * stepMs);
+    const headReach = Math.max(CFG.headReach, speed * CFG.horizonMs * 0.95);
+
+    for (let i = 1; i <= steps; i++) {
+      const d = angDiff(targetDir, h);
+      h = wrap(h + clamp(d, -maxTurn, maxTurn));
+      x += Math.cos(h) * speed * stepMs;
+      y += Math.sin(h) * speed * stepMs;
+
+      const tMs = i * stepMs;
+      // the far end of the horizon still has to count; tapering it to zero hid real walls
+      const near = 1 - 0.55 * ((i - 1) / steps);
+
+      reward += foodAt(x, y, 70) * (1 - i / (steps + 2));
+
+      const db = dangerAt(x, y, pad, tMs, lag) * near;
+      if (db > danger) danger = db;
+
+      const dh = headDangerAt(x, y, tMs, headReach) * near;
+      if (dh > danger) danger = dh;
+
+      const rr = Math.hypot(x, y);
+      if (rr > lim) {
+        const w = (rr - lim) / (CFG.wallRadius - lim);
+        if (w > wall) wall = w;
+      }
+
+      if (S.preyPath.length) {
+        // our simulated path IS our future body. A kill is their head reaching
+        // a point we already occupy, later in the horizon. j === i is head-on
+        // head, which kills both: never rewarded.
+        for (let j = i + 1; j <= steps; j++) {
+          const pp = S.preyPath[j - 1];
+          if (!pp) continue;
+          if (hyp(pp.x, pp.y, x, y) < pp.r + S.rad) {
+            const cw = (1 - (j - 1) / steps) * (1 - (j - i - 1) / steps);
+            if (cw > cut) cut = cw;
+          }
+        }
+      }
+    }
+
+    return { reward: reward, danger: danger, wall: wall, cut: cut };
+  }
+
+  function plan() {
+    const base = S.cursor;
+    const speed = S.speed;
+    const steps = simSteps(speed);
+
+    const t = now();
+    const spd = S.boosting ? clamp(S.speedBase * 1.8, 0.05, 0.95) : speed;
+    const ad = adaptive();
+    // while "waking" the snake is already moving: keep avoiding, stop hunting
+    const aggro = t < S.wakeAt ? 0 : 1;
+
+    S.hotspots = S.hotspots.filter((h) => h.until > t);
+    if (!S.roam || t - S.roam.at > 14000 || hyp(S.roam.x, S.roam.y, S.x, S.y) < 420) {
+      S.roam = pickRoam(t);
+    }
+    if (S.roam && t - (S.roam.wayAt || 0) > 2000) {
+      S.roam.wayAt = t;
+      S.roam.way = routeTo(S.roam.x, S.roam.y, t);
+    }
+
+    S.bait = baitCheck();
+
+    let cand = pickPrey();
+    if (S.prey && t - S.preyAt < 6000) {
+      const keep = S.heads.find((h) => h.s === S.prey.s);
+      if (keep && (!cand || keep.d < cand.d * 1.35)) cand = keep;
+    }
+    S.prey = cand;
+    if (cand) S.preyAt = t;
+
+    if (S.prey) {
+      S.ghost = {
+        x: S.prey.x,
+        y: S.prey.y,
+        vx: S.prey.vx,
+        vy: S.prey.vy,
+        rad: S.prey.rad,
+        until: t + 1600,
+      };
+    } else if (S.ghost && (t > S.ghost.until || hyp(S.ghost.x, S.ghost.y, S.x, S.y) > 2600)) {
+      S.ghost = null;
+    }
+
+    const pp = S.prey || S.ghost;
+    S.preyPath = [];
+    if (pp) {
+      const pStep = CFG.horizonMs / steps;
+      for (let i = 1; i <= steps; i++) {
+        S.preyPath.push({
+          x: pp.x + pp.vx * pStep * i,
+          y: pp.y + pp.vy * pStep * i,
+          r: pp.rad,
+        });
+      }
+    }
+
+    const offs = [-1.57, -1.05, -0.7, -0.44, -0.2, 0, 0.2, 0.44, 0.7, 1.05, 1.57];
+    const cands = offs.map((o) => wrap(base + o));
+
+    const foods = topFoods(4);
+    for (let i = 0; i < foods.length; i++) {
+      cands.push(Math.atan2(foods[i].y - S.y, foods[i].x - S.x));
+    }
+
+    const esc = escapeDir();
+    if (esc !== null) cands.push(esc);
+
+    // a committed exit stays in the candidate set so the planner can keep
+    // scoring it instead of rediscovering it every frame
+    if (S.escDir !== null && t - S.escAt < CFG.escHoldMs) cands.push(S.escDir);
+
+    S.hunt = huntTargets();
+    for (let i = 0; i < S.hunt.length; i++) {
+      cands.push(Math.atan2(S.hunt[i].y - S.y, S.hunt[i].x - S.x));
+    }
+
+    if (CFG.encircle && S.prey) {
+      const od = orbitDirs(S.prey);
+      for (let i = 0; i < od.length; i++) cands.push(od[i]);
+    }
+
+    const rr = Math.hypot(S.x, S.y);
+    if (rr > CFG.wallRadius * CFG.wallSoft * 0.8) {
+      const inward = Math.atan2(-S.y, -S.x);
+      cands.push(wrap(inward + 0.55));
+      cands.push(wrap(inward - 0.55));
+    }
+
+    // Commitment: with symmetric hazards the candidate scores tie to a few
+    // decimals and the argmax flips ~PI between frames, which steers straight
+    // through the wall. Once panicked, lock a side and re-anchor it slowly.
+    const escActive = S.escDir !== null && t - S.escAt < CFG.escHoldMs;
+
+    let best = null;
+    let rejected = 0;
+    let fallback = null; // least-dangerous candidate when everything is rejected
+    for (let i = 0; i < cands.length; i++) {
+      const dir = cands[i];
+      const r = simulate(dir, spd);
+      // A path that ends in near-certain contact cannot be bought with food:
+      // body contact is a hard constraint, not a soft trade-off.
+      if (r.danger > CFG.dangerReject) {
+        rejected++;
+        if (!fallback || r.danger < fallback.danger) {
+          fallback = { dir, u: -Infinity, danger: r.danger, reward: r.reward, wall: r.wall };
+        }
+        continue;
+      }
+      const u =
+        r.reward * CFG.rewardW -
+        r.danger * CFG.dangerW * CFG.caution -
+        r.wall * CFG.wallW -
+        Math.abs(angDiff(dir, base)) * CFG.turnW +
+        huntScore(dir) * ad.hunt * aggro +
+        roamScore(dir) * aggro +
+        hotspotScore(dir) * ad.hot * aggro -
+        loopPenalty(dir, spd) +
+        killScore(dir) * ad.hunt * aggro +
+        r.cut * CFG.cutW * ad.hunt * aggro +
+        S.bait * CFG.baitW * (1 - clamp(Math.abs(angDiff(dir, base)) / 0.8, 0, 1)) +
+        (escActive ? Math.cos(angDiff(dir, S.escDir)) * CFG.escW : 0);
+
+      if (!best || u > best.u) {
+        best = { dir: dir, u: u, danger: r.danger, reward: r.reward, wall: r.wall };
+      }
+    }
+
+    if (!best) {
+      // Every candidate walks into contact: take the least-dangerous one and
+      // drop the escape lock so the next frame can re-evaluate.
+      best = fallback || { dir: base, u: -Infinity, danger: 0, reward: 0, wall: 0 };
+      S.want = best.dir;
+      S.threat = best.danger;
+      S.escDir = null;
+      S.escAt = 0;
+      return;
+    }
+
+    const here = simulate(base, spd);
+    const hereU =
+      here.reward * CFG.rewardW -
+      here.danger * CFG.dangerW * CFG.caution -
+      here.wall * CFG.wallW;
+
+    if (here.danger > 0.5 && here.danger < best.danger && here.danger < 0.85) {
+      best = { dir: base, u: hereU, danger: here.danger, reward: here.reward, wall: here.wall };
+    }
+
+    // Panic commitment: pick a side once, hold it until the hazard clears.
+    const peak = Math.max(here.danger, best.danger);
+    let locked = false;
+    if (peak > CFG.panicDanger) {
+      if (S.escDir === null) {
+        // Commit to a side that points away from the nearest body, not to the
+        // grazing best direction that got us into the panic.
+        S.escDir = escapeDir() !== null ? escapeDir() : wrap(best.dir);
+      } else {
+        // re-anchor toward the current best at a bounded rate; the cosine
+        // bonus above already keeps that best near the lock
+        S.escDir = wrap(S.escDir + clamp(angDiff(best.dir, S.escDir), -0.5, 0.5) * 0.25);
+      }
+      S.escAt = t;
+      locked = true;
+      best = { dir: S.escDir, u: best.u, danger: best.danger, reward: best.reward, wall: best.wall };
+    } else if (here.danger < 0.12 && best.danger < 0.25) {
+      S.escDir = null;
+    }
+
+    S.uBest = best.u;
+
+    const blind = t < S.mistakeUntil;
+    const switchNow = !blind && (locked || here.danger > 0.45 || best.u > hereU + CFG.hysteresis);
+    S.want = switchNow ? best.dir : base;
+    S.threat = Math.max(here.danger, best.danger);
+    S.esc = !blind && !S.bait && (here.danger > 0.7 || best.danger > 0.7);
+    S.gain = best.reward;
+  }
+
+  /* ---------------- boost ---------------- */
+
+  function boostUsedMs() {
+    const t = now();
+    const from = t - CFG.boostWindowMs;
+    let used = 0;
+    S.boostLog = S.boostLog.filter((b) => (b.off || t) > from);
+    for (let i = 0; i < S.boostLog.length; i++) {
+      const b = S.boostLog[i];
+      const s = Math.max(b.on, from);
+      const e = Math.min(b.off || t, t);
+      if (e > s) used += e - s;
+    }
+    return used;
+  }
+
+  function updateBoost(t) {
+    const self = window.slither;
+    if (!self) return;
+
+    const H = CFG.human;
+    const budgetOk = boostUsedMs() / CFG.boostWindowMs < CFG.boostDuty;
+    const bigEnough = S.size > CFG.boostMinSize;
+    const walled = Math.hypot(S.x, S.y) > CFG.wallRadius * (CFG.wallSoft + 0.03);
+
+    if (S.boosting) {
+      if (!budgetOk || walled || t >= S.burstEnd) setBoost(false);
+      return;
+    }
+    if (!CFG.boost || !budgetOk || !bigEnough || walled) return;
+    if (t < S.burstReady || t < S.mistakeUntil) return;
+
+    const urgent =
+      S.esc ||
+      (CFG.encircle && S.prey && hyp(S.prey.x, S.prey.y, S.x, S.y) < 460) ||
+      (CFG.hunt && S.size > 400 && S.threat < 0.25 && S.gain > 2.5);
+    if (!urgent) return;
+
+    S.burstEnd = t + rand(H.burstMin, H.burstMax);
+    S.burstReady = S.burstEnd + rand(H.burstPauseMin, H.burstPauseMax);
+    setBoost(true);
+  }
+
+  /* ---------------- output ---------------- */
+
+  let steerCv = null;
+  let steerRect = null;
+  let steerRectAt = 0;
+
+  function canvasRect() {
+    if (!steerCv || !steerCv.isConnected) {
+      steerCv = window.mc || document.querySelector("canvas");
+      steerRect = null;
+    }
+    if (!steerCv) return null;
+    const t = now();
+    if (!steerRect || t - steerRectAt > 500 || !steerRect.width || !steerRect.height) {
+      steerRect = steerCv.getBoundingClientRect();
+      steerRectAt = t;
+    }
+    return steerRect;
+  }
+
+  function steer(ang) {
+    if (typeof window.xm === "number" && typeof window.ym === "number") {
+      window.xm = Math.round(Math.cos(ang) * 240);
+      window.ym = Math.round(Math.sin(ang) * 240);
+      return;
+    }
+    const r = canvasRect();
+    if (!r) return;
+    const R = Math.min(r.width, r.height) * 0.4;
+    steerCv.dispatchEvent(
+      new MouseEvent("mousemove", {
+        clientX: r.left + r.width / 2 + Math.cos(ang) * R,
+        clientY: r.top + r.height / 2 + Math.sin(ang) * R,
+        bubbles: true,
+        cancelable: true,
+        view: window,
+      })
+    );
+  }
+
+  function setBoost(on) {
+    if (on === S.boosting) return;
+
+    if (typeof window.setAcceleration === "function") {
+      window.setAcceleration(on ? 1 : 0);
+    } else {
+      const cv = window.mc || document.querySelector("canvas") || document;
+      cv.dispatchEvent(
+        new MouseEvent(on ? "mousedown" : "mouseup", {
+          button: 0,
+          buttons: on ? 1 : 0,
+          bubbles: true,
+          cancelable: true,
+          view: window,
+        })
+      );
+    }
+
+    S.boosting = on;
+    if (on) S.boostLog.push({ on: now(), off: 0 });
+    else {
+      const last = S.boostLog[S.boostLog.length - 1];
+      if (last && !last.off) last.off = now();
+    }
+  }
+
+  /* ---------------- human model ---------------- */
+
+  function reactDelay() {
+    const a = CFG.human.reactMs[0];
+    const b = CFG.human.reactMs[1];
+    const u = Math.max(1e-9, Math.random());
+    const g = Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * Math.random());
+    return clamp(a + (b - a) * (0.5 + g * 0.24) + S.fatigue * 90, a * 0.6, b * 1.8);
+  }
+
+  function driveCursor(dt) {
+    const t = now();
+    const H = CFG.human;
+
+    if (S.cmdWant === null) S.cmdWant = S.want;
+
+    // A stale queued decision is dropped when the plan comes back near the committed heading.
+    if (S.pendingWant !== null && Math.abs(angDiff(S.want, S.cmdWant)) <= 0.45) S.pendingWant = null;
+
+    if (t >= S.latencyUntil) {
+      if (S.pendingWant !== null) {
+        // reaction delay has elapsed: commit the decision the bot saw when it started reacting
+        const delta = angDiff(S.pendingWant, S.cmdWant);
+        S.cmdWant = wrap(S.pendingWant);
+        S.aimBias = Math.sign(delta || 1) * rand(0.5, 1) * H.overshoot;
+        S.pendingWant = null;
+      } else {
+        const d = angDiff(S.want, S.cmdWant);
+        if (Math.abs(d) > 0.45) {
+          // a real change of plan: notice it now, apply it after the human reaction delay
+          S.pendingWant = wrap(S.want);
+          S.latencyUntil = t + reactDelay();
+        } else {
+          // small corrections track immediately; the cursor filter below is the human lag
+          S.cmdWant = wrap(S.want);
+        }
+      }
+    }
+
+    const maxStep = H.turnRate * dt * (1 - 0.25 * S.fatigue);
+    S.target = wrap(S.cmdWant + S.aimBias);
+    S.aimBias *= Math.pow(0.35, dt * 8);
+    if (Math.abs(S.aimBias) < 0.002) S.aimBias = 0;
+
+    const e = angDiff(S.target, S.cursor);
+    S.cursor = wrap(S.cursor + clamp(e * H.settle, -maxStep, maxStep));
+  }
+
+  function dayKey() {
+    const d = new Date();
+    return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  }
+
+  function readBudget() {
+    try {
+      const o = JSON.parse(localStorage.getItem(BUDGET_KEY) || "null");
+      if (!o || o.d !== dayKey() || typeof o.ms !== "number") return { d: dayKey(), ms: 0, cap: 0 };
+      return o;
+    } catch (e) {
+      return { d: dayKey(), ms: 0, cap: 0 };
+    }
+  }
+
+  function flushBudget() {
+    if (S.playedMs < 500) return;
+    const b = readBudget();
+    b.ms += S.playedMs;
+    S.playedMs = 0;
+    try {
+      localStorage.setItem(BUDGET_KEY, JSON.stringify(b));
+    } catch (e) {}
+  }
+
+  function humanTick(t, dt) {
+    const H = CFG.human;
+    const wall = Date.now();
+
+    if (!S.sessionStart) {
+      S.sessionStart = wall;
+      S.sessionEnd = wall + rand(H.sessionMin, H.sessionMax) * 60000;
+    }
+
+    S.fatigue = H.fatigue ? clamp((wall - S.sessionStart) / (1000 * 60 * 45), 0, 1) : 0;
+
+    if (S.breakUntil) {
+      if (wall < S.breakUntil) {
+        S.state = "BREAK";
+        S.kind = "warn";
+        return false;
+      }
+      S.breakUntil = 0;
+      S.sessionStart = wall;
+      S.sessionEnd = wall + rand(H.sessionMin, H.sessionMax) * 60000;
+    } else if (wall >= S.sessionEnd) {
+      S.breakUntil = wall + rand(H.breakMin, H.breakMax) * 1000;
+      S.state = "BREAK";
+      S.kind = "warn";
+      return false;
+    }
+
+    const b = readBudget();
+    if (!b.cap) {
+      b.cap = rand(H.dailyMin, H.dailyMax) * 60000;
+      try {
+        localStorage.setItem(BUDGET_KEY, JSON.stringify(b));
+      } catch (e) {}
+    }
+    S.budgetLeft = Math.max(0, b.cap - b.ms - S.playedMs);
+
+    if (b.ms + S.playedMs >= b.cap) {
+      S.halted = true;
+      S.state = "DONE";
+      S.kind = "off";
+      return false;
+    }
+
+    if (S.size >= H.scoreCap && S.size > 0) {
+      S.halted = true;
+      S.state = "CAP";
+      S.kind = "off";
+      return false;
+    }
+
+    if (t < S.mistakeUntil && S.boosting) setBoost(false);
+    if (Math.random() < (H.deathPerMin * dt) / 60) S.mistakeUntil = t + rand(600, 1500);
+
+    return true;
+  }
+
+  /* ---------------- css ---------------- */
+
+  const CSS = `
+  .sob{position:fixed;z-index:2147483000;box-sizing:border-box;
+    font:12px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    color:#d7e6dd;background:#0f1512;border:1px solid #223029;border-radius:12px;
+    box-shadow:0 10px 30px rgba(0,0,0,.5);font-variant-numeric:tabular-nums;user-select:none}
+  .sob *{box-sizing:border-box}
+  .sob-dot{width:7px;height:7px;border-radius:50%;background:#3ddc8f;flex:0 0 auto;
+    box-shadow:0 0 7px rgba(61,220,143,.55)}
+  .sob-dot.off{background:#5b6b64;box-shadow:none}
+  .sob-dot.warn{background:#e2b13c;box-shadow:0 0 7px rgba(226,177,60,.5)}
+  .sob-dot.bad{background:#e2573c;box-shadow:0 0 7px rgba(226,87,60,.5)}
+
+  .sob-hud{left:14px;bottom:14px;width:222px;padding:10px 12px 11px;pointer-events:none}
+  .sob-hrow{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+  .sob-state{font-size:10px;letter-spacing:.1em;color:#8fe3b8;font-weight:600}
+  .sob-fps{margin-left:auto;font-size:10px;color:#5d7a6b}
+  .sob-big{font-size:22px;font-weight:600;color:#e8f7ef;line-height:1.1;display:flex;align-items:baseline;gap:6px}
+  .sob-big em{font-style:normal;font-size:10px;font-weight:400;color:#6f9a86;letter-spacing:.05em}
+  .sob-delta{font-size:10px;color:#3ddc8f;margin-left:auto}
+  .sob-delta.neg{color:#e2573c}
+  .sob-spark{display:block;width:100%;height:30px;margin:6px 0 7px}
+  .sob-hline{display:flex;align-items:center;gap:8px;font-size:10px;color:#6f9a86;margin-top:3px}
+  .sob-hline b{font-weight:400;color:#9dc6b2;min-width:34px}
+  .sob-gauge{margin-left:auto;letter-spacing:.12em;color:#3ddc8f;font-size:11px}
+
+  .sob-panel{right:14px;top:14px;width:252px;overflow:hidden}
+  .sob-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#121a16;
+    border-bottom:1px solid #223029;cursor:move}
+  .sob-title{font-size:10px;font-weight:700;letter-spacing:.12em;color:#8fe3b8}
+  .sob-x{margin-left:auto;cursor:pointer;color:#5d8a74;font-size:14px;line-height:1;padding:0 2px}
+  .sob-x:hover{color:#d7e6dd}
+  .sob-body{padding:11px 12px 12px;max-height:calc(100vh - 90px);overflow:auto}
+  .sob-chip{right:14px;bottom:14px;width:34px;height:34px;display:none;align-items:center;
+    justify-content:center;cursor:pointer;font-weight:700;font-size:12px;letter-spacing:.05em;
+    color:#8fe3b8;background:#121a16}
+  .sob-chip:hover{background:#16211b}
+
+  .sob-btn{width:100%;padding:8px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;
+    background:#153a25;color:#a8ebc4;border:1px solid #24503a;border-radius:8px;letter-spacing:.03em;
+    transition:background .12s,border-color .12s}
+  .sob-btn:hover{background:#1a472c;border-color:#2d6448}
+  .sob-btn.stop{background:#3a1a14;color:#f0b4a4;border-color:#5a2a20}
+  .sob-btn.stop:hover{background:#471f18}
+  .sob-btn.ghost{background:transparent;color:#79a891;border-color:#223029;font-weight:400}
+  .sob-btn.ghost:hover{background:#131e19;color:#d7e6dd}
+
+  .sob-seg{display:flex;gap:6px;margin:10px 0 2px}
+  .sob-seg button{flex:1;padding:6px 0;font:inherit;font-size:10px;letter-spacing:.06em;cursor:pointer;
+    background:#111c17;color:#7fa992;border:1px solid #223029;border-radius:7px}
+  .sob-seg button:hover{color:#d7e6dd;border-color:#2d4a3a}
+  .sob-seg button.on{background:#16382a;color:#a8ebc4;border-color:#2d6448}
+
+  .sob-sec{margin:14px 0 6px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#4f7262}
+  .sob-row{display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer}
+  .sob-lab{font-size:12px;color:#a9cfba}
+  .sob-check{width:14px;height:14px;accent-color:#3ddc8f;cursor:pointer;flex:0 0 auto;margin:0}
+  .sob-slider{margin:8px 0 2px}
+  .sob-slider .top{display:flex;align-items:baseline;margin-bottom:4px}
+  .sob-slider .name{font-size:11px;color:#8fb9a2}
+  .sob-slider .val{margin-left:auto;font-size:11px;color:#d7e6dd}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;cursor:pointer}
+  input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:#223029}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;
+    border-radius:50%;background:#3ddc8f;border:none;box-shadow:0 0 0 3px rgba(61,220,143,.14)}
+  input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:#223029}
+  input[type=range]::-moz-range-thumb{width:12px;height:12px;border:none;border-radius:50%;background:#3ddc8f}
+  .sob-foot{margin-top:12px;padding-top:9px;border-top:1px solid #223029;font-size:10px;color:#4f7262;line-height:1.8}
+  .sob-foot b{color:#79a891;font-weight:600;font-family:ui-monospace,Consolas,monospace}
+.sob-foot a{color:#4f7262;text-decoration:none}
+.sob-foot a:hover{color:#8fe3b8;text-decoration:underline}
+.sob-foot a.new{color:#8fe3b8;font-weight:700}
+  .sob-saved{font-size:10px;color:#4f7262;margin-top:8px;min-height:12px}
+  `;
+
+  const styleEl = document.createElement("style");
+  styleEl.textContent = CSS;
+  (document.head || document.documentElement).appendChild(styleEl);
+
+  /* ---------------- hud ---------------- */
+
+  const hud = node("div", "sob sob-hud");
+  const hRow = node("div", "sob-hrow");
+  const hDot = node("span", "sob-dot");
+  const hState = node("span", "sob-state", "STARTING");
+  const hFps = node("span", "sob-fps", "fps 0");
+  hRow.appendChild(hDot);
+  hRow.appendChild(hState);
+  hRow.appendChild(hFps);
+
+  const hBig = node("div", "sob-big");
+  const hSize = node("span", "", "0");
+  const hDelta = node("span", "sob-delta", "");
+  hBig.appendChild(hSize);
+  hBig.appendChild(node("em", "", "size"));
+  hBig.appendChild(hDelta);
+
+  const spark = document.createElement("canvas");
+  spark.className = "sob-spark";
+
+  const lineThreat = node("div", "sob-hline");
+  lineThreat.appendChild(node("b", "", "threat"));
+  const gThreat = node("span", "sob-gauge", "");
+  lineThreat.appendChild(gThreat);
+
+  const lineBoost = node("div", "sob-hline");
+  lineBoost.appendChild(node("b", "", "boost"));
+  const gBoost = node("span", "sob-gauge", "");
+  lineBoost.appendChild(gBoost);
+
+  const lineSess = node("div", "sob-hline");
+  lineSess.appendChild(node("b", "", "sess"));
+  const gSess = node("span", "sob-gauge", "");
+  lineSess.appendChild(gSess);
+
+  hud.appendChild(hRow);
+  hud.appendChild(hBig);
+  hud.appendChild(spark);
+  hud.appendChild(lineThreat);
+  hud.appendChild(lineBoost);
+  hud.appendChild(lineSess);
+  (document.body || document.documentElement).appendChild(hud);
+
+  /* ---------------- panel ---------------- */
+
+  const panel = node("div", "sob sob-panel");
+  const head = node("div", "sob-head");
+  const pDot = node("span", "sob-dot");
+  const pTitle = node("span", "sob-title", "AUTOPILOT");
+  const pClose = node("span", "sob-x", "\u00d7");
+  head.appendChild(pDot);
+  head.appendChild(pTitle);
+  head.appendChild(pClose);
+
+  const body = node("div", "sob-body");
+  const mainBtn = node("button", "sob-btn", "STOP");
+  mainBtn.type = "button";
+
+  const seg = node("div", "sob-seg");
+  const segBtns = {};
+  ["safe", "normal", "aggro"].forEach(function (name) {
+    const b = node("button", "", name);
+    b.type = "button";
+    b.addEventListener("click", function () {
+      applyPreset(name);
+    });
+    segBtns[name] = b;
+    seg.appendChild(b);
+  });
+
+  const playSec = node("div", "sob-sec", "play");
+  const rBoost = checkRow("Boost", () => CFG.boost, (v) => (CFG.boost = v));
+  const rHunt = checkRow("Hunt small snakes", () => CFG.hunt, (v) => (CFG.hunt = v));
+  const rBreaks = checkRow("Break timer", () => CFG.breaks, (v) => (CFG.breaks = v));
+
+  const tuneSec = node("div", "sob-sec", "tuning");
+  const sCaution = slider("Careful", 0.6, 1.7, 0.05, () => CFG.caution, (v) => (CFG.caution = v), (v) => v.toFixed(2));
+  const sLook = slider("Look ahead", 300, 800, 20, () => CFG.horizonMs, (v) => (CFG.horizonMs = v), (v) => v + " ms");
+  const sTurn = slider("Turn cost", 0.5, 6, 0.1, () => CFG.turnW, (v) => (CFG.turnW = v), (v) => v.toFixed(1));
+
+  const rCircle = checkRow("Circle prey", () => CFG.encircle, (v) => (CFG.encircle = v));
+  const sKill = slider("Kill weight", 0, 40, 1, () => CFG.killW, (v) => (CFG.killW = v), (v) => String(Math.round(v)));
+  const sHot = slider("Hotspot", 0, 50, 1, () => CFG.hotW, (v) => (CFG.hotW = v), (v) => String(Math.round(v)));
+
+  const resetBtn = node("button", "sob-btn ghost", "Reset defaults");
+  resetBtn.type = "button";
+  resetBtn.style.marginTop = "10px";
+
+  const saved = node("div", "sob-saved", "");
+  const foot = node("div", "sob-foot");
+  foot.innerHTML =
+    "<b>F6</b> log &nbsp; <b>F7</b> panel &nbsp; <b>F8</b> start/stop<br>" +
+    "<b>F9</b> boost &nbsp; <b>F10</b> stop now<br>" +
+    '<span id="sob-session">session 0:00</span> &nbsp; ' +
+    '<a id="sob-upd" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener noreferrer" title="Open the latest release">v' + VERSION + '</a>';
+
+  body.appendChild(mainBtn);
+  body.appendChild(seg);
+  body.appendChild(playSec);
+  body.appendChild(rBoost);
+  body.appendChild(rHunt);
+  body.appendChild(rBreaks);
+  body.appendChild(tuneSec);
+  body.appendChild(sCaution);
+  body.appendChild(sLook);
+  body.appendChild(sTurn);
+  body.appendChild(node("div", "sob-sec", "kill"));
+  body.appendChild(rCircle);
+  body.appendChild(sKill);
+  body.appendChild(sHot);
+  body.appendChild(resetBtn);
+  body.appendChild(saved);
+  body.appendChild(foot);
+
+  panel.appendChild(head);
+  panel.appendChild(body);
+  (document.body || document.documentElement).appendChild(panel);
+
+  const chip = node("div", "sob sob-chip", "A");
+  (document.body || document.documentElement).appendChild(chip);
+
+  function checkRow(label, get, set) {
+    const row = node("label", "sob-row");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.className = "sob-check";
+    box.checked = !!get();
+    box.addEventListener("change", function () {
+      set(box.checked);
+      CFG.preset = "custom";
+      saveCfg();
+      syncPanel();
+      flashSaved();
+    });
+    row.appendChild(box);
+    row.appendChild(node("span", "sob-lab", label));
+    row._box = box;
+    return row;
+  }
+
+  function slider(label, min, max, step, get, set, fmt) {
+    const wrap = node("div", "sob-slider");
+    const top = node("div", "top");
+    const val = node("span", "val", fmt(get()));
+    top.appendChild(node("span", "name", label));
+    top.appendChild(val);
+    const inp = document.createElement("input");
+    inp.type = "range";
+    inp.min = String(min);
+    inp.max = String(max);
+    inp.step = String(step);
+    inp.value = String(get());
+    inp.addEventListener("input", function () {
+      set(parseFloat(inp.value));
+      val.textContent = fmt(get());
+      CFG.preset = "custom";
+      saveCfg();
+      syncPanel();
+      flashSaved();
+    });
+    wrap.appendChild(top);
+    wrap.appendChild(inp);
+    wrap._input = inp;
+    wrap._val = val;
+    wrap._fmt = fmt;
+    wrap._get = get;
+    return wrap;
+  }
+
+  let savedTimer = 0;
+  function flashSaved() {
+    saved.textContent = "saved";
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(function () {
+      saved.textContent = "";
+    }, 900);
+  }
+
+  function applyPreset(name) {
+    const p = PRESETS[name];
+    if (!p) return;
+    Object.assign(CFG, p);
+    CFG.preset = name;
+    saveCfg();
+    syncPanel();
+    flashSaved();
+  }
+
+  function syncPanel() {
+    rBoost._box.checked = !!CFG.boost;
+    rHunt._box.checked = !!CFG.hunt;
+    rBreaks._box.checked = !!CFG.breaks;
+    rCircle._box.checked = !!CFG.encircle;
+    [sCaution, sLook, sTurn, sKill, sHot].forEach(function (s) {
+      s._input.value = String(s._get());
+      s._val.textContent = s._fmt(s._get());
+    });
+    ["safe", "normal", "aggro"].forEach(function (n) {
+      segBtns[n].className = CFG.preset === n ? "on" : "";
+    });
+  }
+
+  function togglePanel(force) {
+    const show = force !== undefined ? force : panel.style.display === "none";
+    panel.style.display = show ? "block" : "none";
+    hud.style.display = show ? "block" : "none";
+    chip.style.display = show ? "none" : "flex";
+  }
+
+  pClose.addEventListener("click", function () {
+    togglePanel(false);
+  });
+  chip.addEventListener("click", function () {
+    togglePanel(true);
+  });
+
+  let drag = null;
+  head.addEventListener("pointerdown", function (e) {
+    if (e.target === pClose) return;
+    const r = panel.getBoundingClientRect();
+    drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top };
+    head.setPointerCapture(e.pointerId);
+  });
+  head.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    panel.style.left = drag.left + (e.clientX - drag.x) + "px";
+    panel.style.top = drag.top + (e.clientY - drag.y) + "px";
+    panel.style.right = "auto";
+  });
+  head.addEventListener("pointerup", function () {
+    drag = null;
+  });
+  head.addEventListener("pointercancel", function () {
+    drag = null;
+  });
+
+  /* ---------------- paint ---------------- */
+
+  function gauge(v) {
+    const n = Math.round(clamp(v, 0, 1) * 5);
+    return "\u25B0".repeat(n) + "\u25B1".repeat(5 - n);
+  }
+
+  function drawSpark() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = 198;
+    const h = 30;
+    if (spark.width !== Math.round(w * dpr)) {
+      spark.width = Math.round(w * dpr);
+      spark.height = Math.round(h * dpr);
+    }
+    const ctx = spark.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const hist = S.hist;
+    if (hist.length < 2) return;
+
+    let min = hist[0];
+    let max = hist[0];
+    for (let i = 1; i < hist.length; i++) {
+      if (hist[i] < min) min = hist[i];
+      if (hist[i] > max) max = hist[i];
+    }
+    const span = Math.max(1, max - min);
+
+    ctx.beginPath();
+    for (let i = 0; i < hist.length; i++) {
+      const x = (i / (hist.length - 1)) * w;
+      const y = h - 3 - ((hist[i] - min) / span) * (h - 8);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "#3ddc8f";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(61,220,143,.10)";
+    ctx.fill();
+  }
+
+  function paint() {
+    const t = now();
+    const budget = 1 - clamp(boostUsedMs() / (CFG.boostWindowMs * CFG.boostDuty), 0, 1);
+
+    let label = S.state;
+    let kind = S.kind;
+    if (!CFG.enabled) {
+      label = "OFF";
+      kind = "off";
+    }
+
+    hState.textContent = label;
+    hFps.textContent = "fps " + S.fps;
+    hDot.className = "sob-dot " + kind;
+    pDot.className = "sob-dot " + kind;
+
+    hSize.textContent = commas(S.size);
+    gThreat.textContent = gauge(S.threat);
+    gBoost.textContent = gauge(budget);
+    gSess.textContent =
+      clock(Math.max(0, S.sessionEnd - Date.now())) + " / " + Math.round(S.budgetLeft / 60000) + "m";
+
+    if (S.hist.length >= 4) {
+      const old = S.hist[0];
+      const delta = Math.round(S.size - old);
+      hDelta.textContent = (delta >= 0 ? "+" : "") + commas(delta);
+      hDelta.className = "sob-delta" + (delta < 0 ? " neg" : "");
+    }
+
+    mainBtn.textContent = CFG.enabled ? "STOP" : "START";
+    mainBtn.className = "sob-btn" + (CFG.enabled ? " stop" : "");
+
+    const sess = document.getElementById("sob-session");
+    if (sess) sess.textContent = "session " + clock(Date.now() - S.startedAt);
+
+    if (t - S.histAt > 2000) {
+      S.histAt = t;
+      S.hist.push(S.size);
+      if (S.hist.length > 120) S.hist.shift();
+      drawSpark();
+    }
+  }
+
+  /* ---------------- actions ---------------- */
+
+  function toggleBot() {
+    S.halted = false;
+    CFG.enabled = !CFG.enabled;
+    if (!CFG.enabled) setBoost(false);
+    saveCfg();
+    paint();
+  }
+
+  function panic() {
+    CFG.enabled = false;
+    setBoost(false);
+    S.suppressUntil = now() + 5000;
+    saveCfg();
+    paint();
+  }
+
+  mainBtn.addEventListener("click", toggleBot);
+
+  resetBtn.addEventListener("click", function () {
+    Object.assign(CFG, DEFAULTS, { human: Object.assign({}, HUMAN_DEFAULTS) });
+    saveCfg();
+    syncPanel();
+    paint();
+    flashSaved();
+  });
+
+  /* ---------------- loop ---------------- */
+
+  function frame() {
+    requestAnimationFrame(frame);
+
+    S.frames++;
+    const t = now();
+    if (t - S.fpsAt >= 1000) {
+      S.fps = S.frames;
+      S.frames = 0;
+      S.fpsAt = t;
+    }
+
+    const dt = Math.min(0.05, (t - S.frameT) / 1000);
+    S.frameT = t;
+
+    if (!CFG.enabled || document.hidden) {
+      if (S.boosting) setBoost(false);
+      S.state = "OFF";
+      S.kind = "off";
+      return;
+    }
+
+    if (S.halted || !humanTick(t, dt)) {
+      if (S.boosting) setBoost(false);
+      return;
+    }
+
+    S.playedMs += dt * 1000;
+    if (t - S.flushAt > 15000) {
+      S.flushAt = t;
+      flushBudget();
+    }
+
+    if (t - S.zoneAt > 1000) {
+      S.zoneAt = t;
+      visitZone(t);
+    }
+    if (t - S.trailAt > 400) {
+      S.trailAt = t;
+      S.trail.push({ x: S.x, y: S.y, t: t });
+      if (S.trail.length > 130) S.trail.shift();
+    }
+
+    const w = api();
+    if (!w) {
+      if (S.boosting) setBoost(false);
+      if (S.alive && S.x) {
+        S.deadZones.push({ x: S.x, y: S.y, until: Date.now() + 300000 });
+        if (S.deadZones.length > 8) S.deadZones.shift();
+      }
+      S.alive = false;
+      S.state = "NO GAME";
+      S.kind = "off";
+      return;
+    }
+
+    if (!S.alive) {
+      S.alive = true;
+      S.peak = 0;
+      S.hist = [];
+      S.boostLog = [];
+      S.speed = 0.32;
+      S.speedBase = 0.32;
+      if (S.boosting) setBoost(false);
+      S.cursor = typeof w.self.wang === "number" ? w.self.wang : S.cursor;
+      S.target = S.cursor;
+      S.want = S.cursor;
+      S.cmdWant = S.cursor;
+      S.pendingWant = null;
+      S.latencyUntil = t;
+      S.aimBias = 0;
+      S.escDir = null;
+      S.lastMove = t;
+      S.lastX = w.self.xx;
+      S.lastY = w.self.yy;
+      S.spX = w.self.xx;
+      S.spY = w.self.yy;
+      S.spAt = t;
+      S.startedAt = Date.now();
+      S.wakeAt = t + rand(CFG.human.respawnMin, CFG.human.respawnMax);
+    }
+
+    // no blind window: the snake is already moving on spawn, so perception and
+    // planning keep running. plan() zeroes hunt/roam until wakeAt.
+
+    if (hyp(w.self.xx, w.self.yy, S.lastX, S.lastY) > 1.5) {
+      S.lastMove = t;
+      S.lastX = w.self.xx;
+      S.lastY = w.self.yy;
+    }
+
+    if (t - S.lastMove > 2500) {
+      if (S.boosting) setBoost(false);
+      S.alive = false;
+      S.lastX = w.self.xx;
+      S.lastY = w.self.yy;
+      S.lastMove = t;
+      S.state = "DEAD";
+      S.kind = "bad";
+      return;
+    }
+
+    if (t < S.suppressUntil) {
+      if (S.boosting) setBoost(false);
+      S.state = "MANUAL";
+      S.kind = "warn";
+      return;
+    }
+
+    if (t >= S.nextPerceive) {
+      perceive(w);
+      // tighten the sample loop only when danger is near: stale bodies are what
+      // kills, but scanning every snake's trail at 30Hz all the time is wasted
+      const phz = S.threat > 0.45 ? Math.max(CFG.perceiveHz, 30) : CFG.perceiveHz;
+      S.nextPerceive = t + 1000 / phz;
+    }
+
+    if (t >= S.nextThink) {
+      plan();
+      S.nextThink = t + 1000 / CFG.thinkHz;
+      if (Math.random() < CFG.idleChance) {
+        S.suppressUntil = t + rand(CFG.idleMs[0], CFG.idleMs[1]);
+      }
+    }
+
+    driveCursor(dt);
+    updateBoost(t);
+
+    if (S.esc) {
+      S.state = "ESCAPE";
+      S.kind = "warn";
+    } else if (t < S.wakeAt) {
+      S.state = "SPAWN";
+      S.kind = "warn";
+    } else if (S.roam && hyp(S.roam.x, S.roam.y, S.x, S.y) > 800) {
+      S.state = "ROAM";
+      S.kind = "on";
+    } else if (CFG.hunt) {
+      S.state = "HUNT";
+      S.kind = "on";
+    } else {
+      S.state = "FEED";
+      S.kind = "on";
+    }
+
+    if (t - S.logAt > 250) {
+      S.logAt = t;
+      S.log.push({
+        t: Math.round(t),
+        x: Math.round(S.x),
+        y: Math.round(S.y),
+        z: Math.round(S.size),
+        th: +S.threat.toFixed(2),
+        es: S.esc ? 1 : 0,
+        st: S.state,
+        u: Math.round(S.uBest),
+      });
+      if (S.log.length > 480) S.log.shift();
+    }
+
+    if (t >= S.nextSteer) {
+      steer(S.cursor + wobble());
+      S.nextSteer = t + 1000 / CFG.steerHz;
+    }
+  }
+
+  function wobble() {
+    const t = now() / 1000;
+    return (
+      Math.sin(t * 0.7 + S.noiseA) * CFG.jitter +
+      Math.sin(t * 2.3 + S.noiseB) * CFG.jitter * 0.5
+    );
+  }
+
+  /* ---------------- keys ---------------- */
+
+  window.addEventListener(
+    "keydown",
+    function (e) {
+      if (e.ctrlKey || e.metaKey) return;
+
+      if (e.key === "F7") {
+        togglePanel();
+        e.preventDefault();
+      } else if (e.key === "F8") {
+        toggleBot();
+        e.preventDefault();
+      } else if (e.key === "F9") {
+        CFG.boost = !CFG.boost;
+        saveCfg();
+        syncPanel();
+        paint();
+        e.preventDefault();
+      } else if (e.key === "F10") {
+        panic();
+        e.preventDefault();
+      } else if (e.key === "F6") {
+        try {
+          const blob = new Blob([JSON.stringify(S.log)], { type: "application/json" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "slither-" + Date.now() + ".json";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        } catch (err) {}
+        e.preventDefault();
+      }
+    },
+    true
+  );
+
+  document.addEventListener(
+    "mousemove",
+    function (e) {
+      if (e.isTrusted && CFG.enabled) S.suppressUntil = now() + CFG.takeOverMs;
+    },
+    true
+  );
+
+  document.addEventListener(
+    "mousedown",
+    function (e) {
+      if (e.isTrusted && CFG.enabled) S.suppressUntil = now() + CFG.takeOverMs;
+    },
+    true
+  );
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden && S.boosting) setBoost(false);
+  });
+
+  /* ---------------- update ---------------- */
+
+  function newerVersion(latest, current) {
+    const a = String(latest).replace(/^v/, "").split(".").map(Number);
+    const b = String(current).replace(/^v/, "").split(".").map(Number);
+    for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+      const x = a[i] || 0;
+      const y = b[i] || 0;
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
+
+  // One release read per six hours. A failed read leaves the footer plain and
+  // does not burn the window: the next load tries again.
+  function checkUpdate() {
+    const link = document.getElementById("sob-upd");
+    if (!link || typeof fetch !== "function") return;
+    let at = 0;
+    try {
+      at = Number(localStorage.getItem(UPDATE_KEY)) || 0;
+    } catch (_) {
+      at = 0;
+    }
+    if (Date.now() - at < UPDATE_MS) return;
+    fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { cache: "no-store" })
+      .then(function (r) {
+        return r.ok ? r.json() : null;
+      })
+      .then(function (rel) {
+        const tag = rel && String(rel.tag_name || "").replace(/^v/, "");
+        if (!tag) return;
+        try {
+          localStorage.setItem(UPDATE_KEY, String(Date.now()));
+        } catch (_) {}
+        if (!newerVersion(tag, VERSION)) return;
+        link.textContent = "update v" + tag;
+        link.title = "v" + tag + " is available. Click to open the release.";
+        link.className = "new";
+      })
+      .catch(function () {});
+  }
+
+  /* ---------------- boot ---------------- */
+
+  syncPanel();
+  checkUpdate();
+  if (CFG.human.stealth) {
+    togglePanel(false);
+    chip.textContent = "\u00b7";
+  }
+
+  setInterval(paint, 250);
+  document[Symbol.for("f7a2")] = {
+    CFG: CFG,
+    S: S,
+    save: saveCfg,
+    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, grid: bodyGrid, riskOf: riskOf },
+  };
+
+  paint();
+  requestAnimationFrame(frame);
+})();
