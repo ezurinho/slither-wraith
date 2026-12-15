@@ -25,6 +25,15 @@ Three presets change caution distance, look-ahead, turn weight and boost duty:
 play time, breaks, the daily budget and deaths per minute; when the budget runs
 out the autopilot stops.
 
+- `light` / `dark` in the panel header switches the theme. A fresh install
+  starts dark and the choice is saved with the rest of the settings.
+- `assist off` / `assist on` arms the safe steering assist. While armed and
+  the autopilot is off, it only moves the cursor toward the escape heading
+  when a body is close. It never presses the mouse, never boosts and never
+  starts a race; moving the mouse over the game disarms it.
+- The **stats strip** shows fps, ping, length and rank. The `x` on the strip
+  or the **Stats strip** row in the panel hides it.
+
 ## Features
 
 - **Perception**: samples the minimap and the play area, keeps a short memory of
@@ -35,8 +44,17 @@ out the autopilot stops.
   and rate-limits steering. It does not teleport the heading.
 - **Boost**: a duty cycle with a reserve, not a permanent sprint.
 - **Update badge**: the footer shows the version; once per six hours it asks the
-  releases API and turns into **update vX.Y.Z** when a newer tag exists.
-  Tampermonkey also reads `@updateURL` and lands on the same install page.
+  releases API and turns into **update vX.Y.Z** when a newer tag exists, with
+  the first line of the release notes under it. Tampermonkey also reads
+  `@updateURL` and lands on the same install page.
+- **Stats strip**: a compact bar with fps, ping to the page origin, length and
+  rank by length among the snakes loaded in the tab.
+- **Safe steering assist**: an armed guard that only points the cursor toward
+  the escape heading while the autopilot is off. A real mouse move on the game
+  disarms it.
+- **Dark by default**: dark carbon surfaces with one accent green, a light
+  theme behind one header toggle, lowercase labels and 140 ms
+  transform/opacity motion that stops under `prefers-reduced-motion`.
 - **Flat panel**: text labels and one accent colour, readable at 360 px.
 
 ## Limits
