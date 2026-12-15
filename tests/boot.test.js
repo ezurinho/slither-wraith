@@ -263,12 +263,12 @@ test('a newer release turns the footer into update plus a short note', async () 
       elements: { 'sob-upd': link, 'sob-upd-note': note },
       fetch: async () => ({
         ok: true,
-        json: async () => ({ tag_name: 'v6.7.0', body: '- Fix the panel edges\n\nMore text' }),
+        json: async () => ({ tag_name: 'v6.8.0', body: '- Fix the panel edges\n\nMore text' }),
       }),
     }
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(link.textContent, 'update v6.7.0');
+  assert.equal(link.textContent, 'update v6.8.0');
   assert.equal(link.className, 'new');
   assert.equal(note.textContent, 'Fix the panel edges \u00b7 More text');
   assert.equal(note.className, 'sob-note on');
@@ -402,4 +402,74 @@ test('the wall pill shows near the arena edge and the radar draws the wall arc',
   app.paint();
   assert.equal(wall.textContent, 'wall 10.3k');
   assert.equal(wall.className, 'warn');
+});
+
+test('edge guard turns the plan straight inward near the wall and turns off from its row', () => {
+  const app = boot();
+  const state = app.hook.S;
+  const body = app.panel.children[1];
+  const diag = body.children.find((el) => el.className === 'sob-diag');
+  const pill = diag.children.find((el) => el.textContent === 'edge guard');
+  assert.ok(pill, 'the edge guard pill exists in diagnostics');
+  assert.equal(pill.style.display, 'none');
+  state.x = 21000;
+  state.y = 0;
+  state.wallDist = 21600 - 21000;
+  state.speed = 0.32;
+  state.cursor = 0;
+  state.want = 0;
+  state.heads = [];
+  state.prey = null;
+  state.escDir = null;
+  state.escAt = 0;
+  app.hook.dbg.plan();
+  assert.equal(state.edge, true, 'the edge band arms the guard');
+  const diff = Math.atan2(Math.sin(state.want - Math.PI), Math.cos(state.want - Math.PI));
+  assert.ok(Math.abs(diff) < 0.01, 'the plan points at the arena centre, got ' + state.want);
+  assert.equal(app.hook.dbg.atEdge(), true);
+  app.paint();
+  assert.notEqual(pill.style.display, 'none', 'the pill shows inside the edge band');
+  assert.equal(pill.className, 'bad');
+  const row = body.children.find((el) => el && el._box && el.children.some((c) => /Edge guard/.test(c.textContent)));
+  assert.ok(row, 'the Edge guard row exists');
+  row._box.checked = false;
+  for (const fn of row._box.listeners.change || []) fn();
+  assert.equal(app.hook.CFG.edgeGuard, false);
+  assert.equal(app.hook.dbg.atEdge(), false);
+  app.hook.dbg.plan();
+  assert.equal(state.edge, false);
+  app.paint();
+  assert.equal(pill.style.display, 'none', 'the pill hides when the guard is off');
+  const saved = JSON.parse(app.store.get('sl.ui'));
+  assert.equal(saved.edgeGuard, false, 'the choice is saved');
+});
+
+test('lag guard grows the safety pad, stops boost and shows its diagnostics pill', () => {
+  const app = boot();
+  const state = app.hook.S;
+  state.speed = 0.32;
+  state.rad = 14.5;
+  state.fatigue = 0;
+  state.lagging = false;
+  const base = app.hook.dbg.ownPad();
+  state.lagging = true;
+  const lag = app.hook.dbg.ownPad();
+  assert.ok(lag > base * 1.2 && lag < base * 1.3, 'pad grows about a quarter: ' + base + ' -> ' + lag);
+  state.fps = 12;
+  app.paint();
+  const diag = app.panel.children[1].children.find((el) => el.className === 'sob-diag');
+  const pill = diag.children.find((el) => /^lag guard/.test(el.textContent));
+  assert.ok(pill, 'the lag guard pill exists');
+  assert.notEqual(pill.style.display, 'none');
+  assert.equal(pill.textContent, 'lag guard \u00b7 12 fps');
+  assert.equal(pill.className, 'warn');
+  const row = app.panel.children[1].children.find((el) => el && el._box && el.children.some((c) => /Lag guard/.test(c.textContent)));
+  assert.ok(row, 'the Lag guard row exists');
+  row._box.checked = false;
+  for (const fn of row._box.listeners.change || []) fn();
+  assert.equal(app.hook.CFG.lagGuard, false);
+  app.paint();
+  assert.equal(pill.style.display, 'none');
+  assert.ok(/if \(CFG\.lagGuard && S\.lagging\)/.test(source), 'updateBoost stops boost under the lag guard');
+  assert.ok(/safety margin grows/.test(source), 'the row explains the margin');
 });

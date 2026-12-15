@@ -251,6 +251,65 @@ async function main() {
   })()`);
   assert.equal(farWall, 'none', 'the wall pill hides away from the edge');
 
+  // 3c. Edge guard: inside the last 6% of the radius the plan turns the head
+  // straight inward (window.xm goes negative), the pill shows, and the Edge
+  // guard row turns it off and on again with the choice saved.
+  await evaluate(`(() => { window.slither.xx = 20500; window.slither.yy = 0; })()`);
+  await sleep(1200);
+  const edgeOn = await evaluate(`(() => {
+    const p = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'edge guard');
+    const raw = localStorage.getItem('sl.ui');
+    return {
+      pill: p ? { display: getComputedStyle(p).display, cls: p.className } : null,
+      xm: window.xm,
+      saved: raw ? JSON.parse(raw) : null,
+    };
+  })()`);
+  assert.ok(edgeOn.pill, 'the edge guard pill exists in the diagnostics row');
+  assert.notEqual(edgeOn.pill.display, 'none', 'the edge guard pill shows in the edge band');
+  assert.equal(edgeOn.pill.cls, 'bad');
+  assert.ok(edgeOn.xm < -100, `the cursor turned inward toward the centre (xm ${edgeOn.xm})`);
+  const clickEdge = `(() => {
+    const row = [...document.querySelectorAll('.sob-row')].find((r) => /Edge guard/i.test(r.textContent));
+    row.querySelector('input').click();
+  })()`;
+  await evaluate(clickEdge);
+  await sleep(450);
+  const edgeOff = await evaluate(`(() => {
+    const p = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'edge guard');
+    return { display: getComputedStyle(p).display, saved: JSON.parse(localStorage.getItem('sl.ui')).edgeGuard };
+  })()`);
+  assert.equal(edgeOff.display, 'none', 'the pill hides when Edge guard is off');
+  assert.equal(edgeOff.saved, false, 'Edge guard off is saved');
+  await evaluate(clickEdge);
+  await sleep(450);
+  const edgeBack = await evaluate(`(() => {
+    const p = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'edge guard');
+    return { display: getComputedStyle(p).display, saved: JSON.parse(localStorage.getItem('sl.ui')).edgeGuard };
+  })()`);
+  assert.notEqual(edgeBack.display, 'none', 'Edge guard on brings the pill back');
+  assert.equal(edgeBack.saved, true, 'Edge guard on is saved');
+
+  // 3d. Lag guard row exists, toggles and saves; its pill stays hidden at full fps.
+  const lagIdle = await evaluate(`(() => {
+    const p = [...document.querySelectorAll('.sob-diag span')].find((s) => /^lag guard/.test(s.textContent));
+    return p ? { exists: true, display: getComputedStyle(p).display } : { exists: false };
+  })()`);
+  assert.ok(lagIdle.exists, 'the lag guard pill exists');
+  assert.equal(lagIdle.display, 'none', 'the lag guard pill is hidden at full frame rate');
+  const clickLag = `(() => {
+    const row = [...document.querySelectorAll('.sob-row')].find((r) => /Lag guard/i.test(r.textContent));
+    row.querySelector('input').click();
+  })()`;
+  await evaluate(clickLag);
+  await sleep(200);
+  const lagOff = await evaluate(`JSON.parse(localStorage.getItem('sl.ui')).lagGuard`);
+  assert.equal(lagOff, false, 'Lag guard off is saved');
+  await evaluate(clickLag);
+  await sleep(200);
+  const lagOn = await evaluate(`JSON.parse(localStorage.getItem('sl.ui')).lagGuard`);
+  assert.equal(lagOn, true, 'Lag guard on is saved');
+
   // 4. Theme button cycle: dark -> light -> rgb, saved, hue moves.
   await evaluate(`document.querySelector('.sob-theme').click()`);
   await sleep(120);
@@ -414,7 +473,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (dark, update pill + note, radar pixels, wall pill + arc, RGB cycle + hue move + reload, reduce motion, auto join, run stats, radar row)');
+  console.log('browser-e2e: all checks passed (dark, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, RGB cycle + hue move + reload, reduce motion, auto join, run stats, radar row)');
 
   cdp.close();
   await chrome.close();

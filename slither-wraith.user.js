@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.6.0
+// @version      6.7.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -31,7 +31,7 @@
 
   const KEY = "sl.ui";
   const BUDGET_KEY = "sl.sess";
-  const VERSION = "6.6.0";
+  const VERSION = "6.7.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -78,6 +78,9 @@
     breaks: true,
     autoJoin: true,
     radar: true,
+    edgeGuard: true,
+    lagGuard: true,
+    lagMinFps: 24,
     joinMinMs: 1400,
     joinMaxMs: 3800,
     caution: 1.0,
@@ -217,6 +220,7 @@
     num("escHoldMs", 0, 4000);
     num("panicDanger", 0, 1.5);
     num("dangerReject", 0, 1.5);
+    num("lagMinFps", 5, 60);
     num("wallRadius", 1000, 40000);
     num("wallSoft", 0.5, 0.99);
     num("padExtra", 0, 80);
@@ -247,6 +251,8 @@
     c.theme = normTheme(c.theme);
     c.stats = c.stats !== false;
     c.radar = c.radar !== false;
+    c.edgeGuard = c.edgeGuard !== false;
+    c.lagGuard = c.lagGuard !== false;
     c.assist = c.assist === true;
     if (!PRESETS[c.preset] && c.preset !== "custom") c.preset = "normal";
 
@@ -348,6 +354,8 @@
     runStartAt: 0,
     runOpen: false,
     wallDist: Infinity,
+    edge: false,
+    lagging: false,
     alive: false,
     x: 0,
     y: 0,
@@ -592,7 +600,29 @@
     // new steering decision is committed, so the snake keeps flying forward for
     // that distance before the turn even begins.
     const react = Math.max(0.05, S.speed) * ((CFG.human.reactMs[0] + CFG.human.reactMs[1]) / 2);
-    return Math.max(S.rad * 2 + CFG.padExtra, S.rad + turnR * 1.5 + react);
+    const base = Math.max(S.rad * 2 + CFG.padExtra, S.rad + turnR * 1.5 + react);
+    // Lag guard: a low frame rate delays every sample and every reaction, so the
+    // margin grows by a quarter instead of letting the snake fly on stale data.
+    return S.lagging ? base * 1.25 : base;
+  }
+
+  // Edge guard: inside the last 6% of the arena radius the wall is close enough
+  // that food and prey no longer matter. The plan turns straight inward and the
+  // boost stops until the head is back in open water.
+  function atEdge() {
+    return CFG.edgeGuard && isFinite(S.wallDist) && S.wallDist < CFG.wallRadius * 0.06;
+  }
+
+  function edgeSteer(t, dir) {
+    if (!atEdge()) {
+      S.edge = false;
+      return dir;
+    }
+    S.edge = true;
+    const inward = Math.atan2(-S.y, -S.x);
+    S.escDir = inward;
+    S.escAt = t;
+    return Math.abs(angDiff(dir, inward)) > 0.6 ? inward : dir;
   }
 
   function riskOf(d, r) {
@@ -1172,7 +1202,7 @@
       // Every candidate walks into contact: take the least-dangerous one and
       // drop the escape lock so the next frame can re-evaluate.
       best = fallback || { dir: base, u: -Infinity, danger: 0, reward: 0, wall: 0 };
-      S.want = best.dir;
+      S.want = edgeSteer(t, best.dir);
       S.threat = best.danger;
       S.escDir = null;
       S.escAt = 0;
@@ -1213,7 +1243,7 @@
 
     const blind = t < S.mistakeUntil;
     const switchNow = !blind && (locked || here.danger > 0.45 || best.u > hereU + CFG.hysteresis);
-    S.want = switchNow ? best.dir : base;
+    S.want = edgeSteer(t, switchNow ? best.dir : base);
     S.threat = Math.max(here.danger, best.danger);
     S.esc = !blind && !S.bait && (here.danger > 0.7 || best.danger > 0.7);
     S.gain = best.reward;
@@ -1238,11 +1268,15 @@
   function updateBoost(t) {
     const self = window.slither;
     if (!self) return;
+    if (CFG.lagGuard && S.lagging) {
+      if (S.boosting) setBoost(false);
+      return;
+    }
 
     const H = CFG.human;
     const budgetOk = boostUsedMs() / CFG.boostWindowMs < CFG.boostDuty;
     const bigEnough = S.size > CFG.boostMinSize;
-    const walled = Math.hypot(S.x, S.y) > CFG.wallRadius * (CFG.wallSoft + 0.03);
+    const walled = Math.hypot(S.x, S.y) > CFG.wallRadius * (CFG.wallSoft + 0.03) || atEdge();
 
     if (S.boosting) {
       if (!budgetOk || walled || t >= S.burstEnd) setBoost(false);
@@ -1479,7 +1513,7 @@
     color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;
     box-shadow:var(--shadow);font-variant-numeric:tabular-nums;user-select:none;text-transform:lowercase}
   .sob-diag{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px;font:600 10px/1.4 inherit;letter-spacing:.02em}
-  .sob-diag span{padding:3px 7px;border:1px solid var(--line);border-radius:999px;color:var(--mut);background:var(--raise)}
+  .sob-diag span{padding:3px 7px;border:1px solid var(--line);border-radius:999px;color:var(--mut);background:var(--raise);transition:transform 150ms ease,opacity 150ms ease}
   .sob-diag .ok{color:var(--acc-2);border-color:var(--acc-line)}
   .sob-diag .warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
   .sob-diag .bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
@@ -1738,6 +1772,14 @@
   diag.appendChild(dInj);
   diag.appendChild(dRun);
   diag.appendChild(dWall);
+  const dEdge = node("span", "", "edge guard");
+  dEdge.style.display = "none";
+  dEdge.title = "Within 6% of the arena radius: steering is forced inward and boost stops";
+  diag.appendChild(dEdge);
+  const dLag = node("span", "", "lag guard");
+  dLag.style.display = "none";
+  dLag.title = "Frame rate below the limit: boost stops and the safety margin grows";
+  diag.appendChild(dLag);
 
   const playSec = node("div", "sob-sec", "play");
   const rBoost = checkRow("Boost", () => CFG.boost, (v) => (CFG.boost = v));
@@ -1748,6 +1790,10 @@
   rJoin.title = "After a death, press Play Again once after a short random wait";
   const rRadar = checkRow("Radar", () => CFG.radar, (v) => (CFG.radar = v));
   rRadar.title = "Threat radar in the HUD: you in the centre, enemies and food around you";
+  const rEdge = checkRow("Edge guard", () => CFG.edgeGuard, (v) => (CFG.edgeGuard = v));
+  rEdge.title = "Near the arena wall the autopilot turns straight inward and stops boosting";
+  const rLag = checkRow("Lag guard", () => CFG.lagGuard, (v) => (CFG.lagGuard = v));
+  rLag.title = "When the frame rate drops below " + CFG.lagMinFps + " fps, boost stops and the safety margin grows";
 
   const runSec = node("div", "sob-sec", "session");
   const runClear = node("button", "sob-mini", "reset runs");
@@ -1808,6 +1854,8 @@
   body.appendChild(rStats);
   body.appendChild(rJoin);
   body.appendChild(rRadar);
+  body.appendChild(rEdge);
+  body.appendChild(rLag);
   body.appendChild(runSec);
   body.appendChild(runBox);
   body.appendChild(tuneSec);
@@ -1947,6 +1995,8 @@
     rBreaks._box.checked = !!CFG.breaks;
     rStats._box.checked = !!CFG.stats;
     rRadar._box.checked = !!CFG.radar;
+    rEdge._box.checked = !!CFG.edgeGuard;
+    rLag._box.checked = !!CFG.lagGuard;
     rCircle._box.checked = !!CFG.encircle;
     [sCaution, sLook, sTurn, sKill, sHot].forEach(function (s) {
       s._input.value = String(s._get());
@@ -2238,6 +2288,19 @@
     } else {
       dWall.style.display = "none";
     }
+    if (atEdge()) {
+      dEdge.style.display = "";
+      dEdge.className = "bad";
+    } else {
+      dEdge.style.display = "none";
+    }
+    if (CFG.lagGuard && S.lagging) {
+      dLag.textContent = "lag guard \u00b7 " + S.fps + " fps";
+      dLag.style.display = "";
+      dLag.className = "warn";
+    } else {
+      dLag.style.display = "none";
+    }
 
     const inMenu = window.playing === false;
     dGame.textContent = "game " + (inMenu ? "menu" : window.slither ? "live" : "waiting");
@@ -2410,6 +2473,7 @@
       S.fps = S.frames;
       S.frames = 0;
       S.fpsAt = t;
+      S.lagging = CFG.lagGuard && S.fps > 0 && S.fps < CFG.lagMinFps;
     }
 
     const dt = Math.min(0.05, (t - S.frameT) / 1000);
@@ -2455,6 +2519,7 @@
       }
       finishRun(t);
       S.wallDist = Infinity;
+      S.edge = false;
       S.alive = false;
       S.state = "NO GAME";
       S.kind = "off";
@@ -2734,7 +2799,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, grid: bodyGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun },
+    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun },
   };
 
   paint();

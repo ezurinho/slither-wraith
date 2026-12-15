@@ -51,6 +51,14 @@ out the autopilot stops.
   diagnostics row adds a `wall 1.5k` pill, amber near the edge and red when
   very close. The threat radar also draws the arena wall circle when it enters
   the radar window.
+- **Edge guard** (on by default): inside the last 6% of the arena radius the
+  planner drops food and prey and turns straight inward; boost stops until the
+  head is back in open water. A red `edge guard` pill shows in the diagnostics
+  row and the **Edge guard** row in the panel turns it off.
+- **Lag guard** (on by default, 24 fps floor): when the frame rate falls below
+  the limit the boost stops and the safety pad used by the body and wall model
+  grows by a quarter, so the snake keeps more room while samples are late. A
+  `lag guard · N fps` pill shows the rate and the **Lag guard** row turns it off.
 
 ## Features
 

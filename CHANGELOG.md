@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.7.0 - 2026-12-15
+
+- New **Edge guard** (on by default): inside the last 6% of the arena radius the planner ignores food and prey, turns the head straight toward the centre and locks that escape side; boost is blocked in the band. A red `edge guard` pill shows in diagnostics and the **Edge guard** row turns it off, saved like any other choice.
+- New **Lag guard** (on by default, 24 fps floor): when the measured frame rate drops below the limit, boost stops and the safety pad used by the collision model grows by 25%, so late samples get more room. A `lag guard · N fps` pill shows the rate; the **Lag guard** row turns it off.
+- Diagnostics pills now ease in and out with a 150 ms transform/opacity transition, cut under reduced motion.
+- Tests: two new unit tests (edge band turns the plan to the centre and hides the pill when off; lag guard grows the pad by a quarter and shows the pill) and the browser e2e now drives the real rows in Chromium and proves `window.xm` turns inward near the wall. 27 unit tests pass, renders at 1920x1080 and 1366x768 regenerated.
+- The update-note test uses tag v6.8.0 because 6.7.0 is now current.
+
 ## 6.6.0 - 2026-12-15
 
 - New **session run stats** in the panel: when a life ends (back to the menu, or the snake stops moving for 2.5 s) the script counts the run, keeps the last length and the best length of the session, and a **reset runs** button clears the three cells. A life is counted once, not on every frame.
