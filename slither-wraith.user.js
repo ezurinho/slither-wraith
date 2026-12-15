@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.0.1
+// @version      6.1.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -27,7 +27,7 @@
 
   const KEY = "sl.ui";
   const BUDGET_KEY = "sl.sess";
-  const VERSION = "6.0.1";
+  const VERSION = "6.1.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -64,6 +64,9 @@
   const DEFAULTS = {
     preset: "normal",
     enabled: true,
+    theme: "dark",
+    stats: true,
+    assist: false,
     boost: true,
     hunt: false,
     breaks: true,
@@ -220,6 +223,9 @@
     c.hunt = !!c.hunt;
     c.breaks = !!c.breaks;
     c.encircle = c.encircle !== false;
+    c.theme = c.theme === "light" ? "light" : "dark";
+    c.stats = c.stats !== false;
+    c.assist = c.assist === true;
     if (!PRESETS[c.preset] && c.preset !== "custom") c.preset = "normal";
 
     const h = c.human && typeof c.human === "object" ? c.human : {};
@@ -362,6 +368,10 @@
     fps: 0,
     frames: 0,
     fpsAt: 0,
+    ping: null,
+    pingAt: 0,
+    rank: null,
+    nextAssist: 0,
 
     startedAt: Date.now(),
     breakUntil: 0,
@@ -1408,77 +1418,114 @@
   /* ---------------- css ---------------- */
 
   const CSS = `
-  .sob{position:fixed;z-index:2147483000;box-sizing:border-box;
+  .sob{--bg:#0f1512;--raise:#151d18;--head:#131b17;--line:#223029;--line-2:#2e4037;
+    --ink:#dcebe2;--ink-2:#a9cfba;--mut:#7fa992;--dim:#567264;
+    --acc:#3ddc8f;--acc-2:#8fe3b8;--acc-bg:#153a25;--acc-line:#24503a;--acc-hover:#1a472c;
+    --stop-bg:#3a1a14;--stop-ink:#f0b4a4;--stop-line:#5a2a20;--stop-hover:#471f18;
+    --hover:#131e19;--on:#3ddc8f;--warn:#e2b13c;--bad:#e2573c;--shadow:0 12px 32px rgba(0,0,0,.45);
+    position:fixed;z-index:2147483000;box-sizing:border-box;
     font:12px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-    color:#d7e6dd;background:#0f1512;border:1px solid #223029;border-radius:12px;
-    box-shadow:0 10px 30px rgba(0,0,0,.5);font-variant-numeric:tabular-nums;user-select:none}
+    color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;
+    box-shadow:var(--shadow);font-variant-numeric:tabular-nums;user-select:none;text-transform:lowercase}
+  .sob[data-theme="light"]{--bg:#f7f8f4;--raise:#ffffff;--head:#eff2eb;--line:#d6dcd1;--line-2:#bfc9bd;
+    --ink:#18231c;--ink-2:#2f4438;--mut:#4c6355;--dim:#6b7f73;
+    --acc:#0d8a56;--acc-2:#0a5c3a;--acc-bg:#e2f2e8;--acc-line:#a6d8be;--acc-hover:#d3ecdc;
+    --stop-bg:#fbe9e4;--stop-ink:#9a2f1c;--stop-line:#e3b3a8;--stop-hover:#f6dcd5;
+    --hover:#e8ece4;--on:#0d8a56;--warn:#a67312;--bad:#c2412a;--shadow:0 12px 32px rgba(20,30,24,.14)}
   .sob *{box-sizing:border-box}
-  .sob-dot{width:7px;height:7px;border-radius:50%;background:#3ddc8f;flex:0 0 auto;
-    box-shadow:0 0 7px rgba(61,220,143,.55)}
-  .sob-dot.off{background:#5b6b64;box-shadow:none}
-  .sob-dot.warn{background:#e2b13c;box-shadow:0 0 7px rgba(226,177,60,.5)}
-  .sob-dot.bad{background:#e2573c;box-shadow:0 0 7px rgba(226,87,60,.5)}
+  @keyframes sob-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .sob-panel,.sob-hud,.sob-stats{animation:sob-in 180ms ease-out}
+  .sob-dot{width:7px;height:7px;border-radius:50%;background:var(--on);flex:0 0 auto}
+  .sob-dot.off{background:var(--dim)}
+  .sob-dot.warn{background:var(--warn)}
+  .sob-dot.bad{background:var(--bad)}
 
-  .sob-hud{left:14px;bottom:14px;width:222px;padding:10px 12px 11px;pointer-events:none}
+  .sob-hud{left:14px;bottom:14px;width:222px;padding:10px 12px 11px;pointer-events:none;background:var(--raise)}
   .sob-hrow{display:flex;align-items:center;gap:7px;margin-bottom:6px}
-  .sob-state{font-size:10px;letter-spacing:.1em;color:#8fe3b8;font-weight:600}
-  .sob-fps{margin-left:auto;font-size:10px;color:#5d7a6b}
-  .sob-big{font-size:22px;font-weight:600;color:#e8f7ef;line-height:1.1;display:flex;align-items:baseline;gap:6px}
-  .sob-big em{font-style:normal;font-size:10px;font-weight:400;color:#6f9a86;letter-spacing:.05em}
-  .sob-delta{font-size:10px;color:#3ddc8f;margin-left:auto}
-  .sob-delta.neg{color:#e2573c}
+  .sob-state{font-size:10px;letter-spacing:.06em;color:var(--acc-2);font-weight:600}
+  .sob-fps{margin-left:auto;font-size:10px;color:var(--dim)}
+  .sob-big{font-size:22px;font-weight:600;color:var(--ink);line-height:1.1;display:flex;align-items:baseline;gap:6px}
+  .sob-big em{font-style:normal;font-size:10px;font-weight:400;color:var(--dim);letter-spacing:.04em}
+  .sob-delta{font-size:10px;color:var(--acc);margin-left:auto}
+  .sob-delta.neg{color:var(--bad)}
   .sob-spark{display:block;width:100%;height:30px;margin:6px 0 7px}
-  .sob-hline{display:flex;align-items:center;gap:8px;font-size:10px;color:#6f9a86;margin-top:3px}
-  .sob-hline b{font-weight:400;color:#9dc6b2;min-width:34px}
-  .sob-gauge{margin-left:auto;letter-spacing:.12em;color:#3ddc8f;font-size:11px}
+  .sob-hline{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--dim);margin-top:3px}
+  .sob-hline b{font-weight:400;color:var(--ink-2);min-width:34px}
+  .sob-gauge{margin-left:auto;letter-spacing:.1em;color:var(--acc);font-size:11px}
+
+  .sob-stats{left:14px;top:14px;display:flex;align-items:center;gap:12px;padding:6px 10px;
+    background:var(--raise);border-radius:10px;font-size:10px}
+  .sob-stat{display:flex;align-items:baseline;gap:4px}
+  .sob-stat i{font-style:normal;color:var(--dim)}
+  .sob-stat b{font-weight:600;color:var(--ink)}
+  .sob-stat.len b{color:var(--acc)}
+  .sob-stats-x{cursor:pointer;color:var(--dim);padding:0 2px;font-size:13px;line-height:1}
+  .sob-stats-x:hover{color:var(--ink)}
 
   .sob-panel{right:14px;top:14px;width:252px;overflow:hidden}
-  .sob-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#121a16;
-    border-bottom:1px solid #223029;cursor:move}
-  .sob-title{font-size:10px;font-weight:700;letter-spacing:.12em;color:#8fe3b8}
-  .sob-x{margin-left:auto;cursor:pointer;color:#5d8a74;font-size:14px;line-height:1;padding:0 2px}
-  .sob-x:hover{color:#d7e6dd}
+  .sob-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--head);
+    border-bottom:1px solid var(--line);cursor:move}
+  .sob-title{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--acc-2)}
+  .sob-theme{margin-left:auto;padding:2px 7px;font:inherit;font-size:9px;letter-spacing:.04em;cursor:pointer;
+    color:var(--mut);background:transparent;border:1px solid var(--line);border-radius:6px}
+  .sob-theme:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}
+  .sob-x{cursor:pointer;color:var(--mut);font-size:14px;line-height:1;padding:0 2px}
+  .sob-x:hover{color:var(--ink)}
   .sob-body{padding:11px 12px 12px;max-height:calc(100vh - 90px);overflow:auto}
   .sob-chip{right:14px;bottom:14px;width:34px;height:34px;display:none;align-items:center;
     justify-content:center;cursor:pointer;font-weight:700;font-size:12px;letter-spacing:.05em;
-    color:#8fe3b8;background:#121a16}
-  .sob-chip:hover{background:#16211b}
+    color:var(--acc-2);background:var(--head)}
+  .sob-chip:hover{background:var(--hover);transform:translateY(-1px)}
 
   .sob-btn{width:100%;padding:8px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;
-    background:#153a25;color:#a8ebc4;border:1px solid #24503a;border-radius:8px;letter-spacing:.03em;
-    transition:background .12s,border-color .12s}
-  .sob-btn:hover{background:#1a472c;border-color:#2d6448}
-  .sob-btn.stop{background:#3a1a14;color:#f0b4a4;border-color:#5a2a20}
-  .sob-btn.stop:hover{background:#471f18}
-  .sob-btn.ghost{background:transparent;color:#79a891;border-color:#223029;font-weight:400}
-  .sob-btn.ghost:hover{background:#131e19;color:#d7e6dd}
+    background:var(--acc-bg);color:var(--acc-2);border:1px solid var(--acc-line);border-radius:8px;letter-spacing:.02em}
+  .sob-btn:hover{background:var(--acc-hover);border-color:var(--acc-line);transform:translateY(-1px)}
+  .sob-btn:active{transform:translateY(0) scale(.98)}
+  .sob-btn.stop{background:var(--stop-bg);color:var(--stop-ink);border-color:var(--stop-line)}
+  .sob-btn.stop:hover{background:var(--stop-hover)}
+  .sob-btn.ghost{background:transparent;color:var(--mut);border-color:var(--line);font-weight:400}
+  .sob-btn.ghost:hover{background:var(--hover);color:var(--ink);border-color:var(--line-2)}
+  .sob-btn.armed{background:var(--acc-bg);color:var(--acc-2);border-color:var(--acc-line);font-weight:600}
+  .sob-btn.armed:hover{background:var(--acc-hover)}
 
   .sob-seg{display:flex;gap:6px;margin:10px 0 2px}
-  .sob-seg button{flex:1;padding:6px 0;font:inherit;font-size:10px;letter-spacing:.06em;cursor:pointer;
-    background:#111c17;color:#7fa992;border:1px solid #223029;border-radius:7px}
-  .sob-seg button:hover{color:#d7e6dd;border-color:#2d4a3a}
-  .sob-seg button.on{background:#16382a;color:#a8ebc4;border-color:#2d6448}
+  .sob-seg button{flex:1;padding:6px 0;font:inherit;font-size:10px;letter-spacing:.04em;cursor:pointer;
+    background:var(--raise);color:var(--mut);border:1px solid var(--line);border-radius:7px}
+  .sob-seg button:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}
+  .sob-seg button:active{transform:translateY(0) scale(.98)}
+  .sob-seg button.on{background:var(--acc-bg);color:var(--acc-2);border-color:var(--acc-line)}
+  .sob-btn,.sob-seg button,.sob-theme,.sob-chip,.sob-stats-x{transition:transform 140ms ease,opacity 140ms ease}
 
-  .sob-sec{margin:14px 0 6px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#4f7262}
+  .sob-sec{margin:14px 0 6px;font-size:9px;letter-spacing:.05em;color:var(--dim);font-weight:600}
   .sob-row{display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer}
-  .sob-lab{font-size:12px;color:#a9cfba}
-  .sob-check{width:14px;height:14px;accent-color:#3ddc8f;cursor:pointer;flex:0 0 auto;margin:0}
+  .sob-lab{font-size:12px;color:var(--ink-2)}
+  .sob-check{width:14px;height:14px;accent-color:var(--acc);cursor:pointer;flex:0 0 auto;margin:0}
   .sob-slider{margin:8px 0 2px}
   .sob-slider .top{display:flex;align-items:baseline;margin-bottom:4px}
-  .sob-slider .name{font-size:11px;color:#8fb9a2}
-  .sob-slider .val{margin-left:auto;font-size:11px;color:#d7e6dd}
+  .sob-slider .name{font-size:11px;color:var(--mut)}
+  .sob-slider .val{margin-left:auto;font-size:11px;color:var(--ink)}
   input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;cursor:pointer}
-  input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:#223029}
+  input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:var(--line)}
   input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;
-    border-radius:50%;background:#3ddc8f;border:none;box-shadow:0 0 0 3px rgba(61,220,143,.14)}
-  input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:#223029}
-  input[type=range]::-moz-range-thumb{width:12px;height:12px;border:none;border-radius:50%;background:#3ddc8f}
-  .sob-foot{margin-top:12px;padding-top:9px;border-top:1px solid #223029;font-size:10px;color:#4f7262;line-height:1.8}
-  .sob-foot b{color:#79a891;font-weight:600;font-family:ui-monospace,Consolas,monospace}
-.sob-foot a{color:#4f7262;text-decoration:none}
-.sob-foot a:hover{color:#8fe3b8;text-decoration:underline}
-.sob-foot a.new{color:#8fe3b8;font-weight:700}
-  .sob-saved{font-size:10px;color:#4f7262;margin-top:8px;min-height:12px}
+    border-radius:50%;background:var(--acc);border:none;box-shadow:0 0 0 3px var(--acc-bg)}
+  input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:var(--line)}
+  input[type=range]::-moz-range-thumb{width:12px;height:12px;border:none;border-radius:50%;background:var(--acc)}
+  .sob-foot{margin-top:12px;padding-top:9px;border-top:1px solid var(--line);font-size:10px;color:var(--dim);line-height:1.8;
+    position:sticky;bottom:-12px;background:var(--bg);z-index:1}
+  .sob-foot b{color:var(--mut);font-weight:600;font-family:ui-monospace,Consolas,monospace}
+  .sob-foot a{color:var(--dim);text-decoration:none}
+  .sob-foot a:hover{color:var(--acc-2);text-decoration:underline}
+  .sob-foot a.new{color:var(--acc);font-weight:700}
+  .sob-note{margin-top:4px;font-size:10px;line-height:1.45;color:var(--mut);display:none}
+  .sob-note.on{display:block}
+  .sob-saved{font-size:10px;color:var(--dim);margin-top:8px;min-height:12px}
+  @media (max-width:560px){
+    .sob-stats{left:10px;right:10px;justify-content:space-between}
+    .sob-panel{top:56px;right:10px;left:10px;width:auto}
+    .sob-body{max-height:calc(100vh - 290px)}
+    .sob-hud{left:10px;bottom:10px;width:calc(100vw - 20px)}
+  }
+  @media (prefers-reduced-motion:reduce){.sob,.sob *{transition:none!important;animation:none!important}}
   `;
 
   const styleEl = document.createElement("style");
@@ -1534,10 +1581,14 @@
   const panel = node("div", "sob sob-panel");
   const head = node("div", "sob-head");
   const pDot = node("span", "sob-dot");
-  const pTitle = node("span", "sob-title", "AUTOPILOT");
+  const pTitle = node("span", "sob-title", "autopilot");
+  const pTheme = node("button", "sob-theme", "light");
+  pTheme.type = "button";
+  pTheme.title = "Switch to the light theme";
   const pClose = node("span", "sob-x", "\u00d7");
   head.appendChild(pDot);
   head.appendChild(pTitle);
+  head.appendChild(pTheme);
   head.appendChild(pClose);
 
   const body = node("div", "sob-body");
@@ -1556,10 +1607,22 @@
     seg.appendChild(b);
   });
 
+  const assistBtn = node("button", "sob-btn ghost", "assist off");
+  assistBtn.type = "button";
+  assistBtn.title = "Moves the cursor toward the escape heading only while armed and the autopilot is off. No boost, no start.";
+  assistBtn.addEventListener("click", function () {
+    CFG.assist = !CFG.assist;
+    saveCfg();
+    syncPanel();
+    paint();
+    flashSaved();
+  });
+
   const playSec = node("div", "sob-sec", "play");
   const rBoost = checkRow("Boost", () => CFG.boost, (v) => (CFG.boost = v));
   const rHunt = checkRow("Hunt small snakes", () => CFG.hunt, (v) => (CFG.hunt = v));
   const rBreaks = checkRow("Break timer", () => CFG.breaks, (v) => (CFG.breaks = v));
+  const rStats = checkRow("Stats strip", () => CFG.stats, (v) => (CFG.stats = v));
 
   const tuneSec = node("div", "sob-sec", "tuning");
   const sCaution = slider("Careful", 0.6, 1.7, 0.05, () => CFG.caution, (v) => (CFG.caution = v), (v) => v.toFixed(2));
@@ -1577,17 +1640,20 @@
   const saved = node("div", "sob-saved", "");
   const foot = node("div", "sob-foot");
   foot.innerHTML =
-    "<b>F6</b> log &nbsp; <b>F7</b> panel &nbsp; <b>F8</b> start/stop<br>" +
-    "<b>F9</b> boost &nbsp; <b>F10</b> stop now<br>" +
+    "<b>f6</b> log &nbsp; <b>f7</b> panel &nbsp; <b>f8</b> start/stop<br>" +
+    "<b>f9</b> boost &nbsp; <b>f10</b> stop now<br>" +
     '<span id="sob-session">session 0:00</span> &nbsp; ' +
-    '<a id="sob-upd" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener noreferrer" title="Open the latest release">v' + VERSION + '</a>';
+    '<a id="sob-upd" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener noreferrer" title="Open the latest release">v' + VERSION + '</a>' +
+    '<div class="sob-note" id="sob-upd-note"></div>';
 
   body.appendChild(mainBtn);
   body.appendChild(seg);
+  body.appendChild(assistBtn);
   body.appendChild(playSec);
   body.appendChild(rBoost);
   body.appendChild(rHunt);
   body.appendChild(rBreaks);
+  body.appendChild(rStats);
   body.appendChild(tuneSec);
   body.appendChild(sCaution);
   body.appendChild(sLook);
@@ -1607,6 +1673,44 @@
   const chip = node("div", "sob sob-chip", "A");
   (document.body || document.documentElement).appendChild(chip);
 
+  /* ---------------- stats strip ---------------- */
+
+  const stats = node("div", "sob sob-stats");
+  function statCell(label, cls) {
+    const cell = node("span", "sob-stat" + (cls ? " " + cls : ""));
+    cell.appendChild(node("i", "", label));
+    const value = node("b", "", "\u2014");
+    cell.appendChild(value);
+    stats.appendChild(cell);
+    return value;
+  }
+  const stFps = statCell("fps");
+  const stPing = statCell("ping");
+  const stLen = statCell("len", "len");
+  const stRank = statCell("rank");
+  const stHide = node("span", "sob-stats-x", "\u00d7");
+  stHide.title = "Hide the stats strip";
+  stHide.addEventListener("click", function () {
+    CFG.stats = false;
+    saveCfg();
+    syncPanel();
+    applyVisibility();
+  });
+  stats.appendChild(stHide);
+  (document.body || document.documentElement).appendChild(stats);
+
+  // Dark first: a fresh install and any saved value that is not "light"
+  // starts in carbon. The toggle is the only thing that writes "light".
+  function applyTheme() {
+    const theme = CFG.theme === "light" ? "light" : "dark";
+    [hud, panel, chip, stats].forEach(function (el) {
+      el.dataset.theme = theme;
+    });
+    pTheme.textContent = theme === "dark" ? "light" : "dark";
+    pTheme.title = theme === "dark" ? "Switch to the light theme" : "Switch to the dark theme";
+    pTheme.setAttribute("aria-pressed", String(theme === "light"));
+  }
+
   function checkRow(label, get, set) {
     const row = node("label", "sob-row");
     const box = document.createElement("input");
@@ -1618,6 +1722,7 @@
       CFG.preset = "custom";
       saveCfg();
       syncPanel();
+      applyVisibility();
       flashSaved();
     });
     row.appendChild(box);
@@ -1678,6 +1783,7 @@
     rBoost._box.checked = !!CFG.boost;
     rHunt._box.checked = !!CFG.hunt;
     rBreaks._box.checked = !!CFG.breaks;
+    rStats._box.checked = !!CFG.stats;
     rCircle._box.checked = !!CFG.encircle;
     [sCaution, sLook, sTurn, sKill, sHot].forEach(function (s) {
       s._input.value = String(s._get());
@@ -1686,15 +1792,32 @@
     ["safe", "normal", "aggro"].forEach(function (n) {
       segBtns[n].className = CFG.preset === n ? "on" : "";
     });
+    assistBtn.textContent = CFG.assist ? "assist on" : "assist off";
+    assistBtn.className = "sob-btn " + (CFG.assist ? "armed" : "ghost");
+    assistBtn.setAttribute("aria-pressed", String(!!CFG.assist));
+  }
+
+  function applyVisibility() {
+    const show = panel.style.display !== "none";
+    panel.style.display = show ? "block" : "none";
+    hud.style.display = show ? "block" : "none";
+    stats.style.display = show && CFG.stats ? "flex" : "none";
+    chip.style.display = show ? "none" : "flex";
   }
 
   function togglePanel(force) {
     const show = force !== undefined ? force : panel.style.display === "none";
     panel.style.display = show ? "block" : "none";
-    hud.style.display = show ? "block" : "none";
-    chip.style.display = show ? "none" : "flex";
+    applyVisibility();
   }
 
+  pTheme.addEventListener("click", function () {
+    CFG.theme = CFG.theme === "light" ? "dark" : "light";
+    saveCfg();
+    applyTheme();
+    paint();
+    flashSaved();
+  });
   pClose.addEventListener("click", function () {
     togglePanel(false);
   });
@@ -1771,6 +1894,44 @@
     ctx.fill();
   }
 
+  function updateStats() {
+    stFps.textContent = String(S.fps);
+    const list = window.slithers || window.snakes;
+    const self = window.slither;
+    const length = self && typeof self.sct === "number" ? self.sct * 10 : S.size;
+    stLen.textContent = commas(length);
+    stPing.textContent = S.ping == null ? "\u2014" : S.ping + " ms";
+    let rank = null;
+    if (self && Array.isArray(list) && typeof self.sct === "number") {
+      const mine = self.sct;
+      let ahead = 0;
+      for (let i = 0; i < list.length; i += 1) {
+        const s = list[i];
+        if (s && s !== self && !s.dead && typeof s.sct === "number" && s.sct > mine) ahead += 1;
+      }
+      rank = ahead + 1;
+    }
+    S.rank = rank;
+    stRank.textContent = rank == null ? "\u2014" : "#" + rank;
+  }
+
+  // Round trip to the page origin, once every 15 s. It is a probe, not the
+  // game socket: the label says ping and the title says what was measured.
+  function pingTick() {
+    if (typeof fetch !== "function") return;
+    const at = Date.now();
+    if (at - S.pingAt < 15000) return;
+    S.pingAt = at;
+    const started = now();
+    fetch(location.origin + "/favicon.ico?sw=" + at, { cache: "no-store", mode: "no-cors" })
+      .then(function () {
+        S.ping = Math.max(1, Math.round(now() - started));
+      })
+      .catch(function () {
+        S.ping = null;
+      });
+  }
+
   function paint() {
     const t = now();
     const budget = 1 - clamp(boostUsedMs() / (CFG.boostWindowMs * CFG.boostDuty), 0, 1);
@@ -1786,6 +1947,8 @@
     hFps.textContent = "fps " + S.fps;
     hDot.className = "sob-dot " + kind;
     pDot.className = "sob-dot " + kind;
+    updateStats();
+    pingTick();
 
     hSize.textContent = commas(S.size);
     gThreat.textContent = gauge(S.threat);
@@ -1838,11 +2001,47 @@
     Object.assign(CFG, DEFAULTS, { human: Object.assign({}, HUMAN_DEFAULTS) });
     saveCfg();
     syncPanel();
+    applyTheme();
+    applyVisibility();
     paint();
     flashSaved();
   });
 
   /* ---------------- loop ---------------- */
+
+  function pointCursor(ang) {
+    const r = canvasRect();
+    if (!r || !steerCv) return false;
+    const R = Math.min(r.width, r.height) * 0.4;
+    steerCv.dispatchEvent(
+      new MouseEvent("mousemove", {
+        clientX: r.left + r.width / 2 + Math.cos(ang) * R,
+        clientY: r.top + r.height / 2 + Math.sin(ang) * R,
+        bubbles: true,
+        cancelable: true,
+        view: window,
+      })
+    );
+    return true;
+  }
+
+  // Safe steering assist: while armed and the autopilot is OFF it only moves
+  // the pointer toward the escape heading when a body is close. It never
+  // presses the mouse, never boosts and never starts a race; a real move of
+  // the player's mouse over the game disarms it.
+  function assistTick(t) {
+    if (t < S.nextAssist) return;
+    S.nextAssist = t + 100;
+    const w = api();
+    if (!w) return;
+    if (typeof window.xm === "number" && typeof window.ym === "number") {
+      S.cursor = wrap(Math.atan2(window.ym, window.xm));
+    }
+    perceive(w);
+    plan();
+    if (S.threat < 0.3) return;
+    pointCursor(wrap(S.escDir !== null ? S.escDir : S.want));
+  }
 
   function frame() {
     requestAnimationFrame(frame);
@@ -1860,6 +2059,7 @@
 
     if (!CFG.enabled || document.hidden) {
       if (S.boosting) setBoost(false);
+      if (CFG.assist && !document.hidden) assistTick(t);
       S.state = "OFF";
       S.kind = "off";
       return;
@@ -2057,7 +2257,14 @@
   document.addEventListener(
     "mousemove",
     function (e) {
-      if (e.isTrusted && CFG.enabled) S.suppressUntil = now() + CFG.takeOverMs;
+      if (!e.isTrusted) return;
+      if (CFG.enabled) S.suppressUntil = now() + CFG.takeOverMs;
+      if (CFG.assist && steerCv && e.target === steerCv) {
+        CFG.assist = false;
+        saveCfg();
+        syncPanel();
+        flashSaved();
+      }
     },
     true
   );
@@ -2087,6 +2294,22 @@
     return false;
   }
 
+  // First plain line of the release notes, short enough for the footer.
+  function shortNote(body) {
+    const lines = String(body || "").split(/\r?\n/);
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i]
+        .replace(/^\s*[-*+]\s+/, "")
+        .replace(/^#+\s*/, "")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .replace(/[*_`>]/g, "")
+        .trim();
+      if (!line) continue;
+      return line.length > 96 ? line.slice(0, 93).trimEnd() + "..." : line;
+    }
+    return "";
+  }
+
   // One release read per six hours. A failed read leaves the footer plain and
   // does not burn the window: the next load tries again.
   function checkUpdate() {
@@ -2110,16 +2333,24 @@
           localStorage.setItem(UPDATE_KEY, String(Date.now()));
         } catch (_) {}
         if (!newerVersion(tag, VERSION)) return;
+        const note = shortNote(rel.body);
         link.textContent = "update v" + tag;
-        link.title = "v" + tag + " is available. Click to open the release.";
+        link.title = "v" + tag + " is available. Click to open the release." + (note ? " " + note : "");
         link.className = "new";
+        const box = document.getElementById("sob-upd-note");
+        if (box && note) {
+          box.textContent = note;
+          box.className = "sob-note on";
+        }
       })
       .catch(function () {});
   }
 
   /* ---------------- boot ---------------- */
 
+  applyTheme();
   syncPanel();
+  applyVisibility();
   checkUpdate();
   if (CFG.human.stealth) {
     togglePanel(false);

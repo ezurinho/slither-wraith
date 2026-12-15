@@ -1,0 +1,215 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const source = fs.readFileSync(path.join(root, 'slither-wraith.user.js'), 'utf8');
+
+function makeElement(tag) {
+  const listeners = {};
+  return {
+    tagName: String(tag).toUpperCase(),
+    className: '',
+    textContent: '',
+    innerHTML: '',
+    style: {},
+    dataset: {},
+    children: [],
+    attributes: {},
+    listeners,
+    type: '',
+    title: '',
+    value: '',
+    checked: false,
+    width: 0,
+    height: 0,
+    appendChild(child) {
+      this.children.push(child);
+      child.parentNode = this;
+      return child;
+    },
+    addEventListener(type, fn) {
+      (listeners[type] = listeners[type] || []).push(fn);
+    },
+    removeEventListener() {},
+    setAttribute(key, value) {
+      this.attributes[key] = String(value);
+    },
+    getAttribute(key) {
+      return this.attributes[key];
+    },
+    querySelector() {
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: 800, height: 600 };
+    },
+    getContext() {
+      return null;
+    },
+    focus() {},
+    blur() {},
+    contains() {
+      return false;
+    },
+    isConnected: true,
+    click() {
+      for (const fn of listeners.click || []) fn({ target: this, preventDefault() {} });
+    },
+  };
+}
+
+function boot(initialStore, options) {
+  const opts = options || {};
+  const elements = opts.elements || {};
+  const store = new Map(Object.entries(initialStore || {}));
+  const localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+    removeItem: (key) => store.delete(key),
+  };
+  const document = {
+    hidden: false,
+    head: makeElement('head'),
+    body: makeElement('body'),
+    createElement: (tag) => makeElement(tag),
+    addEventListener() {},
+    getElementById(id) {
+      return elements[id] || null;
+    },
+  };
+  document.documentElement = document.body;
+  const timers = [];
+  let painted = null;
+  const window = { addEventListener() {}, removeEventListener() {} };
+  window.window = window;
+  const sandbox = {
+    window,
+    document,
+    localStorage,
+    performance: { now: () => Date.now() },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: (fn) => {
+      painted = fn;
+      return 0;
+    },
+    requestAnimationFrame: () => 0,
+    MouseEvent: class {
+      constructor(type, init) {
+        this.type = type;
+        Object.assign(this, init);
+      }
+    },
+    location: { origin: 'https://slither.io', protocol: 'https:' },
+    fetch: opts.fetch,
+    console,
+    timers,
+    painted: () => painted,
+  };
+  vm.runInNewContext(source, sandbox, { filename: 'slither-wraith.user.js' });
+  const body = document.body.children;
+  const find = (cls) => body.find((el) => el.className.includes(cls));
+  return {
+    store,
+    window,
+    panel: find('sob-panel'),
+    hud: find('sob-hud'),
+    chip: find('sob-chip'),
+    stats: find('sob-stats'),
+    paint: () => painted(),
+  };
+}
+
+function headButton(panel) {
+  const head = panel.children[0];
+  return head.children.find((el) => el.className.includes('sob-theme'));
+}
+
+test('a fresh install boots dark and the toggle persists light', () => {
+  const app = boot();
+  assert.ok(app.panel && app.hud && app.chip && app.stats, 'all four roots mount');
+  for (const root of [app.panel, app.hud, app.chip, app.stats]) {
+    assert.equal(root.dataset.theme, 'dark');
+  }
+  const toggle = headButton(app.panel);
+  assert.equal(toggle.textContent, 'light');
+  assert.equal(toggle.getAttribute('aria-pressed'), 'false');
+  toggle.click();
+  for (const root of [app.panel, app.hud, app.chip, app.stats]) {
+    assert.equal(root.dataset.theme, 'light');
+  }
+  assert.equal(toggle.textContent, 'dark');
+  assert.equal(JSON.parse(app.store.get('sl.ui')).theme, 'light');
+  toggle.click();
+  assert.equal(app.panel.dataset.theme, 'dark');
+  assert.equal(toggle.textContent, 'light');
+});
+
+test('a saved light choice comes back and an unknown theme falls back to dark', () => {
+  assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'light' }) }).panel.dataset.theme, 'light');
+  assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'paper' }) }).panel.dataset.theme, 'dark');
+  assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'light', stats: false }) }).stats.style.display, 'none');
+});
+
+test('the stats strip paints fps, ping, length and rank and hides on the x', () => {
+  const app = boot();
+  const cells = app.stats.children.slice(0, 4);
+  assert.deepEqual(cells.map((c) => c.children[0].textContent), ['fps', 'ping', 'len', 'rank']);
+  app.window.slither = { sct: 120 };
+  app.window.slithers = [{ sct: 300 }, { sct: 120 }, { sct: 40 }];
+  app.paint();
+  assert.equal(cells[2].children[1].textContent, '1,200');
+  assert.equal(cells[3].children[1].textContent, '#2');
+  assert.equal(cells[1].children[1].textContent, '\u2014');
+  const close = app.stats.children[4];
+  assert.ok(close.className.includes('sob-stats-x'));
+  close.click();
+  assert.equal(app.stats.style.display, 'none');
+  assert.equal(JSON.parse(app.store.get('sl.ui')).stats, false);
+});
+
+test('a newer release turns the footer into update plus a short note', async () => {
+  const link = makeElement('a');
+  const note = makeElement('div');
+  boot(
+    {},
+    {
+      elements: { 'sob-upd': link, 'sob-upd-note': note },
+      fetch: async () => ({
+        ok: true,
+        json: async () => ({ tag_name: 'v6.2.0', body: '- Fix the panel edges\n\nMore text' }),
+      }),
+    }
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(link.textContent, 'update v6.2.0');
+  assert.equal(link.className, 'new');
+  assert.equal(note.textContent, 'Fix the panel edges');
+  assert.equal(note.className, 'sob-note on');
+  assert.match(link.title, /Fix the panel edges/);
+});
+
+test('the assist button arms and disarms and is off after a reset', () => {
+  const app = boot();
+  const body = app.panel.children[1];
+  const assist = body.children.find((el) => /assist (on|off)/.test(el.textContent));
+  assert.ok(assist, 'the assist button lives in the panel body');
+  assert.equal(assist.textContent, 'assist off');
+  assert.equal(assist.getAttribute('aria-pressed'), 'false');
+  assist.click();
+  assert.equal(assist.textContent, 'assist on');
+  assert.equal(assist.className, 'sob-btn armed');
+  assert.equal(assist.getAttribute('aria-pressed'), 'true');
+  assert.equal(JSON.parse(app.store.get('sl.ui')).assist, true);
+  assist.click();
+  assert.equal(assist.textContent, 'assist off');
+  assert.equal(JSON.parse(app.store.get('sl.ui')).assist, false);
+});
