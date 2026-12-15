@@ -120,6 +120,7 @@ function boot(initialStore, options) {
   return {
     store,
     window,
+    hook: document[Symbol.for('f7a2')],
     panel: find('sob-panel'),
     hud: find('sob-hud'),
     chip: find('sob-chip'),
@@ -191,12 +192,12 @@ test('a newer release turns the footer into update plus a short note', async () 
       elements: { 'sob-upd': link, 'sob-upd-note': note },
       fetch: async () => ({
         ok: true,
-        json: async () => ({ tag_name: 'v6.3.1', body: '- Fix the panel edges\n\nMore text' }),
+        json: async () => ({ tag_name: 'v6.4.1', body: '- Fix the panel edges\n\nMore text' }),
       }),
     }
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(link.textContent, 'update v6.3.1');
+  assert.equal(link.textContent, 'update v6.4.1');
   assert.equal(link.className, 'new');
   assert.equal(note.textContent, 'Fix the panel edges');
   assert.equal(note.className, 'sob-note on');
@@ -218,4 +219,44 @@ test('the assist button arms and disarms and is off after a reset', () => {
   assist.click();
   assert.equal(assist.textContent, 'assist off');
   assert.equal(JSON.parse(app.store.get('sl.ui')).assist, false);
+});
+
+test('auto join presses Play Again once after a death and never before a live game', () => {
+  let clicks = 0;
+  const button = { disabled: false, click() { clicks += 1; } };
+  const playh = { querySelector(sel) { return sel === '.btnt' ? button : null; } };
+  const app = boot({}, { elements: { playh } });
+  const { autoJoin } = app.hook.dbg;
+  const state = app.hook.S;
+  assert.equal(app.hook.CFG.autoJoin, true, 'auto join is on by default');
+  app.window.playing = false;
+  autoJoin(1000);
+  assert.equal(clicks, 0, 'a player who never raced is not clicked into a game');
+  assert.equal(state.joinAt, 0);
+  app.window.playing = true;
+  app.window.slither = { xx: 0, yy: 0 };
+  autoJoin(2000);
+  assert.equal(state.wasLive, true);
+  app.window.slither = null;
+  app.window.playing = false;
+  autoJoin(3000);
+  assert.ok(state.joinAt > 3000, 'the join is scheduled after a short wait');
+  assert.equal(clicks, 0, 'not clicked before the wait ends');
+  autoJoin(3000 + 3900);
+  assert.equal(clicks, 1, 'Play Again is pressed once');
+  assert.equal(state.joinAt, 0);
+  assert.equal(state.wasLive, false, 'no second click without a new live race');
+  autoJoin(9000);
+  assert.equal(clicks, 1);
+});
+
+test('the Auto join row turns the feature off and keeps it saved', () => {
+  const app = boot();
+  const body = app.panel.children[1];
+  const row = body.children.find((el) => el && el._box && el.children.some((c) => /Auto join/.test(c.textContent)));
+  assert.ok(row, 'the Auto join row lives in the panel body');
+  assert.equal(row._box.checked, true);
+  row._box.checked = false;
+  (row._box.listeners.change || []).forEach((fn) => fn());
+  assert.equal(JSON.parse(app.store.get('sl.ui')).autoJoin, false);
 });

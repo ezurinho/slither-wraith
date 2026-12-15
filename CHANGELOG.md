@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.4.0 - 2026-12-15
+
+- New **Auto join** (on by default): after a death the script waits 1.4-3.8 s and
+  then presses the Play Again button once, so the next game starts without a
+  manual click. The first game still starts by hand; the diagnostics row shows
+  `game menu · join N.Ns` while it waits, and the **Auto join** row turns it off.
+- The play button is found through `#playh .btnt` (the current slither.io start
+  screen), then `#startbutton`, `#playagain` and `.btnt.sadg1` as fallbacks.
+
 ## 6.3.0 - 2026-12-15
 
 - Fix: the panel and the HUD were hidden on load because stealth was on by

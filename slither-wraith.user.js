@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.3.0
+// @version      6.4.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -31,7 +31,7 @@
 
   const KEY = "sl.ui";
   const BUDGET_KEY = "sl.sess";
-  const VERSION = "6.3.0";
+  const VERSION = "6.4.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -76,6 +76,9 @@
     boost: true,
     hunt: false,
     breaks: true,
+    autoJoin: true,
+    joinMinMs: 1400,
+    joinMaxMs: 3800,
     caution: 1.0,
 
     perceiveHz: 15,
@@ -321,6 +324,9 @@
   /* ---------------- state ---------------- */
 
   const S = {
+    wasLive: false,
+    joinAt: 0,
+    joinTries: 0,
     alive: false,
     x: 0,
     y: 0,
@@ -1676,6 +1682,8 @@
   const rHunt = checkRow("Hunt small snakes", () => CFG.hunt, (v) => (CFG.hunt = v));
   const rBreaks = checkRow("Break timer", () => CFG.breaks, (v) => (CFG.breaks = v));
   const rStats = checkRow("Stats strip", () => CFG.stats, (v) => (CFG.stats = v));
+  const rJoin = checkRow("Auto join", () => CFG.autoJoin, (v) => (CFG.autoJoin = v));
+  rJoin.title = "After a death, press Play Again once after a short random wait";
 
   const tuneSec = node("div", "sob-sec", "tuning");
   const sCaution = slider("Careful", 0.6, 1.7, 0.05, () => CFG.caution, (v) => (CFG.caution = v), (v) => v.toFixed(2));
@@ -1708,6 +1716,7 @@
   body.appendChild(rHunt);
   body.appendChild(rBreaks);
   body.appendChild(rStats);
+  body.appendChild(rJoin);
   body.appendChild(tuneSec);
   body.appendChild(sCaution);
   body.appendChild(sLook);
@@ -2029,6 +2038,9 @@
 
     const inMenu = window.playing === false;
     dGame.textContent = "game " + (inMenu ? "menu" : window.slither ? "live" : "waiting");
+    if (inMenu && CFG.autoJoin && CFG.enabled && !S.halted && S.wasLive && S.joinAt) {
+      dGame.textContent = "game menu · join " + Math.max(0, (S.joinAt - now()) / 1000).toFixed(1) + "s";
+    }
     dGame.className = inMenu ? "warn" : "ok";
     dRun.textContent = S.halted ? "halted" : "run ok";
     dRun.className = S.halted ? "bad" : "ok";
@@ -2045,6 +2057,56 @@
       if (S.hist.length > 120) S.hist.shift();
       drawSpark();
     }
+  }
+
+  /* ---------------- auto join ---------------- */
+
+  // Auto next game: after a death the page returns to its start screen with a
+  // Play Again button. While the bot is on and Auto join is on, one click is
+  // made after a short random wait. The first game of a session still starts
+  // by hand: the wait only runs after the page was seen live once.
+  function playButton() {
+    try {
+      const wrap = document.getElementById ? document.getElementById("playh") : null;
+      if (wrap && wrap.querySelector) {
+        const b = wrap.querySelector(".btnt") || wrap.querySelector("[id*=play]") || wrap.querySelector("button");
+        if (b && !b.disabled) return b;
+      }
+      if (document.querySelector) {
+        const b = document.querySelector("#playh .btnt, #playh button, #startbutton, #playagain, #play-again, .btnt.sadg1");
+        if (b && !b.disabled) return b;
+      }
+    } catch (e) { /* the start screen changes without notice */ }
+    return null;
+  }
+
+  function autoJoinTick(t) {
+    if (window.playing !== false) {
+      if (window.playing === true || window.slither) S.wasLive = true;
+      S.joinAt = 0;
+      return false;
+    }
+    if (!CFG.autoJoin || S.halted || !S.wasLive) return false;
+    if (!S.joinAt) {
+      S.joinAt = t + rand(CFG.joinMinMs, CFG.joinMaxMs);
+      S.joinTries = 0;
+      if (typeof log === "function") log("auto join: play again in " + ((S.joinAt - t) / 1000).toFixed(1) + " s");
+      return false;
+    }
+    if (t < S.joinAt) return false;
+    const b = playButton();
+    if (!b) {
+      S.joinAt = t + 700;
+      return false;
+    }
+    S.joinTries += 1;
+    S.joinAt = 0;
+    S.wasLive = false;
+    try { b.click(); } catch (e) {
+      try { b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window })); } catch (e2) { /* no button */ }
+    }
+    if (typeof log === "function") log("auto join: pressed play (try " + S.joinTries + ")");
+    return true;
   }
 
   /* ---------------- actions ---------------- */
@@ -2136,6 +2198,8 @@
 
     const dt = Math.min(0.05, (t - S.frameT) / 1000);
     S.frameT = t;
+
+    autoJoinTick(t);
 
     if (!CFG.enabled || document.hidden) {
       if (S.boosting) setBoost(false);
@@ -2443,7 +2507,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, grid: bodyGrid, riskOf: riskOf },
+    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, grid: bodyGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton },
   };
 
   paint();

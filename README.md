@@ -35,6 +35,10 @@ out the autopilot stops.
   starts a race; moving the mouse over the game disarms it.
 - The **stats strip** shows fps, ping, length, session peak and rank. The `x` on the strip
   or the **Stats strip** row in the panel hides it.
+- **Auto join** (on by default): after a death the script waits 1.4-3.8 s and then
+  presses Play Again once, so the next game starts without a manual click. The
+  first game still starts by hand; the diagnostics row says `game menu · join N.Ns`
+  while it waits. The **Auto join** row turns it off.
 
 ## Features
 
