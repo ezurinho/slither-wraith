@@ -143,3 +143,17 @@ test('labels are lowercase and the panel keeps its flat surfaces', () => {
   assert.match(source, /<b>f6<\/b> log/);
   assert.ok(!source.includes('AUTOPILOT'));
 });
+
+
+test('run stats and the wall warning are part of the panel contract', () => {
+  assert.match(source, /const dWall = node\("span", "", "wall \\u2014"\);/);
+  assert.match(source, /const runSec = node\("div", "sob-sec", "session"\);/);
+  assert.match(source, /const runClear = node\("button", "sob-mini", "reset runs"\);/);
+  assert.match(source, /S\.wallDist = CFG\.wallRadius - Math\.hypot\(S\.x, S\.y\);/);
+  assert.match(source, /function finishRun\(t\) \{/);
+  assert.match(source, /\.sob-runs\{display:flex;gap:6px;/);
+  assert.match(source, /\.sob-mini\{cursor:pointer;font:inherit;font-size:9px;/);
+  assert.match(source, /ctx\.arc\(cx \+ wx, cy \+ wy, wr, 0, Math\.PI \* 2\);/);
+  assert.match(source, /dWall\.textContent = "wall " \+ distText\(Math\.max\(0, S\.wallDist\)\);/);
+  assert.match(source, /finishRun: finishRun/);
+});

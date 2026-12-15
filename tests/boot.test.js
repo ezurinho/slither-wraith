@@ -263,12 +263,12 @@ test('a newer release turns the footer into update plus a short note', async () 
       elements: { 'sob-upd': link, 'sob-upd-note': note },
       fetch: async () => ({
         ok: true,
-        json: async () => ({ tag_name: 'v6.5.1', body: '- Fix the panel edges\n\nMore text' }),
+        json: async () => ({ tag_name: 'v6.7.0', body: '- Fix the panel edges\n\nMore text' }),
       }),
     }
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(link.textContent, 'update v6.5.1');
+  assert.equal(link.textContent, 'update v6.7.0');
   assert.equal(link.className, 'new');
   assert.equal(note.textContent, 'Fix the panel edges \u00b7 More text');
   assert.equal(note.className, 'sob-note on');
@@ -330,4 +330,76 @@ test('the Auto join row turns the feature off and keeps it saved', () => {
   row._box.checked = false;
   (row._box.listeners.change || []).forEach((fn) => fn());
   assert.equal(JSON.parse(app.store.get('sl.ui')).autoJoin, false);
+});
+
+
+test('a finished run updates runs, last and best once, and reset runs clears them', () => {
+  const app = boot();
+  const { finishRun } = app.hook.dbg;
+  const state = app.hook.S;
+  finishRun(100);
+  assert.equal(state.runs, 0, 'a run that never opened is not counted');
+  state.runOpen = true;
+  state.runStartAt = 1000;
+  state.peak = 1200;
+  finishRun(5000);
+  assert.equal(state.runs, 1);
+  assert.equal(state.lastRun, 1200);
+  assert.equal(state.bestRun, 1200);
+  assert.equal(state.lastRunMs, 4000);
+  finishRun(5100);
+  assert.equal(state.runs, 1, 'the same life is not counted twice');
+  state.runOpen = true;
+  state.runStartAt = 6000;
+  state.peak = 800;
+  finishRun(6500);
+  assert.equal(state.runs, 2);
+  assert.equal(state.lastRun, 800);
+  assert.equal(state.bestRun, 1200);
+  state.x = 100;
+  state.y = 200;
+  state.size = 800;
+  state.wallDist = 20000;
+  app.paint();
+  const body = app.panel.children[1];
+  const box = body.children.find((el) => el.className === 'sob-runs');
+  assert.ok(box, 'run cells live in the panel body');
+  assert.deepEqual(box.children.map((c) => c.children[1].textContent), ['2', '800', '1,200']);
+  const sec = body.children.find((el) => el.className === 'sob-sec' && el.children.some((c) => /reset runs/.test(c.textContent)));
+  assert.ok(sec, 'the session section holds the reset button');
+  const reset = sec.children.find((c) => c.className === 'sob-mini');
+  reset.click();
+  assert.equal(state.runs, 0);
+  assert.equal(state.lastRun, 0);
+  assert.equal(state.bestRun, 0);
+  assert.deepEqual(box.children.map((c) => c.children[1].textContent), ['0', '\u2014', '\u2014']);
+});
+
+test('the wall pill shows near the arena edge and the radar draws the wall arc', () => {
+  const app = boot();
+  const state = app.hook.S;
+  const body = app.panel.children[1];
+  const diag = body.children.find((el) => el.className === 'sob-diag');
+  const wall = diag.children.find((el) => /^wall /.test(el.textContent));
+  assert.ok(wall, 'the wall pill exists in diagnostics');
+  state.wallDist = 20000;
+  app.paint();
+  assert.equal(wall.style.display, 'none', 'far from the wall the pill is hidden');
+  const radar = app.hud.children.find((el) => el.className.includes('sob-radar'));
+  radar._calls = null;
+  state.x = 18000;
+  state.y = 9000;
+  state.wallDist = 21600 - Math.hypot(18000, 9000);
+  app.paint();
+  assert.equal(wall.style.display, '');
+  assert.equal(wall.textContent, 'wall 1.5k');
+  assert.equal(wall.className, 'bad');
+  const arcs = (radar._calls || []).filter((c) => c[0] === 'arc');
+  assert.ok(arcs.some((c) => c[3] > 100), 'the arena wall arc is drawn with its own radius');
+  state.x = 8000;
+  state.y = 8000;
+  state.wallDist = 21600 - Math.hypot(8000, 8000);
+  app.paint();
+  assert.equal(wall.textContent, 'wall 10.3k');
+  assert.equal(wall.className, 'warn');
 });

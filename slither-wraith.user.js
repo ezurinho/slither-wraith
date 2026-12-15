@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.5.0
+// @version      6.6.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -31,7 +31,7 @@
 
   const KEY = "sl.ui";
   const BUDGET_KEY = "sl.sess";
-  const VERSION = "6.5.0";
+  const VERSION = "6.6.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -181,6 +181,7 @@
     const s = Math.max(0, Math.floor(ms / 1000));
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   };
+  const distText = (d) => (d >= 1000 ? (d / 1000).toFixed(1) + "k" : String(Math.round(d)));
 
   // Three skins share one button: carbon dark, light, and a hue that moves.
   const THEMES = ["dark", "light", "rgb"];
@@ -339,6 +340,14 @@
     wasLive: false,
     joinAt: 0,
     joinTries: 0,
+    // Runs are one life each: counted when the race ends, not when it starts.
+    runs: 0,
+    lastRun: 0,
+    bestRun: 0,
+    lastRunMs: 0,
+    runStartAt: 0,
+    runOpen: false,
+    wallDist: Infinity,
     alive: false,
     x: 0,
     y: 0,
@@ -481,6 +490,8 @@
     const self = w.self;
     S.x = self.xx;
     S.y = self.yy;
+    // The arena is a circle of wallRadius around the origin; touching the wall kills.
+    S.wallDist = CFG.wallRadius - Math.hypot(S.x, S.y);
 
     const pts = self.pts || [];
     const count = typeof self.sct === "number" ? self.sct : pts.length;
@@ -1594,7 +1605,15 @@
   .sob-body{padding:14px 16px 16px;max-height:calc(100vh - 96px)}
   .sob-btn{padding:10px 12px;font-size:12.5px;border-radius:9px}
   .sob-seg button{padding:7px 10px;font-size:11.5px}
-  .sob-sec{margin:18px 0 8px;font-size:10px;letter-spacing:.08em}
+  .sob-sec{margin:18px 0 8px;font-size:10px;letter-spacing:.08em;display:flex;align-items:center;justify-content:space-between}
+  .sob-mini{cursor:pointer;font:inherit;font-size:9px;color:var(--dim);background:transparent;border:1px solid var(--line);border-radius:6px;padding:1px 7px;letter-spacing:.04em}
+  .sob-mini:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}
+  .sob-mini:active{transform:translateY(0) scale(.98)}
+  .sob-mini:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+  .sob-runs{display:flex;gap:6px;margin:2px 0 4px}
+  .sob-runs span{flex:1;display:flex;flex-direction:column;gap:1px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--raise)}
+  .sob-runs i{font-style:normal;font-size:9px;letter-spacing:.05em;color:var(--dim)}
+  .sob-runs b{font-weight:600;font-size:12.5px;color:var(--ink);font-variant-numeric:tabular-nums}
   .sob-check{padding:5px 0;font-size:12px;gap:9px}
   .sob-check input{width:15px;height:15px}
   .sob-slider{margin:12px 0 4px}
@@ -1607,7 +1626,7 @@
   .sob-stats{padding:8px 12px;gap:14px;font-size:11px}
   .sob-stat{padding:2px 6px}
   .sob-foot{margin-top:14px;line-height:1.7;font-size:10.5px}
-  .sob-btn,.sob-seg button,.sob-theme,.sob-chip,.sob-stats-x,.sob-stat{transition:transform 160ms ease,opacity 160ms ease}
+  .sob-btn,.sob-seg button,.sob-theme,.sob-chip,.sob-stats-x,.sob-stat,.sob-mini{transition:transform 160ms ease,opacity 160ms ease}
   @media (prefers-reduced-motion:reduce){.sob,.sob *{transition:none!important;animation:none!important}.sob[data-theme="rgb"]{--sl-hue:190}}
   `;
 
@@ -1712,9 +1731,13 @@
   const dGame = node("span", "", "game —");
   const dInj = node("span", "ok", "inject ok");
   const dRun = node("span", "ok", "run ok");
+  const dWall = node("span", "", "wall \u2014");
+  dWall.style.display = "none";
+  dWall.title = "Distance to the arena wall; it kills on contact";
   diag.appendChild(dGame);
   diag.appendChild(dInj);
   diag.appendChild(dRun);
+  diag.appendChild(dWall);
 
   const playSec = node("div", "sob-sec", "play");
   const rBoost = checkRow("Boost", () => CFG.boost, (v) => (CFG.boost = v));
@@ -1725,6 +1748,32 @@
   rJoin.title = "After a death, press Play Again once after a short random wait";
   const rRadar = checkRow("Radar", () => CFG.radar, (v) => (CFG.radar = v));
   rRadar.title = "Threat radar in the HUD: you in the centre, enemies and food around you";
+
+  const runSec = node("div", "sob-sec", "session");
+  const runClear = node("button", "sob-mini", "reset runs");
+  runClear.type = "button";
+  runClear.title = "Clear the run count, the last run and the best run";
+  runSec.appendChild(runClear);
+  const runBox = node("div", "sob-runs");
+  function runCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "\u2014");
+    cell.appendChild(b);
+    runBox.appendChild(cell);
+    return b;
+  }
+  const runCount = runCell("runs");
+  const runLast = runCell("last");
+  const runBest = runCell("best");
+  runClear.addEventListener("click", function () {
+    S.runs = 0;
+    S.lastRun = 0;
+    S.bestRun = 0;
+    S.lastRunMs = 0;
+    paint();
+    flashSaved();
+  });
 
   const tuneSec = node("div", "sob-sec", "tuning");
   const sCaution = slider("Careful", 0.6, 1.7, 0.05, () => CFG.caution, (v) => (CFG.caution = v), (v) => v.toFixed(2));
@@ -1759,6 +1808,8 @@
   body.appendChild(rStats);
   body.appendChild(rJoin);
   body.appendChild(rRadar);
+  body.appendChild(runSec);
+  body.appendChild(runBox);
   body.appendChild(tuneSec);
   body.appendChild(sCaution);
   body.appendChild(sLook);
@@ -2051,6 +2102,24 @@
     ctx.stroke();
     ctx.globalAlpha = 1;
 
+    // Arena wall: a circle of wallRadius around world origin. It is drawn only
+    // when the wall is inside or close to the radar window, in red when close.
+    if (isFinite(S.wallDist) && Math.abs(S.wallDist) < span * 1.6) {
+      const wx = -S.x * scale;
+      const wy = -S.y * scale;
+      const wr = CFG.wallRadius * scale;
+      if (wr > 0 && wr < 6000) {
+        ctx.save();
+        ctx.strokeStyle = S.wallDist < CFG.wallRadius * 0.2 ? "#e2573c" : "#e2b13c";
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.9;
+        ctx.beginPath();
+        ctx.arc(cx + wx, cy + wy, wr, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     const foods = S.radarFoods || [];
     ctx.globalAlpha = 0.38;
     for (let i = 0; i < foods.length; i += 1) {
@@ -2157,6 +2226,17 @@
       const delta = Math.round(S.size - old);
       hDelta.textContent = (delta >= 0 ? "+" : "") + commas(delta);
       hDelta.className = "sob-delta" + (delta < 0 ? " neg" : "");
+    }
+
+    runCount.textContent = String(S.runs);
+    runLast.textContent = S.runs ? commas(S.lastRun) : "\u2014";
+    runBest.textContent = S.runs ? commas(S.bestRun) : "\u2014";
+    if (isFinite(S.wallDist) && S.wallDist < CFG.wallRadius * 0.5) {
+      dWall.textContent = "wall " + distText(Math.max(0, S.wallDist));
+      dWall.className = S.wallDist < CFG.wallRadius * 0.2 ? "bad" : "warn";
+      dWall.style.display = "";
+    } else {
+      dWall.style.display = "none";
     }
 
     const inMenu = window.playing === false;
@@ -2275,6 +2355,18 @@
 
   /* ---------------- loop ---------------- */
 
+  // One life ends when the page leaves the race or the snake stops moving for
+  // 2.5 s. The peak length and the duration go to the run counters once only.
+  function finishRun(t) {
+    if (!S.runOpen) return false;
+    S.runOpen = false;
+    S.runs += 1;
+    S.lastRun = S.peak;
+    if (S.peak > S.bestRun) S.bestRun = S.peak;
+    S.lastRunMs = Math.max(0, t - S.runStartAt);
+    return true;
+  }
+
   function pointCursor(ang) {
     const r = canvasRect();
     if (!r || !steerCv) return false;
@@ -2361,6 +2453,8 @@
         S.deadZones.push({ x: S.x, y: S.y, until: Date.now() + 300000 });
         if (S.deadZones.length > 8) S.deadZones.shift();
       }
+      finishRun(t);
+      S.wallDist = Infinity;
       S.alive = false;
       S.state = "NO GAME";
       S.kind = "off";
@@ -2369,6 +2463,8 @@
 
     if (!S.alive) {
       S.alive = true;
+      S.runOpen = true;
+      S.runStartAt = t;
       S.peak = 0;
       S.hist = [];
       S.boostLog = [];
@@ -2405,6 +2501,7 @@
 
     if (t - S.lastMove > 2500) {
       if (S.boosting) setBoost(false);
+      finishRun(t);
       S.alive = false;
       S.lastX = w.self.xx;
       S.lastY = w.self.yy;
@@ -2637,7 +2734,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, grid: bodyGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton },
+    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, grid: bodyGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun },
   };
 
   paint();

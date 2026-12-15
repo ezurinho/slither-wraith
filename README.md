@@ -38,12 +38,19 @@ out the autopilot stops.
 - The **stats strip** shows fps, ping, length, session peak and rank. The `x` on the strip
   or the **Stats strip** row in the panel hides it.
 - **Radar** (on by default): a small map in the HUD shows you as an arrow in
-  the centre, enemies as amber dots that turn red within 320 px and food as dim
-  pixels. The **Radar** row turns it off.
+  the centre, enemies as amber dots that turn red within 320 px, food as dim
+  pixels and the arena wall circle when it is close. The **Radar** row turns it off.
 - **Auto join** (on by default): after a death the script waits 1.4-3.8 s and then
   presses Play Again once, so the next game starts without a manual click. The
   first game still starts by hand; the diagnostics row says `game menu · join N.Ns`
   while it waits. The **Auto join** row turns it off.
+- **Run stats** in the panel (`session`): **runs**, **last** and **best** length of
+  the session. A life is counted once when it ends, either back at the menu or
+  after the snake stops moving for 2.5 s. **reset runs** clears the three cells.
+- **Wall warning**: when the snake is within half the arena radius the
+  diagnostics row adds a `wall 1.5k` pill, amber near the edge and red when
+  very close. The threat radar also draws the arena wall circle when it enters
+  the radar window.
 
 ## Features
 

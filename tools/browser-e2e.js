@@ -222,6 +222,35 @@ async function main() {
   assert.ok(radar.green > 30, 'the accent green ring/arrow is drawn');
   assert.equal(radar.display, 'block');
 
+  // 3b. Wall warning pill: shows near the arena edge in red, hides away from it.
+  await evaluate(`(() => { window.slither.xx = 18000; window.slither.yy = 9000; })()`);
+  await sleep(500);
+  const nearWall = await evaluate(`(() => {
+    const w = [...document.querySelectorAll('.sob-diag span')].find((s) => /^wall /.test(s.textContent));
+    return w ? { text: w.textContent, cls: w.className, display: getComputedStyle(w).display } : null;
+  })()`);
+  assert.ok(nearWall, 'the wall pill exists in the diagnostics row');
+  assert.notEqual(nearWall.display, 'none', 'the wall pill shows near the edge');
+  assert.equal(nearWall.text, 'wall 1.5k');
+  assert.equal(nearWall.cls, 'bad');
+  const wallPixels = await evaluate(`(() => {
+    const c = document.querySelector('.sob-radar');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let red = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] > 40 && d[i] > 190 && d[i + 1] < 120 && d[i + 2] < 110) red += 1;
+    }
+    return red;
+  })()`);
+  assert.ok(wallPixels > 20, `the wall arc draws red pixels (${wallPixels})`);
+  await evaluate(`(() => { window.slither.xx = 4000; window.slither.yy = 4000; })()`);
+  await sleep(500);
+  const farWall = await evaluate(`(() => {
+    const w = [...document.querySelectorAll('.sob-diag span')].find((s) => /^wall /.test(s.textContent));
+    return w ? getComputedStyle(w).display : null;
+  })()`);
+  assert.equal(farWall, 'none', 'the wall pill hides away from the edge');
+
   // 4. Theme button cycle: dark -> light -> rgb, saved, hue moves.
   await evaluate(`document.querySelector('.sob-theme').click()`);
   await sleep(120);
@@ -320,6 +349,7 @@ async function main() {
   }
 
   // 7. Auto join: death -> Play Again pressed once after the wait.
+  const runsBefore = await evaluate(`Number([...document.querySelectorAll('.sob-runs b')].map((b) => b.textContent)[0])`);
   await evaluate(`(() => {
     window.slither = null; window.playing = false; window.__plays = 0;
     document.getElementById('playh').style.display = 'block';
@@ -337,6 +367,18 @@ async function main() {
   await sleep(2500);
   plays = await evaluate(`window.__plays`);
   assert.equal(plays, 1, 'no second click without a new live race');
+
+  // 7b. Run stats: the life that ended was counted once; reset runs clears them.
+  const runs = await evaluate(`[...document.querySelectorAll('.sob-runs b')].map((b) => b.textContent)`);
+  assert.equal(Number(runs[0]), runsBefore + 1, `one more run counted after the death: ${runsBefore} -> ${runs}`);
+  assert.equal(runs[1], '1,200');
+  assert.equal(runs[2], '1,200');
+  await evaluate(`[...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === 'reset runs').click()`);
+  await sleep(150);
+  const cleared = await evaluate(`[...document.querySelectorAll('.sob-runs b')].map((b) => b.textContent)`);
+  assert.deepEqual(cleared, ['0', '\u2014', '\u2014']);
+  const stillOn = await evaluate(`document.querySelector('.sob-big') && document.querySelector('.sob-btn').textContent`);
+  assert.equal(stillOn, 'STOP', 'reset runs leaves the autopilot on');
 
   // 8. A saved RGB theme comes back after reload.
   await evaluate(`localStorage.setItem('sl.ui', JSON.stringify({ theme: 'rgb', radar: false }))`);
@@ -372,7 +414,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (dark, update pill + note, radar pixels, RGB cycle + hue move + reload, reduce motion, auto join, radar row)');
+  console.log('browser-e2e: all checks passed (dark, update pill + note, radar pixels, wall pill + arc, RGB cycle + hue move + reload, reduce motion, auto join, run stats, radar row)');
 
   cdp.close();
   await chrome.close();

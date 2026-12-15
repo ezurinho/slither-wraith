@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.6.0 - 2026-12-15
+
+- New **session run stats** in the panel: when a life ends (back to the menu, or the snake stops moving for 2.5 s) the script counts the run, keeps the last length and the best length of the session, and a **reset runs** button clears the three cells. A life is counted once, not on every frame.
+- New **wall warning**: the diagnostics row shows a pill with the distance to the arena wall (`wall 1.5k`) once the snake is inside half the arena radius, amber near the edge and red when very close. The threat radar draws the arena wall circle when it enters the radar window, so the edge is visible before it kills.
+- Tests cover the run counters, the reset button, the wall pill at three distances and the radar wall arc; the browser e2e checks the wall pill in the live page and the run cells after a death, then the reset button.
+
 ## 6.5.0 - 2026-12-15
 
 - New **RGB skin**: the theme button now cycles dark, light and rgb, and the rgb skin animates a registered hue (`--sl-hue`, 9 s linear) so the border, title, buttons and dots change colour for real while the panel is open; it is saved like any other choice. Under reduced motion the hue stays fixed at teal.
