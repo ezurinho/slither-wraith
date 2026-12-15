@@ -310,6 +310,80 @@ async function main() {
   const lagOn = await evaluate(`JSON.parse(localStorage.getItem('sl.ui')).lagGuard`);
   assert.equal(lagOn, true, 'Lag guard on is saved');
 
+  // 3e. Food cluster: a dense side produces a cluster direction, the row turns
+  // it off and on, and Spawn shield shows its pill while the spawn window is up.
+  await evaluate(`(() => { window.slither.xx = 4000; window.slither.yy = 4000; })()`);
+  await sleep(500);
+  await evaluate(`(() => {
+    window.foods = [];
+    for (let i = 0; i < 14; i += 1) window.foods.push({ xx: 4300 + (i % 3) * 18, yy: 3960 + i * 6, sz: 1 });
+    window.foods_c = window.foods.length;
+  })()`);
+  await sleep(600);
+  const clusterOn = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    return { cluster: h.S.cluster ? { dir: h.S.cluster.dir, strength: h.S.cluster.strength } : null,
+      saved: JSON.parse(localStorage.getItem('sl.ui') || '{}').clusterFeed };
+  })()`);
+  assert.ok(clusterOn.cluster, 'a dense food side produces a cluster direction');
+  assert.ok(Math.abs(clusterOn.cluster.dir) < 0.45, `the cluster points at the food side (dir ${clusterOn.cluster.dir})`);
+  assert.ok(clusterOn.cluster.strength > 0.4, `cluster strength ${clusterOn.cluster.strength}`);
+  const clickCluster = `(() => {
+    const row = [...document.querySelectorAll('.sob-row')].find((r) => /Food cluster/i.test(r.textContent));
+    row.querySelector('input').click();
+  })()`;
+  await evaluate(clickCluster);
+  await sleep(450);
+  const clusterOff = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    return { cluster: h.S.cluster, saved: JSON.parse(localStorage.getItem('sl.ui')).clusterFeed };
+  })()`);
+  assert.equal(clusterOff.cluster, null, 'the cluster clears when Food cluster is off');
+  assert.equal(clusterOff.saved, false, 'Food cluster off is saved');
+  await evaluate(clickCluster);
+  await sleep(450);
+  const clusterBack = await evaluate(`JSON.parse(localStorage.getItem('sl.ui')).clusterFeed`);
+  assert.equal(clusterBack, true, 'Food cluster on is saved');
+
+  await evaluate(`(() => { document[Symbol.for('f7a2')].S.shieldUntil = 0; })()`);
+  await sleep(400);
+  const shieldIdle = await evaluate(`(() => {
+    const p = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'spawn shield');
+    return p ? { exists: true, display: getComputedStyle(p).display } : { exists: false };
+  })()`);
+  assert.ok(shieldIdle.exists, 'the spawn shield pill exists');
+  assert.equal(shieldIdle.display, 'none', 'the spawn shield pill is hidden outside the spawn window');
+  await evaluate(`(() => { document[Symbol.for('f7a2')].S.shieldUntil = Date.now() + 5000; })()`);
+  await sleep(450);
+  const shieldOn = await evaluate(`(() => {
+    const p = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'spawn shield');
+    return { display: getComputedStyle(p).display, cls: p.className };
+  })()`);
+  assert.notEqual(shieldOn.display, 'none', 'the spawn shield pill shows in the spawn window');
+  assert.equal(shieldOn.cls, 'warn');
+  const clickShield = `(() => {
+    const row = [...document.querySelectorAll('.sob-row')].find((r) => /Spawn shield/i.test(r.textContent));
+    row.querySelector('input').click();
+  })()`;
+  await evaluate(clickShield);
+  await sleep(450);
+  const shieldOff = await evaluate(`(() => {
+    const p = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'spawn shield');
+    return { display: getComputedStyle(p).display, saved: JSON.parse(localStorage.getItem('sl.ui')).spawnShield };
+  })()`);
+  assert.equal(shieldOff.display, 'none', 'the spawn shield pill hides when the row is off');
+  assert.equal(shieldOff.saved, false, 'Spawn shield off is saved');
+  await evaluate(clickShield);
+  await sleep(450);
+  const shieldBack = await evaluate(`(() => {
+    const p = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'spawn shield');
+    return { display: getComputedStyle(p).display, saved: JSON.parse(localStorage.getItem('sl.ui')).spawnShield };
+  })()`);
+  assert.notEqual(shieldBack.display, 'none', 'Spawn shield on brings the pill back');
+  assert.equal(shieldBack.saved, true, 'Spawn shield on is saved');
+  await evaluate(`(() => { document[Symbol.for('f7a2')].S.shieldUntil = 0; })()`);
+  await sleep(300);
+
   // 4. Theme button cycle: dark -> light -> rgb, saved, hue moves.
   await evaluate(`document.querySelector('.sob-theme').click()`);
   await sleep(120);
@@ -440,7 +514,7 @@ async function main() {
   assert.equal(stillOn, 'STOP', 'reset runs leaves the autopilot on');
 
   // 8. A saved RGB theme comes back after reload.
-  await evaluate(`localStorage.setItem('sl.ui', JSON.stringify({ theme: 'rgb', radar: false }))`);
+  await evaluate(`localStorage.setItem('sl.ui', JSON.stringify({ theme: 'rgb', radar: false, clusterFeed: false, spawnShield: false }))`);
   await evaluate(`location.reload()`);
   await sleep(900);
   await send('Page.addScriptToEvaluateOnNewDocument', { source: '' });
@@ -453,6 +527,15 @@ async function main() {
   }))()`);
   assert.equal(saved.theme, 'rgb', 'saved RGB skin comes back after reload');
   assert.equal(saved.radar, 'none', 'radar off is remembered');
+  const savedRows = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const box = (re) => { const r = [...document.querySelectorAll('.sob-row')].find((x) => re.test(x.textContent)); return r ? r.querySelector('input').checked : null; };
+    return { clusterFeed: h.CFG.clusterFeed, spawnShield: h.CFG.spawnShield, clusterBox: box(/Food cluster/i), shieldBox: box(/Spawn shield/i) };
+  })()`);
+  assert.equal(savedRows.clusterFeed, false, 'saved Food cluster off comes back after reload');
+  assert.equal(savedRows.spawnShield, false, 'saved Spawn shield off comes back after reload');
+  assert.equal(savedRows.clusterBox, false, 'the Food cluster box reflects the saved value');
+  assert.equal(savedRows.shieldBox, false, 'the Spawn shield box reflects the saved value');
   await sleep(900);
   const savedHue = await evaluate(`parseFloat(getComputedStyle(document.querySelector('.sob-hud')).getPropertyValue('--sl-hue'))`);
   assert.ok(Math.abs(savedHue - saved.hue) > 10, 'saved RGB still animates after reload');
@@ -473,7 +556,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (dark, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, RGB cycle + hue move + reload, reduce motion, auto join, run stats, radar row)');
+  console.log('browser-e2e: all checks passed (dark, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, food cluster, spawn shield, RGB cycle + hue move + reload, reduce motion, auto join, run stats, radar row)');
 
   cdp.close();
   await chrome.close();

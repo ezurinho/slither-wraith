@@ -263,12 +263,12 @@ test('a newer release turns the footer into update plus a short note', async () 
       elements: { 'sob-upd': link, 'sob-upd-note': note },
       fetch: async () => ({
         ok: true,
-        json: async () => ({ tag_name: 'v6.8.0', body: '- Fix the panel edges\n\nMore text' }),
+        json: async () => ({ tag_name: 'v6.9.0', body: '- Fix the panel edges\n\nMore text' }),
       }),
     }
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(link.textContent, 'update v6.8.0');
+  assert.equal(link.textContent, 'update v6.9.0');
   assert.equal(link.className, 'new');
   assert.equal(note.textContent, 'Fix the panel edges \u00b7 More text');
   assert.equal(note.className, 'sob-note on');
@@ -472,4 +472,90 @@ test('lag guard grows the safety pad, stops boost and shows its diagnostics pill
   assert.equal(pill.style.display, 'none');
   assert.ok(/if \(CFG\.lagGuard && S\.lagging\)/.test(source), 'updateBoost stops boost under the lag guard');
   assert.ok(/safety margin grows/.test(source), 'the row explains the margin');
+});
+
+test('food cluster steers toward the densest side and turns off from its row', () => {
+  const app = boot();
+  const S = app.hook.S;
+  const CFG = app.hook.CFG;
+  S.x = 0;
+  S.y = 0;
+  S.cursor = 0;
+  S.speed = 0.32;
+  S.threat = 0;
+  S.heads = [];
+  S.prey = null;
+  S.hotspots = [];
+  S.escDir = null;
+  S.escAt = 0;
+  S.shieldUntil = 0;
+  app.hook.dbg.grid.clear();
+  app.hook.dbg.foodGrid.clear();
+  for (let i = 0; i < 14; i += 1) {
+    app.hook.dbg.foodGrid.add(240 + (i % 3) * 18, -40 + i * 6, 1);
+  }
+  const cluster = app.hook.dbg.clusterDir();
+  assert.ok(cluster, 'a dense side gives a cluster direction');
+  assert.ok(Math.abs(cluster.dir) < 0.2, 'the cluster points at +x, got ' + cluster.dir);
+  assert.ok(cluster.strength > 0.6, 'the cluster is coherent: ' + cluster.strength);
+  app.hook.dbg.plan();
+  assert.ok(S.cluster && Math.abs(S.cluster.dir) < 0.2, 'plan stores the cluster');
+  const want = Math.atan2(Math.sin(S.want - 0), Math.cos(S.want - 0));
+  assert.ok(Math.abs(want) < 0.5, 'the plan heads toward the food cluster, got ' + S.want);
+  const body = app.panel.children[1];
+  const row = body.children.find((el) => el && el._box && el.children.some((c) => /Food cluster/.test(c.textContent)));
+  assert.ok(row, 'the Food cluster row exists');
+  assert.equal(row._box.checked, true);
+  row._box.checked = false;
+  for (const fn of row._box.listeners.change || []) fn();
+  assert.equal(CFG.clusterFeed, false);
+  app.hook.dbg.plan();
+  assert.equal(S.cluster, null, 'the cluster is off when the row is off');
+  assert.equal(JSON.parse(app.store.get('sl.ui')).clusterFeed, false, 'the choice is saved');
+});
+
+test('spawn shield steers away from the nearest head and shows its diagnostics pill', () => {
+  const app = boot();
+  const S = app.hook.S;
+  const CFG = app.hook.CFG;
+  S.x = 0;
+  S.y = 0;
+  S.cursor = 0;
+  S.speed = 0.32;
+  S.threat = 0;
+  S.prey = null;
+  S.hotspots = [];
+  S.escDir = null;
+  S.escAt = 0;
+  S.heads = [{ x: 300, y: 0, rad: 14, d: 300, vx: 0, vy: 0 }];
+  app.hook.dbg.grid.clear();
+  app.hook.dbg.foodGrid.clear();
+  S.shieldUntil = Date.now() + 4000;
+  const away = app.hook.dbg.shieldDir(Date.now());
+  assert.ok(away, 'the shield gives an escape direction');
+  assert.ok(Math.abs(Math.abs(away.dir) - Math.PI) < 0.05, 'the shield points away from the head, got ' + away.dir);
+  app.hook.dbg.plan();
+  assert.equal(S.shield, true, 'the plan reports the shield');
+  const diff = Math.atan2(Math.sin(S.want - away.dir), Math.cos(S.want - away.dir));
+  assert.ok(Math.abs(diff) < 0.35, 'the plan steers away from the nearest head, got ' + S.want);
+  app.paint();
+  const body = app.panel.children[1];
+  const diag = body.children.find((el) => el.className === 'sob-diag');
+  const pill = diag.children.find((el) => el.textContent === 'spawn shield');
+  assert.ok(pill, 'the spawn shield pill exists in diagnostics');
+  assert.notEqual(pill.style.display, 'none', 'the pill shows while the shield is up');
+  assert.equal(pill.className, 'warn');
+  const row = body.children.find((el) => el && el._box && el.children.some((c) => /Spawn shield/.test(c.textContent)));
+  assert.ok(row, 'the Spawn shield row exists');
+  row._box.checked = false;
+  for (const fn of row._box.listeners.change || []) fn();
+  assert.equal(CFG.spawnShield, false);
+  assert.equal(app.hook.dbg.shieldDir(Date.now()), null, 'the shield turns off from its row');
+  app.paint();
+  assert.equal(pill.style.display, 'none', 'the pill hides when the shield is off');
+  assert.equal(JSON.parse(app.store.get('sl.ui')).spawnShield, false, 'the choice is saved');
+  CFG.spawnShield = true;
+  S.shieldUntil = Date.now() - 1;
+  app.paint();
+  assert.equal(pill.style.display, 'none', 'the pill hides once the shield expires');
 });

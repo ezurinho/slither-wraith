@@ -51,6 +51,12 @@ out the autopilot stops.
   diagnostics row adds a `wall 1.5k` pill, amber near the edge and red when
   very close. The threat radar also draws the arena wall circle when it enters
   the radar window.
+- **Food cluster** (on by default): steers toward the densest side of the food
+  around the head instead of single dots, with a soft bonus that scales with
+  how coherent the cluster is. The **Food cluster** row turns it off.
+- **Spawn shield** (on by default): for the first 1.8 s after a respawn the
+  planner keeps open water from the nearest enemy head. A `spawn shield` pill
+  shows in diagnostics while it is up and the **Spawn shield** row turns it off.
 - **Edge guard** (on by default): inside the last 6% of the arena radius the
   planner drops food and prey and turns straight inward; boost stops until the
   head is back in open water. A red `edge guard` pill shows in the diagnostics

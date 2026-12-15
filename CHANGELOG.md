@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.8.0 - 2026-12-15
+
+- New **Food cluster** (on by default, weight 10): the planner measures a weighted direction toward the densest side of the food within 620 px, adds that heading and two shoulders to the candidate set, and scores alignment with it by coherence strength (a scattered field adds nothing). The **Food cluster** row turns it off and saves the choice.
+- New **Spawn shield** (on by default, 1.8 s after a respawn): while the shield is up the planner adds the heading directly away from the nearest enemy head with a strong bonus, so a fresh snake does not fly into a body before it can turn. A `spawn shield` pill shows in diagnostics and the **Spawn shield** row turns it off.
+- Tests: two new unit tests (cluster direction, strength, plan heading and row; shield direction away from a head, plan heading, pill and row, expiry) and the browser e2e drives both rows in headless Chromium, proves `S.cluster` is built from a dense food side and cleared when off, and proves the shield pill shows in the spawn window and is saved. 30 unit tests pass, renders at 1920x1080 and 1366x768 and the RGB proof regenerated.
+- The update-note test uses tag v6.9.0 because 6.8.0 is now current.
+
 ## 6.7.0 - 2026-12-15
 
 - New **Edge guard** (on by default): inside the last 6% of the arena radius the planner ignores food and prey, turns the head straight toward the centre and locks that escape side; boost is blocked in the band. A red `edge guard` pill shows in diagnostics and the **Edge guard** row turns it off, saved like any other choice.

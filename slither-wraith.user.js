@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.7.0
+// @version      6.8.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -31,7 +31,7 @@
 
   const KEY = "sl.ui";
   const BUDGET_KEY = "sl.sess";
-  const VERSION = "6.7.0";
+  const VERSION = "6.8.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -81,6 +81,9 @@
     edgeGuard: true,
     lagGuard: true,
     lagMinFps: 24,
+    clusterFeed: true,
+    clusterW: 10,
+    spawnShield: true,
     joinMinMs: 1400,
     joinMaxMs: 3800,
     caution: 1.0,
@@ -161,6 +164,9 @@
   /* ---------------- utils ---------------- */
 
   const TAU = Math.PI * 2;
+  // Seconds after a respawn where the snake keeps open water from enemy heads.
+  const SHIELD_MS = 1800;
+  const SHIELD_W = 34;
   const now = () => performance.now();
   const wrap = (a) => ((a % TAU) + TAU) % TAU;
   const angDiff = (a, b) => {
@@ -221,6 +227,7 @@
     num("panicDanger", 0, 1.5);
     num("dangerReject", 0, 1.5);
     num("lagMinFps", 5, 60);
+    num("clusterW", 0, 60);
     num("wallRadius", 1000, 40000);
     num("wallSoft", 0.5, 0.99);
     num("padExtra", 0, 80);
@@ -253,6 +260,8 @@
     c.radar = c.radar !== false;
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;
+    c.clusterFeed = c.clusterFeed !== false;
+    c.spawnShield = c.spawnShield !== false;
     c.assist = c.assist === true;
     if (!PRESETS[c.preset] && c.preset !== "custom") c.preset = "normal";
 
@@ -356,6 +365,9 @@
     wallDist: Infinity,
     edge: false,
     lagging: false,
+    shield: false,
+    shieldUntil: 0,
+    cluster: null,
     alive: false,
     x: 0,
     y: 0,
@@ -984,6 +996,54 @@
     return best * CFG.hotW;
   }
 
+  // Food cluster: one weighted direction toward the densest side of the food
+  // around the head, with a coherence strength so a scattered field adds nothing.
+  function clusterDir() {
+    let vx = 0;
+    let vy = 0;
+    let total = 0;
+    foodGrid.near(S.x, S.y, 620, (fx, fy, fs) => {
+      const dx = fx - S.x;
+      const dy = fy - S.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 620) return;
+      const w = ((fs || 1) + 0.6) * (1 - d / 640);
+      if (w <= 0) return;
+      vx += (dx / (d || 1)) * w;
+      vy += (dy / (d || 1)) * w;
+      total += w;
+    });
+    if (total <= 0.2) return null;
+    const mag = Math.hypot(vx, vy);
+    const strength = clamp(mag / total, 0, 1) * clamp(total / 3, 0, 1);
+    if (strength < 0.15) return null;
+    return { dir: Math.atan2(vy, vx), strength: strength };
+  }
+
+  function clusterScore(dir) {
+    if (!S.cluster) return 0;
+    const align = Math.cos(angDiff(dir, S.cluster.dir));
+    return align > 0.2 ? align * S.cluster.strength : 0;
+  }
+
+  // Spawn shield: the first moments after a respawn are the riskiest; steer
+  // away from the nearest enemy head while the shield is up.
+  function shieldDir(t) {
+    if (!CFG.spawnShield || !(t < S.shieldUntil)) return null;
+    let near = null;
+    let nd = Infinity;
+    for (let i = 0; i < S.heads.length; i++) {
+      const h = S.heads[i];
+      const d = hyp(h.x, h.y, S.x, S.y);
+      if (d < nd) {
+        nd = d;
+        near = h;
+      }
+    }
+    if (!near || nd > 1400) return null;
+    return { dir: Math.atan2(S.y - near.y, S.x - near.x), d: nd };
+  }
+
   function loopPenalty(dir, speed) {
     if (!S.trail.length) return 0;
     const px = S.x + Math.cos(dir) * speed * CFG.horizonMs;
@@ -1092,6 +1152,9 @@
     }
 
     S.bait = baitCheck();
+    S.cluster = CFG.clusterFeed ? clusterDir() : null;
+    const shield = shieldDir(t);
+    S.shield = !!shield;
 
     let cand = pickPrey();
     if (S.prey && t - S.preyAt < 6000) {
@@ -1133,6 +1196,16 @@
     const foods = topFoods(4);
     for (let i = 0; i < foods.length; i++) {
       cands.push(Math.atan2(foods[i].y - S.y, foods[i].x - S.x));
+    }
+    if (S.cluster) {
+      cands.push(S.cluster.dir);
+      cands.push(wrap(S.cluster.dir + 0.4));
+      cands.push(wrap(S.cluster.dir - 0.4));
+    }
+    if (shield) {
+      cands.push(shield.dir);
+      cands.push(wrap(shield.dir + 0.35));
+      cands.push(wrap(shield.dir - 0.35));
     }
 
     const esc = escapeDir();
@@ -1190,6 +1263,8 @@
         loopPenalty(dir, spd) +
         killScore(dir) * ad.hunt * aggro +
         r.cut * CFG.cutW * ad.hunt * aggro +
+        clusterScore(dir) * CFG.clusterW * aggro +
+        (shield ? Math.cos(angDiff(dir, shield.dir)) * SHIELD_W : 0) +
         S.bait * CFG.baitW * (1 - clamp(Math.abs(angDiff(dir, base)) / 0.8, 0, 1)) +
         (escActive ? Math.cos(angDiff(dir, S.escDir)) * CFG.escW : 0);
 
@@ -1780,6 +1855,10 @@
   dLag.style.display = "none";
   dLag.title = "Frame rate below the limit: boost stops and the safety margin grows";
   diag.appendChild(dLag);
+  const dShield = node("span", "", "spawn shield");
+  dShield.style.display = "none";
+  dShield.title = "First 1.8 s after a respawn: steer away from the nearest enemy head";
+  diag.appendChild(dShield);
 
   const playSec = node("div", "sob-sec", "play");
   const rBoost = checkRow("Boost", () => CFG.boost, (v) => (CFG.boost = v));
@@ -1794,6 +1873,10 @@
   rEdge.title = "Near the arena wall the autopilot turns straight inward and stops boosting";
   const rLag = checkRow("Lag guard", () => CFG.lagGuard, (v) => (CFG.lagGuard = v));
   rLag.title = "When the frame rate drops below " + CFG.lagMinFps + " fps, boost stops and the safety margin grows";
+  const rCluster = checkRow("Food cluster", () => CFG.clusterFeed, (v) => (CFG.clusterFeed = v));
+  rCluster.title = "Steer toward the side with the densest food instead of single dots";
+  const rShield = checkRow("Spawn shield", () => CFG.spawnShield, (v) => (CFG.spawnShield = v));
+  rShield.title = "For the first 1.8 s after a respawn, keep open water from the nearest enemy head";
 
   const runSec = node("div", "sob-sec", "session");
   const runClear = node("button", "sob-mini", "reset runs");
@@ -1856,6 +1939,8 @@
   body.appendChild(rRadar);
   body.appendChild(rEdge);
   body.appendChild(rLag);
+  body.appendChild(rCluster);
+  body.appendChild(rShield);
   body.appendChild(runSec);
   body.appendChild(runBox);
   body.appendChild(tuneSec);
@@ -2301,6 +2386,12 @@
     } else {
       dLag.style.display = "none";
     }
+    if (CFG.spawnShield && now() < S.shieldUntil) {
+      dShield.style.display = "";
+      dShield.className = "warn";
+    } else {
+      dShield.style.display = "none";
+    }
 
     const inMenu = window.playing === false;
     dGame.textContent = "game " + (inMenu ? "menu" : window.slither ? "live" : "waiting");
@@ -2520,6 +2611,8 @@
       finishRun(t);
       S.wallDist = Infinity;
       S.edge = false;
+      S.shield = false;
+      S.shieldUntil = 0;
       S.alive = false;
       S.state = "NO GAME";
       S.kind = "off";
@@ -2533,6 +2626,7 @@
       S.peak = 0;
       S.hist = [];
       S.boostLog = [];
+      S.shieldUntil = t + SHIELD_MS;
       S.speed = 0.32;
       S.speedBase = 0.32;
       if (S.boosting) setBoost(false);
@@ -2799,7 +2893,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun },
+    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, clusterDir: clusterDir, shieldDir: shieldDir },
   };
 
   paint();

@@ -157,3 +157,17 @@ test('run stats and the wall warning are part of the panel contract', () => {
   assert.match(source, /dWall\.textContent = "wall " \+ distText\(Math\.max\(0, S\.wallDist\)\);/);
   assert.match(source, /finishRun: finishRun/);
 });
+
+test('food cluster and spawn shield are part of the panel contract', () => {
+  assert.match(source, /clusterFeed: true,\n    clusterW: 10,\n    spawnShield: true,/);
+  assert.match(source, /const rCluster = checkRow\("Food cluster", \(\) => CFG\.clusterFeed, \(v\) => \(CFG\.clusterFeed = v\)\);/);
+  assert.match(source, /const rShield = checkRow\("Spawn shield", \(\) => CFG\.spawnShield, \(v\) => \(CFG\.spawnShield = v\)\);/);
+  assert.match(source, /const dShield = node\("span", "", "spawn shield"\);/);
+  assert.match(source, /function clusterDir\(\) \{/);
+  assert.match(source, /function shieldDir\(t\) \{/);
+  assert.match(source, /S\.cluster = CFG\.clusterFeed \? clusterDir\(\) : null;/);
+  assert.match(source, /S\.shieldUntil = t \+ SHIELD_MS;/);
+  assert.match(source, /clusterScore\(dir\) \* CFG\.clusterW \* aggro \+/);
+  assert.match(source, /clusterDir: clusterDir, shieldDir: shieldDir \}/);
+  assert.ok(!/gradient\(/.test(source), 'still no gradients');
+});
