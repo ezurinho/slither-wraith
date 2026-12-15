@@ -16,12 +16,13 @@ function between(start, end) {
   return source.slice(from, to);
 }
 
-test('dark is the default and only the toggle writes light', () => {
-  assert.match(source, /theme: "dark",\s*\n\s*stats: true,\s*\n\s*assist: false,/);
-  assert.match(source, /c\.theme = c\.theme === "light" \? "light" : "dark";/);
+test('dark is the default and the toggle cycles dark, light and rgb', () => {
+  assert.match(source, /theme: "dark",/);
+  assert.match(source, /c\.theme = normTheme\(c\.theme\);/);
+  assert.match(source, /const THEMES = \["dark", "light", "rgb"\];/);
   assert.match(source, /const pTheme = node\("button", "sob-theme", "light"\);/);
   assert.match(source, /\[hud, panel, chip, stats\]\.forEach\(function \(el\) \{\s*\n\s*el\.dataset\.theme = theme;/);
-  assert.match(source, /pTheme\.addEventListener\("click", function \(\) \{\s*\n\s*CFG\.theme = CFG\.theme === "light" \? "dark" : "light";/);
+  assert.match(source, /pTheme\.addEventListener\("click", function \(\) \{\s*\n\s*CFG\.theme = nextTheme\(CFG\.theme\);/);
   const boot = between('  applyTheme();\n  syncPanel();', '  requestAnimationFrame(frame);');
   assert.match(boot, /applyTheme\(\);/);
 });
@@ -67,7 +68,7 @@ test('the stats strip keeps the session peak and resets it with the session', ()
   assert.match(source, /\.sob-stat:hover\{background:var\(--hover\);transform:translateY\(-1px\)\}/);
   assert.match(source, /\.sob-stat:active\{transform:translateY\(0\) scale\(\.98\)\}/);
   assert.match(source, /transition:transform 160ms ease,opacity 160ms ease/);
-  assert.match(source, /@media \(prefers-reduced-motion:reduce\)\{\.sob,\.sob \*\{transition:none!important;animation:none!important\}\}/);
+  assert.match(source, /@media \(prefers-reduced-motion:reduce\)\{\.sob,\.sob \*\{transition:none!important;animation:none!important\}\.sob\[data-theme="rgb"\]\{--sl-hue:190\}\}/);
 });
 
 test('the steering assist arms, disarms and never drives the game itself', () => {
@@ -88,19 +89,48 @@ test('the steering assist arms, disarms and never drives the game itself', () =>
   assert.ok(!point.includes('mousedown'));
 });
 
+test('the rgb skin animates a registered hue across title, frame and controls', () => {
+  assert.match(source, /window\.CSS\.registerProperty\(\{ name: "--sl-hue", syntax: "<number>", inherits: true, initialValue: "0" \}\);/);
+  assert.match(source, /@keyframes sl-rgb-hue\{to\{--sl-hue:360\}\}/);
+  const rgb = between('  .sob[data-theme="rgb"]{', '  .sob *{box-sizing:border-box}');
+  for (const token of ['--bg', '--raise', '--head', '--line', '--ink', '--acc', '--acc-2', '--acc-bg', '--acc-line']) {
+    assert.ok(rgb.includes(token + ':'), `rgb defines ${token}`);
+  }
+  assert.match(rgb, /--acc:hsl\(var\(--sl-hue\) 88% 62%\)/);
+  assert.match(rgb, /--acc-2:hsl\(calc\(var\(--sl-hue\) \+ 35\) 90% 74%\)/);
+  assert.match(rgb, /animation:sob-in 180ms ease-out,sl-rgb-hue 9s linear infinite/);
+  assert.ok(!/gradient\(/.test(rgb), 'no gradients in the rgb skin');
+});
+
+test('the threat radar lives in the HUD and can be turned off', () => {
+  assert.match(source, /const radar = document\.createElement\("canvas"\);/);
+  assert.match(source, /radar\.className = "sob-radar";/);
+  assert.match(source, /const rRadar = checkRow\("Radar", \(\) => CFG\.radar, \(v\) => \(CFG\.radar = v\)\);/);
+  assert.match(source, /radar\.style\.display = CFG\.radar \? "block" : "none";/);
+  assert.match(source, /if \(CFG\.radar\) drawRadar\(\);/);
+  assert.match(source, /\.sob-radar\{display:block;width:100%;height:104px;/);
+  const draw = between('  function drawRadar() {', '  function updateStats() {');
+  assert.match(draw, /ctx\.arc\(cx, cy, edge, 0, Math\.PI \* 2\);/);
+  assert.match(draw, /ctx\.fillStyle = e\.d < 320 \? "#e2573c" : "#e2b13c";/);
+  assert.match(draw, /ctx\.rotate\(S\.cursor \|\| 0\);/);
+  assert.match(source, /if \(radarFoods\.length < 72\) radarFoods\.push\(\{ x: f\.xx, y: f\.yy \}\);/);
+});
+
 test('the update badge adds a short note from the release body', () => {
-  assert.match(source, /function shortNote\(body\)/);
-  assert.match(source, /const note = shortNote\(rel\.body\);/);
+  assert.match(source, /function shortNotes\(body, max\)/);
+  assert.match(source, /function shortNote\(body\) \{\s*\n\s*return shortNotes\(body, 1\)\[0\] \|\| "";/);
+  assert.match(source, /const notes = shortNotes\(rel\.body, 2\);/);
+  assert.match(source, /const note = notes\.join\(" \\u00b7 "\);/);
   assert.match(source, /id="sob-upd-note"/);
   assert.match(source, /box\.className = "sob-note on";/);
-  assert.match(source, /return line\.length > 96 \? line\.slice\(0, 93\)\.trimEnd\(\) \+ "\.\.\." : line;/);
+  assert.match(source, /out\.push\(line\.length > 96 \? line\.slice\(0, 93\)\.trimEnd\(\) \+ "\.\.\." : line\);/);
 });
 
 test('motion is short, on transform and opacity only, and stops with reduced motion', () => {
   assert.match(source, /@keyframes sob-in\{from\{opacity:0;transform:translateY\(-4px\)\}to\{opacity:1;transform:none\}\}/);
   assert.match(source, /animation:sob-in 180ms ease-out/);
   assert.match(source, /transition:transform 160ms ease,opacity 160ms ease/);
-  assert.match(source, /@media \(prefers-reduced-motion:reduce\)\{\.sob,\.sob \*\{transition:none!important;animation:none!important\}\}/);
+  assert.match(source, /@media \(prefers-reduced-motion:reduce\)\{\.sob,\.sob \*\{transition:none!important;animation:none!important\}\.sob\[data-theme="rgb"\]\{--sl-hue:190\}\}/);
   assert.ok(!/transition:[^;}]*background/.test(source), 'no background transitions');
   assert.ok(!/transition:\s*all/.test(source), 'no transition: all');
 });

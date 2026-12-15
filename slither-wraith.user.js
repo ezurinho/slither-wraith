@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.4.0
+// @version      6.5.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -31,7 +31,7 @@
 
   const KEY = "sl.ui";
   const BUDGET_KEY = "sl.sess";
-  const VERSION = "6.4.0";
+  const VERSION = "6.5.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -77,6 +77,7 @@
     hunt: false,
     breaks: true,
     autoJoin: true,
+    radar: true,
     joinMinMs: 1400,
     joinMaxMs: 3800,
     caution: 1.0,
@@ -181,6 +182,16 @@
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   };
 
+  // Three skins share one button: carbon dark, light, and a hue that moves.
+  const THEMES = ["dark", "light", "rgb"];
+  function normTheme(v) {
+    return v === "light" || v === "rgb" ? v : "dark";
+  }
+  function nextTheme(v) {
+    const i = THEMES.indexOf(normTheme(v));
+    return THEMES[(i + 1) % THEMES.length];
+  }
+
   function sanitizeCfg(c) {
     const num = (k, lo, hi) => {
       const v = Number(c[k]);
@@ -232,8 +243,9 @@
     c.hunt = !!c.hunt;
     c.breaks = !!c.breaks;
     c.encircle = c.encircle !== false;
-    c.theme = c.theme === "light" ? "light" : "dark";
+    c.theme = normTheme(c.theme);
     c.stats = c.stats !== false;
+    c.radar = c.radar !== false;
     c.assist = c.assist === true;
     if (!PRESETS[c.preset] && c.preset !== "custom") c.preset = "normal";
 
@@ -359,6 +371,7 @@
     percAt: 0,
 
     heads: [],
+    radarFoods: [],
     hunt: [],
     threat: 0,
     esc: false,
@@ -545,6 +558,7 @@
     heads.sort((a, b) => a.d - b.d);
     S.heads = heads.slice(0, 32);
 
+    const radarFoods = [];
     for (let i = 0; i < w.foodCount; i++) {
       const f = w.foods[i];
       if (!f || typeof f.xx !== "number") continue;
@@ -552,7 +566,9 @@
       const dy = f.yy - S.y;
       if (dx * dx + dy * dy > senseR2) continue;
       foodGrid.add(f.xx, f.yy, f.sz || 1);
+      if (radarFoods.length < 72) radarFoods.push({ x: f.xx, y: f.yy });
     }
+    S.radarFoods = radarFoods;
   }
 
   function ownPad() {
@@ -1432,6 +1448,15 @@
 
   /* ---------------- css ---------------- */
 
+  // The RGB skin animates a registered number: hsl() reads it, the browser
+  // interpolates it every frame. An engine without @property shows a solid hue.
+  try {
+    // window.CSS, not CSS: the stylesheet const below shadows that name here.
+    if (window.CSS && typeof window.CSS.registerProperty === "function") {
+      window.CSS.registerProperty({ name: "--sl-hue", syntax: "<number>", inherits: true, initialValue: "0" });
+    }
+  } catch (_) { /* already registered, or an engine without @property */ }
+
   const CSS = `
   .sob{--bg:#0f1512;--raise:#151d18;--head:#131b17;--line:#223029;--line-2:#2e4037;
     --ink:#dcebe2;--ink-2:#a9cfba;--mut:#7fa992;--dim:#567264;
@@ -1452,6 +1477,14 @@
     --acc:#0d8a56;--acc-2:#0a5c3a;--acc-bg:#e2f2e8;--acc-line:#a6d8be;--acc-hover:#d3ecdc;
     --stop-bg:#fbe9e4;--stop-ink:#9a2f1c;--stop-line:#e3b3a8;--stop-hover:#f6dcd5;
     --hover:#e8ece4;--on:#0d8a56;--warn:#a67312;--bad:#c2412a;--shadow:0 12px 32px rgba(20,30,24,.14)}
+  @keyframes sl-rgb-hue{to{--sl-hue:360}}
+  .sob[data-theme="rgb"]{--sl-hue:0;--bg:#0c0e12;--raise:#12151b;--head:#10131a;
+    --line:hsl(var(--sl-hue) 45% 32%);--line-2:hsl(var(--sl-hue) 55% 44%);
+    --ink:#e9eef5;--ink-2:hsl(calc(var(--sl-hue) + 30) 75% 84%);--mut:hsl(var(--sl-hue) 35% 72%);--dim:hsl(var(--sl-hue) 28% 60%);
+    --acc:hsl(var(--sl-hue) 88% 62%);--acc-2:hsl(calc(var(--sl-hue) + 35) 90% 74%);--acc-bg:hsl(var(--sl-hue) 60% 16%);--acc-line:hsl(var(--sl-hue) 55% 36%);--acc-hover:hsl(var(--sl-hue) 60% 22%);
+    --stop-bg:#3a1a14;--stop-ink:#f0b4a4;--stop-line:#5a2a20;--stop-hover:#471f18;
+    --hover:hsl(var(--sl-hue) 40% 14%);--on:hsl(var(--sl-hue) 88% 62%);--warn:#e2b13c;--bad:#e2573c;--shadow:0 12px 32px rgba(0,0,0,.45);
+    animation:sob-in 180ms ease-out,sl-rgb-hue 9s linear infinite}
   .sob *{box-sizing:border-box}
   @keyframes sob-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
   .sob-panel,.sob-hud,.sob-stats{animation:sob-in 180ms ease-out}
@@ -1469,6 +1502,7 @@
   .sob-delta{font-size:10px;color:var(--acc);margin-left:auto}
   .sob-delta.neg{color:var(--bad)}
   .sob-spark{display:block;width:100%;height:30px;margin:6px 0 7px}
+  .sob-radar{display:block;width:100%;height:104px;margin:2px 0 7px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
   .sob-hline{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--dim);margin-top:3px}
   .sob-hline b{font-weight:400;color:var(--ink-2);min-width:34px}
   .sob-gauge{margin-left:auto;letter-spacing:.1em;color:var(--acc);font-size:11px}
@@ -1540,7 +1574,8 @@
   .sob-foot b{color:var(--mut);font-weight:600;font-family:ui-monospace,Consolas,monospace}
   .sob-foot a{color:var(--dim);text-decoration:none}
   .sob-foot a:hover{color:var(--acc-2);text-decoration:underline}
-  .sob-foot a.new{color:var(--acc);font-weight:700}
+  .sob-foot a.new{display:inline-block;padding:1px 8px;border:1px solid var(--acc-line);border-radius:999px;background:var(--acc-bg);color:var(--acc-2);font-weight:700;transition:transform 160ms ease,opacity 160ms ease}
+  .sob-foot a.new:hover{text-decoration:none;transform:translateY(-1px)}
   .sob-note{margin-top:4px;font-size:10px;line-height:1.45;color:var(--mut);display:none}
   .sob-note.on{display:block}
   .sob-saved{font-size:10px;color:var(--dim);margin-top:8px;min-height:12px}
@@ -1573,7 +1608,7 @@
   .sob-stat{padding:2px 6px}
   .sob-foot{margin-top:14px;line-height:1.7;font-size:10.5px}
   .sob-btn,.sob-seg button,.sob-theme,.sob-chip,.sob-stats-x,.sob-stat{transition:transform 160ms ease,opacity 160ms ease}
-  @media (prefers-reduced-motion:reduce){.sob,.sob *{transition:none!important;animation:none!important}}
+  @media (prefers-reduced-motion:reduce){.sob,.sob *{transition:none!important;animation:none!important}.sob[data-theme="rgb"]{--sl-hue:190}}
   `;
 
   const styleEl = document.createElement("style");
@@ -1600,6 +1635,9 @@
 
   const spark = document.createElement("canvas");
   spark.className = "sob-spark";
+  const radar = document.createElement("canvas");
+  radar.className = "sob-radar";
+  radar.title = "Threat radar: you in the centre, enemies amber, close ones red, food dim";
 
   const lineThreat = node("div", "sob-hline");
   lineThreat.appendChild(node("b", "", "threat"));
@@ -1619,6 +1657,7 @@
   hud.appendChild(hRow);
   hud.appendChild(hBig);
   hud.appendChild(spark);
+  hud.appendChild(radar);
   hud.appendChild(lineThreat);
   hud.appendChild(lineBoost);
   hud.appendChild(lineSess);
@@ -1684,6 +1723,8 @@
   const rStats = checkRow("Stats strip", () => CFG.stats, (v) => (CFG.stats = v));
   const rJoin = checkRow("Auto join", () => CFG.autoJoin, (v) => (CFG.autoJoin = v));
   rJoin.title = "After a death, press Play Again once after a short random wait";
+  const rRadar = checkRow("Radar", () => CFG.radar, (v) => (CFG.radar = v));
+  rRadar.title = "Threat radar in the HUD: you in the centre, enemies and food around you";
 
   const tuneSec = node("div", "sob-sec", "tuning");
   const sCaution = slider("Careful", 0.6, 1.7, 0.05, () => CFG.caution, (v) => (CFG.caution = v), (v) => v.toFixed(2));
@@ -1717,6 +1758,7 @@
   body.appendChild(rBreaks);
   body.appendChild(rStats);
   body.appendChild(rJoin);
+  body.appendChild(rRadar);
   body.appendChild(tuneSec);
   body.appendChild(sCaution);
   body.appendChild(sLook);
@@ -1767,16 +1809,17 @@
   stats.appendChild(stHide);
   (document.body || document.documentElement).appendChild(stats);
 
-  // Dark first: a fresh install and any saved value that is not "light"
-  // starts in carbon. The toggle is the only thing that writes "light".
+  // Dark first: a fresh install and any saved value that is not known
+  // starts in carbon. The button cycles dark -> light -> rgb.
   function applyTheme() {
-    const theme = CFG.theme === "light" ? "light" : "dark";
+    const theme = normTheme(CFG.theme);
     [hud, panel, chip, stats].forEach(function (el) {
       el.dataset.theme = theme;
     });
-    pTheme.textContent = theme === "dark" ? "light" : "dark";
-    pTheme.title = theme === "dark" ? "Switch to the light theme" : "Switch to the dark theme";
-    pTheme.setAttribute("aria-pressed", String(theme === "light"));
+    const next = nextTheme(theme);
+    pTheme.textContent = next;
+    pTheme.title = "Switch to the " + (next === "rgb" ? "RGB" : next) + " theme";
+    pTheme.setAttribute("aria-pressed", String(theme !== "dark"));
   }
 
   function checkRow(label, get, set) {
@@ -1852,6 +1895,7 @@
     rHunt._box.checked = !!CFG.hunt;
     rBreaks._box.checked = !!CFG.breaks;
     rStats._box.checked = !!CFG.stats;
+    rRadar._box.checked = !!CFG.radar;
     rCircle._box.checked = !!CFG.encircle;
     [sCaution, sLook, sTurn, sKill, sHot].forEach(function (s) {
       s._input.value = String(s._get());
@@ -1871,6 +1915,7 @@
     // The HUD and the stats strip are their own switch: closing the panel must
     // not hide the live numbers, and the chip is the way back in.
     hud.style.display = CFG.stats ? "block" : "none";
+    radar.style.display = CFG.radar ? "block" : "none";
     stats.style.display = CFG.stats ? "flex" : "none";
     chip.style.display = show ? "none" : "flex";
     chip.textContent = "wraith";
@@ -1883,7 +1928,7 @@
   }
 
   pTheme.addEventListener("click", function () {
-    CFG.theme = CFG.theme === "light" ? "dark" : "light";
+    CFG.theme = nextTheme(CFG.theme);
     saveCfg();
     applyTheme();
     paint();
@@ -1965,6 +2010,84 @@
     ctx.fill();
   }
 
+  // Threat radar: a small local map around the head. Self is the arrow in the
+  // centre turned to the cursor heading, enemies are amber dots that turn red
+  // inside 320 px, food is a dim field of pixels. Scale follows senseRadius.
+  function drawRadar() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = radar.clientWidth || 198;
+    const h = 104;
+    if (radar.width !== Math.round(w * dpr)) {
+      radar.width = Math.round(w * dpr);
+      radar.height = Math.round(h * dpr);
+    }
+    const ctx = radar.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const cx = w / 2;
+    const cy = h / 2;
+    const span = Math.max(400, Math.min(1800, CFG.senseRadius || 1100));
+    const edge = Math.min(w, h) / 2 - 5;
+    const scale = edge / span;
+    let acc = "#3ddc8f";
+    try {
+      if (typeof window.getComputedStyle === "function") {
+        const v = window.getComputedStyle(hud).getPropertyValue("--acc");
+        if (v && v.trim()) acc = v.trim();
+      }
+    } catch (_) { /* keep the carbon accent */ }
+    ctx.strokeStyle = acc;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.35;
+    ctx.beginPath();
+    ctx.arc(cx, cy, edge, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 5, cy);
+    ctx.lineTo(cx + 5, cy);
+    ctx.moveTo(cx, cy - 5);
+    ctx.lineTo(cx, cy + 5);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    const foods = S.radarFoods || [];
+    ctx.globalAlpha = 0.38;
+    for (let i = 0; i < foods.length; i += 1) {
+      const f = foods[i];
+      const px = cx + (f.x - S.x) * scale;
+      const py = cy + (f.y - S.y) * scale;
+      if (px < 2 || py < 2 || px > w - 2 || py > h - 2) continue;
+      ctx.fillRect(px - 1, py - 1, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+
+    const heads = S.heads || [];
+    for (let i = 0; i < heads.length; i += 1) {
+      const e = heads[i];
+      const px = cx + (e.x - S.x) * scale;
+      const py = cy + (e.y - S.y) * scale;
+      if (px < 3 || py < 3 || px > w - 3 || py > h - 3) continue;
+      const r = Math.max(2, Math.min(6, (e.rad || 14) * scale * 2.4));
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fillStyle = e.d < 320 ? "#e2573c" : "#e2b13c";
+      ctx.fill();
+    }
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(S.cursor || 0);
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(-4, 4.5);
+    ctx.lineTo(-4, -4.5);
+    ctx.closePath();
+    ctx.fillStyle = acc;
+    ctx.fill();
+    ctx.restore();
+  }
+
   function updateStats() {
     stFps.textContent = String(S.fps);
     const list = window.slithers || window.snakes;
@@ -2044,6 +2167,7 @@
     dGame.className = inMenu ? "warn" : "ok";
     dRun.textContent = S.halted ? "halted" : "run ok";
     dRun.className = S.halted ? "bad" : "ok";
+    if (CFG.radar) drawRadar();
 
     mainBtn.textContent = CFG.enabled ? "STOP" : "START";
     mainBtn.className = "sob-btn" + (CFG.enabled ? " stop" : "");
@@ -2439,10 +2563,12 @@
     return false;
   }
 
-  // First plain line of the release notes, short enough for the footer.
-  function shortNote(body) {
+  // Up to two plain lines of the release notes, short enough for the footer.
+  function shortNotes(body, max) {
     const lines = String(body || "").split(/\r?\n/);
-    for (let i = 0; i < lines.length; i += 1) {
+    const out = [];
+    const limit = max || 2;
+    for (let i = 0; i < lines.length && out.length < limit; i += 1) {
       const line = lines[i]
         .replace(/^\s*[-*+]\s+/, "")
         .replace(/^#+\s*/, "")
@@ -2450,9 +2576,12 @@
         .replace(/[*_`>]/g, "")
         .trim();
       if (!line) continue;
-      return line.length > 96 ? line.slice(0, 93).trimEnd() + "..." : line;
+      out.push(line.length > 96 ? line.slice(0, 93).trimEnd() + "..." : line);
     }
-    return "";
+    return out;
+  }
+  function shortNote(body) {
+    return shortNotes(body, 1)[0] || "";
   }
 
   // One release read per six hours. A failed read leaves the footer plain and
@@ -2478,7 +2607,8 @@
           localStorage.setItem(UPDATE_KEY, String(Date.now()));
         } catch (_) {}
         if (!newerVersion(tag, VERSION)) return;
-        const note = shortNote(rel.body);
+        const notes = shortNotes(rel.body, 2);
+        const note = notes.join(" \u00b7 ");
         link.textContent = "update v" + tag;
         link.title = "v" + tag + " is available. Click to open the release." + (note ? " " + note : "");
         link.className = "new";

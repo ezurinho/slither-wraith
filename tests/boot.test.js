@@ -51,8 +51,31 @@ function makeElement(tag) {
     getBoundingClientRect() {
       return { left: 0, top: 0, width: 800, height: 600 };
     },
+    _calls: null,
     getContext() {
-      return null;
+      if (this.tagName !== 'CANVAS') return null;
+      if (!this._calls) this._calls = [];
+      const calls = this._calls;
+      return {
+        setTransform() {},
+        clearRect() { calls.push(['clear']); },
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        stroke() { calls.push(['stroke']); },
+        closePath() {},
+        fill() { calls.push(['fill']); },
+        arc(x, y, r) { calls.push(['arc', x, y, r]); },
+        fillRect(x, y) { calls.push(['rect', x, y]); },
+        save() {},
+        restore() {},
+        translate() {},
+        rotate(a) { calls.push(['rotate', a]); },
+        set fillStyle(v) {},
+        set strokeStyle(v) {},
+        set lineWidth(v) {},
+        set globalAlpha(v) {},
+      };
     },
     focus() {},
     blur() {},
@@ -68,6 +91,7 @@ function makeElement(tag) {
 
 function boot(initialStore, options) {
   const opts = options || {};
+  const registerCalls = [];
   const elements = opts.elements || {};
   const store = new Map(Object.entries(initialStore || {}));
   const localStorage = {
@@ -90,6 +114,7 @@ function boot(initialStore, options) {
   let painted = null;
   const window = { addEventListener() {}, removeEventListener() {} };
   window.window = window;
+  window.CSS = { registerProperty(def) { registerCalls.push(def); } };
   const sandbox = {
     window,
     document,
@@ -125,6 +150,7 @@ function boot(initialStore, options) {
     hud: find('sob-hud'),
     chip: find('sob-chip'),
     stats: find('sob-stats'),
+    registerCalls,
     paint: () => painted(),
   };
 }
@@ -134,7 +160,7 @@ function headButton(panel) {
   return head.children.find((el) => el.className.includes('sob-theme'));
 }
 
-test('a fresh install boots dark and the toggle persists light', () => {
+test('a fresh install boots dark and the toggle cycles dark, light, rgb', () => {
   const app = boot();
   assert.ok(app.panel && app.hud && app.chip && app.stats, 'all four roots mount');
   for (const root of [app.panel, app.hud, app.chip, app.stats]) {
@@ -147,17 +173,62 @@ test('a fresh install boots dark and the toggle persists light', () => {
   for (const root of [app.panel, app.hud, app.chip, app.stats]) {
     assert.equal(root.dataset.theme, 'light');
   }
-  assert.equal(toggle.textContent, 'dark');
+  assert.equal(toggle.textContent, 'rgb');
+  assert.equal(toggle.title, 'Switch to the RGB theme');
+  assert.equal(toggle.getAttribute('aria-pressed'), 'true');
   assert.equal(JSON.parse(app.store.get('sl.ui')).theme, 'light');
+  toggle.click();
+  for (const root of [app.panel, app.hud, app.chip, app.stats]) {
+    assert.equal(root.dataset.theme, 'rgb');
+  }
+  assert.equal(toggle.textContent, 'dark');
+  assert.equal(JSON.parse(app.store.get('sl.ui')).theme, 'rgb');
   toggle.click();
   assert.equal(app.panel.dataset.theme, 'dark');
   assert.equal(toggle.textContent, 'light');
 });
 
-test('a saved light choice comes back and an unknown theme falls back to dark', () => {
+test('a saved light or rgb choice comes back and an unknown theme falls back to dark', () => {
   assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'light' }) }).panel.dataset.theme, 'light');
+  assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'rgb' }) }).panel.dataset.theme, 'rgb');
   assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'paper' }) }).panel.dataset.theme, 'dark');
   assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'light', stats: false }) }).stats.style.display, 'none');
+});
+
+test('the rgb hue property is registered before the stylesheet and the hud reports it', () => {
+  const app = boot();
+  assert.equal(app.registerCalls.length, 1);
+  const def = app.registerCalls[0];
+  assert.equal(def.name, '--sl-hue');
+  assert.equal(def.syntax, '<number>');
+  assert.equal(def.inherits, true);
+  assert.equal(def.initialValue, '0');
+});
+
+test('the radar canvas draws rings, enemy dots, food and the self arrow, and its row turns it off', () => {
+  const app = boot();
+  assert.equal(app.hook.CFG.radar, true, 'radar is on by default');
+  const radar = app.hud.children.find((el) => el.className.includes('sob-radar'));
+  assert.ok(radar, 'radar canvas is in the HUD');
+  app.hook.S.x = 1000;
+  app.hook.S.y = 1000;
+  app.hook.S.cursor = 0.7;
+  app.hook.S.radarFoods = [{ x: 1050, y: 1000 }, { x: 980, y: 1010 }];
+  app.hook.S.heads = [{ x: 1200, y: 1000, rad: 20, d: 200 }, { x: 1400, y: 1100, rad: 14, d: 412 }];
+  app.paint();
+  const calls = radar._calls || [];
+  assert.ok(calls.some((c) => c[0] === 'arc'), 'enemy and ring arcs are drawn');
+  assert.ok(calls.filter((c) => c[0] === 'rect').length >= 2, 'food pixels are drawn');
+  assert.ok(calls.some((c) => c[0] === 'rotate' && Math.abs(c[1] - 0.7) < 1e-9), 'self arrow follows the cursor');
+  const body = app.panel.children[1];
+  const row = body.children.find((el) => el && el._box && el.children.some((c) => /Radar/.test(c.textContent)));
+  assert.ok(row, 'the Radar row lives in the panel body');
+  assert.equal(row._box.checked, true);
+  row._box.checked = false;
+  (row._box.listeners.change || []).forEach((fn) => fn());
+  assert.equal(app.hook.CFG.radar, false);
+  assert.equal(radar.style.display, 'none');
+  assert.equal(JSON.parse(app.store.get('sl.ui')).radar, false);
 });
 
 test('the stats strip paints fps, ping, length, peak and rank and hides on the x', () => {
@@ -192,14 +263,14 @@ test('a newer release turns the footer into update plus a short note', async () 
       elements: { 'sob-upd': link, 'sob-upd-note': note },
       fetch: async () => ({
         ok: true,
-        json: async () => ({ tag_name: 'v6.4.1', body: '- Fix the panel edges\n\nMore text' }),
+        json: async () => ({ tag_name: 'v6.5.1', body: '- Fix the panel edges\n\nMore text' }),
       }),
     }
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(link.textContent, 'update v6.4.1');
+  assert.equal(link.textContent, 'update v6.5.1');
   assert.equal(link.className, 'new');
-  assert.equal(note.textContent, 'Fix the panel edges');
+  assert.equal(note.textContent, 'Fix the panel edges \u00b7 More text');
   assert.equal(note.className, 'sob-note on');
   assert.match(link.title, /Fix the panel edges/);
 });

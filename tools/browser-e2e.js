@@ -1,0 +1,385 @@
+'use strict';
+
+/*
+ * Headless Chrome check of the built userscript against a local replica of
+ * the slither.io start screen and game globals. No visible window opens: the
+ * browser runs with --headless=new and its own temporary profile.
+ *
+ * It drives the real UI: the theme button (dark -> light -> rgb), the saved
+ * skin after reload, the RGB hue moving between two moments, the radar canvas
+ * pixels, the update pill with its two-line note, and Auto join pressing the
+ * Play Again button after a death.
+ *
+ *   node tools/browser-e2e.js            checks only
+ *   node tools/browser-e2e.js --shots    also writes docs/renders/*.png
+ */
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const { connect } = require('./cdp');
+const { findBrowser, launch } = require('./chrome');
+
+const ROOT = path.resolve(__dirname, '..');
+const SCRIPT = fs.readFileSync(path.join(ROOT, 'slither-wraith.user.js'), 'utf8');
+const RENDERS = path.join(ROOT, 'docs', 'renders');
+const SHOTS = process.argv.includes('--shots');
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const FIXTURE = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>slither replica</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0d0c;color:#c8d6cc;font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif}
+canvas#game{position:absolute;inset:0;width:100%;height:100%}
+#playh{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#111814;border:1px solid #26362d;border-radius:14px;padding:26px 36px;text-align:center;box-shadow:0 18px 48px rgba(0,0,0,.5)}
+#playh h1{margin:0;font-size:30px;letter-spacing:.02em;color:#e4f2e8}
+#playh p{margin:7px 0 16px;font-size:12px;color:#7fa992}
+.btnt{font:inherit;font-size:13px;font-weight:600;padding:10px 28px;border-radius:999px;border:1px solid #24503a;background:#153a25;color:#8fe3b8;cursor:pointer}
+</style></head>
+<body>
+<canvas id="game"></canvas>
+<div id="playh" style="display:none"><h1>slither.io</h1><p>local replica &middot; game menu</p><button class="btnt" id="btn-play">Play Again</button></div>
+<script>
+(function(){
+  var g = document.getElementById('game');
+  var ctx = g.getContext('2d');
+  function paint(){
+    g.width = innerWidth; g.height = innerHeight;
+    ctx.fillStyle = '#0b0e0c'; ctx.fillRect(0,0,g.width,g.height);
+    // faint arena grid
+    ctx.strokeStyle = 'rgba(70,110,88,.13)'; ctx.lineWidth = 1;
+    for (var x = 0; x < g.width; x += 48) { ctx.beginPath(); ctx.moveTo(x+.5,0); ctx.lineTo(x+.5,g.height); ctx.stroke(); }
+    for (var y = 0; y < g.height; y += 48) { ctx.beginPath(); ctx.moveTo(0,y+.5); ctx.lineTo(g.width,y+.5); ctx.stroke(); }
+    // food field
+    for (var i = 0; i < 140; i++) {
+      var fx = (Math.sin(i*12.9898)*0.5+0.5)*g.width, fy = (Math.sin(i*78.233)*0.5+0.5)*g.height;
+      ctx.fillStyle = i%3===0 ? 'rgba(226,177,60,.7)' : 'rgba(61,220,143,.55)';
+      ctx.beginPath(); ctx.arc(fx, fy, i%5===0 ? 3 : 1.6, 0, Math.PI*2); ctx.fill();
+    }
+    // snakes
+    function snake(cx, cy, len, color, rad){
+      for (var k = 0; k < len; k++) {
+        var t = k/len;
+        var x = cx - k*7 + Math.sin(t*6)*26, y = cy + Math.cos(t*5)*18;
+        ctx.fillStyle = color; ctx.globalAlpha = 1 - t*0.55;
+        ctx.beginPath(); ctx.arc(x, y, rad*(1-t*0.35), 0, Math.PI*2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    snake(g.width*0.42, g.height*0.50, 46, '#3ddc8f', 15);
+    snake(g.width*0.66, g.height*0.33, 34, '#e2b13c', 13);
+    snake(g.width*0.72, g.height*0.68, 28, '#e2573c', 11);
+  }
+  paint(); addEventListener('resize', paint);
+
+  window.playing = true;
+  window.xm = 0; window.ym = 0;
+  window.setAcceleration = function(){};
+  window.__plays = 0;
+  var selfPts = []; for (var i = 0; i < 30; i++) selfPts.push({ xx: 4000 - i*8, yy: 4000, r: 14 });
+  window.slither = { xx: 4000, yy: 4000, sc: 1, sct: 120, wang: 0.55, pts: selfPts };
+  window.slithers = [window.slither];
+  [[4400,4000,1.2,300,0.3,'#e2b13c'],[4140,4050,1.4,420,2.4,'#e2573c'],[4700,3720,1.8,520,1.1,'#e2b13c']].forEach(function(o){
+    var s = { xx:o[0], yy:o[1], sc:o[2], sct:o[3], wang:o[4], pts: [] };
+    for (var k = 0; k < 26; k++) s.pts.push({ xx: o[0] - Math.cos(o[4])*k*7, yy: o[1] - Math.sin(o[4])*k*7, r: 14*o[2] });
+    window.slithers.push(s);
+  });
+  window.foods = [];
+  for (var f = 0; f < 90; f++) {
+    window.foods.push({ xx: 4000 + Math.cos(f*0.7)*(120+f*9), yy: 4000 + Math.sin(f*0.7)*(120+f*9), sz: 1 });
+  }
+  window.foods_c = window.foods.length;
+  window.mc = g;
+  document.getElementById('btn-play').addEventListener('click', function(){
+    window.__plays += 1;
+    window.playing = true;
+    document.getElementById('playh').style.display = 'none';
+  });
+})();
+</script></body></html>`;
+
+// GitHub release body used by the update badge check.
+const RELEASE = {
+  tag_name: 'v9.9.9',
+  body: '- Radar shows enemies and food around the head\n- RGB skin animates its hue\n- Third line stays out of the footer',
+};
+
+function serve() {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      if (req.url === '/' || req.url.startsWith('/?')) {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        res.end(FIXTURE);
+        return;
+      }
+      res.writeHead(404);
+      res.end('not found');
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      resolve({ server, url: `http://127.0.0.1:${port}/` });
+    });
+  });
+}
+
+async function main() {
+  const browser = findBrowser();
+  assert.ok(browser, 'Chrome not found; set CHROME_PATH');
+  const { server, url } = await serve();
+  const chrome = await launch(browser);
+  const cdp = await connect(chrome.wsUrl);
+
+  const exceptions = [];
+  cdp.on('Runtime.exceptionThrown', (params) => {
+    const d = params.exceptionDetails;
+    exceptions.push((d.exception && (d.exception.description || d.exception.value)) || d.text);
+  });
+
+  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+  const send = (method, params) => cdp.send(method, params, sessionId);
+  const evaluate = (expression) => cdp.evaluate(expression, sessionId);
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+  });
+  await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+
+  // A fetch stub so the update badge sees a newer release without the network.
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => {
+      const real = window.fetch ? window.fetch.bind(window) : null;
+      window.fetch = function(url, opts){
+        if (String(url).includes('api.github.com')) {
+          return Promise.resolve({ ok: true, json: function(){ return Promise.resolve(${JSON.stringify(RELEASE)}); } });
+        }
+        return real ? real(url, opts) : Promise.resolve({ ok: true });
+      };
+    })();`,
+  });
+
+  await send('Page.navigate', { url });
+  await sleep(900);
+  await evaluate(SCRIPT);
+  await sleep(600);
+
+  assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
+
+  // 1. Dark default.
+  const boot = await evaluate(`(() => {
+    const q = (s) => document.querySelector(s);
+    const roots = ['.sob-panel', '.sob-hud', '.sob-stats'];
+    return {
+      roots: roots.map((s) => q(s) && q(s).dataset.theme),
+      toggle: q('.sob-theme') && q('.sob-theme').textContent,
+      panels: document.querySelectorAll('.sob-panel').length,
+      hud: !!q('.sob-hud'),
+      stats: !!q('.sob-stats'),
+    };
+  })()`);
+  assert.equal(boot.panels, 1, 'one panel mounts');
+  assert.ok(boot.hud && boot.stats, 'HUD and stats strip mount');
+  assert.deepEqual(boot.roots, ['dark', 'dark', 'dark'], 'fresh install starts dark');
+  assert.equal(boot.toggle, 'light');
+
+  // 2. Update pill and short changelog note.
+  await sleep(150);
+  const upd = await evaluate(`(() => {
+    const a = document.getElementById('sob-upd');
+    const n = document.getElementById('sob-upd-note');
+    return { text: a.textContent, cls: a.className, note: n.textContent, noteCls: n.className,
+      pill: getComputedStyle(a).borderRadius, title: a.title };
+  })()`);
+  assert.equal(upd.text, 'update v9.9.9');
+  assert.equal(upd.cls, 'new');
+  assert.equal(upd.note, 'Radar shows enemies and food around the head \u00b7 RGB skin animates its hue');
+  assert.equal(upd.noteCls, 'sob-note on');
+  assert.equal(upd.pill, '999px');
+
+  // 3. Radar canvas paints real pixels (ring, self arrow, enemy dots, food).
+  await sleep(400);
+  const radar = await evaluate(`(() => {
+    const c = document.querySelector('.sob-radar');
+    if (!c) return null;
+    const ctx = c.getContext('2d');
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let lit = 0, amber = 0, red = 0, green = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 20) continue;
+      lit += 1;
+      if (d[i] > 190 && d[i + 1] > 120 && d[i + 1] < 200 && d[i + 2] < 110) amber += 1;
+      if (d[i] > 190 && d[i + 1] < 120 && d[i + 2] < 110) red += 1;
+      if (d[i + 1] > 150 && d[i] < 150) green += 1;
+    }
+    return { w: c.width, h: c.height, lit, amber, red, green, display: getComputedStyle(c).display };
+  })()`);
+  assert.ok(radar && radar.w > 100 && radar.h > 60, 'radar canvas has a real size');
+  assert.ok(radar.lit > 150, `radar drew ${radar && radar.lit} pixels`);
+  assert.ok(radar.amber > 0, 'an amber enemy dot is drawn');
+  assert.ok(radar.red > 0, 'a red close enemy dot is drawn');
+  assert.ok(radar.green > 30, 'the accent green ring/arrow is drawn');
+  assert.equal(radar.display, 'block');
+
+  // 4. Theme button cycle: dark -> light -> rgb, saved, hue moves.
+  await evaluate(`document.querySelector('.sob-theme').click()`);
+  await sleep(120);
+  let t = await evaluate(`document.querySelector('.sob-panel').dataset.theme`);
+  assert.equal(t, 'light');
+  await evaluate(`document.querySelector('.sob-theme').click()`);
+  await sleep(400);
+  const rgb0 = await evaluate(`(() => {
+    const p = document.querySelector('.sob-panel');
+    const hud = document.querySelector('.sob-hud');
+    const cs = getComputedStyle(p);
+    return {
+      theme: p.dataset.theme, toggle: document.querySelector('.sob-theme').textContent,
+      anim: cs.animationName,
+      hue: parseFloat(getComputedStyle(hud).getPropertyValue('--sl-hue')),
+      border: cs.borderTopColor,
+      title: getComputedStyle(document.querySelector('.sob-title')).color,
+      stored: JSON.parse(localStorage.getItem('sl.ui')).theme,
+    };
+  })()`);
+  assert.equal(rgb0.theme, 'rgb');
+  assert.equal(rgb0.toggle, 'dark');
+  assert.match(rgb0.anim, /sl-rgb-hue/, 'the hue animation is running');
+  assert.equal(rgb0.stored, 'rgb');
+  await sleep(1600);
+  const rgb1 = await evaluate(`(() => {
+    const p = document.querySelector('.sob-panel');
+    const hud = document.querySelector('.sob-hud');
+    const cs = getComputedStyle(p);
+    return {
+      hue: parseFloat(getComputedStyle(hud).getPropertyValue('--sl-hue')),
+      border: cs.borderTopColor,
+      title: getComputedStyle(document.querySelector('.sob-title')).color,
+    };
+  })()`);
+  assert.ok(Math.abs(rgb1.hue - rgb0.hue) > 20, `hue moved: ${rgb0.hue} -> ${rgb1.hue}`);
+  assert.notEqual(rgb1.border, rgb0.border, 'the panel border colour changed');
+  assert.notEqual(rgb1.title, rgb0.title, 'the title colour changed');
+  console.log(`rgb: anim=${rgb0.anim} hue ${rgb0.hue} -> ${rgb1.hue} border ${rgb0.border} -> ${rgb1.border}`);
+
+  // 5. Reduced motion holds the hue at one tone and stops the animation.
+  await send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  });
+  await sleep(150);
+  const red0 = await evaluate(`(() => {
+    const p = document.querySelector('.sob-panel');
+    const hud = document.querySelector('.sob-hud');
+    return { anim: getComputedStyle(p).animationName, hue: parseFloat(getComputedStyle(hud).getPropertyValue('--sl-hue')) };
+  })()`);
+  await sleep(900);
+  const red1 = await evaluate(`(() => {
+    const p = document.querySelector('.sob-panel');
+    const hud = document.querySelector('.sob-hud');
+    return { anim: getComputedStyle(p).animationName, hue: parseFloat(getComputedStyle(hud).getPropertyValue('--sl-hue')) };
+  })()`);
+  assert.equal(red0.anim, 'none', 'reduced motion stops the RGB animation');
+  assert.equal(red0.hue, 190, 'reduced motion pins the teal hue');
+  assert.equal(red1.hue, red0.hue);
+  await send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+  });
+  await sleep(200);
+
+  // 6. Shots: 1920 dark, 1366 dark, RGB two moments.
+  if (SHOTS) {
+    fs.mkdirSync(RENDERS, { recursive: true });
+    const shot = async (file) => {
+      const { data } = await send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(RENDERS, file), Buffer.from(data, 'base64'));
+      return path.join(RENDERS, file);
+    };
+    // Dark default, panel closed is not wanted: reload fresh with theme dark.
+    await evaluate(`localStorage.removeItem('sl.ui'); localStorage.removeItem('sl.upd.at'); location.reload()`);
+    await sleep(900);
+    await evaluate(SCRIPT);
+    await sleep(700);
+    const d1920 = await evaluate(`document.querySelector('.sob-panel').dataset.theme`);
+    assert.equal(d1920, 'dark');
+    await shot('page-1920x1080-carbon.png');
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+    await sleep(450);
+    await shot('page-1366x768-carbon.png');
+
+    // RGB proof at 1366: same panel two moments apart.
+    await evaluate(`document.querySelector('.sob-theme').click(); document.querySelector('.sob-theme').click()`);
+    await sleep(500);
+    const hueBefore = await evaluate(`parseFloat(getComputedStyle(document.querySelector('.sob-hud')).getPropertyValue('--sl-hue'))`);
+    await shot('rgb-1366x768-t0.png');
+    await sleep(2200);
+    const hueAfter = await evaluate(`parseFloat(getComputedStyle(document.querySelector('.sob-hud')).getPropertyValue('--sl-hue'))`);
+    await shot('rgb-1366x768-t1.png');
+    assert.notEqual(Math.round(hueBefore), Math.round(hueAfter), 'RGB proof frames landed at different hues');
+    console.log(`renders: 1920/1366 dark and RGB proof hue ${hueBefore.toFixed(1)} -> ${hueAfter.toFixed(1)}`);
+  }
+
+  // 7. Auto join: death -> Play Again pressed once after the wait.
+  await evaluate(`(() => {
+    window.slither = null; window.playing = false; window.__plays = 0;
+    document.getElementById('playh').style.display = 'block';
+  })()`);
+  await sleep(800);
+  const waiting = await evaluate(`(() => { const d = document.querySelector('.sob-diag span'); return d && d.textContent; })()`);
+  assert.match(waiting || '', /game menu · join /, `diagnostics show the join countdown (got ${waiting})`);
+  let plays = 0;
+  for (let i = 0; i < 30; i += 1) {
+    await sleep(200);
+    plays = await evaluate(`window.__plays`);
+    if (plays > 0) break;
+  }
+  assert.equal(plays, 1, 'Play Again was pressed exactly once');
+  await sleep(2500);
+  plays = await evaluate(`window.__plays`);
+  assert.equal(plays, 1, 'no second click without a new live race');
+
+  // 8. A saved RGB theme comes back after reload.
+  await evaluate(`localStorage.setItem('sl.ui', JSON.stringify({ theme: 'rgb', radar: false }))`);
+  await evaluate(`location.reload()`);
+  await sleep(900);
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: '' });
+  await evaluate(SCRIPT);
+  await sleep(500);
+  const saved = await evaluate(`(() => ({
+    theme: document.querySelector('.sob-panel').dataset.theme,
+    radar: getComputedStyle(document.querySelector('.sob-radar')).display,
+    hue: parseFloat(getComputedStyle(document.querySelector('.sob-hud')).getPropertyValue('--sl-hue')),
+  }))()`);
+  assert.equal(saved.theme, 'rgb', 'saved RGB skin comes back after reload');
+  assert.equal(saved.radar, 'none', 'radar off is remembered');
+  await sleep(900);
+  const savedHue = await evaluate(`parseFloat(getComputedStyle(document.querySelector('.sob-hud')).getPropertyValue('--sl-hue'))`);
+  assert.ok(Math.abs(savedHue - saved.hue) > 10, 'saved RGB still animates after reload');
+
+  // 9. Radar row click: saved off comes back off, first click turns it on,
+  // second click turns it off again.
+  const clickRadar = `(() => {
+    const row = [...document.querySelectorAll('.sob-row')].find((r) => r.textContent.trim() === 'Radar');
+    row.querySelector('input').click();
+  })()`;
+  await evaluate(clickRadar);
+  await sleep(150);
+  const on = await evaluate(`getComputedStyle(document.querySelector('.sob-radar')).display`);
+  assert.equal(on, 'block', 'the Radar row brings the canvas back');
+  await evaluate(clickRadar);
+  await sleep(150);
+  const off = await evaluate(`getComputedStyle(document.querySelector('.sob-radar')).display`);
+  assert.equal(off, 'none', 'the Radar row hides the canvas');
+
+  assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
+  console.log('browser-e2e: all checks passed (dark, update pill + note, radar pixels, RGB cycle + hue move + reload, reduce motion, auto join, radar row)');
+
+  cdp.close();
+  await chrome.close();
+  server.close();
+}
+
+main().catch(async (err) => {
+  console.error('browser-e2e failed:', err && err.stack ? err.stack : err);
+  process.exit(1);
+});

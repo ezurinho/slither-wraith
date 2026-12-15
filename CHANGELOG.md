@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.5.0 - 2026-12-15
+
+- New **RGB skin**: the theme button now cycles dark, light and rgb, and the rgb skin animates a registered hue (`--sl-hue`, 9 s linear) so the border, title, buttons and dots change colour for real while the panel is open; it is saved like any other choice. Under reduced motion the hue stays fixed at teal.
+- New **threat radar** in the HUD: a small local map drawn every tick with you as an arrow turned to the cursor heading, enemies as amber dots (red inside 320 px), food as dim pixels, and a range ring that follows `senseRadius`. A **Radar** row in the panel turns it off and is saved.
+- The update badge is now a pill button and shows up to two lines of the release notes under it instead of one.
+- Tests cover the three-theme cycle, the rgb palette and keyframes, the radar drawing and its row, and the two-line note.
+
 ## 6.4.0 - 2026-12-15
 
 - New **Auto join** (on by default): after a death the script waits 1.4-3.8 s and

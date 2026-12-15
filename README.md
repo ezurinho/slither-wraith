@@ -27,14 +27,19 @@ Three presets change caution distance, look-ahead, turn weight and boost duty:
 play time, breaks, the daily budget and deaths per minute; when the budget runs
 out the autopilot stops.
 
-- `light` / `dark` in the panel header switches the theme. A fresh install
-  starts dark and the choice is saved with the rest of the settings.
+- The theme button in the panel header cycles **dark**, **light** and **rgb**.
+  A fresh install starts dark and the choice is saved with the rest of the
+  settings. The rgb skin animates its hue across the border, title, buttons and
+  dots; reduced motion holds it at one teal tone.
 - `assist off` / `assist on` arms the safe steering assist. While armed and
   the autopilot is off, it only moves the cursor toward the escape heading
   when a body is close. It never presses the mouse, never boosts and never
   starts a race; moving the mouse over the game disarms it.
 - The **stats strip** shows fps, ping, length, session peak and rank. The `x` on the strip
   or the **Stats strip** row in the panel hides it.
+- **Radar** (on by default): a small map in the HUD shows you as an arrow in
+  the centre, enemies as amber dots that turn red within 320 px and food as dim
+  pixels. The **Radar** row turns it off.
 - **Auto join** (on by default): after a death the script waits 1.4-3.8 s and then
   presses Play Again once, so the next game starts without a manual click. The
   first game still starts by hand; the diagnostics row says `game menu · join N.Ns`
@@ -50,8 +55,8 @@ out the autopilot stops.
   and rate-limits steering. It does not teleport the heading.
 - **Boost**: a duty cycle with a reserve, not a permanent sprint.
 - **Update badge**: the footer shows the version; once per six hours it asks the
-  releases API and turns into **update vX.Y.Z** when a newer tag exists, with
-  the first line of the release notes under it. Tampermonkey also reads
+  releases API and turns into an **update vX.Y.Z** pill when a newer tag exists,
+  with up to two lines of the release notes under it. Tampermonkey also reads
   `@updateURL` and lands on the same install page.
 - **Stats strip**: a compact bar with fps, ping to the page origin, length, session peak and
   rank by length among the snakes loaded in the tab.
