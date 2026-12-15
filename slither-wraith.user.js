@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.1.0
+// @version      6.2.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -27,7 +27,7 @@
 
   const KEY = "sl.ui";
   const BUDGET_KEY = "sl.sess";
-  const VERSION = "6.1.0";
+  const VERSION = "6.2.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -371,6 +371,9 @@
     ping: null,
     pingAt: 0,
     rank: null,
+    // Longest body of the current session. Resets when a new spawn starts the
+    // session clock, so it matches the `session 0:00` in the footer.
+    peakLen: 0,
     nextAssist: 0,
 
     startedAt: Date.now(),
@@ -1455,12 +1458,17 @@
 
   .sob-stats{left:14px;top:14px;display:flex;align-items:center;gap:12px;padding:6px 10px;
     background:var(--raise);border-radius:10px;font-size:10px}
-  .sob-stat{display:flex;align-items:baseline;gap:4px}
+  .sob-stat{display:flex;align-items:baseline;gap:4px;padding:1px 5px;border-radius:6px;
+    transition:transform 160ms ease,opacity 160ms ease}
+  .sob-stat:hover{background:var(--hover);transform:translateY(-1px)}
+  .sob-stat:active{transform:translateY(0) scale(.98)}
   .sob-stat i{font-style:normal;color:var(--dim)}
-  .sob-stat b{font-weight:600;color:var(--ink)}
-  .sob-stat.len b{color:var(--acc)}
-  .sob-stats-x{cursor:pointer;color:var(--dim);padding:0 2px;font-size:13px;line-height:1}
+  .sob-stat b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+  .sob-stat.len b,.sob-stat.peak b{color:var(--acc)}
+  .sob-stats-x{cursor:pointer;color:var(--dim);padding:0 4px;font:inherit;font-size:13px;line-height:1;
+    background:none;border:0;border-radius:4px}
   .sob-stats-x:hover{color:var(--ink)}
+  .sob-stats-x:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
 
   .sob-panel{right:14px;top:14px;width:252px;overflow:hidden}
   .sob-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--head);
@@ -1687,8 +1695,13 @@
   const stFps = statCell("fps");
   const stPing = statCell("ping");
   const stLen = statCell("len", "len");
+  stLen.parentNode.title = "Current length";
+  const stPeak = statCell("peak", "peak");
+  stPeak.parentNode.title = "Longest length of this session";
   const stRank = statCell("rank");
-  const stHide = node("span", "sob-stats-x", "\u00d7");
+  const stHide = node("button", "sob-stats-x", "\u00d7");
+  stHide.type = "button";
+  stHide.setAttribute("aria-label", "Hide the stats strip");
   stHide.title = "Hide the stats strip";
   stHide.addEventListener("click", function () {
     CFG.stats = false;
@@ -1900,6 +1913,8 @@
     const self = window.slither;
     const length = self && typeof self.sct === "number" ? self.sct * 10 : S.size;
     stLen.textContent = commas(length);
+    if (length > S.peakLen) S.peakLen = length;
+    stPeak.textContent = S.peakLen > 0 ? commas(S.peakLen) : "\u2014";
     stPing.textContent = S.ping == null ? "\u2014" : S.ping + " ms";
     let rank = null;
     if (self && Array.isArray(list) && typeof self.sct === "number") {
@@ -2122,6 +2137,7 @@
       S.spY = w.self.yy;
       S.spAt = t;
       S.startedAt = Date.now();
+      S.peakLen = 0;
       S.wakeAt = t + rand(CFG.human.respawnMin, CFG.human.respawnMax);
     }
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.2.0 - 2026-12-15
+
+- New **peak** cell in the stats strip: the longest length of the current
+  session. It stays on the best value when the body shrinks and resets when a
+  new spawn starts the session clock, so it matches `session 0:00`.
+- The strip cells lift and press in 160 ms transform/opacity with tabular
+  numbers, and the hide control is a real button with a focus ring and an
+  aria label. Reduced motion still turns the motion off.
+- Tests cover the peak cell in `tests/boot.test.js` and the strip polish in
+  `tests/panel.test.js`.
+
 ## 6.1.0 - 2026-12-14
 
 - Dark first: the palette lives in CSS variables, a fresh install starts in

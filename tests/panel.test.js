@@ -47,9 +47,27 @@ test('the stats strip shows fps, ping, length and rank and can be hidden', () =>
   assert.match(source, /stRank\.textContent = rank == null \? "\\u2014" : "#" \+ rank;/);
   assert.match(source, /stats\.style\.display = show && CFG\.stats \? "flex" : "none";/);
   assert.match(source, /const rStats = checkRow\("Stats strip", \(\) => CFG\.stats, \(v\) => \(CFG\.stats = v\)\);/);
-  const hide = between('  const stHide = node("span", "sob-stats-x"', '  stats.appendChild(stHide);');
+  const hide = between('  const stHide = node("button", "sob-stats-x"', '  stats.appendChild(stHide);');
   assert.match(hide, /CFG\.stats = false;/);
   assert.match(hide, /applyVisibility\(\);/);
+});
+
+test('the stats strip keeps the session peak and resets it with the session', () => {
+  assert.match(source, /const stPeak = statCell\("peak", "peak"\);/);
+  assert.match(source, /stPeak\.parentNode\.title = "Longest length of this session";/);
+  assert.match(source, /if \(length > S\.peakLen\) S\.peakLen = length;/);
+  assert.match(source, /stPeak\.textContent = S\.peakLen > 0 \? commas\(S\.peakLen\) : "\\u2014";/);
+  assert.match(source, /peakLen: 0,/);
+  const spawn = between('      S.startedAt = Date.now();\n      S.peakLen = 0;', '      S.wakeAt = t + rand');
+  assert.match(spawn, /S\.peakLen = 0;/);
+  // Polish: the cells press in 160 ms and the hide control is a real button.
+  assert.match(source, /const stHide = node\("button", "sob-stats-x", "\\u00d7"\);/);
+  assert.match(source, /stHide\.setAttribute\("aria-label", "Hide the stats strip"\);/);
+  assert.match(source, /\.sob-stat\{display:flex;align-items:baseline;gap:4px;padding:1px 5px;border-radius:6px;/);
+  assert.match(source, /\.sob-stat:hover\{background:var\(--hover\);transform:translateY\(-1px\)\}/);
+  assert.match(source, /\.sob-stat:active\{transform:translateY\(0\) scale\(\.98\)\}/);
+  assert.match(source, /transition:transform 160ms ease,opacity 160ms ease/);
+  assert.match(source, /@media \(prefers-reduced-motion:reduce\)\{\.sob,\.sob \*\{transition:none!important;animation:none!important\}\}/);
 });
 
 test('the steering assist arms, disarms and never drives the game itself', () => {

@@ -31,7 +31,7 @@ out the autopilot stops.
   the autopilot is off, it only moves the cursor toward the escape heading
   when a body is close. It never presses the mouse, never boosts and never
   starts a race; moving the mouse over the game disarms it.
-- The **stats strip** shows fps, ping, length and rank. The `x` on the strip
+- The **stats strip** shows fps, ping, length, session peak and rank. The `x` on the strip
   or the **Stats strip** row in the panel hides it.
 
 ## Features
@@ -47,7 +47,7 @@ out the autopilot stops.
   releases API and turns into **update vX.Y.Z** when a newer tag exists, with
   the first line of the release notes under it. Tampermonkey also reads
   `@updateURL` and lands on the same install page.
-- **Stats strip**: a compact bar with fps, ping to the page origin, length and
+- **Stats strip**: a compact bar with fps, ping to the page origin, length, session peak and
   rank by length among the snakes loaded in the tab.
 - **Safe steering assist**: an armed guard that only points the cursor toward
   the escape heading while the autopilot is off. A real mouse move on the game

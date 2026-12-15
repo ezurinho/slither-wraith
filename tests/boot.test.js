@@ -159,17 +159,23 @@ test('a saved light choice comes back and an unknown theme falls back to dark', 
   assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'light', stats: false }) }).stats.style.display, 'none');
 });
 
-test('the stats strip paints fps, ping, length and rank and hides on the x', () => {
+test('the stats strip paints fps, ping, length, peak and rank and hides on the x', () => {
   const app = boot();
-  const cells = app.stats.children.slice(0, 4);
-  assert.deepEqual(cells.map((c) => c.children[0].textContent), ['fps', 'ping', 'len', 'rank']);
+  const cells = app.stats.children.slice(0, 5);
+  assert.deepEqual(cells.map((c) => c.children[0].textContent), ['fps', 'ping', 'len', 'peak', 'rank']);
   app.window.slither = { sct: 120 };
   app.window.slithers = [{ sct: 300 }, { sct: 120 }, { sct: 40 }];
   app.paint();
   assert.equal(cells[2].children[1].textContent, '1,200');
-  assert.equal(cells[3].children[1].textContent, '#2');
+  assert.equal(cells[3].children[1].textContent, '1,200');
+  assert.equal(cells[4].children[1].textContent, '#2');
   assert.equal(cells[1].children[1].textContent, '\u2014');
-  const close = app.stats.children[4];
+  // The peak keeps the best length when the body shrinks again.
+  app.window.slither = { sct: 60 };
+  app.paint();
+  assert.equal(cells[2].children[1].textContent, '600');
+  assert.equal(cells[3].children[1].textContent, '1,200');
+  const close = app.stats.children[5];
   assert.ok(close.className.includes('sob-stats-x'));
   close.click();
   assert.equal(app.stats.style.display, 'none');
@@ -185,12 +191,12 @@ test('a newer release turns the footer into update plus a short note', async () 
       elements: { 'sob-upd': link, 'sob-upd-note': note },
       fetch: async () => ({
         ok: true,
-        json: async () => ({ tag_name: 'v6.2.0', body: '- Fix the panel edges\n\nMore text' }),
+        json: async () => ({ tag_name: 'v6.3.0', body: '- Fix the panel edges\n\nMore text' }),
       }),
     }
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(link.textContent, 'update v6.2.0');
+  assert.equal(link.textContent, 'update v6.3.0');
   assert.equal(link.className, 'new');
   assert.equal(note.textContent, 'Fix the panel edges');
   assert.equal(note.className, 'sob-note on');
