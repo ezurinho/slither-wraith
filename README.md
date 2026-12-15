@@ -7,7 +7,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
 2. Open [slither-wraith.user.js](https://github.com/ezurinho/slither-wraith/releases/latest/download/slither-wraith.user.js) and confirm the install.
-3. Open `https://slither.io` and start a game. The panel docks on the right.
+3. Open `https://slither.io` and start a game. The panel docks on the right and
+   the HUD sits bottom-left. The diagnostics row says `game live` when the
+   script sees the race; `game menu` means the game has not started yet.
 
 ## Use
 

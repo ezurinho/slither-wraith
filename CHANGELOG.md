@@ -1,5 +1,22 @@
 # Changelog
 
+## 6.3.0 - 2026-12-15
+
+- Fix: the panel and the HUD were hidden on load because stealth was on by
+  default, so the script looked dead. Stealth is now off; the chip shows
+  `wraith` instead of a dot when it is on.
+- Fix: closing the panel no longer hides the HUD and the stats strip; the
+  **Stats strip** row owns them.
+- Fix: a halt (daily budget or size cap) survived START. START now clears
+  today's budget, so the bot really restarts.
+- New diagnostics row: `game menu/live/waiting`, `inject ok` and `run ok` /
+  `halted`, so a silent failure is visible.
+- Any boot error paints a chip with the message instead of failing silently.
+- Wider panel (300 px), taller controls, one clear step between sections and
+  160 ms hover/press on transform and opacity; reduced motion still wins.
+- Tested on a local replica of the real page and game script: the panel boots,
+  the bot steers (`xm`/`ym` move) and the diagnostics read `game live`.
+
 ## 6.2.0 - 2026-12-15
 
 - New **peak** cell in the stats strip: the longest length of the current

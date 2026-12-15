@@ -191,12 +191,12 @@ test('a newer release turns the footer into update plus a short note', async () 
       elements: { 'sob-upd': link, 'sob-upd-note': note },
       fetch: async () => ({
         ok: true,
-        json: async () => ({ tag_name: 'v6.3.0', body: '- Fix the panel edges\n\nMore text' }),
+        json: async () => ({ tag_name: 'v6.3.1', body: '- Fix the panel edges\n\nMore text' }),
       }),
     }
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(link.textContent, 'update v6.3.0');
+  assert.equal(link.textContent, 'update v6.3.1');
   assert.equal(link.className, 'new');
   assert.equal(note.textContent, 'Fix the panel edges');
   assert.equal(note.className, 'sob-note on');

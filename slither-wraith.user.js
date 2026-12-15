@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.2.0
+// @version      6.3.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -23,11 +23,15 @@
   if (document[GUARD]) return;
   document[GUARD] = 1;
 
+  // Any boot failure must be visible: a silent throw looked like "the script
+  // does nothing". The catch paints a small chip with the message.
+  try {
+
   /* ---------------- config ---------------- */
 
   const KEY = "sl.ui";
   const BUDGET_KEY = "sl.sess";
-  const VERSION = "6.2.0";
+  const VERSION = "6.3.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -39,7 +43,9 @@
   };
 
   const HUMAN_DEFAULTS = {
-    stealth: true,
+    // Off by default: a hidden panel looked like "the script does nothing".
+    // The option stays for streamers; the chip then shows a label, not a dot.
+    stealth: false,
     fatigue: true,
     turnRate: 6.2,
     reactMs: [110, 260],
@@ -1430,6 +1436,11 @@
     font:12px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
     color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;
     box-shadow:var(--shadow);font-variant-numeric:tabular-nums;user-select:none;text-transform:lowercase}
+  .sob-diag{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px;font:600 10px/1.4 inherit;letter-spacing:.02em}
+  .sob-diag span{padding:3px 7px;border:1px solid var(--line);border-radius:999px;color:var(--mut);background:var(--raise)}
+  .sob-diag .ok{color:var(--acc-2);border-color:var(--acc-line)}
+  .sob-diag .warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
+  .sob-diag .bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
   .sob[data-theme="light"]{--bg:#f7f8f4;--raise:#ffffff;--head:#eff2eb;--line:#d6dcd1;--line-2:#bfc9bd;
     --ink:#18231c;--ink-2:#2f4438;--mut:#4c6355;--dim:#6b7f73;
     --acc:#0d8a56;--acc-2:#0a5c3a;--acc-bg:#e2f2e8;--acc-line:#a6d8be;--acc-hover:#d3ecdc;
@@ -1533,6 +1544,29 @@
     .sob-body{max-height:calc(100vh - 290px)}
     .sob-hud{left:10px;bottom:10px;width:calc(100vw - 20px)}
   }
+  /* Layout pass: the panel was cramped at 252 px with 9-12 px text. Wider
+     sheet, one clear step between sections, taller controls and a 160 ms
+     hover/press on transform and opacity only. */
+  .sob-panel{width:300px}
+  .sob-head{padding:12px 14px;gap:9px}
+  .sob-title{font-size:12px;letter-spacing:.02em}
+  .sob-body{padding:14px 16px 16px;max-height:calc(100vh - 96px)}
+  .sob-btn{padding:10px 12px;font-size:12.5px;border-radius:9px}
+  .sob-seg button{padding:7px 10px;font-size:11.5px}
+  .sob-sec{margin:18px 0 8px;font-size:10px;letter-spacing:.08em}
+  .sob-check{padding:5px 0;font-size:12px;gap:9px}
+  .sob-check input{width:15px;height:15px}
+  .sob-slider{margin:12px 0 4px}
+  .sob-slider .name{font-size:11.5px}
+  .sob-slider .val{font-size:11.5px}
+  .sob-slider input{height:18px}
+  .sob-row{margin:7px 0}
+  .sob-hud{width:240px;padding:12px 14px 13px}
+  .sob-big{font-size:30px}
+  .sob-stats{padding:8px 12px;gap:14px;font-size:11px}
+  .sob-stat{padding:2px 6px}
+  .sob-foot{margin-top:14px;line-height:1.7;font-size:10.5px}
+  .sob-btn,.sob-seg button,.sob-theme,.sob-chip,.sob-stats-x,.sob-stat{transition:transform 160ms ease,opacity 160ms ease}
   @media (prefers-reduced-motion:reduce){.sob,.sob *{transition:none!important;animation:none!important}}
   `;
 
@@ -1626,6 +1660,17 @@
     flashSaved();
   });
 
+  // Diagnostics: the first thing to look at when the bot "does nothing".
+  // game says whether the page is in the menu or in a race, inject says the
+  // script booted, run says whether the budget or the size cap halted it.
+  const diag = node("div", "sob-diag");
+  const dGame = node("span", "", "game —");
+  const dInj = node("span", "ok", "inject ok");
+  const dRun = node("span", "ok", "run ok");
+  diag.appendChild(dGame);
+  diag.appendChild(dInj);
+  diag.appendChild(dRun);
+
   const playSec = node("div", "sob-sec", "play");
   const rBoost = checkRow("Boost", () => CFG.boost, (v) => (CFG.boost = v));
   const rHunt = checkRow("Hunt small snakes", () => CFG.hunt, (v) => (CFG.hunt = v));
@@ -1657,6 +1702,7 @@
   body.appendChild(mainBtn);
   body.appendChild(seg);
   body.appendChild(assistBtn);
+  body.appendChild(diag);
   body.appendChild(playSec);
   body.appendChild(rBoost);
   body.appendChild(rHunt);
@@ -1813,9 +1859,12 @@
   function applyVisibility() {
     const show = panel.style.display !== "none";
     panel.style.display = show ? "block" : "none";
-    hud.style.display = show ? "block" : "none";
-    stats.style.display = show && CFG.stats ? "flex" : "none";
+    // The HUD and the stats strip are their own switch: closing the panel must
+    // not hide the live numbers, and the chip is the way back in.
+    hud.style.display = CFG.stats ? "block" : "none";
+    stats.style.display = CFG.stats ? "flex" : "none";
     chip.style.display = show ? "none" : "flex";
+    chip.textContent = "wraith";
   }
 
   function togglePanel(force) {
@@ -1978,6 +2027,12 @@
       hDelta.className = "sob-delta" + (delta < 0 ? " neg" : "");
     }
 
+    const inMenu = window.playing === false;
+    dGame.textContent = "game " + (inMenu ? "menu" : window.slither ? "live" : "waiting");
+    dGame.className = inMenu ? "warn" : "ok";
+    dRun.textContent = S.halted ? "halted" : "run ok";
+    dRun.className = S.halted ? "bad" : "ok";
+
     mainBtn.textContent = CFG.enabled ? "STOP" : "START";
     mainBtn.className = "sob-btn" + (CFG.enabled ? " stop" : "");
 
@@ -1995,6 +2050,16 @@
   /* ---------------- actions ---------------- */
 
   function toggleBot() {
+    // A halt (daily budget or size cap) used to survive START: the bot looked
+    // dead until the next day. START after a halt clears today's budget.
+    if (S.halted) {
+      const b = readBudget();
+      b.cap = 0;
+      b.ms = 0;
+      try {
+        localStorage.setItem(BUDGET_KEY, JSON.stringify(b));
+      } catch (e) {}
+    }
     S.halted = false;
     CFG.enabled = !CFG.enabled;
     if (!CFG.enabled) setBoost(false);
@@ -2383,4 +2448,16 @@
 
   paint();
   requestAnimationFrame(frame);
+  } catch (err) {
+    try {
+      const box = document.createElement("div");
+      box.className = "sob sob-chip";
+      box.style.display = "flex";
+      box.style.maxWidth = "320px";
+      box.style.whiteSpace = "normal";
+      box.textContent = "slither wraith: " + (err && err.message ? err.message : String(err));
+      (document.body || document.documentElement).appendChild(box);
+    } catch (_) { /* nothing left to paint on */ }
+    if (window.console && console.error) console.error("[slither-wraith] boot failed", err);
+  }
 })();

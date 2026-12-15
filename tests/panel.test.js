@@ -45,7 +45,7 @@ test('the stats strip shows fps, ping, length and rank and can be hidden', () =>
   assert.match(source, /document\.getElementById\("sob-upd-note"\)/);
   assert.match(source, /function updateStats\(\)/);
   assert.match(source, /stRank\.textContent = rank == null \? "\\u2014" : "#" \+ rank;/);
-  assert.match(source, /stats\.style\.display = show && CFG\.stats \? "flex" : "none";/);
+  assert.match(source, /stats\.style\.display = CFG\.stats \? "flex" : "none";/);
   assert.match(source, /const rStats = checkRow\("Stats strip", \(\) => CFG\.stats, \(v\) => \(CFG\.stats = v\)\);/);
   const hide = between('  const stHide = node("button", "sob-stats-x"', '  stats.appendChild(stHide);');
   assert.match(hide, /CFG\.stats = false;/);
@@ -99,7 +99,7 @@ test('the update badge adds a short note from the release body', () => {
 test('motion is short, on transform and opacity only, and stops with reduced motion', () => {
   assert.match(source, /@keyframes sob-in\{from\{opacity:0;transform:translateY\(-4px\)\}to\{opacity:1;transform:none\}\}/);
   assert.match(source, /animation:sob-in 180ms ease-out/);
-  assert.match(source, /transition:transform 140ms ease,opacity 140ms ease/);
+  assert.match(source, /transition:transform 160ms ease,opacity 160ms ease/);
   assert.match(source, /@media \(prefers-reduced-motion:reduce\)\{\.sob,\.sob \*\{transition:none!important;animation:none!important\}\}/);
   assert.ok(!/transition:[^;}]*background/.test(source), 'no background transitions');
   assert.ok(!/transition:\s*all/.test(source), 'no transition: all');
