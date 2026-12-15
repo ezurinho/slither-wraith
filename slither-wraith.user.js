@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.8.0
+// @version      6.9.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -31,7 +31,9 @@
 
   const KEY = "sl.ui";
   const BUDGET_KEY = "sl.sess";
-  const VERSION = "6.8.0";
+  const RUNS_KEY = "sl.runs";
+  const LIFE_KEY = "sl.life";
+  const VERSION = "6.9.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -70,11 +72,14 @@
   const DEFAULTS = {
     preset: "normal",
     enabled: true,
-    theme: "dark",
+    theme: "carbon",
     stats: true,
     assist: false,
     boost: true,
     hunt: false,
+    huntAssist: false,
+    huntAssistW: 26,
+    valueFood: true,
     breaks: true,
     autoJoin: true,
     radar: true,
@@ -127,6 +132,7 @@
     takeOverMs: 2000,
 
     huntBonus: 48,
+    huntAssistW: 26,
     roamW: 8,
     loopW: 12,
     hotW: 20,
@@ -192,14 +198,57 @@
   };
   const distText = (d) => (d >= 1000 ? (d / 1000).toFixed(1) + "k" : String(Math.round(d)));
 
-  // Three skins share one button: carbon dark, light, and a hue that moves.
-  const THEMES = ["dark", "light", "rgb"];
+  // Six flat skins in one picker: four darks (carbon is the default), light,
+  // and rgb whose single hue moves. `dark` is kept as an alias for carbon.
+  const THEMES = ["carbon", "ember", "moss", "tide", "light", "rgb"];
   function normTheme(v) {
-    return v === "light" || v === "rgb" ? v : "dark";
+    if (v === "dark") return "carbon";
+    return THEMES.indexOf(v) >= 0 ? v : "carbon";
   }
-  function nextTheme(v) {
-    const i = THEMES.indexOf(normTheme(v));
-    return THEMES[(i + 1) % THEMES.length];
+
+  // Run history and lifetime totals live in localStorage and survive reloads.
+  // Bad JSON or a missing store falls back to empty, never to a crash.
+  const CAUSES = ["wall", "enemy", "menu"];
+  function readRuns() {
+    try {
+      const a = JSON.parse(localStorage.getItem(RUNS_KEY) || "[]");
+      if (!Array.isArray(a)) return [];
+      return a
+        .filter((r) => r && typeof r === "object" && Number.isFinite(Number(r.len)))
+        .slice(0, 10)
+        .map((r) => ({
+          len: Math.max(0, Math.round(Number(r.len) || 0)),
+          peak: Math.max(0, Math.round(Number(r.peak || r.len) || 0)),
+          ms: Math.max(0, Math.round(Number(r.ms) || 0)),
+          cause: CAUSES.indexOf(r.cause) >= 0 ? r.cause : "enemy",
+          at: Math.max(0, Math.round(Number(r.at) || 0)),
+        }));
+    } catch (e) {
+      return [];
+    }
+  }
+  function writeRuns() {
+    try {
+      localStorage.setItem(RUNS_KEY, JSON.stringify(S.runsLog.slice(0, 10)));
+    } catch (e) {}
+  }
+  function readLife() {
+    try {
+      const o = JSON.parse(localStorage.getItem(LIFE_KEY) || "null");
+      if (!o || typeof o !== "object") return { runs: 0, best: 0, ms: 0 };
+      return {
+        runs: Math.max(0, Math.round(Number(o.runs) || 0)),
+        best: Math.max(0, Math.round(Number(o.best) || 0)),
+        ms: Math.max(0, Math.round(Number(o.ms) || 0)),
+      };
+    } catch (e) {
+      return { runs: 0, best: 0, ms: 0 };
+    }
+  }
+  function writeLife() {
+    try {
+      localStorage.setItem(LIFE_KEY, JSON.stringify(S.life));
+    } catch (e) {}
   }
 
   function sanitizeCfg(c) {
@@ -238,6 +287,7 @@
     num("boostWindowMs", 2000, 120000);
     num("takeOverMs", 0, 10000);
     num("huntBonus", 0, 200);
+    num("huntAssistW", 0, 200);
     num("roamW", 0, 60);
     num("loopW", 0, 60);
     num("hotW", 0, 60);
@@ -253,6 +303,8 @@
     c.enabled = !!c.enabled;
     c.boost = !!c.boost;
     c.hunt = !!c.hunt;
+    c.huntAssist = c.huntAssist === true;
+    c.valueFood = c.valueFood !== false;
     c.breaks = !!c.breaks;
     c.encircle = c.encircle !== false;
     c.theme = normTheme(c.theme);
@@ -368,6 +420,10 @@
     shield: false,
     shieldUntil: 0,
     cluster: null,
+    huntTip: null,
+    runsLog: readRuns(),
+    life: readLife(),
+    lifeSaveAt: 0,
     alive: false,
     x: 0,
     y: 0,
@@ -678,6 +734,13 @@
     return worst;
   }
 
+  // Value food: a fat orb is worth more than a pellet, so with the row on the
+  // orb's size is squared in foodAt, topFoods and clusterDir.
+  function foodWeight(fs) {
+    const s = (fs || 1) + 0.6;
+    return CFG.valueFood ? s * s : s;
+  }
+
   function foodAt(x, y, r) {
     let v = 0;
     let n = 0;
@@ -685,7 +748,7 @@
       const d = hyp(fx, fy, x, y);
       if (d < r) {
         n++;
-        v += (fs + 0.6) / (1 + d / 45);
+        v += foodWeight(fs) / (1 + d / 45);
       }
     });
     return n ? v * (1 + 0.22 * Math.log2(n)) : 0;
@@ -695,7 +758,7 @@
     const out = [];
     foodGrid.near(S.x, S.y, 620, (fx, fy, fs) => {
       const d = hyp(fx, fy, S.x, S.y) + 1;
-      const score = (fs + 1) / d;
+      const score = foodWeight(fs) / d;
       if (out.length < n) {
         out.push({ x: fx, y: fy, score: score });
         out.sort((a, b) => a.score - b.score);
@@ -1007,7 +1070,7 @@
       const dy = fy - S.y;
       const d = Math.hypot(dx, dy);
       if (d > 620) return;
-      const w = ((fs || 1) + 0.6) * (1 - d / 640);
+      const w = foodWeight(fs) * (1 - d / 640);
       if (w <= 0) return;
       vx += (dx / (d || 1)) * w;
       vy += (dy / (d || 1)) * w;
@@ -1028,6 +1091,36 @@
 
   // Spawn shield: the first moments after a respawn are the riskiest; steer
   // away from the nearest enemy head while the shield is up.
+  // Hunt assist: an opt-in intercept heading toward a smaller enemy head. It
+  // leads the target by its own velocity and stays silent near the wall or
+  // while the lag guard is up, so it never pulls the snake into trouble.
+  function huntAssistDir() {
+    if (!CFG.huntAssist) return null;
+    if (atEdge()) return null;
+    if (CFG.lagGuard && S.lagging) return null;
+    if (Math.hypot(S.x, S.y) > CFG.wallRadius * CFG.wallSoft * 0.88) return null;
+    if (S.ptsLen < 12) return null;
+    let best = null;
+    for (let i = 0; i < S.heads.length && i < 8; i++) {
+      const h = S.heads[i];
+      if (!(h.len < S.ptsLen * 0.8) || h.d > 520) continue;
+      const lead = clamp(h.d / Math.max(0.2, S.speed), 120, 520);
+      const tx = h.x + h.vx * lead;
+      const ty = h.y + h.vy * lead;
+      const score = (1 - h.d / 620) * (1 - h.len / Math.max(4, S.ptsLen));
+      if (!best || score > best.score) {
+        best = { dir: Math.atan2(ty - S.y, tx - S.x), d: h.d, x: tx, y: ty, score: score };
+      }
+    }
+    return best;
+  }
+
+  function huntAssistScore(dir) {
+    if (!S.huntTip) return 0;
+    const align = Math.cos(angDiff(dir, S.huntTip.dir));
+    return align > 0.2 ? align * clamp(1 - S.huntTip.d / 620, 0, 1) * CFG.huntAssistW : 0;
+  }
+
   function shieldDir(t) {
     if (!CFG.spawnShield || !(t < S.shieldUntil)) return null;
     let near = null;
@@ -1153,6 +1246,7 @@
 
     S.bait = baitCheck();
     S.cluster = CFG.clusterFeed ? clusterDir() : null;
+    S.huntTip = huntAssistDir();
     const shield = shieldDir(t);
     S.shield = !!shield;
 
@@ -1206,6 +1300,11 @@
       cands.push(shield.dir);
       cands.push(wrap(shield.dir + 0.35));
       cands.push(wrap(shield.dir - 0.35));
+    }
+    if (S.huntTip) {
+      cands.push(S.huntTip.dir);
+      cands.push(wrap(S.huntTip.dir + 0.35));
+      cands.push(wrap(S.huntTip.dir - 0.35));
     }
 
     const esc = escapeDir();
@@ -1264,6 +1363,7 @@
         killScore(dir) * ad.hunt * aggro +
         r.cut * CFG.cutW * ad.hunt * aggro +
         clusterScore(dir) * CFG.clusterW * aggro +
+        huntAssistScore(dir) * aggro +
         (shield ? Math.cos(angDiff(dir, shield.dir)) * SHIELD_W : 0) +
         S.bait * CFG.baitW * (1 - clamp(Math.abs(angDiff(dir, base)) / 0.8, 0, 1)) +
         (escActive ? Math.cos(angDiff(dir, S.escDir)) * CFG.escW : 0);
@@ -1597,6 +1697,18 @@
     --acc:#0d8a56;--acc-2:#0a5c3a;--acc-bg:#e2f2e8;--acc-line:#a6d8be;--acc-hover:#d3ecdc;
     --stop-bg:#fbe9e4;--stop-ink:#9a2f1c;--stop-line:#e3b3a8;--stop-hover:#f6dcd5;
     --hover:#e8ece4;--on:#0d8a56;--warn:#a67312;--bad:#c2412a;--shadow:0 12px 32px rgba(20,30,24,.14)}
+  .sob[data-theme="ember"]{--bg:#17110e;--raise:#1f1612;--head:#1b1410;--line:#38271f;--line-2:#4d382d;
+    --ink:#f2e6dd;--ink-2:#e0bfa9;--mut:#b28f7a;--dim:#806455;
+    --acc:#ff8a4c;--acc-2:#ffb78a;--acc-bg:#3a2015;--acc-line:#5c3320;--acc-hover:#47261a;
+    --hover:#241812;--on:#ff8a4c;--warn:#e2b13c;--bad:#e2573c}
+  .sob[data-theme="moss"]{--bg:#10130d;--raise:#161b12;--head:#131810;--line:#283021;--line-2:#3a4630;
+    --ink:#e8efdc;--ink-2:#c4d3aa;--mut:#93a87c;--dim:#68795a;
+    --acc:#a8d95b;--acc-2:#cbe894;--acc-bg:#253218;--acc-line:#3c5126;--acc-hover:#2e3f1d;
+    --hover:#1a2014;--on:#a8d95b;--warn:#e2b13c;--bad:#e2573c}
+  .sob[data-theme="tide"]{--bg:#0c1317;--raise:#111b21;--head:#0e171d;--line:#1f313a;--line-2:#2e4753;
+    --ink:#dfeef2;--ink-2:#a9ced8;--mut:#7ea5b0;--dim:#587681;
+    --acc:#49c6e5;--acc-2:#8fe2f5;--acc-bg:#103442;--acc-line:#1d4c5f;--acc-hover:#164453;
+    --hover:#132128;--on:#49c6e5;--warn:#e2b13c;--bad:#e2573c}
   @keyframes sl-rgb-hue{to{--sl-hue:360}}
   .sob[data-theme="rgb"]{--sl-hue:0;--bg:#0c0e12;--raise:#12151b;--head:#10131a;
     --line:hsl(var(--sl-hue) 45% 32%);--line-2:hsl(var(--sl-hue) 55% 44%);
@@ -1719,10 +1831,24 @@
   .sob-mini:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}
   .sob-mini:active{transform:translateY(0) scale(.98)}
   .sob-mini:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
-  .sob-runs{display:flex;gap:6px;margin:2px 0 4px}
-  .sob-runs span{flex:1;display:flex;flex-direction:column;gap:1px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--raise)}
-  .sob-runs i{font-style:normal;font-size:9px;letter-spacing:.05em;color:var(--dim)}
-  .sob-runs b{font-weight:600;font-size:12.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .sob-pick{display:none;flex-wrap:wrap;gap:6px;margin:2px 0 10px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--raise)}
+  .sob-pick button{cursor:pointer;font:inherit;font-size:10px;letter-spacing:.03em;padding:4px 9px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--mut)}
+  .sob-pick button:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}
+  .sob-pick button:active{transform:translateY(0) scale(.98)}
+  .sob-pick button.on{background:var(--acc-bg);color:var(--acc-2);border-color:var(--acc-line);font-weight:600}
+  .sob-runs,.sob-life{display:flex;gap:6px;margin:2px 0 4px}
+  .sob-runs span,.sob-life span{flex:1;display:flex;flex-direction:column;gap:1px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--raise)}
+  .sob-runs i,.sob-life i{font-style:normal;font-size:9px;letter-spacing:.05em;color:var(--dim)}
+  .sob-runs b,.sob-life b{font-weight:600;font-size:12.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .sob-hist{margin:2px 0 4px;border:1px solid var(--line);border-radius:8px;background:var(--raise);overflow:hidden}
+  .sob-hist .row{display:flex;align-items:baseline;gap:8px;padding:5px 8px;border-top:1px solid var(--line);font-size:11px;color:var(--mut)}
+  .sob-hist .row:first-child{border-top:0}
+  .sob-hist .row b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;min-width:42px}
+  .sob-hist .row em{font-style:normal;margin-left:auto;color:var(--dim);font-variant-numeric:tabular-nums}
+  .sob-hist .row.wall b{color:var(--bad)}
+  .sob-hist .empty{padding:6px 8px;font-size:10px;color:var(--dim)}
+  .sob-pick button,.sob-hist,.sob-life span{transition:transform 160ms ease,opacity 160ms ease}
+  .sob-pick button{transition:transform 140ms ease,opacity 140ms ease}
   .sob-check{padding:5px 0;font-size:12px;gap:9px}
   .sob-check input{width:15px;height:15px}
   .sob-slider{margin:12px 0 4px}
@@ -1797,9 +1923,11 @@
   const head = node("div", "sob-head");
   const pDot = node("span", "sob-dot");
   const pTitle = node("span", "sob-title", "autopilot");
-  const pTheme = node("button", "sob-theme", "light");
+  const pTheme = node("button", "sob-theme", "carbon");
   pTheme.type = "button";
-  pTheme.title = "Switch to the light theme";
+  pTheme.title = "Pick a theme";
+  pTheme.setAttribute("aria-haspopup", "true");
+  pTheme.setAttribute("aria-expanded", "false");
   const pClose = node("span", "sob-x", "\u00d7");
   head.appendChild(pDot);
   head.appendChild(pTitle);
@@ -1807,8 +1935,30 @@
   head.appendChild(pClose);
 
   const body = node("div", "sob-body");
-  const mainBtn = node("button", "sob-btn", "STOP");
+  const mainBtn = node("button", "sob-btn", "stop");
   mainBtn.type = "button";
+
+  // Flat theme picker: one chip per skin, opened from the header button.
+  const pick = node("div", "sob-pick");
+  pick.setAttribute("role", "group");
+  pick.setAttribute("aria-label", "Theme picker");
+  const pickBtns = {};
+  THEMES.forEach(function (name) {
+    const b = node("button", "", name);
+    b.type = "button";
+    b.setAttribute("data-theme-option", name);
+    b.addEventListener("click", function () {
+      CFG.theme = normTheme(name);
+      saveCfg();
+      pickOpen = false;
+      applyTheme();
+      paint();
+      flashSaved();
+    });
+    pickBtns[name] = b;
+    pick.appendChild(b);
+  });
+  let pickOpen = false;
 
   const seg = node("div", "sob-seg");
   const segBtns = {};
@@ -1859,23 +2009,35 @@
   dShield.style.display = "none";
   dShield.title = "First 1.8 s after a respawn: steer away from the nearest enemy head";
   diag.appendChild(dShield);
+  const dHunt = node("span", "", "hunt assist");
+  dHunt.style.display = "none";
+  dHunt.title = "Hunt assist has a smaller enemy head in range and is leading it";
+  diag.appendChild(dHunt);
+  const dLast = node("span", "", "last run");
+  dLast.style.display = "none";
+  dLast.title = "Most recent finished run: length, duration and what ended it";
+  diag.appendChild(dLast);
 
   const playSec = node("div", "sob-sec", "play");
-  const rBoost = checkRow("Boost", () => CFG.boost, (v) => (CFG.boost = v));
-  const rHunt = checkRow("Hunt small snakes", () => CFG.hunt, (v) => (CFG.hunt = v));
-  const rBreaks = checkRow("Break timer", () => CFG.breaks, (v) => (CFG.breaks = v));
-  const rStats = checkRow("Stats strip", () => CFG.stats, (v) => (CFG.stats = v));
-  const rJoin = checkRow("Auto join", () => CFG.autoJoin, (v) => (CFG.autoJoin = v));
+  const rBoost = checkRow("boost", () => CFG.boost, (v) => (CFG.boost = v));
+  const rHunt = checkRow("hunt small snakes", () => CFG.hunt, (v) => (CFG.hunt = v));
+  const rHuntAssist = checkRow("hunt assist", () => CFG.huntAssist, (v) => (CFG.huntAssist = v));
+  rHuntAssist.title = "Opt-in intercept heading toward a smaller enemy head; silent near the wall or under the lag guard";
+  const rValue = checkRow("value food", () => CFG.valueFood, (v) => (CFG.valueFood = v));
+  rValue.title = "Weight larger food orbs above single pellets in food, cluster and top-food scores";
+  const rBreaks = checkRow("break timer", () => CFG.breaks, (v) => (CFG.breaks = v));
+  const rStats = checkRow("stats strip", () => CFG.stats, (v) => (CFG.stats = v));
+  const rJoin = checkRow("auto join", () => CFG.autoJoin, (v) => (CFG.autoJoin = v));
   rJoin.title = "After a death, press Play Again once after a short random wait";
-  const rRadar = checkRow("Radar", () => CFG.radar, (v) => (CFG.radar = v));
+  const rRadar = checkRow("radar", () => CFG.radar, (v) => (CFG.radar = v));
   rRadar.title = "Threat radar in the HUD: you in the centre, enemies and food around you";
-  const rEdge = checkRow("Edge guard", () => CFG.edgeGuard, (v) => (CFG.edgeGuard = v));
+  const rEdge = checkRow("edge guard", () => CFG.edgeGuard, (v) => (CFG.edgeGuard = v));
   rEdge.title = "Near the arena wall the autopilot turns straight inward and stops boosting";
-  const rLag = checkRow("Lag guard", () => CFG.lagGuard, (v) => (CFG.lagGuard = v));
+  const rLag = checkRow("lag guard", () => CFG.lagGuard, (v) => (CFG.lagGuard = v));
   rLag.title = "When the frame rate drops below " + CFG.lagMinFps + " fps, boost stops and the safety margin grows";
-  const rCluster = checkRow("Food cluster", () => CFG.clusterFeed, (v) => (CFG.clusterFeed = v));
+  const rCluster = checkRow("food cluster", () => CFG.clusterFeed, (v) => (CFG.clusterFeed = v));
   rCluster.title = "Steer toward the side with the densest food instead of single dots";
-  const rShield = checkRow("Spawn shield", () => CFG.spawnShield, (v) => (CFG.spawnShield = v));
+  const rShield = checkRow("spawn shield", () => CFG.spawnShield, (v) => (CFG.spawnShield = v));
   rShield.title = "For the first 1.8 s after a respawn, keep open water from the nearest enemy head";
 
   const runSec = node("div", "sob-sec", "session");
@@ -1904,16 +2066,55 @@
     flashSaved();
   });
 
+  // Lifetime totals and the last ten runs survive reloads; the session cells
+  // above stay per page load, these two cards are the long memory.
+  const lifeSec = node("div", "sob-sec", "lifetime");
+  const lifeClear = node("button", "sob-mini", "reset lifetime");
+  lifeClear.type = "button";
+  lifeClear.title = "Clear the lifetime best, total runs and total play time";
+  lifeSec.appendChild(lifeClear);
+  const lifeBox = node("div", "sob-life");
+  function lifeCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "\u2014");
+    cell.appendChild(b);
+    lifeBox.appendChild(cell);
+    return b;
+  }
+  const lifeBest = lifeCell("best ever");
+  const lifeRuns = lifeCell("total runs");
+  const lifeTime = lifeCell("played");
+  lifeClear.addEventListener("click", function () {
+    S.life = { runs: 0, best: 0, ms: 0 };
+    writeLife();
+    paint();
+    flashSaved();
+  });
+
+  const histSec = node("div", "sob-sec", "run history");
+  const histClear = node("button", "sob-mini", "clear history");
+  histClear.type = "button";
+  histClear.title = "Clear the last runs kept across reloads";
+  histSec.appendChild(histClear);
+  const histBox = node("div", "sob-hist");
+  histClear.addEventListener("click", function () {
+    S.runsLog = [];
+    writeRuns();
+    paint();
+    flashSaved();
+  });
+
   const tuneSec = node("div", "sob-sec", "tuning");
-  const sCaution = slider("Careful", 0.6, 1.7, 0.05, () => CFG.caution, (v) => (CFG.caution = v), (v) => v.toFixed(2));
-  const sLook = slider("Look ahead", 300, 800, 20, () => CFG.horizonMs, (v) => (CFG.horizonMs = v), (v) => v + " ms");
-  const sTurn = slider("Turn cost", 0.5, 6, 0.1, () => CFG.turnW, (v) => (CFG.turnW = v), (v) => v.toFixed(1));
+  const sCaution = slider("careful", 0.6, 1.7, 0.05, () => CFG.caution, (v) => (CFG.caution = v), (v) => v.toFixed(2));
+  const sLook = slider("look ahead", 300, 800, 20, () => CFG.horizonMs, (v) => (CFG.horizonMs = v), (v) => v + " ms");
+  const sTurn = slider("turn cost", 0.5, 6, 0.1, () => CFG.turnW, (v) => (CFG.turnW = v), (v) => v.toFixed(1));
 
-  const rCircle = checkRow("Circle prey", () => CFG.encircle, (v) => (CFG.encircle = v));
-  const sKill = slider("Kill weight", 0, 40, 1, () => CFG.killW, (v) => (CFG.killW = v), (v) => String(Math.round(v)));
-  const sHot = slider("Hotspot", 0, 50, 1, () => CFG.hotW, (v) => (CFG.hotW = v), (v) => String(Math.round(v)));
+  const rCircle = checkRow("circle prey", () => CFG.encircle, (v) => (CFG.encircle = v));
+  const sKill = slider("kill weight", 0, 40, 1, () => CFG.killW, (v) => (CFG.killW = v), (v) => String(Math.round(v)));
+  const sHot = slider("hotspot", 0, 50, 1, () => CFG.hotW, (v) => (CFG.hotW = v), (v) => String(Math.round(v)));
 
-  const resetBtn = node("button", "sob-btn ghost", "Reset defaults");
+  const resetBtn = node("button", "sob-btn ghost", "reset defaults");
   resetBtn.type = "button";
   resetBtn.style.marginTop = "10px";
 
@@ -1927,12 +2128,15 @@
     '<div class="sob-note" id="sob-upd-note"></div>';
 
   body.appendChild(mainBtn);
+  body.appendChild(pick);
   body.appendChild(seg);
   body.appendChild(assistBtn);
   body.appendChild(diag);
   body.appendChild(playSec);
   body.appendChild(rBoost);
   body.appendChild(rHunt);
+  body.appendChild(rHuntAssist);
+  body.appendChild(rValue);
   body.appendChild(rBreaks);
   body.appendChild(rStats);
   body.appendChild(rJoin);
@@ -1943,6 +2147,10 @@
   body.appendChild(rShield);
   body.appendChild(runSec);
   body.appendChild(runBox);
+  body.appendChild(lifeSec);
+  body.appendChild(lifeBox);
+  body.appendChild(histSec);
+  body.appendChild(histBox);
   body.appendChild(tuneSec);
   body.appendChild(sCaution);
   body.appendChild(sLook);
@@ -1994,16 +2202,20 @@
   (document.body || document.documentElement).appendChild(stats);
 
   // Dark first: a fresh install and any saved value that is not known
-  // starts in carbon. The button cycles dark -> light -> rgb.
+  // starts in carbon. The header button opens the flat picker.
   function applyTheme() {
     const theme = normTheme(CFG.theme);
     [hud, panel, chip, stats].forEach(function (el) {
       el.dataset.theme = theme;
     });
-    const next = nextTheme(theme);
-    pTheme.textContent = next;
-    pTheme.title = "Switch to the " + (next === "rgb" ? "RGB" : next) + " theme";
-    pTheme.setAttribute("aria-pressed", String(theme !== "dark"));
+    pTheme.textContent = theme;
+    pTheme.title = "Pick a theme (current: " + theme + ")";
+    pTheme.setAttribute("aria-expanded", String(!!pickOpen));
+    THEMES.forEach(function (name) {
+      pickBtns[name].className = name === theme ? "on" : "";
+      pickBtns[name].setAttribute("aria-pressed", String(name === theme));
+    });
+    pick.style.display = pickOpen ? "flex" : "none";
   }
 
   function checkRow(label, get, set) {
@@ -2077,6 +2289,8 @@
   function syncPanel() {
     rBoost._box.checked = !!CFG.boost;
     rHunt._box.checked = !!CFG.hunt;
+    rHuntAssist._box.checked = !!CFG.huntAssist;
+    rValue._box.checked = !!CFG.valueFood;
     rBreaks._box.checked = !!CFG.breaks;
     rStats._box.checked = !!CFG.stats;
     rRadar._box.checked = !!CFG.radar;
@@ -2114,11 +2328,8 @@
   }
 
   pTheme.addEventListener("click", function () {
-    CFG.theme = nextTheme(CFG.theme);
-    saveCfg();
+    pickOpen = !pickOpen;
     applyTheme();
-    paint();
-    flashSaved();
   });
   pClose.addEventListener("click", function () {
     togglePanel(false);
@@ -2129,7 +2340,7 @@
 
   let drag = null;
   head.addEventListener("pointerdown", function (e) {
-    if (e.target === pClose) return;
+    if (e.target === pClose || e.target === pTheme) return;
     const r = panel.getBoundingClientRect();
     drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top };
     head.setPointerCapture(e.pointerId);
@@ -2148,6 +2359,31 @@
   });
 
   /* ---------------- paint ---------------- */
+
+  let histSig = "";
+  function paintHist() {
+    const sig = JSON.stringify(S.runsLog);
+    if (sig === histSig) return;
+    histSig = sig;
+    if (typeof histBox.replaceChildren === "function") histBox.replaceChildren();
+    else {
+      histBox.children = [];
+      histBox.innerHTML = "";
+    }
+    if (!S.runsLog.length) {
+      histBox.appendChild(node("div", "empty", "no runs yet"));
+      return;
+    }
+    for (let i = 0; i < S.runsLog.length; i += 1) {
+      const r = S.runsLog[i];
+      const row = node("div", "row" + (r.cause === "wall" ? " wall" : ""));
+      row.appendChild(node("b", "", commas(r.len)));
+      row.appendChild(node("span", "", r.cause));
+      const when = r.at ? new Date(r.at).toTimeString().slice(0, 5) : "--:--";
+      row.appendChild(node("em", "", clock(r.ms) + " \u00b7 " + when));
+      histBox.appendChild(row);
+    }
+  }
 
   function gauge(v) {
     const n = Math.round(clamp(v, 0, 1) * 5);
@@ -2366,6 +2602,24 @@
     runCount.textContent = String(S.runs);
     runLast.textContent = S.runs ? commas(S.lastRun) : "\u2014";
     runBest.textContent = S.runs ? commas(S.bestRun) : "\u2014";
+    lifeBest.textContent = S.life.best > 0 ? commas(S.life.best) : "\u2014";
+    lifeRuns.textContent = String(S.life.runs);
+    lifeTime.textContent = clock(S.life.ms);
+    paintHist();
+    const lastRec = S.runsLog[0];
+    if (lastRec) {
+      dLast.textContent = "last " + commas(lastRec.len) + " \u00b7 " + clock(lastRec.ms) + " \u00b7 " + lastRec.cause;
+      dLast.className = lastRec.cause === "wall" ? "bad" : "ok";
+      dLast.style.display = "";
+    } else {
+      dLast.style.display = "none";
+    }
+    if (CFG.huntAssist && S.huntTip) {
+      dHunt.style.display = "";
+      dHunt.className = "warn";
+    } else {
+      dHunt.style.display = "none";
+    }
     if (isFinite(S.wallDist) && S.wallDist < CFG.wallRadius * 0.5) {
       dWall.textContent = "wall " + distText(Math.max(0, S.wallDist));
       dWall.className = S.wallDist < CFG.wallRadius * 0.2 ? "bad" : "warn";
@@ -2403,7 +2657,7 @@
     dRun.className = S.halted ? "bad" : "ok";
     if (CFG.radar) drawRadar();
 
-    mainBtn.textContent = CFG.enabled ? "STOP" : "START";
+    mainBtn.textContent = CFG.enabled ? "stop" : "start";
     mainBtn.className = "sob-btn" + (CFG.enabled ? " stop" : "");
 
     const sess = document.getElementById("sob-session");
@@ -2499,6 +2753,7 @@
 
   resetBtn.addEventListener("click", function () {
     Object.assign(CFG, DEFAULTS, { human: Object.assign({}, HUMAN_DEFAULTS) });
+    pickOpen = false;
     saveCfg();
     syncPanel();
     applyTheme();
@@ -2511,13 +2766,26 @@
 
   // One life ends when the page leaves the race or the snake stops moving for
   // 2.5 s. The peak length and the duration go to the run counters once only.
-  function finishRun(t) {
+  function finishRun(t, cause) {
     if (!S.runOpen) return false;
     S.runOpen = false;
     S.runs += 1;
     S.lastRun = S.peak;
     if (S.peak > S.bestRun) S.bestRun = S.peak;
     S.lastRunMs = Math.max(0, t - S.runStartAt);
+
+    let why = cause || "enemy";
+    if (CAUSES.indexOf(why) < 0) why = "enemy";
+    const len = Math.round(S.lastRun);
+    const ms = Math.round(S.lastRunMs);
+    S.runsLog.unshift({ len: len, peak: len, ms: ms, cause: why, at: Date.now() });
+    if (S.runsLog.length > 10) S.runsLog.length = 10;
+    writeRuns();
+
+    S.life.runs += 1;
+    S.life.ms += ms;
+    if (len > S.life.best) S.life.best = len;
+    writeLife();
     return true;
   }
 
@@ -2608,7 +2876,7 @@
         S.deadZones.push({ x: S.x, y: S.y, until: Date.now() + 300000 });
         if (S.deadZones.length > 8) S.deadZones.shift();
       }
-      finishRun(t);
+      finishRun(t, window.playing === false ? "menu" : S.wallDist < CFG.wallRadius * 0.08 ? "wall" : "enemy");
       S.wallDist = Infinity;
       S.edge = false;
       S.shield = false;
@@ -2660,7 +2928,7 @@
 
     if (t - S.lastMove > 2500) {
       if (S.boosting) setBoost(false);
-      finishRun(t);
+      finishRun(t, S.wallDist < CFG.wallRadius * 0.08 ? "wall" : "enemy");
       S.alive = false;
       S.lastX = w.self.xx;
       S.lastY = w.self.yy;
@@ -2893,7 +3161,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, clusterDir: clusterDir, shieldDir: shieldDir },
+    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight },
   };
 
   paint();

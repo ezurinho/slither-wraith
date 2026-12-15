@@ -181,8 +181,8 @@ async function main() {
   })()`);
   assert.equal(boot.panels, 1, 'one panel mounts');
   assert.ok(boot.hud && boot.stats, 'HUD and stats strip mount');
-  assert.deepEqual(boot.roots, ['dark', 'dark', 'dark'], 'fresh install starts dark');
-  assert.equal(boot.toggle, 'light');
+  assert.deepEqual(boot.roots, ['carbon', 'carbon', 'carbon'], 'fresh install starts carbon');
+  assert.equal(boot.toggle, 'carbon');
 
   // 2. Update pill and short changelog note.
   await sleep(150);
@@ -384,12 +384,38 @@ async function main() {
   await evaluate(`(() => { document[Symbol.for('f7a2')].S.shieldUntil = 0; })()`);
   await sleep(300);
 
-  // 4. Theme button cycle: dark -> light -> rgb, saved, hue moves.
+  // 4. Theme picker: carbon default, six flat options, choose light then rgb, saved, hue moves.
   await evaluate(`document.querySelector('.sob-theme').click()`);
+  await sleep(120);
+  const picker = await evaluate(`(() => {
+    const p = document.querySelector('.sob-pick');
+    return { display: getComputedStyle(p).display, items: [...p.querySelectorAll('button')].map((b) => b.textContent) };
+  })()`);
+  assert.equal(picker.display, 'flex', 'the header button opens the picker');
+  assert.deepEqual(picker.items, ['carbon', 'ember', 'moss', 'tide', 'light', 'rgb']);
+  await evaluate(`[...document.querySelectorAll('.sob-pick button')].find((b) => b.textContent === 'ember').click()`);
+  await sleep(160);
+  const ember = await evaluate(`(() => {
+    const p = document.querySelector('.sob-panel');
+    const pick = document.querySelector('.sob-pick');
+    return { theme: p.dataset.theme, accent: getComputedStyle(p).getPropertyValue('--acc').trim(),
+      stored: JSON.parse(localStorage.getItem('sl.ui')).theme, open: getComputedStyle(pick).display,
+      toggle: document.querySelector('.sob-theme').textContent };
+  })()`);
+  assert.equal(ember.theme, 'ember', 'ember skin applies');
+  assert.equal(ember.stored, 'ember', 'ember choice is saved');
+  assert.equal(ember.open, 'none', 'choosing a skin closes the picker');
+  assert.equal(ember.toggle, 'ember');
+  assert.equal(ember.accent.toLowerCase(), '#ff8a4c');
+  await evaluate(`document.querySelector('.sob-theme').click()`);
+  await sleep(100);
+  await evaluate(`[...document.querySelectorAll('.sob-pick button')].find((b) => b.textContent === 'light').click()`);
   await sleep(120);
   let t = await evaluate(`document.querySelector('.sob-panel').dataset.theme`);
   assert.equal(t, 'light');
   await evaluate(`document.querySelector('.sob-theme').click()`);
+  await sleep(100);
+  await evaluate(`[...document.querySelectorAll('.sob-pick button')].find((b) => b.textContent === 'rgb').click()`);
   await sleep(400);
   const rgb0 = await evaluate(`(() => {
     const p = document.querySelector('.sob-panel');
@@ -405,7 +431,7 @@ async function main() {
     };
   })()`);
   assert.equal(rgb0.theme, 'rgb');
-  assert.equal(rgb0.toggle, 'dark');
+  assert.equal(rgb0.toggle, 'rgb');
   assert.match(rgb0.anim, /sl-rgb-hue/, 'the hue animation is running');
   assert.equal(rgb0.stored, 'rgb');
   await sleep(1600);
@@ -448,7 +474,50 @@ async function main() {
   });
   await sleep(200);
 
-  // 6. Shots: 1920 dark, 1366 dark, RGB two moments.
+  // 5b. Lowercase labels, value food and hunt assist rows work and save.
+  const labels = await evaluate(`[...document.querySelectorAll('.sob-lab')].map((l) => l.textContent)`);
+  assert.ok(labels.length >= 12, 'panel rows exist');
+  assert.ok(labels.every((l) => l === l.toLowerCase()), 'all panel labels are lowercase: ' + labels.join(', '));
+  const plain = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const box = (re) => { const r = [...document.querySelectorAll('.sob-row')].find((x) => re.test(x.textContent)); return r ? r.querySelector('input') : null; };
+    return { value: box(/value food/i).checked, hunt: box(/hunt assist/i).checked, cfgValue: h.CFG.valueFood, cfgHunt: h.CFG.huntAssist };
+  })()`);
+  assert.equal(plain.cfgValue, true, 'value food is on by default');
+  assert.equal(plain.cfgHunt, false, 'hunt assist is off by default');
+  assert.equal(plain.value, true);
+  assert.equal(plain.hunt, false);
+  const clickRow = (re) => `(() => {
+    const row = [...document.querySelectorAll('.sob-row')].find((r) => ${re}.test(r.textContent));
+    row.querySelector('input').click();
+  })()`;
+  await evaluate(clickRow('/value food/i'));
+  await sleep(160);
+  assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sl.ui')).valueFood`), false, 'value food off is saved');
+  await evaluate(clickRow('/value food/i'));
+  await sleep(160);
+  assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sl.ui')).valueFood`), true, 'value food on is saved');
+  await evaluate(clickRow('/hunt assist/i'));
+  await sleep(160);
+  assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sl.ui')).huntAssist`), true, 'hunt assist on is saved');
+  const hunt = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    S.ptsLen = 40; S.lagging = false; S.wallDist = 20000;
+    S.x = 0; S.y = 0;
+    const heads = [{ x: 300, y: 0, rad: 14, d: 300, vx: 0, vy: 0.2, len: 10 }];
+    const saved = S.heads;
+    S.heads = heads;
+    const tip = h.dbg.huntAssistDir();
+    S.heads = saved;
+    return tip ? { dir: tip.dir, d: tip.d } : null;
+  })()`);
+  assert.ok(hunt && hunt.d === 300, 'hunt assist builds an intercept on a smaller head');
+  await evaluate(clickRow('/hunt assist/i'));
+  await sleep(160);
+  assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sl.ui')).huntAssist`), false, 'hunt assist off is saved');
+
+  // 6. Shots: 1920 carbon, 1366 carbon, picker open, RGB two moments.
   if (SHOTS) {
     fs.mkdirSync(RENDERS, { recursive: true });
     const shot = async (file) => {
@@ -462,15 +531,24 @@ async function main() {
     await evaluate(SCRIPT);
     await sleep(700);
     const d1920 = await evaluate(`document.querySelector('.sob-panel').dataset.theme`);
-    assert.equal(d1920, 'dark');
+    assert.equal(d1920, 'carbon');
     await shot('page-1920x1080-carbon.png');
 
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
     await sleep(450);
     await shot('page-1366x768-carbon.png');
 
+    // Theme picker open at 1366.
+    await evaluate(`document.querySelector('.sob-theme').click()`);
+    await sleep(200);
+    await shot('picker-1366x768-carbon.png');
+    await evaluate(`document.querySelector('.sob-theme').click()`);
+    await sleep(120);
+
     // RGB proof at 1366: same panel two moments apart.
-    await evaluate(`document.querySelector('.sob-theme').click(); document.querySelector('.sob-theme').click()`);
+    await evaluate(`document.querySelector('.sob-theme').click()`);
+    await sleep(120);
+    await evaluate(`[...document.querySelectorAll('.sob-pick button')].find((b) => b.textContent === 'rgb').click()`);
     await sleep(500);
     const hueBefore = await evaluate(`parseFloat(getComputedStyle(document.querySelector('.sob-hud')).getPropertyValue('--sl-hue'))`);
     await shot('rgb-1366x768-t0.png');
@@ -482,11 +560,17 @@ async function main() {
   }
 
   // 7. Auto join: death -> Play Again pressed once after the wait.
-  const runsBefore = await evaluate(`Number([...document.querySelectorAll('.sob-runs b')].map((b) => b.textContent)[0])`);
-  await evaluate(`(() => {
+  // Clear the counters and the history in the same tick as the death so the
+  // run that ends at the menu is the only recorded one.
+  const runsBefore = await evaluate(`(() => {
+    for (const name of ['clear history', 'reset lifetime', 'reset runs']) {
+      [...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === name).click();
+    }
     window.slither = null; window.playing = false; window.__plays = 0;
     document.getElementById('playh').style.display = 'block';
+    return Number([...document.querySelectorAll('.sob-runs b')].map((b) => b.textContent)[0]);
   })()`);
+  assert.equal(runsBefore, 0, 'session and history are clear before the final death');
   await sleep(800);
   const waiting = await evaluate(`(() => { const d = document.querySelector('.sob-diag span'); return d && d.textContent; })()`);
   assert.match(waiting || '', /game menu · join /, `diagnostics show the join countdown (got ${waiting})`);
@@ -501,17 +585,70 @@ async function main() {
   plays = await evaluate(`window.__plays`);
   assert.equal(plays, 1, 'no second click without a new live race');
 
-  // 7b. Run stats: the life that ended was counted once; reset runs clears them.
+  // 7b. Run stats: the life that ended was counted once; history and lifetime
+  // are stored, shown with the last-run pill, and the clear buttons reset them.
   const runs = await evaluate(`[...document.querySelectorAll('.sob-runs b')].map((b) => b.textContent)`);
   assert.equal(Number(runs[0]), runsBefore + 1, `one more run counted after the death: ${runsBefore} -> ${runs}`);
   assert.equal(runs[1], '1,200');
   assert.equal(runs[2], '1,200');
+  const history = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const row = document.querySelector('.sob-hist .row');
+    const pill = [...document.querySelectorAll('.sob-diag span')].find((s) => /^last /.test(s.textContent));
+    const life = [...document.querySelectorAll('.sob-life b')].map((b) => b.textContent);
+    return {
+      stored: JSON.parse(localStorage.getItem('sl.runs') || '[]'),
+      lifeStored: JSON.parse(localStorage.getItem('sl.life') || 'null'),
+      row: row ? row.textContent : null,
+      rows: document.querySelectorAll('.sob-hist .row').length,
+      pill: pill ? pill.textContent : null,
+      pillShown: pill ? getComputedStyle(pill).display : null,
+      life,
+      log: h.S.runsLog.length,
+    };
+  })()`);
+  assert.equal(history.log, 1, 'one run recorded in history');
+  assert.equal(history.stored.length, 1, 'history persisted in localStorage');
+  assert.equal(history.stored[0].len, 1200);
+  assert.equal(history.stored[0].cause, 'menu', 'ending at the menu is recorded as menu');
+  assert.equal(history.rows, 1, 'one history row is drawn');
+  assert.match(history.row || '', /1,200/);
+  assert.match(history.row || '', /menu/);
+  assert.match(history.pill || '', /^last 1,200 \u00b7 /);
+  assert.notEqual(history.pillShown, 'none', 'the last run pill is visible');
+  assert.equal(history.life[0], '1,200', 'lifetime best matches the run');
+  assert.equal(history.life[1], '1', 'lifetime runs counts the run');
+  assert.match(history.life[2], /^\d+:[0-5][0-9]$/, 'lifetime played time is a clock: ' + history.life[2]);
+  assert.notEqual(history.life[2], '0:00', 'lifetime played time is above zero');
+  assert.equal(history.lifeStored.best, 1200);
+  assert.equal(history.lifeStored.runs, 1);
+  assert.ok(history.lifeStored.ms > 0, 'lifetime play time is accumulated');
+  await evaluate(`[...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === 'clear history').click()`);
+  await sleep(160);
+  const histCleared = await evaluate(`({
+    rows: document.querySelectorAll('.sob-hist .row').length,
+    text: document.querySelector('.sob-hist').textContent,
+    stored: JSON.parse(localStorage.getItem('sl.runs')).length,
+  })`);
+  assert.equal(histCleared.rows, 0, 'clear history removes the rows');
+  assert.equal(histCleared.text, 'no runs yet');
+  assert.equal(histCleared.stored, 0, 'clear history empties the stored list');
+  await evaluate(`[...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === 'reset lifetime').click()`);
+  await sleep(160);
+  const lifeCleared = await evaluate(`({
+    cells: [...document.querySelectorAll('.sob-life b')].map((b) => b.textContent),
+    stored: JSON.parse(localStorage.getItem('sl.life')),
+    runs: document.querySelectorAll('.sob-runs b')[0].textContent,
+  })`);
+  assert.deepEqual(lifeCleared.cells, ['\u2014', '0', '0:00'], 'reset lifetime clears the card');
+  assert.deepEqual(lifeCleared.stored, { runs: 0, best: 0, ms: 0 });
+  assert.equal(lifeCleared.runs, String(runsBefore + 1), 'reset lifetime keeps the session cells');
   await evaluate(`[...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === 'reset runs').click()`);
   await sleep(150);
   const cleared = await evaluate(`[...document.querySelectorAll('.sob-runs b')].map((b) => b.textContent)`);
   assert.deepEqual(cleared, ['0', '\u2014', '\u2014']);
   const stillOn = await evaluate(`document.querySelector('.sob-big') && document.querySelector('.sob-btn').textContent`);
-  assert.equal(stillOn, 'STOP', 'reset runs leaves the autopilot on');
+  assert.equal(stillOn, 'stop', 'reset runs leaves the autopilot on');
 
   // 8. A saved RGB theme comes back after reload.
   await evaluate(`localStorage.setItem('sl.ui', JSON.stringify({ theme: 'rgb', radar: false, clusterFeed: false, spawnShield: false }))`);
@@ -543,7 +680,7 @@ async function main() {
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
   const clickRadar = `(() => {
-    const row = [...document.querySelectorAll('.sob-row')].find((r) => r.textContent.trim() === 'Radar');
+    const row = [...document.querySelectorAll('.sob-row')].find((r) => /^radar$/i.test(r.textContent.trim()));
     row.querySelector('input').click();
   })()`;
   await evaluate(clickRadar);
@@ -556,7 +693,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (dark, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, food cluster, spawn shield, RGB cycle + hue move + reload, reduce motion, auto join, run stats, radar row)');
+  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, food cluster, spawn shield, hunt assist, value food, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, radar row)');
 
   cdp.close();
   await chrome.close();

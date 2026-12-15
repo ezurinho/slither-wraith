@@ -160,38 +160,48 @@ function headButton(panel) {
   return head.children.find((el) => el.className.includes('sob-theme'));
 }
 
-test('a fresh install boots dark and the toggle cycles dark, light, rgb', () => {
+test('a fresh install boots carbon and the picker switches to any of the six skins', () => {
   const app = boot();
   assert.ok(app.panel && app.hud && app.chip && app.stats, 'all four roots mount');
   for (const root of [app.panel, app.hud, app.chip, app.stats]) {
-    assert.equal(root.dataset.theme, 'dark');
+    assert.equal(root.dataset.theme, 'carbon');
   }
   const toggle = headButton(app.panel);
-  assert.equal(toggle.textContent, 'light');
-  assert.equal(toggle.getAttribute('aria-pressed'), 'false');
+  assert.equal(toggle.textContent, 'carbon');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  const pick = app.panel.children[1].children.find((el) => el.className === 'sob-pick');
+  assert.ok(pick, 'the flat picker lives in the panel body');
+  assert.equal(pick.style.display, 'none');
+  assert.deepEqual(pick.children.map((b) => b.textContent), ['carbon', 'ember', 'moss', 'tide', 'light', 'rgb']);
   toggle.click();
+  assert.equal(pick.style.display, 'flex', 'the header button opens the picker');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  pick.children[1].click();
   for (const root of [app.panel, app.hud, app.chip, app.stats]) {
-    assert.equal(root.dataset.theme, 'light');
+    assert.equal(root.dataset.theme, 'ember');
   }
-  assert.equal(toggle.textContent, 'rgb');
-  assert.equal(toggle.title, 'Switch to the RGB theme');
-  assert.equal(toggle.getAttribute('aria-pressed'), 'true');
-  assert.equal(JSON.parse(app.store.get('sl.ui')).theme, 'light');
+  assert.equal(toggle.textContent, 'ember');
+  assert.equal(pick.style.display, 'none', 'choosing a skin closes the picker');
+  assert.equal(pick.children[1].className, 'on');
+  assert.equal(pick.children[0].className, '');
+  assert.equal(JSON.parse(app.store.get('sl.ui')).theme, 'ember');
   toggle.click();
+  pick.children[5].click();
   for (const root of [app.panel, app.hud, app.chip, app.stats]) {
     assert.equal(root.dataset.theme, 'rgb');
   }
-  assert.equal(toggle.textContent, 'dark');
   assert.equal(JSON.parse(app.store.get('sl.ui')).theme, 'rgb');
   toggle.click();
-  assert.equal(app.panel.dataset.theme, 'dark');
-  assert.equal(toggle.textContent, 'light');
+  pick.children[4].click();
+  assert.equal(app.panel.dataset.theme, 'light');
 });
 
-test('a saved light or rgb choice comes back and an unknown theme falls back to dark', () => {
+test('a saved skin comes back and dark or an unknown theme falls back to carbon', () => {
+  assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'tide' }) }).panel.dataset.theme, 'tide');
   assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'light' }) }).panel.dataset.theme, 'light');
   assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'rgb' }) }).panel.dataset.theme, 'rgb');
-  assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'paper' }) }).panel.dataset.theme, 'dark');
+  assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'dark' }) }).panel.dataset.theme, 'carbon');
+  assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'paper' }) }).panel.dataset.theme, 'carbon');
   assert.equal(boot({ 'sl.ui': JSON.stringify({ theme: 'light', stats: false }) }).stats.style.display, 'none');
 });
 
@@ -221,7 +231,7 @@ test('the radar canvas draws rings, enemy dots, food and the self arrow, and its
   assert.ok(calls.filter((c) => c[0] === 'rect').length >= 2, 'food pixels are drawn');
   assert.ok(calls.some((c) => c[0] === 'rotate' && Math.abs(c[1] - 0.7) < 1e-9), 'self arrow follows the cursor');
   const body = app.panel.children[1];
-  const row = body.children.find((el) => el && el._box && el.children.some((c) => /Radar/.test(c.textContent)));
+  const row = body.children.find((el) => el && el._box && el.children.some((c) => /radar/i.test(c.textContent)));
   assert.ok(row, 'the Radar row lives in the panel body');
   assert.equal(row._box.checked, true);
   row._box.checked = false;
@@ -263,12 +273,12 @@ test('a newer release turns the footer into update plus a short note', async () 
       elements: { 'sob-upd': link, 'sob-upd-note': note },
       fetch: async () => ({
         ok: true,
-        json: async () => ({ tag_name: 'v6.9.0', body: '- Fix the panel edges\n\nMore text' }),
+        json: async () => ({ tag_name: 'v7.0.0', body: '- Fix the panel edges\n\nMore text' }),
       }),
     }
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(link.textContent, 'update v6.9.0');
+  assert.equal(link.textContent, 'update v7.0.0');
   assert.equal(link.className, 'new');
   assert.equal(note.textContent, 'Fix the panel edges \u00b7 More text');
   assert.equal(note.className, 'sob-note on');
@@ -324,7 +334,7 @@ test('auto join presses Play Again once after a death and never before a live ga
 test('the Auto join row turns the feature off and keeps it saved', () => {
   const app = boot();
   const body = app.panel.children[1];
-  const row = body.children.find((el) => el && el._box && el.children.some((c) => /Auto join/.test(c.textContent)));
+  const row = body.children.find((el) => el && el._box && el.children.some((c) => /auto join/i.test(c.textContent)));
   assert.ok(row, 'the Auto join row lives in the panel body');
   assert.equal(row._box.checked, true);
   row._box.checked = false;
@@ -430,7 +440,7 @@ test('edge guard turns the plan straight inward near the wall and turns off from
   app.paint();
   assert.notEqual(pill.style.display, 'none', 'the pill shows inside the edge band');
   assert.equal(pill.className, 'bad');
-  const row = body.children.find((el) => el && el._box && el.children.some((c) => /Edge guard/.test(c.textContent)));
+  const row = body.children.find((el) => el && el._box && el.children.some((c) => /edge guard/i.test(c.textContent)));
   assert.ok(row, 'the Edge guard row exists');
   row._box.checked = false;
   for (const fn of row._box.listeners.change || []) fn();
@@ -463,7 +473,7 @@ test('lag guard grows the safety pad, stops boost and shows its diagnostics pill
   assert.notEqual(pill.style.display, 'none');
   assert.equal(pill.textContent, 'lag guard \u00b7 12 fps');
   assert.equal(pill.className, 'warn');
-  const row = app.panel.children[1].children.find((el) => el && el._box && el.children.some((c) => /Lag guard/.test(c.textContent)));
+  const row = app.panel.children[1].children.find((el) => el && el._box && el.children.some((c) => /lag guard/i.test(c.textContent)));
   assert.ok(row, 'the Lag guard row exists');
   row._box.checked = false;
   for (const fn of row._box.listeners.change || []) fn();
@@ -503,7 +513,7 @@ test('food cluster steers toward the densest side and turns off from its row', (
   const want = Math.atan2(Math.sin(S.want - 0), Math.cos(S.want - 0));
   assert.ok(Math.abs(want) < 0.5, 'the plan heads toward the food cluster, got ' + S.want);
   const body = app.panel.children[1];
-  const row = body.children.find((el) => el && el._box && el.children.some((c) => /Food cluster/.test(c.textContent)));
+  const row = body.children.find((el) => el && el._box && el.children.some((c) => /food cluster/i.test(c.textContent)));
   assert.ok(row, 'the Food cluster row exists');
   assert.equal(row._box.checked, true);
   row._box.checked = false;
@@ -545,7 +555,7 @@ test('spawn shield steers away from the nearest head and shows its diagnostics p
   assert.ok(pill, 'the spawn shield pill exists in diagnostics');
   assert.notEqual(pill.style.display, 'none', 'the pill shows while the shield is up');
   assert.equal(pill.className, 'warn');
-  const row = body.children.find((el) => el && el._box && el.children.some((c) => /Spawn shield/.test(c.textContent)));
+  const row = body.children.find((el) => el && el._box && el.children.some((c) => /spawn shield/i.test(c.textContent)));
   assert.ok(row, 'the Spawn shield row exists');
   row._box.checked = false;
   for (const fn of row._box.listeners.change || []) fn();

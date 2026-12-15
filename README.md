@@ -3,6 +3,8 @@
 A Tampermonkey autopilot for [slither.io](https://slither.io). It reads the
 canvas, predicts where bodies will be and steers with human-shaped input.
 
+![panel](docs/renders/page-1920x1080-carbon.png)
+
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
@@ -15,11 +17,11 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 | Key | Action |
 |---|---|
-| `F6` | Show or hide the log |
-| `F7` | Show or hide the panel |
-| `F8` | Start or stop the autopilot |
-| `F9` | Toggle boost |
-| `F10` | Stop now |
+| `F6` | download the log as JSON |
+| `F7` | show or hide the panel |
+| `F8` | start or stop the autopilot |
+| `F9` | toggle boost |
+| `F10` | stop now |
 
 Three presets change caution distance, look-ahead, turn weight and boost duty:
 **safe**, **normal** and **aggro**. A manual change switches the preset to
@@ -27,44 +29,60 @@ Three presets change caution distance, look-ahead, turn weight and boost duty:
 play time, breaks, the daily budget and deaths per minute; when the budget runs
 out the autopilot stops.
 
-- The theme button in the panel header cycles **dark**, **light** and **rgb**.
-  A fresh install starts dark and the choice is saved with the rest of the
-  settings. The rgb skin animates its hue across the border, title, buttons and
-  dots; reduced motion holds it at one teal tone.
+- **Theme picker**: the header button shows the current skin and opens a flat
+  picker with six: `carbon` (default), `ember`, `moss`, `tide`, `light` and
+  `rgb`. Every dark skin is flat with one accent colour; `rgb` animates its hue
+  across border, title, buttons and dots, and under reduced motion it holds teal.
+  The choice is saved and comes back after a reload.
 - `assist off` / `assist on` arms the safe steering assist. While armed and
   the autopilot is off, it only moves the cursor toward the escape heading
   when a body is close. It never presses the mouse, never boosts and never
   starts a race; moving the mouse over the game disarms it.
 - The **stats strip** shows fps, ping, length, session peak and rank. The `x` on the strip
-  or the **Stats strip** row in the panel hides it.
+  or the **stats strip** row in the panel hides it.
 - **Radar** (on by default): a small map in the HUD shows you as an arrow in
   the centre, enemies as amber dots that turn red within 320 px, food as dim
-  pixels and the arena wall circle when it is close. The **Radar** row turns it off.
+  pixels and the arena wall circle when it is close. The **radar** row turns it off.
 - **Auto join** (on by default): after a death the script waits 1.4-3.8 s and then
   presses Play Again once, so the next game starts without a manual click. The
   first game still starts by hand; the diagnostics row says `game menu · join N.Ns`
-  while it waits. The **Auto join** row turns it off.
+  while it waits. The **auto join** row turns it off.
 - **Run stats** in the panel (`session`): **runs**, **last** and **best** length of
   the session. A life is counted once when it ends, either back at the menu or
   after the snake stops moving for 2.5 s. **reset runs** clears the three cells.
+- **Lifetime** (`lifetime`): **best ever**, **total runs** and **played** time
+  saved across reloads; **reset lifetime** clears them. **run history** keeps the
+  last ten finished runs (length, cause `wall` / `enemy` / `menu`, duration and
+  time); **clear history** empties it. The diagnostics row adds a `last 1.2k · 0:12 · enemy`
+  pill for the newest run.
 - **Wall warning**: when the snake is within half the arena radius the
   diagnostics row adds a `wall 1.5k` pill, amber near the edge and red when
   very close. The threat radar also draws the arena wall circle when it enters
   the radar window.
 - **Food cluster** (on by default): steers toward the densest side of the food
   around the head instead of single dots, with a soft bonus that scales with
-  how coherent the cluster is. The **Food cluster** row turns it off.
+  how coherent the cluster is. The **food cluster** row turns it off.
+- **Value food** (on by default): squares the size of each orb in the food,
+  top-food and cluster scores, so a fat orb beats a trail of pellets. The
+  **value food** row turns it off.
+- **Hunt assist** (off by default): adds an intercept heading toward a smaller
+  enemy head, leading it by its own speed. It stays silent near the arena wall
+  and while the lag guard is up, shows a `hunt assist` pill while it leads a
+  target, and the **hunt assist** row saves the choice.
 - **Spawn shield** (on by default): for the first 1.8 s after a respawn the
   planner keeps open water from the nearest enemy head. A `spawn shield` pill
-  shows in diagnostics while it is up and the **Spawn shield** row turns it off.
+  shows in diagnostics while it is up and the **spawn shield** row turns it off.
 - **Edge guard** (on by default): inside the last 6% of the arena radius the
   planner drops food and prey and turns straight inward; boost stops until the
   head is back in open water. A red `edge guard` pill shows in the diagnostics
-  row and the **Edge guard** row in the panel turns it off.
+  row and the **edge guard** row in the panel turns it off.
 - **Lag guard** (on by default, 24 fps floor): when the frame rate falls below
   the limit the boost stops and the safety pad used by the body and wall model
   grows by a quarter, so the snake keeps more room while samples are late. A
-  `lag guard · N fps` pill shows the rate and the **Lag guard** row turns it off.
+  `lag guard · N fps` pill shows the rate and the **lag guard** row turns it off.
+
+All panel labels are lowercase. `docs/PANEL.md` has the panel map, keys and
+every config key.
 
 ## Features
 
@@ -84,9 +102,9 @@ out the autopilot stops.
 - **Safe steering assist**: an armed guard that only points the cursor toward
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
-- **Dark by default**: dark carbon surfaces with one accent green, a light
-  theme behind one header toggle, lowercase labels and 140 ms
-  transform/opacity motion that stops under `prefers-reduced-motion`.
+- **Dark by default**: carbon surfaces with one accent green, five more skins in
+  the picker, lowercase labels and 140-180 ms transform/opacity motion that stops
+  under `prefers-reduced-motion`.
 - **Flat panel**: text labels and one accent colour, readable at 360 px.
 
 ## Limits
@@ -95,6 +113,7 @@ out the autopilot stops.
   browser that blocks `localStorage` is not supported.
 - It reads what the page exposes. A game update that renames the canvas or
   changes the minimap can break perception until offsets are updated.
+- The e2e suite runs on a local replica of the game page, not on the live site.
 - Automating an account can break the game's terms and put the account at risk.
   That risk is yours.
 
@@ -102,7 +121,8 @@ out the autopilot stops.
 
 ```sh
 npm run build   # writes the meta file and SHA256SUMS.txt
-npm run check   # syntax, version sync and metadata tests
+npm run check   # syntax, version sync and unit tests
+npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 ```
 
 The userscript is the source of truth. `tools/build.js` reads its header, checks

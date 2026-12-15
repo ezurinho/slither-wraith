@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.9.0 - 2026-12-15
+
+- New **flat theme picker** in the panel header: six skins, `carbon` (default), `ember`, `moss`, `tide`, `light` and `rgb`. Every dark skin has its own flat palette with one accent and no gradient; `rgb` keeps its animated hue and holds teal under reduced motion. The choice is saved and restored after reload; `dark` is accepted as an alias for `carbon`.
+- New **run history**: the last ten finished runs (length, cause `wall` / `enemy` / `menu`, duration and local time) are saved in `localStorage` under `sl.runs`, drawn as `run history` rows in the panel, and cleared with `clear history`. A `last 1.2k · 0:12 · enemy` pill joins the diagnostics row for the newest run.
+- New **lifetime stats**: `best ever`, `total runs` and `played` are saved in `sl.life`, come back across reloads and reset with `reset lifetime`; the session cells above are untouched by that reset.
+- New **hunt assist** row (off by default): adds an intercept heading toward a smaller enemy head, leading it by its own speed, plus two shoulders as planner candidates and a weighted bonus. It stays silent near the wall or while the lag guard is up and shows a `hunt assist` pill while it leads a target.
+- New **value food** row (on by default): squares the orb size in the food, top-food and cluster scores, so larger orbs pull harder than pellets.
+- Panel labels are now lowercase in the source as well as on screen (`boost`, `radar`, `edge guard`, `value food`, `hunt assist`, sliders, `reset defaults`, `stop` / `start`). Session and new cards reuse the same flat cells.
+- Docs: `docs/PANEL.md` maps the panel, hotkeys, storage keys and config keys; README embeds the fresh 1920 render; `picker-1366x768-carbon.png` is added to `docs/renders`.
+- Tests: 33 unit tests (new `tests/features69.test.js`: hunt assist lead/guards/row, value food weights and cluster pull, history cap/persistence/lifetime/clear buttons; boot tests cover the six-skin picker, saved skins and `dark` alias; panel contract updated) and the headless browser e2e drives the picker, rows, history/lifetime/pills and labels. `npm run check`, `npm run test:e2e` and `node tools/browser-e2e.js --shots` pass.
+
 ## 6.8.0 - 2026-12-15
 
 - New **Food cluster** (on by default, weight 10): the planner measures a weighted direction toward the densest side of the food within 620 px, adds that heading and two shoulders to the candidate set, and scores alignment with it by coherence strength (a scattered field adds nothing). The **Food cluster** row turns it off and saves the choice.
