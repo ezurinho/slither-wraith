@@ -42,12 +42,17 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
    `edge guard`, `lag guard`, `food cluster`, `spawn shield`.
 8. **session**: `runs`, `last`, `best` for this page load and `reset runs`.
 9. **lifetime**: `best ever`, `total runs`, `played` (persisted in `sl.life`) and
-   `reset lifetime`.
+   `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
+   `enemy` and `menu`.
 10. **run history**: last ten finished runs (length, cause, duration and local
     time) from `sl.runs`, and `clear history`.
 11. **tuning**: sliders `careful`, `look ahead`, `turn cost`; section **kill**:
     `circle prey`, `kill weight`, `hotspot`.
-12. **reset defaults** and the footer: key help, `session m:ss`, version link and the
+12. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
+    the textarea (and tries the clipboard); `import` loads the JSON in the box
+    over the defaults, sanitizes, saves and repaints. Broken JSON shows
+    `bad config` and changes nothing.
+13. **reset defaults** and the footer: key help, `session m:ss`, version link and the
     update pill with up to two short note lines.
 
 ## config keys (`localStorage["sl.ui"]`)
@@ -73,14 +78,14 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 | `sl.ui` | settings object above |
 | `sl.sess` | `{ d: yyyymmdd, ms, cap }` daily play budget |
 | `sl.runs` | array of up to 10 `{ len, peak, ms, cause, at }`; cause is `wall`, `enemy` or `menu` |
-| `sl.life` | `{ runs, best, ms }` totals across page loads |
+| `sl.life` | `{ runs, best, ms, causes: { wall, enemy, menu } }` totals across page loads |
 | `sl.upd.at` | timestamp of the last release check (6 h cache) |
 
 ## tests
 
 ```sh
 npm run build          # meta + SHA256SUMS from the script header
-npm run check          # syntax, version sync, 33 unit tests
+npm run check          # syntax, version sync, 36 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 

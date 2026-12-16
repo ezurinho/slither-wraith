@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.10.0 - 2026-12-15
+
+- New **config export/import** card (`config`) at the bottom of the panel: `export` writes the live settings as pretty JSON into a small textarea and copies it to the clipboard when the browser allows it; `import` loads whatever JSON sits in the box, merges it over the defaults, runs the same sanitizer as a reload and saves it. Missing keys fall back to defaults, `dark` still maps to `carbon`, out-of-range numbers are clamped, and broken JSON shows `bad config` without touching the current settings.
+- New **causes** line under the lifetime card: the saved runs are counted by what ended them (`causes wall 3 · enemy 5 · menu 2`) in `sl.life.causes`, so the lifetime totals say where the lives go. Older saved lives without `causes` load as zeros; `reset lifetime` clears the breakdown with the rest of the card.
+- Tests are line-ending tolerant now: `tests/*.test.js` normalise CRLF before the source regex checks, so a Windows checkout passes `npm run check` as-is.
+- Docs: README and `docs/PANEL.md` map the config card, the causes line and the extended `sl.life` shape.
+- Tests: 36 unit tests (new `tests/features610.test.js`: export/import round-trip, partial merge, clamping, `dark` alias, junk refusal; cause counts, persistence, legacy lives and reset) and the browser e2e drives the real config card (export, import, bad config, box and skin sync) and the causes line in the lifetime card. `npm run build`, `npm run check` and `npm run test:e2e` pass.
+
 ## 6.9.0 - 2026-12-15
 
 - New **flat theme picker** in the panel header: six skins, `carbon` (default), `ember`, `moss`, `tide`, `light` and `rgb`. Every dark skin has its own flat palette with one accent and no gradient; `rgb` keeps its animated hue and holds teal under reduced motion. The choice is saved and restored after reload; `dark` is accepted as an alias for `carbon`.

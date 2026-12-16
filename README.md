@@ -51,10 +51,17 @@ out the autopilot stops.
   the session. A life is counted once when it ends, either back at the menu or
   after the snake stops moving for 2.5 s. **reset runs** clears the three cells.
 - **Lifetime** (`lifetime`): **best ever**, **total runs** and **played** time
-  saved across reloads; **reset lifetime** clears them. **run history** keeps the
+  saved across reloads; **reset lifetime** clears them. The **causes** line under
+  the card counts every saved run by what ended it (`wall`, `enemy`, `menu`)
+  and resets with the same button. **run history** keeps the
   last ten finished runs (length, cause `wall` / `enemy` / `menu`, duration and
   time); **clear history** empties it. The diagnostics row adds a `last 1.2k · 0:12 · enemy`
   pill for the newest run.
+- **Config** (`config`): **export** writes the current settings as JSON into a
+  small box (and copies it to the clipboard when the browser allows); **import**
+  applies the JSON in the box, filling missing keys from the defaults, clamping
+  out-of-range numbers and saving the result. Broken JSON shows `bad config` and
+  leaves the current settings alone.
 - **Wall warning**: when the snake is within half the arena radius the
   diagnostics row adds a `wall 1.5k` pill, amber near the edge and red when
   very close. The threat radar also draws the arena wall circle when it enters

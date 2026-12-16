@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.9.0
+// @version      6.10.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -33,7 +33,7 @@
   const BUDGET_KEY = "sl.sess";
   const RUNS_KEY = "sl.runs";
   const LIFE_KEY = "sl.life";
-  const VERSION = "6.9.0";
+  const VERSION = "6.10.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -167,6 +167,33 @@
     } catch (e) {}
   }
 
+  // Config export/import: the settings object as text, so a tuned setup moves
+  // between browsers or survives a profile wipe. Import merges over the
+  // defaults and runs the same sanitizer as a reload, so a hand-edited or
+  // partial file can never put a NaN or an unknown theme into the planner.
+  function exportCfg() {
+    return JSON.stringify(CFG, null, 2);
+  }
+  function importCfg(text) {
+    let o;
+    try {
+      o = JSON.parse(String(text == null ? "" : text));
+    } catch (e) {
+      return false;
+    }
+    if (!o || typeof o !== "object" || Array.isArray(o)) return false;
+    const next = Object.assign({}, DEFAULTS, o);
+    next.human = Object.assign(
+      {},
+      HUMAN_DEFAULTS,
+      o.human && typeof o.human === "object" ? o.human : {}
+    );
+    sanitizeCfg(next);
+    Object.assign(CFG, next);
+    saveCfg();
+    return true;
+  }
+
   /* ---------------- utils ---------------- */
 
   const TAU = Math.PI * 2;
@@ -232,17 +259,26 @@
       localStorage.setItem(RUNS_KEY, JSON.stringify(S.runsLog.slice(0, 10)));
     } catch (e) {}
   }
+  function emptyLife() {
+    return { runs: 0, best: 0, ms: 0, causes: { wall: 0, enemy: 0, menu: 0 } };
+  }
   function readLife() {
     try {
       const o = JSON.parse(localStorage.getItem(LIFE_KEY) || "null");
-      if (!o || typeof o !== "object") return { runs: 0, best: 0, ms: 0 };
+      if (!o || typeof o !== "object") return emptyLife();
+      const raw = o.causes && typeof o.causes === "object" ? o.causes : {};
+      const causes = {};
+      CAUSES.forEach(function (c) {
+        causes[c] = Math.max(0, Math.round(Number(raw[c]) || 0));
+      });
       return {
         runs: Math.max(0, Math.round(Number(o.runs) || 0)),
         best: Math.max(0, Math.round(Number(o.best) || 0)),
         ms: Math.max(0, Math.round(Number(o.ms) || 0)),
+        causes: causes,
       };
     } catch (e) {
-      return { runs: 0, best: 0, ms: 0 };
+      return emptyLife();
     }
   }
   function writeLife() {
@@ -1847,6 +1883,10 @@
   .sob-hist .row em{font-style:normal;margin-left:auto;color:var(--dim);font-variant-numeric:tabular-nums}
   .sob-hist .row.wall b{color:var(--bad)}
   .sob-hist .empty{padding:6px 8px;font-size:10px;color:var(--dim)}
+  .sob-causes{margin:2px 0 4px;font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .sob-io{width:100%;box-sizing:border-box;margin:2px 0 4px;padding:6px 8px;resize:vertical;min-height:44px;
+    font:9.5px/1.5 ui-monospace,Consolas,monospace;color:var(--mut);background:var(--raise);border:1px solid var(--line);border-radius:8px}
+  .sob-io:focus{outline:1px solid var(--acc);outline-offset:1px;color:var(--ink)}
   .sob-pick button,.sob-hist,.sob-life span{transition:transform 160ms ease,opacity 160ms ease}
   .sob-pick button{transition:transform 140ms ease,opacity 140ms ease}
   .sob-check{padding:5px 0;font-size:12px;gap:9px}
@@ -2086,7 +2126,7 @@
   const lifeRuns = lifeCell("total runs");
   const lifeTime = lifeCell("played");
   lifeClear.addEventListener("click", function () {
-    S.life = { runs: 0, best: 0, ms: 0 };
+    S.life = emptyLife();
     writeLife();
     paint();
     flashSaved();
@@ -2104,6 +2144,10 @@
     paint();
     flashSaved();
   });
+  // Death causes across every saved run: which wall, enemy or menu ends the
+  // most lives. Lifetime totals keep the numbers; this line explains them.
+  const lifeCauses = node("div", "sob-causes", "causes \u2014");
+  lifeCauses.title = "Lifetime runs by what ended them: wall, enemy or menu";
 
   const tuneSec = node("div", "sob-sec", "tuning");
   const sCaution = slider("careful", 0.6, 1.7, 0.05, () => CFG.caution, (v) => (CFG.caution = v), (v) => v.toFixed(2));
@@ -2117,6 +2161,45 @@
   const resetBtn = node("button", "sob-btn ghost", "reset defaults");
   resetBtn.type = "button";
   resetBtn.style.marginTop = "10px";
+
+  // Config card: export writes the settings JSON into the box (and tries the
+  // clipboard), import applies whatever JSON sits in the box.
+  const cfgSec = node("div", "sob-sec", "config");
+  const cfgExport = node("button", "sob-mini", "export");
+  cfgExport.type = "button";
+  cfgExport.title = "Show the current settings as JSON and try to copy them";
+  const cfgImport = node("button", "sob-mini", "import");
+  cfgImport.type = "button";
+  cfgImport.title = "Load the settings JSON in the box";
+  cfgSec.appendChild(cfgExport);
+  cfgSec.appendChild(cfgImport);
+  const cfgIo = document.createElement("textarea");
+  cfgIo.className = "sob-io";
+  cfgIo.rows = 3;
+  cfgIo.spellcheck = false;
+  cfgIo.placeholder = "config json";
+  cfgIo.setAttribute("aria-label", "Config JSON");
+  cfgExport.addEventListener("click", function () {
+    cfgIo.value = exportCfg();
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(cfgIo.value).catch(function () {});
+      }
+    } catch (e) {}
+    flashSaved("copied");
+  });
+  cfgImport.addEventListener("click", function () {
+    if (importCfg(cfgIo.value)) {
+      pickOpen = false;
+      syncPanel();
+      applyTheme();
+      applyVisibility();
+      paint();
+      flashSaved("saved");
+    } else {
+      flashSaved("bad config");
+    }
+  });
 
   const saved = node("div", "sob-saved", "");
   const foot = node("div", "sob-foot");
@@ -2149,6 +2232,7 @@
   body.appendChild(runBox);
   body.appendChild(lifeSec);
   body.appendChild(lifeBox);
+  body.appendChild(lifeCauses);
   body.appendChild(histSec);
   body.appendChild(histBox);
   body.appendChild(tuneSec);
@@ -2159,6 +2243,8 @@
   body.appendChild(rCircle);
   body.appendChild(sKill);
   body.appendChild(sHot);
+  body.appendChild(cfgSec);
+  body.appendChild(cfgIo);
   body.appendChild(resetBtn);
   body.appendChild(saved);
   body.appendChild(foot);
@@ -2268,8 +2354,8 @@
   }
 
   let savedTimer = 0;
-  function flashSaved() {
-    saved.textContent = "saved";
+  function flashSaved(msg) {
+    saved.textContent = msg || "saved";
     clearTimeout(savedTimer);
     savedTimer = setTimeout(function () {
       saved.textContent = "";
@@ -2605,6 +2691,10 @@
     lifeBest.textContent = S.life.best > 0 ? commas(S.life.best) : "\u2014";
     lifeRuns.textContent = String(S.life.runs);
     lifeTime.textContent = clock(S.life.ms);
+    const cz = S.life.causes || {};
+    lifeCauses.textContent = S.life.runs > 0
+      ? "causes " + CAUSES.map(function (c) { return c + " " + (cz[c] || 0); }).join(" \u00b7 ")
+      : "causes \u2014";
     paintHist();
     const lastRec = S.runsLog[0];
     if (lastRec) {
@@ -2785,6 +2875,8 @@
     S.life.runs += 1;
     S.life.ms += ms;
     if (len > S.life.best) S.life.best = len;
+    S.life.causes = S.life.causes && typeof S.life.causes === "object" ? S.life.causes : {};
+    S.life.causes[why] = Math.max(0, Number(S.life.causes[why]) || 0) + 1;
     writeLife();
     return true;
   }
@@ -3161,7 +3253,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight },
+    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg },
   };
 
   paint();

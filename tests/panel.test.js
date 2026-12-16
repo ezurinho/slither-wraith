@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const source = fs.readFileSync(path.join(root, 'slither-wraith.user.js'), 'utf8');
+const source = fs.readFileSync(path.join(root, 'slither-wraith.user.js'), 'utf8').replace(/\r\n/g, '\n');
 
 function between(start, end) {
   const from = source.indexOf(start);
@@ -204,5 +204,19 @@ test('food cluster, spawn shield, hunt assist and value food are part of the pan
   assert.match(source, /S\.huntTip = huntAssistDir\(\);/);
   assert.match(source, /clusterScore\(dir\) \* CFG\.clusterW \* aggro \+/);
   assert.match(source, /huntAssistScore\(dir\) \* aggro \+/);
-  assert.match(source, /huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight/);
+  assert.match(source, /huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg/);
+});
+
+test('config export/import and the lifetime causes line are part of the panel contract', () => {
+  assert.match(source, /const cfgSec = node\("div", "sob-sec", "config"\);/);
+  assert.match(source, /const cfgExport = node\("button", "sob-mini", "export"\);/);
+  assert.match(source, /const cfgImport = node\("button", "sob-mini", "import"\);/);
+  assert.match(source, /cfgIo\.className = "sob-io";/);
+  assert.match(source, /function exportCfg\(\) \{/);
+  assert.match(source, /function importCfg\(text\) \{/);
+  assert.match(source, /const lifeCauses = node\("div", "sob-causes", "causes \\u2014"\);/);
+  assert.match(source, /function emptyLife\(\) \{/);
+  assert.match(source, /S\.life\.causes\[why\] = Math\.max\(0, Number\(S\.life\.causes\[why\]\) \|\| 0\) \+ 1;/);
+  assert.match(source, /\.sob-io\{width:100%;box-sizing:border-box;/);
+  assert.match(source, /\.sob-causes\{margin:2px 0 4px;/);
 });

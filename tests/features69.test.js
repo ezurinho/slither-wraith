@@ -8,7 +8,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
-const source = fs.readFileSync(path.join(root, 'slither-wraith.user.js'), 'utf8');
+const source = fs.readFileSync(path.join(root, 'slither-wraith.user.js'), 'utf8').replace(/\r\n/g, '\n');
 
 function makeElement(tag) {
   const listeners = {};
@@ -215,15 +215,15 @@ test('finished runs keep a ten-row history and lifetime totals across reloads, w
     { len: S.runsLog[0].len, ms: S.runsLog[0].ms, cause: S.runsLog[0].cause },
     { len: 1200, ms: 4000, cause: 'wall' }
   );
-  assert.deepEqual({ ...S.life }, { runs: 1, best: 1200, ms: 4000 });
+  assert.deepEqual(JSON.parse(JSON.stringify(S.life)), { runs: 1, best: 1200, ms: 4000, causes: { wall: 1, enemy: 0, menu: 0 } });
   assert.equal(JSON.parse(app.store.get('sl.runs')).length, 1, 'history is persisted');
-  assert.deepEqual(JSON.parse(app.store.get('sl.life')), { runs: 1, best: 1200, ms: 4000 }, 'lifetime is persisted');
+  assert.deepEqual(JSON.parse(app.store.get('sl.life')), { runs: 1, best: 1200, ms: 4000, causes: { wall: 1, enemy: 0, menu: 0 } }, 'lifetime is persisted');
   S.runOpen = true;
   S.runStartAt = 6000;
   S.peak = 700;
   app.hook.dbg.finishRun(8000, 'nonsense');
   assert.equal(S.runsLog[0].cause, 'enemy', 'an unknown cause falls back to enemy');
-  assert.deepEqual({ ...S.life }, { runs: 2, best: 1200, ms: 6000 });
+  assert.deepEqual(JSON.parse(JSON.stringify(S.life)), { runs: 2, best: 1200, ms: 6000, causes: { wall: 1, enemy: 1, menu: 0 } });
   for (let i = 0; i < 12; i += 1) {
     S.runOpen = true;
     S.runStartAt = 1000;
@@ -257,8 +257,8 @@ test('finished runs keep a ten-row history and lifetime totals across reloads, w
   const lifeSec = body.children.find((el) => el.className === 'sob-sec' && el.children.some((c) => /reset lifetime/.test(c.textContent)));
   assert.ok(lifeSec, 'the lifetime header holds reset lifetime');
   lifeSec.children[0].click();
-  assert.deepEqual({ ...S.life }, { runs: 0, best: 0, ms: 0 });
-  assert.deepEqual(JSON.parse(app.store.get('sl.life')), { runs: 0, best: 0, ms: 0 });
+  assert.deepEqual(JSON.parse(JSON.stringify(S.life)), { runs: 0, best: 0, ms: 0, causes: { wall: 0, enemy: 0, menu: 0 } });
+  assert.deepEqual(JSON.parse(app.store.get('sl.life')), { runs: 0, best: 0, ms: 0, causes: { wall: 0, enemy: 0, menu: 0 } });
   assert.equal(S.runs, 14, 'session counters are not touched by reset lifetime');
 
   const restored = boot({

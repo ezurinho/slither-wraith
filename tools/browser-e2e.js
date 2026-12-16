@@ -517,6 +517,68 @@ async function main() {
   await sleep(160);
   assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sl.ui')).huntAssist`), false, 'hunt assist off is saved');
 
+  // 5c. Config card: export fills the box with the live settings, import puts
+  // them back and saves, junk is refused with a visible message.
+  const cfgExport = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    h.CFG.edgeGuard = false;
+    h.CFG.theme = 'moss';
+    const sec = [...document.querySelectorAll('.sob-sec')].find((s) => /^config/.test(s.textContent));
+    [...sec.querySelectorAll('button')].find((b) => b.textContent === 'export').click();
+    const io = document.querySelector('.sob-io');
+    const text = io ? io.value : '';
+    return { hasIo: !!io, text: text, saved: document.querySelector('.sob-saved').textContent };
+  })()`);
+  assert.equal(cfgExport.hasIo, true, 'the config textarea exists');
+  assert.equal(cfgExport.saved, 'copied', 'export reports copied');
+  const exportedCfg = JSON.parse(cfgExport.text);
+  assert.equal(exportedCfg.edgeGuard, false);
+  assert.equal(exportedCfg.theme, 'moss');
+  const cfgImport = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    h.CFG.edgeGuard = true;
+    h.CFG.theme = 'carbon';
+    const sec = [...document.querySelectorAll('.sob-sec')].find((s) => /^config/.test(s.textContent));
+    [...sec.querySelectorAll('button')].find((b) => b.textContent === 'import').click();
+    const box = (re) => { const r = [...document.querySelectorAll('.sob-row')].find((x) => re.test(x.textContent)); return r ? r.querySelector('input').checked : null; };
+    return {
+      edgeGuard: h.CFG.edgeGuard,
+      theme: h.CFG.theme,
+      edgeBox: box(/edge guard/i),
+      themeBtn: document.querySelector('.sob-theme').textContent,
+      stored: JSON.parse(localStorage.getItem('sl.ui')),
+      saved: document.querySelector('.sob-saved').textContent,
+    };
+  })()`);
+  assert.equal(cfgImport.edgeGuard, false, 'import restores the exported edge guard');
+  assert.equal(cfgImport.theme, 'moss', 'import restores the exported skin');
+  assert.equal(cfgImport.edgeBox, false, 'the edge guard row follows the import');
+  assert.equal(cfgImport.themeBtn, 'moss');
+  assert.equal(cfgImport.stored.theme, 'moss', 'the imported config is saved');
+  assert.equal(cfgImport.stored.edgeGuard, false);
+  assert.equal(cfgImport.saved, 'saved');
+  const cfgBad = await evaluate(`(() => {
+    const io = document.querySelector('.sob-io');
+    io.value = '{oops';
+    const sec = [...document.querySelectorAll('.sob-sec')].find((s) => /^config/.test(s.textContent));
+    [...sec.querySelectorAll('button')].find((b) => b.textContent === 'import').click();
+    return { saved: document.querySelector('.sob-saved').textContent, cfg: JSON.parse(localStorage.getItem('sl.ui')) };
+  })()`);
+  assert.equal(cfgBad.saved, 'bad config', 'junk json is refused visibly');
+  assert.equal(cfgBad.cfg.theme, 'moss', 'a refused import leaves the stored config alone');
+  // Put the neutral skin and the edge guard back for the shots below.
+  await evaluate(`(() => {
+    document.querySelector('.sob-theme').click();
+    [...document.querySelectorAll('.sob-pick button')].find((b) => b.textContent === 'carbon').click();
+    const row = [...document.querySelectorAll('.sob-row')].find((r) => /edge guard/i.test(r.textContent));
+    const box = row && row.querySelector('input');
+    if (box && !box.checked) box.click();
+  })()`);
+  await sleep(200);
+  const cfgRestored = await evaluate(`(() => JSON.parse(localStorage.getItem('sl.ui')))()`);
+  assert.equal(cfgRestored.theme, 'carbon', 'the carbon skin is back on after the config checks');
+  assert.equal(cfgRestored.edgeGuard, true, 'the edge guard is back on after the config checks');
+
   // 6. Shots: 1920 carbon, 1366 carbon, picker open, RGB two moments.
   if (SHOTS) {
     fs.mkdirSync(RENDERS, { recursive: true });
@@ -596,6 +658,7 @@ async function main() {
     const row = document.querySelector('.sob-hist .row');
     const pill = [...document.querySelectorAll('.sob-diag span')].find((s) => /^last /.test(s.textContent));
     const life = [...document.querySelectorAll('.sob-life b')].map((b) => b.textContent);
+    const causes = document.querySelector('.sob-causes');
     return {
       stored: JSON.parse(localStorage.getItem('sl.runs') || '[]'),
       lifeStored: JSON.parse(localStorage.getItem('sl.life') || 'null'),
@@ -604,6 +667,7 @@ async function main() {
       pill: pill ? pill.textContent : null,
       pillShown: pill ? getComputedStyle(pill).display : null,
       life,
+      causes: causes ? causes.textContent : null,
       log: h.S.runsLog.length,
     };
   })()`);
@@ -623,6 +687,8 @@ async function main() {
   assert.equal(history.lifeStored.best, 1200);
   assert.equal(history.lifeStored.runs, 1);
   assert.ok(history.lifeStored.ms > 0, 'lifetime play time is accumulated');
+  assert.deepEqual(history.lifeStored.causes, { wall: 0, enemy: 0, menu: 1 }, 'the menu death is counted under causes');
+  assert.equal(history.causes, 'causes wall 0 \u00b7 enemy 0 \u00b7 menu 1', 'the causes line shows the breakdown');
   await evaluate(`[...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === 'clear history').click()`);
   await sleep(160);
   const histCleared = await evaluate(`({
@@ -637,11 +703,13 @@ async function main() {
   await sleep(160);
   const lifeCleared = await evaluate(`({
     cells: [...document.querySelectorAll('.sob-life b')].map((b) => b.textContent),
+    causes: document.querySelector('.sob-causes').textContent,
     stored: JSON.parse(localStorage.getItem('sl.life')),
     runs: document.querySelectorAll('.sob-runs b')[0].textContent,
   })`);
   assert.deepEqual(lifeCleared.cells, ['\u2014', '0', '0:00'], 'reset lifetime clears the card');
-  assert.deepEqual(lifeCleared.stored, { runs: 0, best: 0, ms: 0 });
+  assert.equal(lifeCleared.causes, 'causes \u2014', 'reset lifetime clears the causes line');
+  assert.deepEqual(lifeCleared.stored, { runs: 0, best: 0, ms: 0, causes: { wall: 0, enemy: 0, menu: 0 } });
   assert.equal(lifeCleared.runs, String(runsBefore + 1), 'reset lifetime keeps the session cells');
   await evaluate(`[...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === 'reset runs').click()`);
   await sleep(150);
@@ -693,7 +761,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, food cluster, spawn shield, hunt assist, value food, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, radar row)');
+  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, food cluster, spawn shield, hunt assist, value food, config export/import, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row)');
 
   cdp.close();
   await chrome.close();
