@@ -674,6 +674,106 @@ async function main() {
   assert.equal(csvExport.text, 'cause,at,len,peak,ms\nenemy,,1200,1200,45000\n', 'header plus one row per run');
   assert.equal(csvExport.saved, 'exported', 'the footer confirms the export');
 
+  // 5c-quinquies. Insights card and history cause filters: saved runs paint
+  // real averages, trend and focus, filters narrow the rows, and export json
+  // hands a JSON blob with version and the stored shapes.
+  const insights = await evaluate(`(async () => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const prev = {
+      runs: S.runsLog.slice(),
+      life: JSON.parse(JSON.stringify(S.life)),
+      runsLS: localStorage.getItem('sl.runs'),
+      lifeLS: localStorage.getItem('sl.life'),
+    };
+    const now = Date.now();
+    S.runsLog = [
+      { len: 2000, peak: 2000, ms: 40000, cause: 'wall', at: now - 3000 },
+      { len: 2000, peak: 2000, ms: 40000, cause: 'wall', at: now - 2000 },
+      { len: 1000, peak: 1000, ms: 20000, cause: 'wall', at: now - 1000 },
+      { len: 1000, peak: 1000, ms: 20000, cause: 'enemy', at: now },
+    ];
+    S.life = { runs: 4, best: 2000, ms: 120000, causes: { wall: 3, enemy: 1, menu: 0 } };
+    h.dbg.paint();
+    const box = document.querySelector('.sob-insight');
+    const cells = box ? [...box.querySelectorAll('b')].map((b) => b.textContent) : [];
+    const focus = document.querySelector('.sob-focus');
+    const trendCls = box ? box.querySelectorAll('b')[2].className : '';
+    const focusText = focus ? focus.textContent : '';
+    const focusCls = focus ? focus.className : '';
+    const focusData = focus ? focus.dataset.focus : '';
+    const runsData = box ? box.dataset.runs : '';
+    const trendData = box ? box.dataset.trend : '';
+    const filterRow = document.querySelector('.sob-filters');
+    const btns = filterRow ? [...filterRow.children] : [];
+    const snap = () => ({
+      rows: [...document.querySelectorAll('.sob-hist .row')].length,
+      empty: document.querySelector('.sob-hist .empty') ? document.querySelector('.sob-hist .empty').textContent : '',
+      pressed: btns.map((b) => b.getAttribute('aria-pressed')),
+    });
+    const before = snap();
+    const click = (name) => { const b = btns.find((x) => x.textContent === name); if (b) b.click(); return snap(); };
+    const wall = click('wall');
+    const enemy = click('enemy');
+    const menu = click('menu');
+    const all = click('all');
+    const got = {};
+    const origCreate = URL.createObjectURL;
+    const origClick = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = function (b) { got.blob = b; return 'blob:stub'; };
+    HTMLAnchorElement.prototype.click = function () { got.name = this.download; };
+    const sec = [...document.querySelectorAll('.sob-sec')].find((s) => /^insights/.test(s.textContent));
+    const exp = sec && [...sec.querySelectorAll('button')].find((b) => b.textContent === 'export json');
+    if (exp) exp.click();
+    URL.createObjectURL = origCreate;
+    HTMLAnchorElement.prototype.click = origClick;
+    got.hasBtn = !!exp;
+    got.type = got.blob ? got.blob.type : null;
+    got.name = got.name || '';
+    got.text = got.blob ? await got.blob.text() : '';
+    got.saved = document.querySelector('.sob-saved').textContent;
+    S.runsLog = prev.runs;
+    S.life = prev.life;
+    if (prev.runsLS == null) localStorage.removeItem('sl.runs'); else localStorage.setItem('sl.runs', prev.runsLS);
+    if (prev.lifeLS == null) localStorage.removeItem('sl.life'); else localStorage.setItem('sl.life', prev.lifeLS);
+    h.dbg.paint();
+    return {
+      cells, trendCls,
+      focus: focusText, focusCls, focusData, runsData, trendData,
+      filterLabels: btns.map((b) => b.textContent),
+      before, wall, enemy, menu, all, got,
+    };
+  })()`);
+  assert.deepEqual(insights.cells, ['1,500', '0:30', '+100%'], 'insights paints avg length, avg time and trend');
+  assert.equal(insights.trendCls, 'up', 'positive trend uses the up class');
+  assert.equal(insights.focus, 'focus wall \u00b7 raise clearance');
+  assert.equal(insights.focusCls, 'sob-focus wall');
+  assert.equal(insights.focusData, 'wall');
+  assert.equal(insights.runsData, '4');
+  assert.equal(insights.trendData, '100');
+  assert.deepEqual(insights.filterLabels, ['all', 'wall', 'enemy', 'menu'], 'four cause filters exist');
+  assert.deepEqual(insights.before, { rows: 4, empty: '', pressed: ['true', 'false', 'false', 'false'] });
+  assert.equal(insights.wall.rows, 3, 'wall filter shows the three wall runs');
+  assert.deepEqual(insights.wall.pressed, ['false', 'true', 'false', 'false']);
+  assert.ok(insights.wall.empty === '');
+  assert.equal(insights.enemy.rows, 1, 'enemy filter shows the one enemy run');
+  assert.equal(insights.enemy.empty, '');
+  assert.equal(insights.menu.rows, 0);
+  assert.equal(insights.menu.empty, 'no menu runs yet');
+  assert.equal(insights.all.rows, 4, 'all filter brings the four rows back');
+  assert.deepEqual(insights.all.pressed, ['true', 'false', 'false', 'false']);
+  assert.equal(insights.got.hasBtn, true, 'export json sits in the insights header');
+  assert.equal(insights.got.type, 'application/json', 'the stats download is a JSON blob');
+  assert.match(insights.got.name || '', /^slither-stats-\d{8}\.json$/, 'the stats file name carries the day key');
+  const statsOut = JSON.parse(insights.got.text);
+  assert.equal(statsOut.version, '6.15.0');
+  assert.equal(statsOut.runs.length, 4);
+  assert.equal(statsOut.lifetime.runs, 4);
+  assert.equal(statsOut.lifetime.causes.wall, 3);
+  assert.ok(statsOut.daily && typeof statsOut.daily === 'object', 'the export includes daily totals');
+  assert.match(statsOut.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(insights.got.saved, 'exported', 'the footer confirms the stats export');
+
   // 5d. Anti-stuck: a pinned snake holds an escape heading, stops boosting,
   // shows the pill in diagnostics, and the matrix row turns it off and on.
   await evaluate(`(() => {
@@ -1155,7 +1255,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card)');
+  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card)');
 
   cdp.close();
   await chrome.close();

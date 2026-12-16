@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.15.0 - 2026-12-16
+
+- New **insights** card (`insights`): averages the saved runs into **avg length** and **avg time**, adds a **trend** of the newest half against the older half (needs four runs, `up`/`down` colour, `data-runs` and `data-trend`) and a **focus** line naming the cause that ends most runs with the setting to adjust (`wall` -> raise clearance, `enemy` -> keep the boost gap, `menu` -> turn on auto join). Its **export json** button downloads `slither-stats-<yyyymmdd>.json` (`version`, `exportedAt`, `lifetime`, `daily`, `runs`).
+- New **cause filters** on **run history**: four flat `.sob-filter` buttons (`all`, `wall`, `enemy`, `menu`) with `data-filter` and `aria-pressed` narrow the rows; an empty cause shows `no <cause> runs yet` and **clear history** resets to `all`.
+- Tests: `tests/features615.test.js` adds 5 tests (60 unit tests total) for the source contract, `insightsOf` averages/trend/focus guards, `statsJson` shape, the painted card + JSON download and the filter/empty/reset flow. `tools/browser-e2e.js` drives the real insights card, JSON export, cause filters and the 1280x800 fit; renders regenerated (`--shots`).
+- Docs: README and `docs/PANEL.md` map both cards, the JSON shape and the 60-test count.
+
 ## 6.14.0 - 2026-12-16
 
 - New **boost guard** (on by default): a new boost is held back while the nearest fresh enemy head is inside the **boost gap** (`boostSafe`, default 260 px, slider 100-600), a live burst is dropped when a head closes inside 60% of the gap, and an escape boost is always allowed. A `boost guard` pill shows in diagnostics while the guard holds a boost, and the **boost guard** row turns it off and saves. Stale head samples never hold a boost back.

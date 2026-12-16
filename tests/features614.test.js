@@ -199,8 +199,8 @@ function withHead(app, d) {
 }
 
 test('6.14 source contract: boost guard, farm boost and boost sliders exist', () => {
-  assert.match(source, /\/\/ @version\s+6\.14\.0/);
-  assert.match(source, /const VERSION = "6\.14\.0";/);
+  assert.match(source, /\/\/ @version\s+6\.15\.0/);
+  assert.match(source, /const VERSION = "6\.15\.0";/);
   assert.match(source, /boostGuard: true,/);
   assert.match(source, /boostSafe: 260,/);
   assert.match(source, /farmBoost: false,/);

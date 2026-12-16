@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.14.0
+// @version      6.15.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -36,7 +36,7 @@
   const RUNS_KEY = "sl.runs";
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
-  const VERSION = "6.14.0";
+  const VERSION = "6.15.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -291,6 +291,99 @@
       rows.push([cause, iso, len, peak, ms].join(","));
     }
     return rows.join("\n") + "\n";
+  }
+  const FOCUS_TIPS = {
+    wall: "raise clearance",
+    enemy: "keep the boost gap",
+    menu: "turn on auto join",
+  };
+  // Saved-run aggregate for the insights card: average length, average
+  // duration, trend of the newest half against the older half (needs four
+  // runs) and the cause that ends most runs. Pure over its inputs so the test
+  // harness can check it without a page.
+  function insightsOf(list, life) {
+    const src = Array.isArray(list) ? list : [];
+    const n = src.length;
+    let sumLen = 0;
+    let sumMs = 0;
+    const tally = { wall: 0, enemy: 0, menu: 0 };
+    for (let i = 0; i < n; i += 1) {
+      const r = src[i] || {};
+      sumLen += Math.max(0, Number(r.len) || 0);
+      sumMs += Math.max(0, Number(r.ms) || 0);
+      const c = CAUSES.indexOf(r.cause) >= 0 ? r.cause : "enemy";
+      tally[c] += 1;
+    }
+    let trend = null;
+    if (n >= 4) {
+      const k = Math.min(5, Math.floor(n / 2));
+      let recent = 0;
+      let older = 0;
+      for (let i = 0; i < k; i += 1) recent += Math.max(0, Number(src[i].len) || 0);
+      for (let i = k; i < 2 * k; i += 1) older += Math.max(0, Number(src[i].len) || 0);
+      older /= k;
+      recent /= k;
+      trend = older > 0 ? Math.round(((recent - older) / older) * 100) : 0;
+    }
+    const counts = { wall: 0, enemy: 0, menu: 0 };
+    let total = 0;
+    if (life && life.causes && typeof life.causes === "object") {
+      CAUSES.forEach(function (c) {
+        counts[c] = Math.max(0, Number(life.causes[c]) || 0);
+        total += counts[c];
+      });
+    }
+    if (!total && n) {
+      CAUSES.forEach(function (c) {
+        counts[c] = tally[c];
+        total += tally[c];
+      });
+    }
+    let focus = null;
+    if (total > 0) {
+      let best = -1;
+      CAUSES.forEach(function (c) {
+        if (counts[c] > best) {
+          best = counts[c];
+          focus = c;
+        }
+      });
+    }
+    return {
+      count: n,
+      avgLen: n ? sumLen / n : 0,
+      avgMs: n ? sumMs / n : 0,
+      trend: trend,
+      focus: focus,
+      tip: focus ? FOCUS_TIPS[focus] : "",
+    };
+  }
+  function formatTrend(v) {
+    if (v == null) return "\u2014";
+    return (v > 0 ? "+" : "") + v + "%";
+  }
+  // Stats export shared by the insights card: the same saved shapes the
+  // panel reads, plus version and ISO time, so a report can be reproduced.
+  function statsJson(list, life, daily, when) {
+    const src = Array.isArray(list) ? list : [];
+    const lf = life && typeof life === "object" ? life : emptyLife();
+    const days = daily && daily.days && typeof daily.days === "object" ? daily.days : {};
+    return JSON.stringify({
+      version: VERSION,
+      exportedAt: new Date(Number(when) || Date.now()).toISOString(),
+      lifetime: {
+        runs: Math.max(0, Number(lf.runs) || 0),
+        best: Math.max(0, Number(lf.best) || 0),
+        ms: Math.max(0, Number(lf.ms) || 0),
+        causes: {
+          wall: Math.max(0, Number(lf.causes && lf.causes.wall) || 0),
+          enemy: Math.max(0, Number(lf.causes && lf.causes.enemy) || 0),
+          menu: Math.max(0, Number(lf.causes && lf.causes.menu) || 0),
+        },
+      },
+      daily: days,
+      runs: src,
+    }, null, 2) + "\n";
   }
   // Blob download shared by F6 and the run CSV button; false when the browser
   // refuses, so the caller can say so instead of claiming an export.
@@ -2162,6 +2255,21 @@
   .sob-health span{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--raise);transition:transform 160ms ease,opacity 160ms ease}
   .sob-health i{font-style:normal;font-size:9px;letter-spacing:.05em;color:var(--dim)}
   .sob-health b{font-weight:600;font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .sob-insight{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:2px 0 4px}
+  .sob-insight span{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--raise);transition:transform 160ms ease,opacity 160ms ease}
+  .sob-insight i{font-style:normal;font-size:9px;letter-spacing:.05em;color:var(--dim)}
+  .sob-insight b{font-weight:600;font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .sob-insight b.up{color:var(--acc-2)}
+  .sob-insight b.down{color:var(--warn)}
+  .sob-focus{margin:2px 0 4px;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .sob-focus.wall{color:var(--bad)}
+  .sob-focus.enemy{color:var(--warn)}
+  .sob-focus.menu{color:var(--acc-2)}
+  .sob-filters{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:2px 0 5px}
+  .sob-filter{cursor:pointer;font:inherit;font-size:10px;color:var(--dim);background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:4px 0;transition:transform 160ms ease,opacity 160ms ease}
+  .sob-filter:hover{color:var(--ink);border-color:var(--line-2)}
+  .sob-filter:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+  .sob-filter.on{color:var(--ink);border-color:var(--acc);background:var(--acc-bg)}
   .sob-hstatus{margin:2px 0 4px;font-size:10px;color:var(--mut)}
   .sob-hstatus.good{color:var(--acc-2)}
   .sob-hstatus.fair{color:var(--warn)}
@@ -2452,6 +2560,48 @@
     flashSaved(ok ? "exported" : "no export");
   });
   const histBox = node("div", "sob-hist");
+  const histFilters = node("div", "sob-filters");
+  const histFilterDefs = ["all", "wall", "enemy", "menu"];
+  let histFilter = "all";
+  const histFilterBtns = [];
+  histFilterDefs.forEach(function (name) {
+    const b = node("button", "sob-filter" + (name === "all" ? " on" : ""), name);
+    b.type = "button";
+    b.setAttribute("data-filter", name);
+    b.setAttribute("aria-pressed", name === "all" ? "true" : "false");
+    b.title = name === "all" ? "Show every saved run" : "Show only runs ended by " + name;
+    b.addEventListener("click", function () {
+      histFilter = name;
+      paintHist();
+    });
+    histFilters.appendChild(b);
+    histFilterBtns.push({ name: name, btn: b });
+  });
+
+  // Insights card: aggregate of the saved runs and an export of the same data.
+  const insSec = node("div", "sob-sec", "insights");
+  const insJson = node("button", "sob-mini", "export json");
+  insJson.type = "button";
+  insJson.title = "Download the saved lifetime, daily totals and runs as JSON";
+  insSec.appendChild(insJson);
+  const insBox = node("div", "sob-insight");
+  function insCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "—");
+    cell.appendChild(b);
+    insBox.appendChild(cell);
+    return b;
+  }
+  const insAvgLen = insCell("avg length");
+  const insAvgTime = insCell("avg time");
+  const insTrend = insCell("trend");
+  const insFocus = node("div", "sob-focus", "focus —");
+  insFocus.title = "What ends most of your saved runs, with the setting to adjust";
+  insJson.addEventListener("click", function () {
+    const ok = downloadText("slither-stats-" + dayKey() + ".json", statsJson(S.runsLog, S.life, S.daily, Date.now()), "application/json");
+    flashSaved(ok ? "exported" : "no export");
+  });
 
   // Health card: measured frame rate and local probe latency, no invented numbers.
   const healthSec = node("div", "sob-sec", "health");
@@ -2483,6 +2633,7 @@
   });
   histClear.addEventListener("click", function () {
     S.runsLog = [];
+    histFilter = "all";
     writeRuns();
     paint();
     flashSaved();
@@ -2643,7 +2794,11 @@
   body.appendChild(goalsBox);
   body.appendChild(dayBars);
   body.appendChild(histSec);
+  body.appendChild(histFilters);
   body.appendChild(histBox);
+  body.appendChild(insSec);
+  body.appendChild(insBox);
+  body.appendChild(insFocus);
   body.appendChild(healthSec);
   body.appendChild(healthReset);
   body.appendChild(healthBox);
@@ -2881,8 +3036,16 @@
   /* ---------------- paint ---------------- */
 
   let histSig = "";
+  function syncHistFilters() {
+    for (let i = 0; i < histFilterBtns.length; i += 1) {
+      const f = histFilterBtns[i];
+      const on = f.name === histFilter;
+      f.btn.className = "sob-filter" + (on ? " on" : "");
+      f.btn.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
   function paintHist() {
-    const sig = JSON.stringify(S.runsLog);
+    const sig = histFilter + "|" + JSON.stringify(S.runsLog);
     if (sig === histSig) return;
     histSig = sig;
     if (typeof histBox.replaceChildren === "function") histBox.replaceChildren();
@@ -2890,12 +3053,18 @@
       histBox.children = [];
       histBox.innerHTML = "";
     }
+    syncHistFilters();
     if (!S.runsLog.length) {
       histBox.appendChild(node("div", "empty", "no runs yet"));
       return;
     }
-    for (let i = 0; i < S.runsLog.length; i += 1) {
-      const r = S.runsLog[i];
+    const src = S.runsLog.filter(function (r) { return histFilter === "all" || r.cause === histFilter; });
+    if (!src.length) {
+      histBox.appendChild(node("div", "empty", "no " + histFilter + " runs yet"));
+      return;
+    }
+    for (let i = 0; i < src.length; i += 1) {
+      const r = src[i];
       const row = node("div", "row" + (r.cause === "wall" ? " wall" : ""));
       row.appendChild(node("b", "", commas(r.len)));
       row.appendChild(node("span", "", r.cause));
@@ -2903,6 +3072,18 @@
       row.appendChild(node("em", "", clock(r.ms) + " \u00b7 " + when));
       histBox.appendChild(row);
     }
+  }
+  function paintInsights() {
+    const x = insightsOf(S.runsLog, S.life);
+    insAvgLen.textContent = x.count ? commas(Math.round(x.avgLen)) : "\u2014";
+    insAvgTime.textContent = x.count ? clock(Math.round(x.avgMs)) : "\u2014";
+    insTrend.textContent = formatTrend(x.trend);
+    insTrend.className = x.trend == null || x.trend === 0 ? "" : x.trend > 0 ? "up" : "down";
+    insBox.setAttribute("data-runs", String(x.count));
+    insBox.setAttribute("data-trend", x.trend == null ? "" : String(x.trend));
+    insFocus.textContent = x.focus ? "focus " + x.focus + " \u00b7 " + x.tip : "focus \u2014";
+    insFocus.setAttribute("data-focus", x.focus || "");
+    insFocus.className = "sob-focus" + (x.focus ? " " + x.focus : "");
   }
 
   function gauge(v) {
@@ -3280,6 +3461,7 @@
       ? "causes " + CAUSES.map(function (c) { return c + " " + (cz[c] || 0); }).join(" \u00b7 ")
       : "causes \u2014";
     paintHist();
+    paintInsights();
     const lastRec = S.runsLog[0];
     if (lastRec) {
       dLast.textContent = "last " + commas(lastRec.len) + " \u00b7 " + clock(lastRec.ms) + " \u00b7 " + lastRec.cause;
@@ -3874,7 +4056,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

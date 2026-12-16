@@ -58,8 +58,19 @@ out the autopilot stops.
   last ten finished runs (length, cause `wall` / `enemy` / `menu`, duration and
   time); **clear history** empties it and **export csv** downloads the saved runs
   as `slither-runs-<yyyymmdd>.csv` (`cause,at,len,peak,ms`, one row per run, the
-  time in ISO-8601) with `exported` in the footer. The diagnostics row adds a
-  `last 1.2k · 0:12 · enemy` pill for the newest run.
+  time in ISO-8601) with `exported` in the footer. Below the header, the four
+  flat cause filters (`all`, `wall`, `enemy`, `menu`) narrow the rows and show
+  `no <cause> runs yet` when that cause has none; `clear history` resets the
+  filter to `all`. The diagnostics row adds a `last 1.2k · 0:12 · enemy` pill
+  for the newest run.
+- **Insights** (`insights`): aggregates the saved runs with no invented
+  numbers: **avg length**, **avg time** and a **trend** comparing the newest
+  half against the older half (needs four runs, `up`/`down` colour). A **focus**
+  line names the cause that ends most saved runs and the setting to adjust
+  (`focus wall · raise clearance`, `focus enemy · keep the boost gap`,
+  `focus menu · turn on auto join`). **export json** downloads
+  `slither-stats-<yyyymmdd>.json` with `version`, `exportedAt`, `lifetime`,
+  `daily` totals and `runs`.
 - **Today** (`today`): three daily goals saved in `sl.ui` and shown with flat
   bars: **runs** (`goalRuns`, 10), **best** length (`goalBest`, 8,000) and
   **play** minutes (`goalMin`, 20). A finished run adds its real length and
@@ -147,8 +158,8 @@ every config key.
   Each mounted root carries `data-host` with the stripped hostname so diagnostics
   and tests can tell which domain loaded it. The HUD carries `data-near` and
   `data-near-state` (`clear`, `near`, `closing`) for the danger alert.
-- **Today and health cards**: persistent local-day goals with a seven-day
-  column history and measured performance/latency grades.
+- **Today, insights and health cards**: persistent local-day goals with a seven-day
+  column history, saved-run aggregates with JSON export, and measured performance/latency grades.
 - **Safe steering assist**: an armed guard that only points the cursor toward
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.

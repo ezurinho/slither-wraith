@@ -56,22 +56,32 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 11. **run history**: last ten finished runs (length, cause, duration and local
     time) from `sl.runs`, `clear history` and `export csv` (downloads
     `slither-runs-<yyyymmdd>.csv` with `cause,at,len,peak,ms`, ISO-8601 time,
-    `exported` or `no export` in the footer).
-12. **health**: `fps avg`, `fps min` (last 60 one-second samples), `ping avg`,
+    `exported` or `no export` in the footer). The `.sob-filters` row has
+    `.sob-filter` buttons `all`, `wall`, `enemy`, `menu` with
+    `data-filter` and `aria-pressed`; a filter hides non-matching rows
+    (`.sob-hist .empty` says `no <cause> runs yet`) and `clear history`
+    resets to `all`.
+12. **insights**: `.sob-insight` grid with `avg length`, `avg time` and
+    `trend` (`data-runs` and `data-trend`; newest half against older half,
+    requires four saved runs, `up`/`down` class), a `.sob-focus` line with
+    `data-focus` (`wall` / `enemy` / `menu`) naming the setting to adjust,
+    and `export json` which downloads `slither-stats-<yyyymmdd>.json`
+    (`version`, `exportedAt`, `lifetime`, `daily`, `runs`).
+13. **health**: `fps avg`, `fps min` (last 60 one-second samples), `ping avg`,
     `ping max` (last 16 local favicon probes, one every 15 s), a
     `health good/fair/poor/waiting · jitter N ms · ping N probes` line and
     `reset health`.
-13. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
+14. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
     (`padExtra`, 0-240 px), `boost gap` (`boostSafe`, 100-600 px),
     `boost duty` (`boostDuty`, 5-100%), `boost min size` (`boostMinSize`,
     0-2000), `danger distance` (`warnDist`, 100-600 px),
     `daily runs`, `daily best`, `daily minutes`; section **kill**:
     `circle prey`, `kill weight`, `hotspot`.
-14. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
+15. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
     the textarea (and tries the clipboard); `import` loads the JSON in the box
     over the defaults, sanitizes, saves and repaints. Broken JSON shows
     `bad config` and changes nothing.
-15. **reset defaults** and the footer: key help, `session m:ss`, version link and the
+16. **reset defaults** and the footer: key help, `session m:ss`, version link and the
     update pill with up to two short note lines.
 
 ## config keys (`localStorage["sl.ui"]`)
@@ -112,12 +122,13 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 
 ```sh
 npm run build          # meta + SHA256SUMS from the script header
-npm run check          # syntax, version sync, 55 unit tests
+npm run check          # syntax, version sync, 60 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
 The browser harness runs headless only with a temporary profile. It drives the
-real picker, rows, diagnostics, danger alert, today goals, health card, boost
-controls, death, auto join and stats clear buttons. `--shots` writes 1920, 1366
+real picker, rows, diagnostics, danger alert, today goals, insights card +
+cause filters, health card, boost controls, death, auto join and stats clear
+buttons. `--shots` writes 1920, 1366
 and 1280 renders plus the panel cards, tuning section and RGB frames to
 `docs/renders`.
