@@ -1,6 +1,6 @@
 # Slither Wraith panel map
 
-One userscript (`slither-wraith.user.js`, 3.9k lines) mounts three roots plus a chip
+One userscript (`slither-wraith.user.js`, 4.2k lines) mounts three roots plus a chip and a death recap
 on `slither.io` and `slither.com/io` (both hostnames plus `www.` are in `@match`;
 each root exposes `data-host`). Everything is lowercase on purpose and nothing has gradients or
 glows. Motion is 140-180 ms on transform and opacity only, and every transition
@@ -12,7 +12,8 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 |---|---|---|---|
 | stats strip | `.sob-stats` | top left | fps, ping, len, session peak, rank, hide `x` |
 | hud | `.sob-hud` | bottom left | state, size, sparkline, threat radar, danger badge (`data-near` / `data-near-state`), threat/boost/session gauges |
-| panel | `.sob-panel` | top right, draggable by the header | theme button, controls, stats cards, tuning |
+| panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | theme button, controls, stats cards, tuning |
+| death recap | `.sob-recap` | bottom centre, 6 s after a life ends | length, peak, kills, time, cause, `new best` badge, click to dismiss |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
 
 ## keys
@@ -44,8 +45,8 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
    `hunt small snakes`, `hunt assist` (off), `value food` (on), `break timer`,
    `stats strip`, `auto join`, `radar`, `danger alert` (on), `edge guard`,
    `lag guard`, `anti-stuck`, `food cluster`, `spawn shield`.
-8. **session**: `runs`, `last`, `best` for this page load and `reset runs`.
-9. **lifetime**: `best ever`, `total runs`, `played` (persisted in `sl.life`) and
+8. **session**: `runs`, `last`, `best`, `kills` for this page load and `reset runs`.
+9. **lifetime**: `best ever`, `total runs`, `played`, `kills` (persisted in `sl.life`) and
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
    `enemy` and `menu`.
 10. **today**: `runs`, `best` and `play` goals (`goalRuns` / `goalBest` /
@@ -83,6 +84,12 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
     `bad config` and changes nothing.
 16. **reset defaults** and the footer: key help, `session m:ss`, version link and the
     update pill with up to two short note lines.
+17. **death recap** (`.sob-recap`): off until a life ends; `.sob-recap.on` opens
+    with `data-open="true"`, `data-cause`, title `died · <cause>` or
+    `ended · menu`, a `.sob-recap-grid` of `length`, `peak`, `kills`, `time`,
+    a `.sob-recap-best` badge when the life beat the saved best, and a click
+    dismiss; auto-hides after 6 s. The radar draws the last death spot as a
+    small red cross while it is inside the radar window.
 
 ## config keys (`localStorage["sl.ui"]`)
 
@@ -114,21 +121,22 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 | `sl.ui` | settings object above |
 | `sl.sess` | `{ d: yyyymmdd, ms, cap }` daily play budget |
 | `sl.runs` | array of up to 10 `{ len, peak, ms, cause, at }`; cause is `wall`, `enemy` or `menu` |
-| `sl.life` | `{ runs, best, ms, causes: { wall, enemy, menu } }` totals across page loads |
+| `sl.life` | `{ runs, best, ms, kills, causes: { wall, enemy, menu } }` totals across page loads |
 | `sl.daily` | `{ days: { "YYYY-MM-DD": { runs, best, ms } } }` last 14 local days for the today card |
+| `sl.panel` | `{ left, top }` saved panel drop position; restored clamped, junk falls back to the default dock |
 | `sl.upd.at` | timestamp of the last release check (6 h cache) |
 
 ## tests
 
 ```sh
 npm run build          # meta + SHA256SUMS from the script header
-npm run check          # syntax, version sync, 60 unit tests
+npm run check          # syntax, version sync, 65 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
 The browser harness runs headless only with a temporary profile. It drives the
 real picker, rows, diagnostics, danger alert, today goals, insights card +
 cause filters, health card, boost controls, death, auto join and stats clear
-buttons. `--shots` writes 1920, 1366
-and 1280 renders plus the panel cards, tuning section and RGB frames to
-`docs/renders`.
+buttons, the kill counter, the death recap and the saved panel position.
+`--shots` writes 1920, 1366, 1280 and 1024 renders plus the panel cards,
+tuning section, death recap and RGB frames to `docs/renders`.

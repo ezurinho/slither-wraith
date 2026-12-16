@@ -48,11 +48,12 @@ out the autopilot stops.
   presses Play Again once, so the next game starts without a manual click. The
   first game still starts by hand; the diagnostics row says `game menu · join N.Ns`
   while it waits. The **auto join** row turns it off.
-- **Run stats** in the panel (`session`): **runs**, **last** and **best** length of
-  the session. A life is counted once when it ends, either back at the menu or
-  after the snake stops moving for 2.5 s. **reset runs** clears the three cells.
-- **Lifetime** (`lifetime`): **best ever**, **total runs** and **played** time
-  saved across reloads; **reset lifetime** clears them. The **causes** line under
+- **Run stats** in the panel (`session`): **runs**, **last**, **best** length and
+  **kills** of the session. A life is counted once when it ends, either back at
+  the menu or after the snake stops moving for 2.5 s. **reset runs** clears the
+  four cells.
+- **Lifetime** (`lifetime`): **best ever**, **total runs**, **played** time and
+  **kills** saved across reloads; **reset lifetime** clears them. The **causes** line under
   the card counts every saved run by what ended it (`wall`, `enemy`, `menu`)
   and resets with the same button. **run history** keeps the
   last ten finished runs (length, cause `wall` / `enemy` / `menu`, duration and
@@ -63,6 +64,15 @@ out the autopilot stops.
   `no <cause> runs yet` when that cause has none; `clear history` resets the
   filter to `all`. The diagnostics row adds a `last 1.2k · 0:12 · enemy` pill
   for the newest run.
+- **Kill counter and death recap**: an enemy that disappears while its last
+  sample sat on your body adds one kill to the session card and to **lifetime**
+  (`sl.life.kills`). When a life ends, a **death recap** card slides in for six
+  seconds at the bottom centre with length, peak, kills, duration and cause
+  (`died · wall`, `ended · menu`), plus a `new best` badge when the life beat
+  your saved best; click it to dismiss. The last death spot is drawn as a red
+  cross on the radar while it is inside the radar window.
+- **Panel position**: the panel header is draggable and the drop position is
+  saved in `sl.panel`, restored after a reload and clamped to the viewport.
 - **Insights** (`insights`): aggregates the saved runs with no invented
   numbers: **avg length**, **avg time** and a **trend** comparing the newest
   half against the older half (needs four runs, `up`/`down` colour). A **focus**

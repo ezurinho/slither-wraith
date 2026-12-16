@@ -215,15 +215,15 @@ test('finished runs keep a ten-row history and lifetime totals across reloads, w
     { len: S.runsLog[0].len, ms: S.runsLog[0].ms, cause: S.runsLog[0].cause },
     { len: 1200, ms: 4000, cause: 'wall' }
   );
-  assert.deepEqual(JSON.parse(JSON.stringify(S.life)), { runs: 1, best: 1200, ms: 4000, causes: { wall: 1, enemy: 0, menu: 0 } });
+  assert.deepEqual(JSON.parse(JSON.stringify(S.life)), { runs: 1, best: 1200, ms: 4000, kills: 0, causes: { wall: 1, enemy: 0, menu: 0 } });
   assert.equal(JSON.parse(app.store.get('sl.runs')).length, 1, 'history is persisted');
-  assert.deepEqual(JSON.parse(app.store.get('sl.life')), { runs: 1, best: 1200, ms: 4000, causes: { wall: 1, enemy: 0, menu: 0 } }, 'lifetime is persisted');
+  assert.deepEqual(JSON.parse(app.store.get('sl.life')), { runs: 1, best: 1200, ms: 4000, kills: 0, causes: { wall: 1, enemy: 0, menu: 0 } }, 'lifetime is persisted');
   S.runOpen = true;
   S.runStartAt = 6000;
   S.peak = 700;
   app.hook.dbg.finishRun(8000, 'nonsense');
   assert.equal(S.runsLog[0].cause, 'enemy', 'an unknown cause falls back to enemy');
-  assert.deepEqual(JSON.parse(JSON.stringify(S.life)), { runs: 2, best: 1200, ms: 6000, causes: { wall: 1, enemy: 1, menu: 0 } });
+  assert.deepEqual(JSON.parse(JSON.stringify(S.life)), { runs: 2, best: 1200, ms: 6000, kills: 0, causes: { wall: 1, enemy: 1, menu: 0 } });
   for (let i = 0; i < 12; i += 1) {
     S.runOpen = true;
     S.runStartAt = 1000;
@@ -242,7 +242,7 @@ test('finished runs keep a ten-row history and lifetime totals across reloads, w
   assert.equal(pill.style.display, '');
   const lifeBox = body.children.find((el) => el.className === 'sob-life');
   assert.ok(lifeBox, 'the lifetime card exists');
-  assert.deepEqual(lifeBox.children.map((c) => c.children[1].textContent), ['1,200', '14', '0:18']);
+  assert.deepEqual(lifeBox.children.map((c) => c.children[1].textContent), ['1,200', '14', '0:18', '0']);
   assert.equal(hist.children.length, 10, 'ten history rows are drawn');
   assert.equal(hist.children[0].children[0].textContent, '111');
   assert.equal(hist.children[0].children[2].textContent.startsWith('0:01'), true);
@@ -257,8 +257,8 @@ test('finished runs keep a ten-row history and lifetime totals across reloads, w
   const lifeSec = body.children.find((el) => el.className === 'sob-sec' && el.children.some((c) => /reset lifetime/.test(c.textContent)));
   assert.ok(lifeSec, 'the lifetime header holds reset lifetime');
   lifeSec.children[0].click();
-  assert.deepEqual(JSON.parse(JSON.stringify(S.life)), { runs: 0, best: 0, ms: 0, causes: { wall: 0, enemy: 0, menu: 0 } });
-  assert.deepEqual(JSON.parse(app.store.get('sl.life')), { runs: 0, best: 0, ms: 0, causes: { wall: 0, enemy: 0, menu: 0 } });
+  assert.deepEqual(JSON.parse(JSON.stringify(S.life)), { runs: 0, best: 0, ms: 0, kills: 0, causes: { wall: 0, enemy: 0, menu: 0 } });
+  assert.deepEqual(JSON.parse(app.store.get('sl.life')), { runs: 0, best: 0, ms: 0, kills: 0, causes: { wall: 0, enemy: 0, menu: 0 } });
   assert.equal(S.runs, 14, 'session counters are not touched by reset lifetime');
 
   const restored = boot({
@@ -268,7 +268,7 @@ test('finished runs keep a ten-row history and lifetime totals across reloads, w
   const rbody = restored.panel.children[1];
   restored.paint();
   const rlife = rbody.children.find((el) => el.className === 'sob-life');
-  assert.deepEqual(rlife.children.map((c) => c.children[1].textContent), ['2,400', '7', '5:05']);
+  assert.deepEqual(rlife.children.map((c) => c.children[1].textContent), ['2,400', '7', '5:05', '0']);
   const rhist = rbody.children.find((el) => el.className === 'sob-hist');
   assert.equal(rhist.children.length, 1);
   assert.equal(rhist.children[0].children[0].textContent, '1,500');

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.15.0
+// @version      6.16.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -36,11 +36,12 @@
   const RUNS_KEY = "sl.runs";
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
-  const VERSION = "6.15.0";
+  const VERSION = "6.16.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
+  const PANEL_KEY = "sl.panel";
 
   const PRESETS = {
     safe: { caution: 1.35, hunt: false, horizonMs: 560, turnW: 3.2, boostDuty: 0.2 },
@@ -375,6 +376,7 @@
         runs: Math.max(0, Number(lf.runs) || 0),
         best: Math.max(0, Number(lf.best) || 0),
         ms: Math.max(0, Number(lf.ms) || 0),
+        kills: Math.max(0, Number(lf.kills) || 0),
         causes: {
           wall: Math.max(0, Number(lf.causes && lf.causes.wall) || 0),
           enemy: Math.max(0, Number(lf.causes && lf.causes.enemy) || 0),
@@ -401,7 +403,7 @@
     }
   }
   function emptyLife() {
-    return { runs: 0, best: 0, ms: 0, causes: { wall: 0, enemy: 0, menu: 0 } };
+    return { runs: 0, best: 0, ms: 0, kills: 0, causes: { wall: 0, enemy: 0, menu: 0 } };
   }
   function readLife() {
     try {
@@ -416,6 +418,7 @@
         runs: Math.max(0, Math.round(Number(o.runs) || 0)),
         best: Math.max(0, Math.round(Number(o.best) || 0)),
         ms: Math.max(0, Math.round(Number(o.ms) || 0)),
+        kills: Math.max(0, Math.round(Number(o.kills) || 0)),
         causes: causes,
       };
     } catch (e) {
@@ -425,6 +428,26 @@
   function writeLife() {
     try {
       localStorage.setItem(LIFE_KEY, JSON.stringify(S.life));
+    } catch (e) {}
+  }
+
+  // Panel position survives reloads. Junk or a missing pair falls back to the
+  // default right/top dock; the clamp keeps the header reachable on resize.
+  function readPanelPos() {
+    try {
+      const o = JSON.parse(localStorage.getItem(PANEL_KEY) || "null");
+      if (!o || typeof o !== "object") return null;
+      const left = Number(o.left);
+      const top = Number(o.top);
+      if (!Number.isFinite(left) || !Number.isFinite(top)) return null;
+      return { left: left, top: top };
+    } catch (e) {
+      return null;
+    }
+  }
+  function writePanelPos(left, top) {
+    try {
+      localStorage.setItem(PANEL_KEY, JSON.stringify({ left: Math.round(left), top: Math.round(top) }));
     } catch (e) {}
   }
 
@@ -666,6 +689,9 @@
     lastRunMs: 0,
     runStartAt: 0,
     runOpen: false,
+    kills: 0,
+    killSession: 0,
+    deathSpot: null,
     wallDist: Infinity,
     edge: false,
     trackX: 0,
@@ -793,6 +819,9 @@
   };
 
   const tracks = new WeakMap();
+  // Enemies already credited with a kill, so a dead body that lingers in the
+  // snake list cannot be counted twice.
+  const killed = new WeakSet();
 
   /* ---------------- api ---------------- */
 
@@ -826,6 +855,35 @@
     S.spX = x;
     S.spY = y;
     S.spAt = t;
+  }
+
+  // Kill credit: an enemy head that vanishes while its last sample sits on our
+  // body counts as a kill. Body points come from the live self snake.
+  function ownHitAt(x, y, extra) {
+    const own = window.slither;
+    if (!own) return false;
+    const rad = S.rad + Math.max(6, Number(extra) || 14) + 12;
+    const r2 = rad * rad;
+    const pts = own.pts || [];
+    for (let i = 0; i < pts.length; i += 1) {
+      const p = pts[i];
+      if (!p || typeof p.xx !== "number") continue;
+      const dx = p.xx - x;
+      const dy = p.yy - y;
+      if (dx * dx + dy * dy <= r2) return true;
+    }
+    const hx = (own.xx || 0) - x;
+    const hy = (own.yy || 0) - y;
+    return hx * hx + hy * hy <= r2;
+  }
+
+  function recordKill(t) {
+    S.kills += 1;
+    S.killSession += 1;
+    S.life.kills = Math.max(0, Number(S.life.kills) || 0) + 1;
+    S.killAt = t;
+    writeLife();
+    return true;
   }
 
   function perceive(w) {
@@ -896,7 +954,13 @@
 
     for (let i = 0; i < S.prevSeen.length; i++) {
       const e = S.prevSeen[i];
-      if (w.snakes.indexOf(e.s) !== -1) continue;
+      const gone = w.snakes.indexOf(e.s) === -1 || e.s.dead === true;
+      if (!gone) continue;
+      // Kill credit: the enemy is gone and its last head sample sat on our body.
+      if (S.alive && S.runOpen && !killed.has(e.s) && ownHitAt(e.x, e.y, e.rad)) {
+        killed.add(e.s);
+        recordKill(t);
+      }
       if (t - e.t > 3000) continue;
       if (hyp(e.x, e.y, S.x, S.y) > 1500) continue;
       S.hotspots.push({ x: e.x, y: e.y, until: t + 75000 });
@@ -907,8 +971,9 @@
     for (let i = 0; i < w.snakes.length; i++) {
       const s = w.snakes[i];
       if (!s || typeof s.xx !== "number" || s === w.self) continue;
+      if (s.dead) continue;
       if (hyp(s.xx, s.yy, S.x, S.y) > 1600) continue;
-      S.prevSeen.push({ s: s, x: s.xx, y: s.yy, t: t });
+      S.prevSeen.push({ s: s, x: s.xx, y: s.yy, rad: radiusOf(s), t: t });
     }
 
     heads.sort((a, b) => a.d - b.d);
@@ -2155,6 +2220,15 @@
     justify-content:center;cursor:pointer;font-weight:700;font-size:12px;letter-spacing:.05em;
     color:var(--acc-2);background:var(--head)}
   .sob-chip:hover{background:var(--hover);transform:translateY(-1px)}
+  .sob-recap{left:50%;margin-left:-136px;bottom:16px;width:272px;padding:10px 12px;background:var(--raise);display:none}
+  .sob-recap.on{display:block;animation:sob-in 160ms ease-out}
+  .sob-recap-head{display:flex;align-items:center;gap:7px;margin-bottom:6px;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--bad)}
+  .sob-recap-best{margin-left:auto;padding:1px 7px;border:1px solid var(--acc-line);border-radius:999px;background:var(--acc-bg);color:var(--acc-2);font-size:9px;font-weight:600}
+  .sob-recap-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+  .sob-recap-grid span{display:flex;flex-direction:column;gap:1px;padding:5px 6px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+  .sob-recap-grid i{font-style:normal;font-size:8.5px;letter-spacing:.04em;color:var(--dim)}
+  .sob-recap-grid b{font-weight:600;font-size:11.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .sob-recap-hint{margin-top:6px;font-size:9px;color:var(--dim)}
 
   .sob-btn{width:100%;padding:8px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;
     background:var(--acc-bg);color:var(--acc-2);border:1px solid var(--acc-line);border-radius:8px;letter-spacing:.02em}
@@ -2511,11 +2585,14 @@
   const runCount = runCell("runs");
   const runLast = runCell("last");
   const runBest = runCell("best");
+  const runKills = runCell("kills");
+  runKills.parentNode.title = "Enemies that crashed into your body this page load";
   runClear.addEventListener("click", function () {
     S.runs = 0;
     S.lastRun = 0;
     S.bestRun = 0;
     S.lastRunMs = 0;
+    S.killSession = 0;
     paint();
     flashSaved();
   });
@@ -2539,6 +2616,8 @@
   const lifeBest = lifeCell("best ever");
   const lifeRuns = lifeCell("total runs");
   const lifeTime = lifeCell("played");
+  const lifeKills = lifeCell("kills");
+  lifeKills.parentNode.title = "Enemies that crashed into your body across page loads";
   lifeClear.addEventListener("click", function () {
     S.life = emptyLife();
     writeLife();
@@ -2832,6 +2911,63 @@
   const chip = node("div", "sob sob-chip", "A");
   (document.body || document.documentElement).appendChild(chip);
 
+  /* ---------------- death recap ---------------- */
+
+  // Slide-in summary shown for a few seconds when a life ends. It repeats what
+  // the run history keeps, but right in front of the eyes at the moment of death.
+  const recap = node("div", "sob sob-recap");
+  recap.setAttribute("role", "status");
+  recap.setAttribute("aria-live", "polite");
+  recap.dataset.open = "false";
+  const recapHead = node("div", "sob-recap-head");
+  const recapDot = node("span", "sob-dot bad");
+  const recapTitle = node("span", "sob-recap-title", "run ended");
+  const recapBest = node("span", "sob-recap-best", "new best");
+  recapBest.style.display = "none";
+  recapHead.appendChild(recapDot);
+  recapHead.appendChild(recapTitle);
+  recapHead.appendChild(recapBest);
+  const recapBox = node("div", "sob-recap-grid");
+  function recapCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "—");
+    cell.appendChild(b);
+    recapBox.appendChild(cell);
+    return b;
+  }
+  const recLen = recapCell("length");
+  const recPeak = recapCell("peak");
+  const recKills = recapCell("kills");
+  const recTime = recapCell("time");
+  const recapHint = node("div", "sob-recap-hint", "click to dismiss");
+  recap.appendChild(recapHead);
+  recap.appendChild(recapBox);
+  recap.appendChild(recapHint);
+  (document.body || document.documentElement).appendChild(recap);
+  let recapTimer = 0;
+  function hideRecap() {
+    clearTimeout(recapTimer);
+    recapTimer = 0;
+    recap.className = "sob sob-recap";
+    recap.dataset.open = "false";
+  }
+  function showRecap(rec) {
+    const why = CAUSES.indexOf(rec.cause) >= 0 ? rec.cause : "enemy";
+    recapTitle.textContent = (why === "menu" ? "ended" : "died") + " · " + why;
+    recapBest.style.display = rec.best ? "" : "none";
+    recLen.textContent = commas(rec.len);
+    recPeak.textContent = commas(rec.peak);
+    recKills.textContent = String(rec.kills);
+    recTime.textContent = clock(rec.ms);
+    recap.dataset.cause = why;
+    recap.dataset.open = "true";
+    recap.className = "sob sob-recap on";
+    clearTimeout(recapTimer);
+    recapTimer = setTimeout(hideRecap, 6000);
+  }
+  recap.addEventListener("click", hideRecap);
+
   /* ---------------- stats strip ---------------- */
 
   const stats = node("div", "sob sob-stats");
@@ -2871,6 +3007,8 @@
       el.dataset.theme = theme;
       el.dataset.host = HOST;
     });
+    recap.dataset.theme = theme;
+    recap.dataset.host = HOST;
     pTheme.textContent = theme;
     pTheme.title = "Pick a theme (current: " + theme + ")";
     pTheme.setAttribute("aria-expanded", String(!!pickOpen));
@@ -3013,25 +3151,52 @@
     togglePanel(true);
   });
 
+  // Saved panel position: restored at boot, clamped so the header never leaves
+  // the viewport, written back when a drag drops the panel.
+  let panelPos = readPanelPos();
+  function applyPanelPos() {
+    if (!panelPos) return;
+    const vw = typeof window.innerWidth === "number" ? window.innerWidth : 1280;
+    const vh = typeof window.innerHeight === "number" ? window.innerHeight : 800;
+    const w = Math.min(panel.offsetWidth || 302, vw);
+    const left = clamp(panelPos.left, 0, Math.max(0, vw - w));
+    const top = clamp(panelPos.top, 0, Math.max(0, vh - 48));
+    panel.style.left = left + "px";
+    panel.style.top = top + "px";
+    panel.style.right = "auto";
+  }
+
   let drag = null;
   head.addEventListener("pointerdown", function (e) {
     if (e.target === pClose || e.target === pTheme) return;
     const r = panel.getBoundingClientRect();
-    drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top };
-    head.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
+    try { if (head.setPointerCapture) head.setPointerCapture(e.pointerId); } catch (e2) {}
   });
   head.addEventListener("pointermove", function (e) {
     if (!drag) return;
-    panel.style.left = drag.left + (e.clientX - drag.x) + "px";
-    panel.style.top = drag.top + (e.clientY - drag.y) + "px";
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (dx || dy) drag.moved = true;
+    panel.style.left = drag.left + dx + "px";
+    panel.style.top = drag.top + dy + "px";
     panel.style.right = "auto";
   });
   head.addEventListener("pointerup", function () {
+    if (drag && drag.moved) {
+      const left = parseFloat(panel.style.left);
+      const top = parseFloat(panel.style.top);
+      if (Number.isFinite(left) && Number.isFinite(top)) {
+        panelPos = { left: left, top: top };
+        writePanelPos(left, top);
+      }
+    }
     drag = null;
   });
   head.addEventListener("pointercancel", function () {
     drag = null;
   });
+  window.addEventListener("resize", applyPanelPos);
 
   /* ---------------- paint ---------------- */
 
@@ -3199,6 +3364,27 @@
         ctx.globalAlpha = 0.9;
         ctx.beginPath();
         ctx.arc(cx + wx, cy + wy, wr, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Last death spot: a small red cross so the next lap does not repeat it.
+    if (S.deathSpot && isFinite(S.deathSpot.x) && isFinite(S.deathSpot.y)) {
+      const dx = S.deathSpot.x - S.x;
+      const dy = S.deathSpot.y - S.y;
+      if (Math.hypot(dx, dy) < span) {
+        const px = cx + dx * scale;
+        const py = cy + dy * scale;
+        ctx.save();
+        ctx.strokeStyle = "#e2573c";
+        ctx.globalAlpha = 0.9;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(px - 4, py - 4);
+        ctx.lineTo(px + 4, py + 4);
+        ctx.moveTo(px + 4, py - 4);
+        ctx.lineTo(px - 4, py + 4);
         ctx.stroke();
         ctx.restore();
       }
@@ -3453,9 +3639,11 @@
     runCount.textContent = String(S.runs);
     runLast.textContent = S.runs ? commas(S.lastRun) : "\u2014";
     runBest.textContent = S.runs ? commas(S.bestRun) : "\u2014";
+    runKills.textContent = String(S.killSession);
     lifeBest.textContent = S.life.best > 0 ? commas(S.life.best) : "\u2014";
     lifeRuns.textContent = String(S.life.runs);
     lifeTime.textContent = clock(S.life.ms);
+    lifeKills.textContent = String(S.life.kills || 0);
     const cz = S.life.causes || {};
     lifeCauses.textContent = S.life.runs > 0
       ? "causes " + CAUSES.map(function (c) { return c + " " + (cz[c] || 0); }).join(" \u00b7 ")
@@ -3646,6 +3834,7 @@
     if (CAUSES.indexOf(why) < 0) why = "enemy";
     const len = Math.round(S.lastRun);
     const ms = Math.round(S.lastRunMs);
+    const newBest = len > 0 && len > S.life.best;
     S.runsLog.unshift({ len: len, peak: len, ms: ms, cause: why, at: Date.now() });
     if (S.runsLog.length > 10) S.runsLog.length = 10;
     writeRuns();
@@ -3657,6 +3846,8 @@
     S.life.causes = S.life.causes && typeof S.life.causes === "object" ? S.life.causes : {};
     S.life.causes[why] = Math.max(0, Number(S.life.causes[why]) || 0) + 1;
     writeLife();
+    if (isFinite(S.x) && isFinite(S.y)) S.deathSpot = { x: S.x, y: S.y };
+    showRecap({ len: len, peak: Math.round(S.peak), kills: S.kills, ms: ms, cause: why, best: newBest });
     return true;
   }
 
@@ -3772,6 +3963,7 @@
       S.runOpen = true;
       S.runStartAt = t;
       S.peak = 0;
+      S.kills = 0;
       S.hist = [];
       S.boostLog = [];
       S.shieldUntil = t + SHIELD_MS;
@@ -4045,6 +4237,7 @@
   applyTheme();
   syncPanel();
   applyVisibility();
+  applyPanelPos();
   checkUpdate();
   if (CFG.human.stealth) {
     togglePanel(false);
@@ -4056,7 +4249,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

@@ -766,7 +766,7 @@ async function main() {
   assert.equal(insights.got.type, 'application/json', 'the stats download is a JSON blob');
   assert.match(insights.got.name || '', /^slither-stats-\d{8}\.json$/, 'the stats file name carries the day key');
   const statsOut = JSON.parse(insights.got.text);
-  assert.equal(statsOut.version, '6.15.0');
+  assert.equal(statsOut.version, '6.16.0');
   assert.equal(statsOut.runs.length, 4);
   assert.equal(statsOut.lifetime.runs, 4);
   assert.equal(statsOut.lifetime.causes.wall, 3);
@@ -871,8 +871,27 @@ async function main() {
     assert.ok(fit1280.bottom <= fit1280.innerH + 1, 'the panel stays inside the viewport at 1280x800');
     assert.equal(fit1280.overflow, false, 'the page does not scroll horizontally at 1280');
     assert.equal(fit1280.bodyOverflowX, false, 'the panel body does not overflow horizontally');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
+    await sleep(450);
+    await shot('page-1024x768-carbon.png');
+    const fit1024 = await evaluate(`(() => {
+      const p = document.querySelector('.sob-panel').getBoundingClientRect();
+      const body = document.querySelector('.sob-body');
+      return { left: p.left, right: p.right, bottom: p.bottom, inner: innerWidth, innerH: innerHeight, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth, bodyOverflowX: body.scrollWidth > body.clientWidth + 1 };
+    })()`);
+    assert.ok(fit1024.left >= 0 && fit1024.right <= fit1024.inner, 'the panel fits horizontally at 1024');
+    assert.ok(fit1024.bottom <= fit1024.innerH + 1, 'the panel stays inside the viewport at 1024x768');
+    assert.equal(fit1024.overflow, false, 'the page does not scroll horizontally at 1024');
+    assert.equal(fit1024.bodyOverflowX, false, 'the panel body does not overflow horizontally at 1024');
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
     await sleep(200);
+
+    // Death recap card at 1366.
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; h.S.x = 4100; h.S.y = 4000; h.dbg.showRecap({ len: 2400, peak: 2400, kills: 3, ms: 252000, cause: 'wall', best: true }); })()`);
+    await sleep(260);
+    await shot('recap-1366x768-carbon.png');
+    await evaluate(`document.querySelector('.sob-recap').click()`);
+    await sleep(120);
 
     // Theme picker open at 1366.
     await evaluate(`document.querySelector('.sob-theme').click()`);
@@ -892,7 +911,7 @@ async function main() {
     const hueAfter = await evaluate(`parseFloat(getComputedStyle(document.querySelector('.sob-hud')).getPropertyValue('--sl-hue'))`);
     await shot('rgb-1366x768-t1.png');
     assert.notEqual(Math.round(hueBefore), Math.round(hueAfter), 'RGB proof frames landed at different hues');
-    console.log(`renders: 1920/1366/1280 dark and RGB proof hue ${hueBefore.toFixed(1)} -> ${hueAfter.toFixed(1)}`);
+    console.log(`renders: 1920/1366/1280/1024 dark, death recap and RGB proof hue ${hueBefore.toFixed(1)} -> ${hueAfter.toFixed(1)}`);
   }
 
   // 6c. Anti-stuck: no net progress triggers the hold, forces the escape
@@ -1022,14 +1041,14 @@ async function main() {
     stored: JSON.parse(localStorage.getItem('sl.life')),
     runs: document.querySelectorAll('.sob-runs b')[0].textContent,
   })`);
-  assert.deepEqual(lifeCleared.cells, ['\u2014', '0', '0:00'], 'reset lifetime clears the card');
+  assert.deepEqual(lifeCleared.cells, ['\u2014', '0', '0:00', '0'], 'reset lifetime clears the card');
   assert.equal(lifeCleared.causes, 'causes \u2014', 'reset lifetime clears the causes line');
-  assert.deepEqual(lifeCleared.stored, { runs: 0, best: 0, ms: 0, causes: { wall: 0, enemy: 0, menu: 0 } });
+  assert.deepEqual(lifeCleared.stored, { runs: 0, best: 0, ms: 0, kills: 0, causes: { wall: 0, enemy: 0, menu: 0 } });
   assert.equal(lifeCleared.runs, String(runsBefore + 1), 'reset lifetime keeps the session cells');
   await evaluate(`[...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === 'reset runs').click()`);
   await sleep(150);
   const cleared = await evaluate(`[...document.querySelectorAll('.sob-runs b')].map((b) => b.textContent)`);
-  assert.deepEqual(cleared, ['0', '\u2014', '\u2014']);
+  assert.deepEqual(cleared, ['0', '\u2014', '\u2014', '0']);
   const stillOn = await evaluate(`document.querySelector('.sob-big') && document.querySelector('.sob-btn').textContent`);
   assert.equal(stillOn, 'stop', 'reset runs leaves the autopilot on');
 
@@ -1239,6 +1258,64 @@ async function main() {
   const savedHue = await evaluate(`parseFloat(getComputedStyle(document.querySelector('.sob-hud')).getPropertyValue('--sl-hue'))`);
   assert.ok(Math.abs(savedHue - saved.hue) > 10, 'saved RGB still animates after reload');
 
+  // 10. Kills, death recap and the saved panel position.
+  const recapUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')]; const S = h.S;
+    S.x = 4100; S.y = 4000; S.alive = true; S.runOpen = true;
+    S.runStartAt = performance.now() - 3000; S.peak = 900; S.kills = 0; S.killSession = 0;
+    h.dbg.recordKill(performance.now()); h.dbg.recordKill(performance.now());
+    h.dbg.finishRun(performance.now(), 'enemy');
+    h.dbg.paint();
+    const r = document.querySelector('.sob-recap');
+    const out = {
+      cls: r.className, open: r.dataset.open, cause: r.dataset.cause,
+      title: r.querySelector('.sob-recap-title').textContent,
+      vals: [...r.querySelectorAll('.sob-recap-grid b')].map((b) => b.textContent),
+      kills: S.kills, lifeKills: S.life.kills,
+      lifeCells: [...document.querySelectorAll('.sob-life b')].map((b) => b.textContent),
+      sessionCells: [...document.querySelectorAll('.sob-runs b')].map((b) => b.textContent),
+      stored: JSON.parse(localStorage.getItem('sl.life') || 'null').kills,
+    };
+    r.click();
+    out.afterClick = r.className;
+    return out;
+  })()`);
+  assert.equal(recapUi.open, 'true', 'the death recap opens when a life ends');
+  assert.equal(recapUi.cause, 'enemy');
+  assert.equal(recapUi.title, 'died · enemy');
+  assert.equal(recapUi.vals.length, 4, 'the recap shows length, peak, kills and time');
+  assert.equal(recapUi.vals[2], '2', 'the recap names the kills of that life');
+  assert.equal(recapUi.kills, 2);
+  assert.equal(recapUi.lifeKills, 2);
+  assert.equal(recapUi.lifeCells[3], '2', 'the lifetime card shows kills');
+  assert.equal(recapUi.sessionCells[3], '2', 'the session card shows kills');
+  assert.equal(recapUi.stored, 2, 'lifetime kills are persisted across reloads');
+  assert.equal(recapUi.afterClick, 'sob sob-recap', 'clicking the recap dismisses it');
+
+  // 10b. Panel drag is saved and restored after a reload.
+  const dragged = await evaluate(`(() => {
+    const panel = document.querySelector('.sob-panel');
+    const head = document.querySelector('.sob-head');
+    const before = panel.getBoundingClientRect();
+    const fire = (type, x, y) => head.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 7 }));
+    fire('pointerdown', before.left + 20, before.top + 10);
+    fire('pointermove', before.left + 20 - 120, before.top + 10 + 60);
+    fire('pointerup', before.left + 20 - 120, before.top + 10 + 60);
+    const saved = JSON.parse(localStorage.getItem('sl.panel') || 'null');
+    return { saved, expectedLeft: Math.round(before.left - 120), expectedTop: Math.round(before.top + 60) };
+  })()`);
+  assert.ok(dragged.saved, 'a panel drag writes sl.panel');
+  assert.ok(Math.abs(dragged.saved.left - dragged.expectedLeft) <= 2, 'saved left follows the drag: ' + JSON.stringify(dragged));
+  assert.ok(Math.abs(dragged.saved.top - dragged.expectedTop) <= 2, 'saved top follows the drag: ' + JSON.stringify(dragged));
+  await evaluate(`location.reload()`);
+  await sleep(900);
+  await evaluate(SCRIPT);
+  await sleep(500);
+  const restoredPos = await evaluate(`(() => { const p = document.querySelector('.sob-panel'); return { left: p.style.left, top: p.style.top, right: p.style.right }; })()`);
+  assert.equal(restoredPos.left, dragged.saved.left + 'px', 'the saved left comes back after reload');
+  assert.equal(restoredPos.top, dragged.saved.top + 'px', 'the saved top comes back after reload');
+  assert.equal(restoredPos.right, 'auto');
+
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
   const clickRadar = `(() => {
@@ -1255,7 +1332,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card)');
+  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, kill counter, death recap, saved panel position, 1024 fit)');
 
   cdp.close();
   await chrome.close();

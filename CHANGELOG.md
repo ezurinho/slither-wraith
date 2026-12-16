@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.16.0 - 2026-12-16
+
+- New **kill counter**: an enemy head that vanishes while its last sample sits on our body (any own body point or the head, within `ownRadius + enemyRadius + 12`) counts one kill and is never counted twice. Kills show in the session card (`kills`), the lifetime card (`kills`, persisted in `sl.life.kills`) and reset with `reset runs` / `reset lifetime`.
+- New **death recap** (`.sob-recap`): when a life ends a flat card slides in for 6 s at the bottom centre with the final length, peak, kills, duration and cause (`died · wall` / `ended · menu`), a `new best` badge when the life beat the saved best, and click-to-dismiss. It follows the active theme.
+- New **death mark on the radar**: the last death spot is drawn as a small red cross while it sits inside the radar window.
+- New **saved panel position**: dragging the header stores `sl.panel` `{ left, top }`; the position comes back on reload, is clamped to the viewport and re-clamped on resize; junk values fall back to the default top-right dock.
+- Tests: `tests/features616.test.js` adds 5 tests (65 unit tests total) for the source contract, kill credit (body hit, dead flag, far death, closed run, junk counter), the recap card/new best/reset/old save, the radar death mark and the saved/clamped/junk panel position. `tools/browser-e2e.js` drives the real recap, lifetime/session kills, panel drag + reload restore and the 1024x768 fit; `--shots` adds `page-1024x768-carbon.png` and `recap-1366x768-carbon.png` and refreshes the other renders.
+- Docs: README and `docs/PANEL.md` map the kill counter, the recap card, the radar death mark, `sl.panel` and the new test/render counts.
+
 ## 6.15.0 - 2026-12-16
 
 - New **insights** card (`insights`): averages the saved runs into **avg length** and **avg time**, adds a **trend** of the newest half against the older half (needs four runs, `up`/`down` colour, `data-runs` and `data-trend`) and a **focus** line naming the cause that ends most runs with the setting to adjust (`wall` -> raise clearance, `enemy` -> keep the boost gap, `menu` -> turn on auto join). Its **export json** button downloads `slither-stats-<yyyymmdd>.json` (`version`, `exportedAt`, `lifetime`, `daily`, `runs`).

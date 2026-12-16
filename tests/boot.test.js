@@ -374,7 +374,7 @@ test('a finished run updates runs, last and best once, and reset runs clears the
   const body = app.panel.children[1];
   const box = body.children.find((el) => el.className === 'sob-runs');
   assert.ok(box, 'run cells live in the panel body');
-  assert.deepEqual(box.children.map((c) => c.children[1].textContent), ['2', '800', '1,200']);
+  assert.deepEqual(box.children.map((c) => c.children[1].textContent), ['2', '800', '1,200', '0']);
   const sec = body.children.find((el) => el.className === 'sob-sec' && el.children.some((c) => /reset runs/.test(c.textContent)));
   assert.ok(sec, 'the session section holds the reset button');
   const reset = sec.children.find((c) => c.className === 'sob-mini');
@@ -382,7 +382,7 @@ test('a finished run updates runs, last and best once, and reset runs clears the
   assert.equal(state.runs, 0);
   assert.equal(state.lastRun, 0);
   assert.equal(state.bestRun, 0);
-  assert.deepEqual(box.children.map((c) => c.children[1].textContent), ['0', '\u2014', '\u2014']);
+  assert.deepEqual(box.children.map((c) => c.children[1].textContent), ['0', '\u2014', '\u2014', '0']);
 });
 
 test('the wall pill shows near the arena edge and the radar draws the wall arc', () => {
