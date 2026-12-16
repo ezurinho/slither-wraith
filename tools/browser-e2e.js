@@ -766,7 +766,7 @@ async function main() {
   assert.equal(insights.got.type, 'application/json', 'the stats download is a JSON blob');
   assert.match(insights.got.name || '', /^slither-stats-\d{8}\.json$/, 'the stats file name carries the day key');
   const statsOut = JSON.parse(insights.got.text);
-  assert.equal(statsOut.version, '6.17.0');
+  assert.equal(statsOut.version, '6.18.0');
   assert.equal(statsOut.runs.length, 4);
   assert.equal(statsOut.lifetime.runs, 4);
   assert.equal(statsOut.lifetime.causes.wall, 3);

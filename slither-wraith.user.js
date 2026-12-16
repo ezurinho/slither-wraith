@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.17.0
+// @version      6.18.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -36,7 +36,7 @@
   const RUNS_KEY = "sl.runs";
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
-  const VERSION = "6.17.0";
+  const VERSION = "6.18.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -390,6 +390,60 @@
       daily: days,
       runs: src,
     }, null, 2) + "\n";
+  }
+  // One-line summary for the clipboard: same saved shapes as the insights
+  // card, no invented fields, plain ASCII so it pastes clean anywhere.
+  function statsLine(list, life, daily, when) {
+    const src = Array.isArray(list) ? list : [];
+    const lf = life && typeof life === "object" ? life : emptyLife();
+    const x = insightsOf(src, lf);
+    const whenMs = Number(when) || Date.now();
+    const d = new Date(whenMs);
+    const pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    const key = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    const days = daily && daily.days && typeof daily.days === "object" ? daily.days : {};
+    const today = days[key] && typeof days[key] === "object" ? days[key] : {};
+    const runs = Math.max(0, Number(lf.runs) || 0);
+    const best = Math.max(0, Number(lf.best) || 0);
+    const ms = Math.max(0, Number(lf.ms) || 0);
+    const kills = Math.max(0, Number(lf.kills) || 0);
+    const tRuns = Math.max(0, Number(today.runs) || 0);
+    const tMs = Math.max(0, Number(today.ms) || 0);
+    const focus = x.focus ? x.focus + " (" + x.tip + ")" : "none";
+    return "slither " + VERSION + " · lifetime " + runs + " runs · best " + commas(best)
+      + " · avg " + commas(Math.round(x.avgLen)) + " · time " + clock(ms)
+      + " · kills " + kills + " · focus " + focus
+      + " · today " + tRuns + " runs · " + clock(tMs);
+  }
+  // Copy shared by the summary button: clipboard API when present, hidden
+  // textarea fallback otherwise. Returns true only when a copy was attempted.
+  function copySummary(text) {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          flashSaved("copied");
+        }).catch(function () {
+          flashSaved("no copy");
+        });
+        return true;
+      }
+    } catch (e) {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      if (typeof ta.select === "function") ta.select();
+      const ok = typeof document.execCommand === "function" && document.execCommand("copy");
+      document.body.removeChild(ta);
+      flashSaved(ok ? "copied" : "no copy");
+      return !!ok;
+    } catch (e) {
+      flashSaved("no copy");
+      return false;
+    }
   }
   // Blob download shared by F6 and the run CSV button; false when the browser
   // refuses, so the caller can say so instead of claiming an export.
@@ -2748,6 +2802,13 @@
   insJson.type = "button";
   insJson.title = "Download the saved lifetime, daily totals and runs as JSON";
   insSec.appendChild(insJson);
+  const insCopy = node("button", "sob-mini", "copy summary");
+  insCopy.type = "button";
+  insCopy.title = "Copy a one-line summary of your saved stats";
+  insSec.appendChild(insCopy);
+  insCopy.addEventListener("click", function () {
+    copySummary(statsLine(S.runsLog, S.life, S.daily, Date.now()));
+  });
   const insBox = node("div", "sob-insight");
   function insCell(label) {
     const cell = node("span", "");
@@ -4484,7 +4545,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, statsLine: statsLine, copySummary: copySummary, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

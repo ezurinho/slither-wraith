@@ -77,7 +77,8 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
     `trend` (`data-runs` and `data-trend`; newest half against older half,
     requires four saved runs, `up`/`down` class), a `.sob-focus` line with
     `data-focus` (`wall` / `enemy` / `menu`) naming the setting to adjust,
-    and `export json` which downloads `slither-stats-<yyyymmdd>.json`
+    `copy summary`, which copies a one-line plain-text summary of those totals
+    (lifetime, focus and today), and `export json` which downloads `slither-stats-<yyyymmdd>.json`
     (`version`, `exportedAt`, `lifetime`, `daily`, `runs`).
 14. **health**: `fps avg`, `fps min` (last 60 one-second samples), `ping avg`,
     `ping max` (last 16 local favicon probes, one every 15 s), a
@@ -142,7 +143,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 
 ```sh
 npm run build          # meta + SHA256SUMS from the script header
-npm run check          # syntax, version sync, 69 unit tests
+npm run check          # syntax, version sync, 70 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 

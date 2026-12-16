@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.18.0 - 2026-12-16
+
+- New **copy summary** button in the insights header (`copy summary`): copies a single plain-text line with saved lifetime totals (`runs`, `best`, `avg` length, `time`, `kills`), the current `focus` cause with its tip and today's `runs` and time (`slither 6.18.0 · lifetime 4 runs · best 2,000 · avg 1,500 · time 2:00 · kills 0 · focus wall (raise clearance) · today 4 runs · 2:00`). Empty data prints zeros and `focus none`; it never divides by zero or invents values. Uses the clipboard API when available and falls back to a hidden textarea, confirming `copied` or `no copy` in the footer.
+- `statsLine(list, life, daily, when)` is pure and exposed in `dbg` so the unit test pins its exact text with fixed inputs; `tests/features617.test.js` adds 1 test (70 unit tests total) for the line, empty state and the real button click.
+- Docs: README and `docs/PANEL.md` map the button and the 70-test count.
+
 ## 6.17.0 - 2026-12-16
 
 - New **session goal** card (`session goal`): pick **length** (peak length, default 5,000, 500-100000 in steps of 100) or **time** (default 15 minutes, 1-240) with flat mode buttons and an editable number input; the mode and target save in `sl.ui` (`sessionGoal`, `goalMode`, `goalLen`, `goalTimeMin`). A flat bar and `current / target` readout track the page session, `.sob-sgoal` exposes `data-mode`, `data-current`, `data-target`, `data-progress`, `data-reached` and `data-on`, and the **session goal** row turns it off and saves.

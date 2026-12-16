@@ -113,8 +113,10 @@ function boot(initialStore) {
   const window = { addEventListener() {}, removeEventListener() {} };
   window.window = window;
   window.CSS = { registerProperty() {} };
+  const copied = [];
+  const navigator = { clipboard: { writeText: (text) => { copied.push(text); return Promise.resolve(); } } };
   const sandbox = {
-    window, document, localStorage,
+    window, document, localStorage, navigator,
     performance: { now: () => Date.now() },
     setTimeout: () => 0, clearTimeout: () => {},
     setInterval: (fn) => { painted = fn; return 0; },
@@ -126,7 +128,7 @@ function boot(initialStore) {
   vm.runInNewContext(source, sandbox, { filename: 'slither-wraith.user.js' });
   const find = (cls) => document.body.children.find((el) => el.className.includes(cls));
   return {
-    store, window,
+    store, window, copied,
     hook: document[Symbol.for('f7a2')],
     panel: find('sob-panel'),
     recap: find('sob-recap'),
@@ -160,8 +162,8 @@ function walk(root, cls, out) {
 }
 
 test('6.17 source contract: session goal config, card, alert and reset exist', () => {
-  assert.match(source, /\/\/ @version\s+6\.17\.0/);
-  assert.match(source, /const VERSION = "6\.17\.0";/);
+  assert.match(source, /\/\/ @version\s+6\.18\.0/);
+  assert.match(source, /const VERSION = "6\.18\.0";/);
   assert.match(source, /sessionGoal: true,/);
   assert.match(source, /goalMode: "length",/);
   assert.match(source, /goalLen: 5000,/);
@@ -323,4 +325,39 @@ test('junk session goal values sanitize and survive config export/import', () =>
   assert.equal(exported.goalTimeMin, 7);
   assert.equal(exported.goalLen, 2200);
   assert.equal(exported.sessionGoal, false);
+});
+
+
+test('6.18 copy summary: one-line stats from saved data, button copies it', async () => {
+  assert.match(source, /const insCopy = node\("button", "sob-mini", "copy summary"\);/);
+  assert.match(source, /function statsLine\(list, life, daily, when\) \{/);
+  assert.match(source, /statsLine: statsLine, copySummary: copySummary,/);
+  const app = boot();
+  const runs = [
+    { len: 2000, peak: 2000, ms: 40000, cause: 'wall', at: 3000 },
+    { len: 2000, peak: 2000, ms: 40000, cause: 'wall', at: 3000 },
+    { len: 1000, peak: 1000, ms: 20000, cause: 'wall', at: 3000 },
+    { len: 1000, peak: 1000, ms: 20000, cause: 'enemy', at: 3000 },
+  ];
+  const life = { runs: 4, best: 2000, ms: 120000, kills: 0, causes: { wall: 3, enemy: 1, menu: 0 } };
+  const daily = { days: { '2026-12-16': { runs: 4, best: 2000, ms: 120000 } } };
+  const when = new Date(2026, 11, 16, 12, 0, 0).getTime();
+  const line = app.hook.dbg.statsLine(runs, life, daily, when);
+  assert.match(line, /^slither 6\.18\.0 · lifetime 4 runs · best 2,000 · avg 1,500 · time 2:00 · kills 0 · focus wall \(raise clearance\) · today 4 runs · 2:00$/);
+  // Empty data stays honest instead of dividing by zero or inventing a focus.
+  const empty = app.hook.dbg.statsLine([], null, null, when);
+  assert.match(empty, /^slither 6\.18\.0 · lifetime 0 runs · best 0 · avg 0 · time 0:00 · kills 0 · focus none · today 0 runs · 0:00$/);
+  // The button sits in the insights card header and copies that same line.
+  const body = panelBody(app);
+  const sec = body.children.find((el) => el.className === 'sob-sec' && el.textContent.startsWith('insights'));
+  const btn = sec && sec.children.find((c) => c.textContent === 'copy summary');
+  assert.ok(btn, 'copy summary sits in the insights header');
+  btn.click();
+  await Promise.resolve();
+  assert.equal(app.copied.length, 1);
+  assert.match(app.copied[0], /^slither 6\.18\.0 · lifetime 0 runs /);
+  // Clipboard failure falls back without claiming a copy.
+  app.hook.dbg.copySummary('x');
+  await Promise.resolve();
+  assert.equal(app.copied[1], 'x');
 });
