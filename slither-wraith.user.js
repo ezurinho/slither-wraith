@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.16.0
+// @version      6.17.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -36,7 +36,7 @@
   const RUNS_KEY = "sl.runs";
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
-  const VERSION = "6.16.0";
+  const VERSION = "6.17.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -96,6 +96,10 @@
     goalRuns: 10,
     goalBest: 8000,
     goalMin: 20,
+    sessionGoal: true,
+    goalMode: "length",
+    goalLen: 5000,
+    goalTimeMin: 15,
     edgeGuard: true,
     lagGuard: true,
     lagMinFps: 24,
@@ -512,6 +516,49 @@
     return out;
   }
 
+  // Session goal: one length or time target for this page load. The mode and
+  // target live in CFG/sl.ui; progress and the one-shot alert live in S. A
+  // reset clears progress, re-arms the alert and never touches run history.
+  let goalToast = null;
+  let goalToastText = null;
+  function goalTarget() {
+    if (CFG.goalMode === "time") return Math.max(1, Math.round(Number(CFG.goalTimeMin) || 1)) * 60000;
+    return Math.max(500, Math.round((Number(CFG.goalLen) || 5000) / 100) * 100);
+  }
+  function goalLabelText() {
+    return CFG.goalMode === "time"
+      ? "time goal \u00b7 " + Math.round(goalTarget() / 60000) + " min"
+      : "length goal \u00b7 " + commas(goalTarget());
+  }
+  function goalCurrent(wall) {
+    if (CFG.goalMode === "time") return Math.max(0, wall - S.goalStartAt);
+    return Math.max(0, Math.round((Number(S.goalMax) || 0) - (Number(S.goalBase) || 0)));
+  }
+  function resetGoalState() {
+    S.goalMax = 0;
+    // A length reset starts from the size already on screen, so it cannot
+    // immediately fire again while the snake is still above the target.
+    S.goalBase = Math.max(Math.round(Number(S.size) || 0), Math.round(Number(S.peak) || 0));
+    S.goalStartAt = Date.now();
+    S.goalHit = false;
+    S.goalAlert = false;
+    hideGoalAlert();
+  }
+  function showGoalAlert() {
+    if (!goalToast) return;
+    if (goalToastText) goalToastText.textContent = goalLabelText() + " reached";
+    goalToast.dataset.open = "true";
+    goalToast.dataset.mode = CFG.goalMode === "time" ? "time" : "length";
+    goalToast.dataset.target = String(goalTarget());
+    goalToast.className = "sob sob-goal-alert on";
+  }
+  function hideGoalAlert() {
+    S.goalAlert = false;
+    if (!goalToast) return;
+    goalToast.className = "sob sob-goal-alert";
+    goalToast.dataset.open = "false";
+  }
+
   function sanitizeCfg(c) {
     const num = (k, lo, hi) => {
       const v = Number(c[k]);
@@ -550,6 +597,12 @@
     c.goalRuns = Math.round(c.goalRuns);
     c.goalBest = Math.round(c.goalBest / 100) * 100;
     c.goalMin = Math.round(c.goalMin);
+    num("goalLen", 500, 100000);
+    num("goalTimeMin", 1, 240);
+    c.goalLen = Math.round(c.goalLen / 100) * 100;
+    c.goalTimeMin = Math.round(c.goalTimeMin);
+    c.sessionGoal = c.sessionGoal !== false;
+    c.goalMode = c.goalMode === "time" ? "time" : "length";
     num("headReach", 20, 300);
     num("senseRadius", 200, 2000);
     num("boostMinSize", 0, 5000);
@@ -782,6 +835,11 @@
     nextAssist: 0,
 
     startedAt: Date.now(),
+    goalMax: 0,
+    goalBase: 0,
+    goalStartAt: Date.now(),
+    goalHit: false,
+    goalAlert: false,
     breakUntil: 0,
     sessionStart: 0,
     sessionEnd: 0,
@@ -2319,6 +2377,27 @@
   .sob-track{display:block;height:6px;border:1px solid var(--line);border-radius:999px;background:var(--bg);overflow:hidden}
   .sob-track em{display:block;height:100%;width:0;background:var(--acc);border-radius:999px;transition:width 180ms ease,opacity 180ms ease}
   .sob-goal.done .sob-track em{background:var(--acc-2)}
+  .sob-sgoal{display:flex;flex-direction:column;gap:6px;margin:2px 0 6px}
+  .sob-sgoal-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .sob-sgoal-modes{display:flex;gap:4px}
+  .sob-sgoal-mode{cursor:pointer;font:inherit;font-size:10px;color:var(--dim);background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:3px 8px;transition:transform 160ms ease,opacity 160ms ease}
+  .sob-sgoal-mode:hover{color:var(--ink);border-color:var(--line-2)}
+  .sob-sgoal-mode:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+  .sob-sgoal-mode.on{color:var(--ink);border-color:var(--acc);background:var(--acc-bg)}
+  .sob-sgoal-edit{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--dim)}
+  .sob-sgoal-input{width:62px;box-sizing:border-box;font:inherit;font-size:10.5px;color:var(--ink);background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:3px 6px;font-variant-numeric:tabular-nums}
+  .sob-sgoal-input:focus{outline:1px solid var(--acc);outline-offset:1px}
+  .sob-sgoal-row{display:flex;align-items:center;gap:7px}
+  .sob-sgoal-row .sob-track{flex:1}
+  .sob-sgoal.done .sob-track em{background:var(--acc-2)}
+  .sob-sgoal.done .sob-sgoal-val{color:var(--acc-2)}
+  .sob-sgoal-val{font-weight:600;font-size:10.5px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .sob-sgoal-note{font-size:9px;color:var(--dim)}
+  .sob-goal-alert{left:50%;margin-left:-146px;top:16px;width:292px;padding:10px 12px;background:var(--raise);border-color:var(--acc-line);display:none;cursor:pointer}
+  .sob-goal-alert.on{display:block;animation:sob-in 160ms ease-out}
+  .sob-goal-alert b{display:block;font-size:11px;letter-spacing:.04em;color:var(--acc-2);margin-bottom:3px}
+  .sob-goal-alert span{display:block;font-size:11px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .sob-goal-alert i{display:block;margin-top:5px;font-style:normal;font-size:9px;color:var(--dim)}
   .sob-bars{display:flex;align-items:flex-end;gap:5px;height:40px;margin:4px 0 4px}
   .sob-bday{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;font-size:8.5px;color:var(--dim)}
   .sob-bday em{display:block;width:100%;height:0;min-height:2px;background:var(--acc-bg);border-top:2px solid var(--acc);border-radius:2px 2px 0 0;transition:height 180ms ease,opacity 180ms ease}
@@ -2533,6 +2612,10 @@
   dWarn.style.display = "none";
   dWarn.title = "Nearest enemy head is inside the danger distance";
   diag.appendChild(dWarn);
+  const dGoal = node("span", "", "goal done");
+  dGoal.style.display = "none";
+  dGoal.title = "Session goal reached; reset goal to arm it again";
+  diag.appendChild(dGoal);
   const dBoostHold = node("span", "", "boost guard");
   dBoostHold.style.display = "none";
   dBoostHold.title = "Boost held back while the nearest enemy head is inside the boost gap";
@@ -2557,6 +2640,8 @@
   rRadar.title = "Threat radar in the HUD: you in the centre, enemies and food around you";
   const rWarn = checkRow("danger alert", () => CFG.warnAlert, (v) => (CFG.warnAlert = v));
   rWarn.title = "Show a HUD badge and radar ring when the nearest enemy head is inside the danger distance";
+  const rSessGoal = checkRow("session goal", () => CFG.sessionGoal, (v) => { CFG.sessionGoal = v; resetGoalState(); });
+  rSessGoal.title = "Alert once when this session reaches the length or time goal";
   const rEdge = checkRow("edge guard", () => CFG.edgeGuard, (v) => (CFG.edgeGuard = v));
   rEdge.title = "Near the arena wall the autopilot turns straight inward and stops boosting";
   const rLag = checkRow("lag guard", () => CFG.lagGuard, (v) => (CFG.lagGuard = v));
@@ -2768,6 +2853,83 @@
     flashSaved();
   });
 
+  // Session goal card: time or length target with editable number input.
+  const sessGoalSec = node("div", "sob-sec", "session goal");
+  const sessGoalReset = node("button", "sob-mini", "reset goal");
+  sessGoalReset.type = "button";
+  sessGoalReset.title = "Clear progress and arm the session goal again";
+  sessGoalSec.appendChild(sessGoalReset);
+  const sessGoalBox = node("div", "sob-sgoal");
+  sessGoalBox.setAttribute("data-mode", CFG.goalMode === "time" ? "time" : "length");
+  sessGoalBox.setAttribute("data-current", "0");
+  sessGoalBox.setAttribute("data-target", "5000");
+  sessGoalBox.setAttribute("data-progress", "0");
+  sessGoalBox.setAttribute("data-reached", "false");
+  const sessGoalTop = node("div", "sob-sgoal-top");
+  const sessGoalModes = node("div", "sob-sgoal-modes");
+  const sessGoalModeBtns = {};
+  ["length", "time"].forEach(function (mode) {
+    const b = node("button", "sob-sgoal-mode", mode);
+    b.type = "button";
+    b.setAttribute("data-mode", mode);
+    b.setAttribute("aria-pressed", "false");
+    b.title = mode === "time" ? "Session goal measured in minutes" : "Session goal measured in peak length";
+    b.addEventListener("click", function () {
+      if (CFG.goalMode === mode) return;
+      CFG.goalMode = mode;
+      CFG.preset = "custom";
+      saveCfg();
+      resetGoalState();
+      syncPanel();
+      flashSaved();
+      paint();
+    });
+    sessGoalModes.appendChild(b);
+    sessGoalModeBtns[mode] = b;
+  });
+  sessGoalTop.appendChild(sessGoalModes);
+  const sessGoalEdit = node("label", "sob-sgoal-edit");
+  const sessGoalInput = document.createElement("input");
+  sessGoalInput.type = "number";
+  sessGoalInput.className = "sob-sgoal-input";
+  sessGoalInput.setAttribute("aria-label", "Session goal target");
+  sessGoalInput.value = String(CFG.goalMode === "time" ? CFG.goalTimeMin : CFG.goalLen);
+  sessGoalInput.addEventListener("change", function () {
+    const raw = parseFloat(sessGoalInput.value);
+    if (CFG.goalMode === "time") {
+      CFG.goalTimeMin = clamp(Number.isFinite(raw) ? Math.round(raw) : DEFAULTS.goalTimeMin, 1, 240);
+    } else {
+      CFG.goalLen = Math.round(clamp(Number.isFinite(raw) ? raw : DEFAULTS.goalLen, 500, 100000) / 100) * 100;
+    }
+    CFG.preset = "custom";
+    saveCfg();
+    resetGoalState();
+    syncPanel();
+    flashSaved();
+    paint();
+  });
+  const sessGoalUnit = node("span", "sob-sgoal-unit", "length");
+  sessGoalEdit.appendChild(sessGoalInput);
+  sessGoalEdit.appendChild(sessGoalUnit);
+  sessGoalTop.appendChild(sessGoalEdit);
+  const sessGoalRowEl = node("div", "sob-sgoal-row");
+  const sessGoalTrack = node("span", "sob-track");
+  const sessGoalFill = node("em", "");
+  sessGoalTrack.appendChild(sessGoalFill);
+  const sessGoalVal = node("b", "sob-sgoal-val", "0 / 5,000");
+  sessGoalRowEl.appendChild(sessGoalTrack);
+  sessGoalRowEl.appendChild(sessGoalVal);
+  const sessGoalNote = node("div", "sob-sgoal-note", "one alert per goal \u00b7 resets on reload");
+  sessGoalBox.appendChild(sessGoalTop);
+  sessGoalBox.appendChild(sessGoalRowEl);
+  sessGoalBox.appendChild(sessGoalNote);
+  sessGoalReset.addEventListener("click", function () {
+    resetGoalState();
+    syncPanel();
+    flashSaved();
+    paint();
+  });
+
   const tuneSec = node("div", "sob-sec", "tuning");
   const sCaution = slider("careful", 0.6, 1.7, 0.05, () => CFG.caution, (v) => (CFG.caution = v), (v) => v.toFixed(2));
   const sLook = slider("look ahead", 300, 800, 20, () => CFG.horizonMs, (v) => (CFG.horizonMs = v), (v) => v + " ms");
@@ -2859,6 +3021,7 @@
   body.appendChild(rJoin);
   body.appendChild(rRadar);
   body.appendChild(rWarn);
+  body.appendChild(rSessGoal);
   body.appendChild(rEdge);
   body.appendChild(rLag);
   body.appendChild(rStuck);
@@ -2872,6 +3035,8 @@
   body.appendChild(daySec);
   body.appendChild(goalsBox);
   body.appendChild(dayBars);
+  body.appendChild(sessGoalSec);
+  body.appendChild(sessGoalBox);
   body.appendChild(histSec);
   body.appendChild(histFilters);
   body.appendChild(histBox);
@@ -2968,6 +3133,19 @@
   }
   recap.addEventListener("click", hideRecap);
 
+  /* ---------------- session goal alert ---------------- */
+
+  goalToast = node("div", "sob sob-goal-alert");
+  goalToast.setAttribute("role", "status");
+  goalToast.setAttribute("aria-live", "polite");
+  goalToast.dataset.open = "false";
+  goalToast.appendChild(node("b", "sob-goal-alert-title", "session goal reached"));
+  goalToastText = node("span", "sob-goal-alert-text", "");
+  goalToast.appendChild(goalToastText);
+  goalToast.appendChild(node("i", "sob-goal-alert-hint", "click to dismiss"));
+  (document.body || document.documentElement).appendChild(goalToast);
+  goalToast.addEventListener("click", hideGoalAlert);
+
   /* ---------------- stats strip ---------------- */
 
   const stats = node("div", "sob sob-stats");
@@ -3009,6 +3187,10 @@
     });
     recap.dataset.theme = theme;
     recap.dataset.host = HOST;
+    if (goalToast) {
+      goalToast.dataset.theme = theme;
+      goalToast.dataset.host = HOST;
+    }
     pTheme.textContent = theme;
     pTheme.title = "Pick a theme (current: " + theme + ")";
     pTheme.setAttribute("aria-expanded", String(!!pickOpen));
@@ -3098,6 +3280,17 @@
     rStats._box.checked = !!CFG.stats;
     rRadar._box.checked = !!CFG.radar;
     rWarn._box.checked = !!CFG.warnAlert;
+    rSessGoal._box.checked = CFG.sessionGoal !== false;
+    const goalModeNow = CFG.goalMode === "time" ? "time" : "length";
+    ["length", "time"].forEach(function (mode) {
+      sessGoalModeBtns[mode].className = "sob-sgoal-mode" + (mode === goalModeNow ? " on" : "");
+      sessGoalModeBtns[mode].setAttribute("aria-pressed", String(mode === goalModeNow));
+    });
+    sessGoalInput.min = goalModeNow === "time" ? "1" : "500";
+    sessGoalInput.max = goalModeNow === "time" ? "240" : "100000";
+    sessGoalInput.step = goalModeNow === "time" ? "1" : "100";
+    sessGoalInput.value = String(goalModeNow === "time" ? CFG.goalTimeMin : CFG.goalLen);
+    sessGoalUnit.textContent = goalModeNow === "time" ? "min" : "length";
     rEdge._box.checked = !!CFG.edgeGuard;
     rLag._box.checked = !!CFG.lagGuard;
     rStuck._box.checked = !!CFG.antiStuck;
@@ -3584,6 +3777,40 @@
       : "health " + grade + (jit != null ? " \u00b7 jitter " + Math.round(jit) + " ms" : "") + " \u00b7 ping " + tries + " probe" + (tries === 1 ? "" : "s") + (miss ? " \u00b7 " + miss + " missed" : "");
   }
 
+  function paintGoal() {
+    const wall = Date.now();
+    const mode = CFG.goalMode === "time" ? "time" : "length";
+    const on = CFG.sessionGoal !== false;
+    if (on && mode === "length") {
+      S.goalMax = Math.max(Number(S.goalMax) || 0, Math.round(Number(S.size) || 0), Math.round(Number(S.peak) || 0));
+    }
+    const target = goalTarget();
+    const current = !on ? 0 : mode === "time"
+      ? Math.max(0, wall - S.goalStartAt)
+      : Math.max(0, Math.round((Number(S.goalMax) || 0) - (Number(S.goalBase) || 0)));
+    const reached = on && current >= target;
+    if (reached && !S.goalHit) {
+      S.goalHit = true;
+      S.goalAlert = true;
+      showGoalAlert();
+    }
+    const frac = clamp(target > 0 ? current / target : 0, 0, 1);
+    const pct = Math.round(frac * 100);
+    sessGoalBox.className = "sob-sgoal" + (reached ? " done" : "");
+    sessGoalBox.setAttribute("data-mode", mode);
+    sessGoalBox.setAttribute("data-target", String(target));
+    sessGoalBox.setAttribute("data-current", String(Math.round(current)));
+    sessGoalBox.setAttribute("data-progress", String(pct));
+    sessGoalBox.setAttribute("data-reached", String(reached));
+    sessGoalBox.setAttribute("data-on", String(on));
+    sessGoalFill.style.width = pct + "%";
+    sessGoalVal.textContent = !on
+      ? "goal off"
+      : mode === "time"
+        ? clock(current) + " / " + clock(target)
+        : commas(Math.round(current)) + " / " + commas(target);
+  }
+
   function paint() {
     const t = now();
     const budget = 1 - clamp(boostUsedMs() / (CFG.boostWindowMs * CFG.boostDuty), 0, 1);
@@ -3603,6 +3830,7 @@
     pingTick();
     paintDaily();
     paintHealth();
+    paintGoal();
     const nearUi = nearInfo();
     if (nearUi.on) {
       hAlert.textContent = "enemy " + distText(nearUi.d) + " px \u00b7 " + (nearUi.closing ? "closing" : "near");
@@ -3701,6 +3929,13 @@
       dBoostHold.className = "warn";
     } else {
       dBoostHold.style.display = "none";
+    }
+
+    if (CFG.sessionGoal !== false && S.goalHit) {
+      dGoal.style.display = "";
+      dGoal.className = "ok";
+    } else {
+      dGoal.style.display = "none";
     }
 
     const inMenu = window.playing === false;
@@ -4249,7 +4484,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

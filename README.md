@@ -88,6 +88,12 @@ out the autopilot stops.
   live run counts towards best and minutes, and **reset today** clears only the
   current day. Below the goals, seven day columns show the last week against
   the runs goal; their tooltip names date, runs, best and played time.
+- **Session goal** (`session goal`): one length or time target for the page
+  session, saved in `sl.ui` (`sessionGoal`, `goalMode`, `goalLen` 5,000,
+  `goalTimeMin` 15). Flat mode buttons and a number input edit it; a bar and
+  `current / target` track progress. Reaching it once shows a dismissible
+  `.sob-goal-alert` banner and a `goal done` diagnostics pill; **reset goal**
+  clears progress, re-arms the alert and never touches run history.
 - **Danger alert** (on by default): when the nearest enemy head is closer than
   the **danger distance** (`warnDist`, 300 px, slider 100-600) the HUD shows
   `enemy 240 px · near`, turns red with `· closing` when the distance is
@@ -168,8 +174,9 @@ every config key.
   Each mounted root carries `data-host` with the stripped hostname so diagnostics
   and tests can tell which domain loaded it. The HUD carries `data-near` and
   `data-near-state` (`clear`, `near`, `closing`) for the danger alert.
-- **Today, insights and health cards**: persistent local-day goals with a seven-day
-  column history, saved-run aggregates with JSON export, and measured performance/latency grades.
+- **Today, session goal, insights and health cards**: persistent local-day goals with a
+  seven-day column history, a one-shot length or time session goal with alert, saved-run
+  aggregates with JSON export, and measured performance/latency grades.
 - **Safe steering assist**: an armed guard that only points the cursor toward
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.

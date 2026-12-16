@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.17.0 - 2026-12-16
+
+- New **session goal** card (`session goal`): pick **length** (peak length, default 5,000, 500-100000 in steps of 100) or **time** (default 15 minutes, 1-240) with flat mode buttons and an editable number input; the mode and target save in `sl.ui` (`sessionGoal`, `goalMode`, `goalLen`, `goalTimeMin`). A flat bar and `current / target` readout track the page session, `.sob-sgoal` exposes `data-mode`, `data-current`, `data-target`, `data-progress`, `data-reached` and `data-on`, and the **session goal** row turns it off and saves.
+- New **one-shot goal alert**: when the target is reached the `.sob-goal-alert` banner slides in at the top centre (`length goal · 5,000 reached` or `time goal · 15 min reached`), the diagnostics pill shows `goal done`, and clicking the banner dismisses it for that goal. **reset goal** clears progress, starts a length reset from the snake's current size so it cannot fire twice in the same life, and re-arms the alert; editing the mode or target also re-arms it.
+- Tests: `tests/features617.test.js` adds 4 tests (69 unit tests total) for the source contract, length mode progress/one-shot dismiss/reset/re-arm, time mode through the real mode button and number input with clamping and persistence, and junk sanitizing plus config export/import. `tools/browser-e2e.js` drives the real card, alert, dismiss, reset and time mode in headless Chrome and now disables the frame loop while checking the anti-stuck pill so `--shots` runs are deterministic; renders regenerated.
+- Docs: README and `docs/PANEL.md` map the card, alert, config keys, diagnostics pill and new test count.
+
 ## 6.16.0 - 2026-12-16
 
 - New **kill counter**: an enemy head that vanishes while its last sample sits on our body (any own body point or the head, within `ownRadius + enemyRadius + 12`) counts one kill and is never counted twice. Kills show in the session card (`kills`), the lifetime card (`kills`, persisted in `sl.life.kills`) and reset with `reset runs` / `reset lifetime`.

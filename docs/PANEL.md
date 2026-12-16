@@ -40,11 +40,13 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
    `halted`, `wall <dist>`, `edge guard`, `lag guard · N fps`, `anti-stuck`,
    `spawn shield`, `hunt assist`, `boost guard` while the guard holds a boost
    back, `last <len> · <time> · <cause>` for the newest finished run, and
-   `danger <dist>` when the nearest enemy head is inside `warnDist`.
+   `danger <dist>` when the nearest enemy head is inside `warnDist`, and
+   `goal done` while the session goal is reached.
 7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
    `hunt small snakes`, `hunt assist` (off), `value food` (on), `break timer`,
-   `stats strip`, `auto join`, `radar`, `danger alert` (on), `edge guard`,
-   `lag guard`, `anti-stuck`, `food cluster`, `spawn shield`.
+   `stats strip`, `auto join`, `radar`, `danger alert` (on), `session goal`
+   (on), `edge guard`, `lag guard`, `anti-stuck`, `food cluster`,
+   `spawn shield`.
 8. **session**: `runs`, `last`, `best`, `kills` for this page load and `reset runs`.
 9. **lifetime**: `best ever`, `total runs`, `played`, `kills` (persisted in `sl.life`) and
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
@@ -54,7 +56,16 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
     the last seven local days (height is runs against `goalRuns`, today has
     `.on`); totals live in `sl.daily` and a live run counts towards best and
     minutes.
-11. **run history**: last ten finished runs (length, cause, duration and local
+11. **session goal**: `.sob-sgoal` with mode buttons `length` / `time`
+    (`.sob-sgoal-mode`, `aria-pressed`), an editable `.sob-sgoal-input`, a
+    flat progress bar and `current / target` readout, plus `reset goal` in
+    the section header. It exposes `data-mode`, `data-current`, `data-target`,
+    `data-progress`, `data-reached` and `data-on`. Length tracks the session
+    peak; time tracks `Date.now() - S.goalStartAt`. Reaching the target opens
+    `.sob-goal-alert.on` once (`length goal · 5,000 reached` / `time goal ·
+    15 min reached`), adds the `goal done` pill and stays dismissed until
+    reset or edit. A length reset starts from the current size.
+12. **run history**: last ten finished runs (length, cause, duration and local
     time) from `sl.runs`, `clear history` and `export csv` (downloads
     `slither-runs-<yyyymmdd>.csv` with `cause,at,len,peak,ms`, ISO-8601 time,
     `exported` or `no export` in the footer). The `.sob-filters` row has
@@ -62,29 +73,29 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
     `data-filter` and `aria-pressed`; a filter hides non-matching rows
     (`.sob-hist .empty` says `no <cause> runs yet`) and `clear history`
     resets to `all`.
-12. **insights**: `.sob-insight` grid with `avg length`, `avg time` and
+13. **insights**: `.sob-insight` grid with `avg length`, `avg time` and
     `trend` (`data-runs` and `data-trend`; newest half against older half,
     requires four saved runs, `up`/`down` class), a `.sob-focus` line with
     `data-focus` (`wall` / `enemy` / `menu`) naming the setting to adjust,
     and `export json` which downloads `slither-stats-<yyyymmdd>.json`
     (`version`, `exportedAt`, `lifetime`, `daily`, `runs`).
-13. **health**: `fps avg`, `fps min` (last 60 one-second samples), `ping avg`,
+14. **health**: `fps avg`, `fps min` (last 60 one-second samples), `ping avg`,
     `ping max` (last 16 local favicon probes, one every 15 s), a
     `health good/fair/poor/waiting · jitter N ms · ping N probes` line and
     `reset health`.
-14. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
+15. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
     (`padExtra`, 0-240 px), `boost gap` (`boostSafe`, 100-600 px),
     `boost duty` (`boostDuty`, 5-100%), `boost min size` (`boostMinSize`,
     0-2000), `danger distance` (`warnDist`, 100-600 px),
     `daily runs`, `daily best`, `daily minutes`; section **kill**:
     `circle prey`, `kill weight`, `hotspot`.
-15. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
+16. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
     the textarea (and tries the clipboard); `import` loads the JSON in the box
     over the defaults, sanitizes, saves and repaints. Broken JSON shows
     `bad config` and changes nothing.
-16. **reset defaults** and the footer: key help, `session m:ss`, version link and the
+17. **reset defaults** and the footer: key help, `session m:ss`, version link and the
     update pill with up to two short note lines.
-17. **death recap** (`.sob-recap`): off until a life ends; `.sob-recap.on` opens
+18. **death recap** (`.sob-recap`): off until a life ends; `.sob-recap.on` opens
     with `data-open="true"`, `data-cause`, title `died · <cause>` or
     `ended · menu`, a `.sob-recap-grid` of `length`, `peak`, `kills`, `time`,
     a `.sob-recap-best` badge when the life beat the saved best, and a click
@@ -110,6 +121,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 | `padExtra` | `26` | extra clearance pad around the head (0-240 px, the `clearance` slider); the turn radius still wins when larger |
 | `warnAlert` / `warnDist` | `true` / `300` | HUD/radar/diagnostics danger alert for the nearest enemy head; distance slider 100-600 px; closing means the gap shrinks faster than 20 px/s |
 | `goalRuns` / `goalBest` / `goalMin` | `10` / `8000` / `20` | daily goals for runs, best length and play minutes shown in the today card |
+| `sessionGoal` / `goalMode` / `goalLen` / `goalTimeMin` | `true` / `length` / `5000` / `15` | one-shot page-session goal by length (500-100000) or time (1-240 min) with alert and reset |
 | `boostGuard` / `boostSafe` | `true` / `260` | hold a boost back while the nearest enemy head is inside the gap (100-600 px); drops a live burst inside 60% of the gap unless escaping |
 | `farmBoost` | `false` | boost bursts on a dense food cluster (`strength` >= 0.55) while `threat` < 0.25 |
 | `boostDuty` / `boostMinSize` | `0.34` / `320` | boost window share (5-100%) and the smallest length that may boost (0-2000) |
@@ -130,13 +142,14 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 
 ```sh
 npm run build          # meta + SHA256SUMS from the script header
-npm run check          # syntax, version sync, 65 unit tests
+npm run check          # syntax, version sync, 69 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
 The browser harness runs headless only with a temporary profile. It drives the
-real picker, rows, diagnostics, danger alert, today goals, insights card +
-cause filters, health card, boost controls, death, auto join and stats clear
-buttons, the kill counter, the death recap and the saved panel position.
+real picker, rows, diagnostics, danger alert, today goals, session goal alert
+and reset, insights card + cause filters, health card, boost controls, death,
+auto join and stats clear buttons, the kill counter, the death recap and the
+saved panel position.
 `--shots` writes 1920, 1366, 1280 and 1024 renders plus the panel cards,
 tuning section, death recap and RGB frames to `docs/renders`.

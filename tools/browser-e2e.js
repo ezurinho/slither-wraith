@@ -766,7 +766,7 @@ async function main() {
   assert.equal(insights.got.type, 'application/json', 'the stats download is a JSON blob');
   assert.match(insights.got.name || '', /^slither-stats-\d{8}\.json$/, 'the stats file name carries the day key');
   const statsOut = JSON.parse(insights.got.text);
-  assert.equal(statsOut.version, '6.16.0');
+  assert.equal(statsOut.version, '6.17.0');
   assert.equal(statsOut.runs.length, 4);
   assert.equal(statsOut.lifetime.runs, 4);
   assert.equal(statsOut.lifetime.causes.wall, 3);
@@ -923,6 +923,8 @@ async function main() {
     S.alive = true; S.wakeAt = 0; S.x = 300; S.y = 0; S.cursor = 0;
     S.wallDist = 100000; S.heads = []; S.escDir = null; S.trackAt = 0;
     S.stuck = false; S.stuckUntil = 0; S.stuckTries = 0;
+    window.__stuckPrevEnabled = h.CFG.enabled;
+    h.CFG.enabled = false;
     h.dbg.grid.clear(); h.dbg.foodGrid.clear();
     h.dbg.stuckTick(t, 300, 0);
     const hit = h.dbg.stuckTick(t + 1300, 304, 0);
@@ -945,6 +947,7 @@ async function main() {
     out.saved = JSON.parse(localStorage.getItem('sl.ui')).antiStuck;
     row.querySelector('input').click();
     h.S.stuck = false; h.S.stuckUntil = 0;
+    h.CFG.enabled = window.__stuckPrevEnabled !== false;
     return out;
   })()`);
   assert.notEqual(stuckUi.shown, 'none', 'anti-stuck pill is visible while recovering');
@@ -1316,6 +1319,74 @@ async function main() {
   assert.equal(restoredPos.top, dragged.saved.top + 'px', 'the saved top comes back after reload');
   assert.equal(restoredPos.right, 'auto');
 
+  // 10c. Session goal: length progress, one-shot dismissible alert, reset, and
+  // time mode through the real buttons and number input.
+  const goalUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    h.CFG.sessionGoal = true;
+    h.CFG.goalMode = 'length';
+    h.CFG.goalLen = 2000;
+    S.size = 0; S.peak = 0;
+    h.dbg.resetGoalState();
+    S.size = 1000; S.peak = 1000; h.dbg.paint();
+    const box = document.querySelector('.sob-sgoal');
+    const toast = document.querySelector('.sob-goal-alert');
+    const before = { cur: box.dataset.current, pct: box.dataset.progress, reached: box.dataset.reached, toast: toast.dataset.open };
+    S.size = 2100; S.peak = 2100; h.dbg.paint();
+    const after = {
+      cur: box.dataset.current, pct: box.dataset.progress, reached: box.dataset.reached, cls: box.className,
+      toast: toast.dataset.open, tcls: toast.className, text: toast.textContent,
+      pill: [...document.querySelectorAll('.sob-diag span')].find((s) => /goal done/.test(s.textContent)) ? 'goal done' : '',
+    };
+    toast.click(); h.dbg.paint();
+    after.dismissed = toast.dataset.open;
+    after.stillReached = box.dataset.reached;
+    [...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === 'reset goal').click();
+    const resetState = { cur: box.dataset.current, reached: box.dataset.reached, toast: toast.dataset.open, hit: S.goalHit };
+    document.querySelector('.sob-sgoal-mode[data-mode="time"]').click();
+    const inp = document.querySelector('.sob-sgoal-input');
+    inp.value = '1';
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+    S.goalStartAt = Date.now() - 61000; S.size = 0; S.peak = 0; h.dbg.paint();
+    const time = {
+      mode: box.dataset.mode, target: box.dataset.target, reached: box.dataset.reached, toast: toast.dataset.open,
+      text: toast.textContent, unit: document.querySelector('.sob-sgoal-unit').textContent,
+      stored: JSON.parse(localStorage.getItem('sl.ui') || 'null'),
+    };
+    h.CFG.sessionGoal = true; h.CFG.goalMode = 'length'; h.CFG.goalLen = 5000; h.CFG.goalTimeMin = 15;
+    h.dbg.resetGoalState(); h.save(); h.dbg.paint();
+    return { before, after, resetState, time };
+  })()`);
+  assert.equal(goalUi.before.cur, '1000', 'length goal tracks current session length');
+  assert.equal(goalUi.before.pct, '50');
+  assert.equal(goalUi.before.reached, 'false');
+  assert.equal(goalUi.before.toast, 'false');
+  assert.equal(goalUi.after.cur, '2100');
+  assert.equal(goalUi.after.pct, '100');
+  assert.equal(goalUi.after.reached, 'true');
+  assert.match(goalUi.after.cls, /\bdone\b/);
+  assert.equal(goalUi.after.toast, 'true', 'the goal alert opens when the target is reached');
+  assert.match(goalUi.after.tcls, /\bon\b/);
+  assert.match(goalUi.after.text, /length goal/);
+  assert.match(goalUi.after.text, /2,000 reached/);
+  assert.equal(goalUi.after.pill, 'goal done', 'the diagnostics pill names the reached goal');
+  assert.equal(goalUi.after.dismissed, 'false', 'clicking dismisses the goal alert');
+  assert.equal(goalUi.after.stillReached, 'true', 'the card still shows the reached state');
+  assert.equal(goalUi.resetState.cur, '0', 'reset goal clears progress');
+  assert.equal(goalUi.resetState.reached, 'false');
+  assert.equal(goalUi.resetState.toast, 'false');
+  assert.equal(goalUi.resetState.hit, false, 'reset re-arms the one-shot alert');
+  assert.equal(goalUi.time.mode, 'time');
+  assert.equal(goalUi.time.target, '60000', 'the time target uses minutes');
+  assert.equal(goalUi.time.reached, 'true');
+  assert.equal(goalUi.time.toast, 'true');
+  assert.match(goalUi.time.text, /time goal/);
+  assert.match(goalUi.time.text, /1 min reached/);
+  assert.equal(goalUi.time.unit, 'min');
+  assert.equal(goalUi.time.stored.goalMode, 'time');
+  assert.equal(goalUi.time.stored.goalTimeMin, 1);
+
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
   const clickRadar = `(() => {
@@ -1332,7 +1403,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, kill counter, death recap, saved panel position, 1024 fit)');
+  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, kill counter, death recap, saved panel position, session goal alert + reset, 1024 fit)');
 
   cdp.close();
   await chrome.close();
