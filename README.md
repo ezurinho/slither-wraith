@@ -1,6 +1,7 @@
 # Slither Wraith
 
-A Tampermonkey autopilot for [slither.io](https://slither.io). It reads the
+A Tampermonkey autopilot for [slither.io](https://slither.io) and
+[slither.com/io](https://slither.com/io). It reads the
 canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
@@ -9,8 +10,8 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
 2. Open [slither-wraith.user.js](https://github.com/ezurinho/slither-wraith/releases/latest/download/slither-wraith.user.js) and confirm the install.
-3. Open `https://slither.io` and start a game. The panel docks on the right and
-   the HUD sits bottom-left. The diagnostics row says `game live` when the
+3. Open `https://slither.io` or `https://slither.com/io` and start a game. The
+   panel docks on the right and the HUD sits bottom-left. The diagnostics row says `game live` when the
    script sees the race; `game menu` means the game has not started yet.
 
 ## Use
@@ -87,6 +88,10 @@ out the autopilot stops.
   the limit the boost stops and the safety pad used by the body and wall model
   grows by a quarter, so the snake keeps more room while samples are late. A
   `lag guard · N fps` pill shows the rate and the **lag guard** row turns it off.
+- **Anti-stuck** (on by default, 1.2 s window, 1.8 s hold): when the head makes
+  no net progress for 1.2 s the planner locks one escape heading toward open
+  water, stops boosting and lets the planner breathe again after the hold. An
+  `anti-stuck` pill shows in diagnostics and the **anti-stuck** row turns it off.
 
 All panel labels are lowercase. `docs/PANEL.md` has the panel map, keys and
 every config key.
@@ -106,6 +111,10 @@ every config key.
   `@updateURL` and lands on the same install page.
 - **Stats strip**: a compact bar with fps, ping to the page origin, length, session peak and
   rank by length among the snakes loaded in the tab.
+- **Both entry domains**: the script matches `slither.io`, `www.slither.io`,
+  `slither.com` and `www.slither.com`; both domains serve the same start page.
+  Each mounted root carries `data-host` with the stripped hostname so diagnostics
+  and tests can tell which domain loaded it.
 - **Safe steering assist**: an armed guard that only points the cursor toward
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
@@ -120,7 +129,9 @@ every config key.
   browser that blocks `localStorage` is not supported.
 - It reads what the page exposes. A game update that renames the canvas or
   changes the minimap can break perception until offsets are updated.
-- The e2e suite runs on a local replica of the game page, not on the live site.
+- The e2e suite runs on a local replica of the game page, and the domain check
+  runs the real start-page snapshot under both hostnames in headless Chrome;
+  neither plays a live game on the public servers.
 - Automating an account can break the game's terms and put the account at risk.
   That risk is yours.
 
@@ -130,6 +141,7 @@ every config key.
 npm run build   # writes the meta file and SHA256SUMS.txt
 npm run check   # syntax, version sync and unit tests
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
+npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```
 
 The userscript is the source of truth. `tools/build.js` reads its header, checks

@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.11.0 - 2026-12-16
+
+- New **anti-stuck recovery** (on by default, 1.2 s window, 1.8 s hold, both tunable and saved): when the head makes no net progress for 1.2 s the planner locks one escape heading (toward open water, or away from the origin if no escape is found), stops boosting, shows the HUD state `UNSTICK` and an `anti-stuck` pill in diagnostics, and counts recoveries. The **anti-stuck** row in play turns it off and on and saves the choice. Works on both `slither.io` and `slither.com/io`.
+- New **dual-domain support**: `@match` now covers `slither.io`, `www.slither.io`, `slither.com` and `www.slither.com`; slither.com/io serves the same start page. Each root exposes `data-host` with the stripped hostname.
+- Tests: new `tests/features611.test.js` checks the four `@match` lines, the live start-page snapshots (same 14449-byte page, sha256 `86a86bb…5643`), slither.com host detection, the anti-stuck row/defaults/save, pinned-snake detection, escape heading lock, boost cutoff, pill and row off/on. The headless browser e2e now freezes the snake and drives the real anti-stuck row and pill; `npm run test:domains` drives the real start-page snapshots of both domains in headless Chrome.
+- Docs: README, `docs/PANEL.md` and the build section map anti-stuck, both domains, `stuckMs` / `stuckHoldMs` and the new `test:domains` script.
+
 ## 6.10.0 - 2026-12-15
 
 - New **config export/import** card (`config`) at the bottom of the panel: `export` writes the live settings as pretty JSON into a small textarea and copies it to the clipboard when the browser allows it; `import` loads whatever JSON sits in the box, merges it over the defaults, runs the same sanitizer as a reload and saves it. Missing keys fall back to defaults, `dark` still maps to `carbon`, out-of-range numbers are clamped, and broken JSON shows `bad config` without touching the current settings.

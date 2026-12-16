@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.10.0
+// @version      6.11.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -11,6 +11,8 @@
 // @license      MIT
 // @match        *://slither.io/*
 // @match        *://www.slither.io/*
+// @match        *://slither.com/*
+// @match        *://www.slither.com/*
 // @run-at       document-idle
 // @grant        none
 // @noframes
@@ -33,7 +35,8 @@
   const BUDGET_KEY = "sl.sess";
   const RUNS_KEY = "sl.runs";
   const LIFE_KEY = "sl.life";
-  const VERSION = "6.10.0";
+  const VERSION = "6.11.0";
+  const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -86,6 +89,9 @@
     edgeGuard: true,
     lagGuard: true,
     lagMinFps: 24,
+    antiStuck: true,
+    stuckMs: 1200,
+    stuckHoldMs: 1800,
     clusterFeed: true,
     clusterW: 10,
     spawnShield: true,
@@ -312,6 +318,8 @@
     num("panicDanger", 0, 1.5);
     num("dangerReject", 0, 1.5);
     num("lagMinFps", 5, 60);
+    num("stuckMs", 500, 4000);
+    num("stuckHoldMs", 600, 5000);
     num("clusterW", 0, 60);
     num("wallRadius", 1000, 40000);
     num("wallSoft", 0.5, 0.99);
@@ -348,6 +356,7 @@
     c.radar = c.radar !== false;
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;
+    c.antiStuck = c.antiStuck !== false;
     c.clusterFeed = c.clusterFeed !== false;
     c.spawnShield = c.spawnShield !== false;
     c.assist = c.assist === true;
@@ -452,6 +461,13 @@
     runOpen: false,
     wallDist: Infinity,
     edge: false,
+    trackX: 0,
+    trackY: 0,
+    trackAt: 0,
+    stuck: false,
+    stuckUntil: 0,
+    stuckDir: 0,
+    stuckTries: 0,
     lagging: false,
     shield: false,
     shieldUntil: 0,
@@ -1458,6 +1474,72 @@
     S.threat = Math.max(here.danger, best.danger);
     S.esc = !blind && !S.bait && (here.danger > 0.7 || best.danger > 0.7);
     S.gain = best.reward;
+
+    // Anti-stuck: when the head makes no net progress for stuckMs, hold one
+    // escape heading until stuckUntil, stop boosting, and let the planner
+    // breathe again after the hold. The user can turn it off in the panel.
+    if (CFG.antiStuck && S.stuck && t < S.stuckUntil) {
+      S.want = edgeSteer(t, S.stuckDir);
+      S.escDir = S.stuckDir;
+      S.escAt = t;
+      S.esc = true;
+      S.gain = 0;
+      return;
+    }
+  }
+
+  // Anti-stuck detector: a live snake with a moving frame loop normally covers
+  // >42 px in 1.2 s even at base speed. No net displacement means it is pinned
+  // or circling against a body/wall; hold an escape heading briefly.
+  function stuckTick(t, x, y) {
+    if (!CFG.antiStuck || !S.alive) {
+      S.trackAt = 0;
+      return false;
+    }
+    if (t < S.wakeAt) {
+      S.trackAt = t;
+      S.trackX = x;
+      S.trackY = y;
+      return false;
+    }
+    if (!S.trackAt || S.trackAt > t) {
+      S.trackAt = t;
+      S.trackX = x;
+      S.trackY = y;
+      return false;
+    }
+    if (t < S.stuckUntil) return true;
+    if (S.stuck) {
+      S.stuck = false;
+      S.trackAt = t;
+      S.trackX = x;
+      S.trackY = y;
+    }
+    if (t - S.trackAt >= CFG.stuckMs) {
+      if (hyp(x, y, S.trackX, S.trackY) < 42) {
+        const esc = escapeDir();
+        let dir = esc;
+        if (dir === null) {
+          const d = Math.hypot(x, y);
+          dir = d > 40 ? wrap(Math.atan2(-y, -x)) : wrap(S.cursor + Math.PI * 0.5);
+        }
+        S.stuck = true;
+        S.stuckUntil = t + CFG.stuckHoldMs;
+        S.stuckDir = dir;
+        S.stuckTries += 1;
+        S.escDir = dir;
+        S.escAt = t;
+        S.trackAt = t;
+        S.trackX = x;
+        S.trackY = y;
+        if (S.boosting) setBoost(false);
+        return true;
+      }
+      S.trackAt = t;
+      S.trackX = x;
+      S.trackY = y;
+    }
+    return false;
   }
 
   /* ---------------- boost ---------------- */
@@ -1479,6 +1561,10 @@
   function updateBoost(t) {
     const self = window.slither;
     if (!self) return;
+    if (CFG.antiStuck && S.stuck && t < S.stuckUntil) {
+      if (S.boosting) setBoost(false);
+      return;
+    }
     if (CFG.lagGuard && S.lagging) {
       if (S.boosting) setBoost(false);
       return;
@@ -1840,8 +1926,8 @@
   .sob-foot{margin-top:12px;padding-top:9px;border-top:1px solid var(--line);font-size:10px;color:var(--dim);line-height:1.8;
     position:sticky;bottom:-12px;background:var(--bg);z-index:1}
   .sob-foot b{color:var(--mut);font-weight:600;font-family:ui-monospace,Consolas,monospace}
-  .sob-foot a{color:var(--dim);text-decoration:none}
-  .sob-foot a:hover{color:var(--acc-2);text-decoration:underline}
+  .sob-foot a{display:inline-block;padding:2px 9px;margin-left:2px;border:1px solid var(--line);border-radius:999px;background:var(--raise);color:var(--mut);text-decoration:none;font-weight:600;transition:transform 160ms ease,opacity 160ms ease,color 160ms ease}
+  .sob-foot a:hover{color:var(--acc-2);border-color:var(--acc-line);transform:translateY(-1px);text-decoration:none}
   .sob-foot a.new{display:inline-block;padding:1px 8px;border:1px solid var(--acc-line);border-radius:999px;background:var(--acc-bg);color:var(--acc-2);font-weight:700;transition:transform 160ms ease,opacity 160ms ease}
   .sob-foot a.new:hover{text-decoration:none;transform:translateY(-1px)}
   .sob-note{margin-top:4px;font-size:10px;line-height:1.45;color:var(--mut);display:none}
@@ -2041,6 +2127,10 @@
   dEdge.style.display = "none";
   dEdge.title = "Within 6% of the arena radius: steering is forced inward and boost stops";
   diag.appendChild(dEdge);
+  const dStuck = node("span", "", "anti-stuck");
+  dStuck.style.display = "none";
+  dStuck.title = "No net progress detected: holding an escape heading with boost off";
+  diag.appendChild(dStuck);
   const dLag = node("span", "", "lag guard");
   dLag.style.display = "none";
   dLag.title = "Frame rate below the limit: boost stops and the safety margin grows";
@@ -2075,6 +2165,8 @@
   rEdge.title = "Near the arena wall the autopilot turns straight inward and stops boosting";
   const rLag = checkRow("lag guard", () => CFG.lagGuard, (v) => (CFG.lagGuard = v));
   rLag.title = "When the frame rate drops below " + CFG.lagMinFps + " fps, boost stops and the safety margin grows";
+  const rStuck = checkRow("anti-stuck", () => CFG.antiStuck, (v) => (CFG.antiStuck = v));
+  rStuck.title = "No net progress for " + (CFG.stuckMs / 1000).toFixed(1) + " s: hold an escape heading for " + (CFG.stuckHoldMs / 1000).toFixed(1) + " s and stop boosting";
   const rCluster = checkRow("food cluster", () => CFG.clusterFeed, (v) => (CFG.clusterFeed = v));
   rCluster.title = "Steer toward the side with the densest food instead of single dots";
   const rShield = checkRow("spawn shield", () => CFG.spawnShield, (v) => (CFG.spawnShield = v));
@@ -2207,7 +2299,7 @@
     "<b>f6</b> log &nbsp; <b>f7</b> panel &nbsp; <b>f8</b> start/stop<br>" +
     "<b>f9</b> boost &nbsp; <b>f10</b> stop now<br>" +
     '<span id="sob-session">session 0:00</span> &nbsp; ' +
-    '<a id="sob-upd" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener noreferrer" title="Open the latest release">v' + VERSION + '</a>' +
+    '<a id="sob-upd" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener noreferrer" aria-label="Check for updates on GitHub" title="Open the latest release and changelog">v' + VERSION + '</a>' +
     '<div class="sob-note" id="sob-upd-note"></div>';
 
   body.appendChild(mainBtn);
@@ -2226,6 +2318,7 @@
   body.appendChild(rRadar);
   body.appendChild(rEdge);
   body.appendChild(rLag);
+  body.appendChild(rStuck);
   body.appendChild(rCluster);
   body.appendChild(rShield);
   body.appendChild(runSec);
@@ -2293,6 +2386,7 @@
     const theme = normTheme(CFG.theme);
     [hud, panel, chip, stats].forEach(function (el) {
       el.dataset.theme = theme;
+      el.dataset.host = HOST;
     });
     pTheme.textContent = theme;
     pTheme.title = "Pick a theme (current: " + theme + ")";
@@ -2382,6 +2476,7 @@
     rRadar._box.checked = !!CFG.radar;
     rEdge._box.checked = !!CFG.edgeGuard;
     rLag._box.checked = !!CFG.lagGuard;
+    rStuck._box.checked = !!CFG.antiStuck;
     rCircle._box.checked = !!CFG.encircle;
     [sCaution, sLook, sTurn, sKill, sHot].forEach(function (s) {
       s._input.value = String(s._get());
@@ -2730,6 +2825,12 @@
     } else {
       dLag.style.display = "none";
     }
+    if (CFG.antiStuck && S.stuck && now() < S.stuckUntil) {
+      dStuck.style.display = "";
+      dStuck.className = "warn";
+    } else {
+      dStuck.style.display = "none";
+    }
     if (CFG.spawnShield && now() < S.shieldUntil) {
       dShield.style.display = "";
       dShield.className = "warn";
@@ -3004,6 +3105,11 @@
       S.spX = w.self.xx;
       S.spY = w.self.yy;
       S.spAt = t;
+      S.trackX = w.self.xx;
+      S.trackY = w.self.yy;
+      S.trackAt = 0;
+      S.stuck = false;
+      S.stuckUntil = 0;
       S.startedAt = Date.now();
       S.peakLen = 0;
       S.wakeAt = t + rand(CFG.human.respawnMin, CFG.human.respawnMax);
@@ -3017,6 +3123,8 @@
       S.lastX = w.self.xx;
       S.lastY = w.self.yy;
     }
+
+    stuckTick(t, w.self.xx, w.self.yy);
 
     if (t - S.lastMove > 2500) {
       if (S.boosting) setBoost(false);
@@ -3056,7 +3164,10 @@
     driveCursor(dt);
     updateBoost(t);
 
-    if (S.esc) {
+    if (CFG.antiStuck && S.stuck && t < S.stuckUntil) {
+      S.state = "UNSTICK";
+      S.kind = "warn";
+    } else if (S.esc) {
       S.state = "ESCAPE";
       S.kind = "warn";
     } else if (t < S.wakeAt) {
@@ -3253,7 +3364,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg },
+    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg },
   };
 
   paint();

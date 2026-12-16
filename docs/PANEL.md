@@ -1,7 +1,8 @@
 # Slither Wraith panel map
 
 One userscript (`slither-wraith.user.js`, 3.2k lines) mounts three roots plus a chip
-on `slither.io`. Everything is lowercase on purpose and nothing has gradients or
+on `slither.io` and `slither.com/io` (both hostnames plus `www.` are in `@match`;
+each root exposes `data-host`). Everything is lowercase on purpose and nothing has gradients or
 glows. Motion is 140-180 ms on transform and opacity only, and every transition
 stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 
@@ -35,11 +36,12 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 5. **assist**: `assist off` / `assist on`; only moves the cursor toward the escape
    heading while the autopilot is off, never presses a button or boosts.
 6. **diagnostics** (`.sob-diag`): `game menu/live/waiting`, `inject ok`, `run ok` or
-   `halted`, `wall <dist>`, `edge guard`, `lag guard · N fps`, `spawn shield`,
-   `hunt assist`, and `last <len> · <time> · <cause>` for the newest finished run.
+   `halted`, `wall <dist>`, `edge guard`, `lag guard · N fps`, `anti-stuck`,
+   `spawn shield`, `hunt assist`, and `last <len> · <time> · <cause>` for the
+   newest finished run.
 7. **play** rows: `boost`, `hunt small snakes`, `hunt assist` (off),
    `value food` (on), `break timer`, `stats strip`, `auto join`, `radar`,
-   `edge guard`, `lag guard`, `food cluster`, `spawn shield`.
+   `edge guard`, `lag guard`, `anti-stuck`, `food cluster`, `spawn shield`.
 8. **session**: `runs`, `last`, `best` for this page load and `reset runs`.
 9. **lifetime**: `best ever`, `total runs`, `played` (persisted in `sl.life`) and
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
@@ -69,6 +71,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 | `spawnShield` | `true` | 1.8 s of open water after a respawn |
 | `edgeGuard` | `true` | last 6% of the arena radius turns inward, no boost |
 | `lagGuard` / `lagMinFps` | `true` / `24` | low fps stops boost and grows the safety pad by 25% |
+| `antiStuck` / `stuckMs` / `stuckHoldMs` | `true` / `1200` / `1800` | no net progress past `stuckMs` locks one escape heading for `stuckHoldMs` and stops boost |
 | `radar`, `stats`, `autoJoin`, `boost`, `hunt`, `breaks`, `assist`, `encircle` | on except `Hunt` and `assist` | behaviour toggles |
 
 ## storage

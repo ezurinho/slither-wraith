@@ -579,6 +579,60 @@ async function main() {
   assert.equal(cfgRestored.theme, 'carbon', 'the carbon skin is back on after the config checks');
   assert.equal(cfgRestored.edgeGuard, true, 'the edge guard is back on after the config checks');
 
+  // 5d. Anti-stuck: a pinned snake holds an escape heading, stops boosting,
+  // shows the pill in diagnostics, and the matrix row turns it off and on.
+  await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    window.slither.xx = 4000; window.slither.yy = 4000;
+    window.__stuckMover = setInterval(() => {
+      window.slither.xx = window.slither.xx === 4000 ? 4004 : 4000;
+      window.slither.yy = 4000;
+    }, 80);
+    S.alive = true; S.wakeAt = 0; S.stuckUntil = 0; S.stuck = false; S.stuckTries = 0;
+    S.trackAt = 0; S.lastMove = Date.now(); S.x = 4000; S.y = 4000;
+    S.wallDist = 20000; S.boosting = true;
+  })()`);
+  let stuck = null;
+  for (let i = 0; i < 30; i += 1) {
+    await sleep(150);
+    stuck = await evaluate(`(() => {
+      const h = document[Symbol.for('f7a2')]; const S = h.S;
+      const p = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'anti-stuck');
+      return { stuck: S.stuck, tries: S.stuckTries, state: S.state, xm: window.xm,
+        pill: p ? { display: getComputedStyle(p).display, cls: p.className, title: p.title } : null };
+    })()`);
+    // The pill is painted on the next animation frame; wait for both.
+    if (stuck.stuck && stuck.pill && stuck.pill.display !== 'none') break;
+  }
+  assert.ok(stuck && stuck.stuck, 'anti-stuck triggers while the snake is pinned');
+  assert.ok(stuck.tries >= 1, 'anti-stuck counts the recovery');
+  assert.equal(stuck.state, 'UNSTICK', 'the HUD state switches to UNSTICK');
+  assert.ok(stuck.pill && stuck.pill.display !== 'none', 'the anti-stuck pill shows');
+  assert.equal(stuck.pill.cls, 'warn');
+  const clickStuck = `(() => {
+    const row = [...document.querySelectorAll('.sob-row')].find((r) => /anti-stuck/i.test(r.textContent));
+    row.querySelector('input').click();
+  })()`;
+  await evaluate(clickStuck);
+  await sleep(500);
+  const stuckOff = await evaluate(`(() => {
+    const p = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'anti-stuck');
+    return { saved: JSON.parse(localStorage.getItem('sl.ui')).antiStuck, pill: getComputedStyle(p).display };
+  })()`);
+  assert.equal(stuckOff.saved, false, 'Anti-stuck off is saved');
+  assert.equal(stuckOff.pill, 'none', 'the anti-stuck pill hides when off');
+  await evaluate(clickStuck);
+  await sleep(300);
+  assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sl.ui')).antiStuck`), true, 'Anti-stuck on is saved');
+  await evaluate(`(() => {
+    clearInterval(window.__stuckMover);
+    const h = document[Symbol.for('f7a2')]; const S = h.S;
+    S.stuck = false; S.stuckUntil = 0; S.alive = false; S.boosting = false;
+    window.slither.xx = 4000; window.slither.yy = 4000;
+  })()`);
+  await sleep(300);
+
   // 6. Shots: 1920 carbon, 1366 carbon, picker open, RGB two moments.
   if (SHOTS) {
     fs.mkdirSync(RENDERS, { recursive: true });
@@ -621,6 +675,45 @@ async function main() {
     console.log(`renders: 1920/1366 dark and RGB proof hue ${hueBefore.toFixed(1)} -> ${hueAfter.toFixed(1)}`);
   }
 
+  // 6c. Anti-stuck: no net progress triggers the hold, forces the escape
+  // heading and shows the diag pill; the row turns it off and saves.
+  const stuckCore = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const t = performance.now();
+    S.alive = true; S.wakeAt = 0; S.x = 300; S.y = 0; S.cursor = 0;
+    S.wallDist = 100000; S.heads = []; S.escDir = null; S.trackAt = 0;
+    S.stuck = false; S.stuckUntil = 0; S.stuckTries = 0;
+    h.dbg.grid.clear(); h.dbg.foodGrid.clear();
+    h.dbg.stuckTick(t, 300, 0);
+    const hit = h.dbg.stuckTick(t + 1300, 304, 0);
+    h.dbg.plan();
+    return { hit, stuck: S.stuck, tries: S.stuckTries, want: S.want, dir: S.stuckDir, esc: S.esc };
+  })()`);
+  assert.equal(stuckCore.hit, true, 'no net progress triggers anti-stuck');
+  assert.equal(stuckCore.stuck, true);
+  assert.equal(stuckCore.tries, 1);
+  assert.equal(stuckCore.esc, true, 'the planner commits to escape while stuck');
+  assert.ok(Math.abs(stuckCore.want - stuckCore.dir) < 0.06, `planner holds the stuck heading (${stuckCore.want} vs ${stuckCore.dir})`);
+  await sleep(350);
+  const stuckUi = await evaluate(`(() => {
+    const pill = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'anti-stuck');
+    const row = [...document.querySelectorAll('.sob-row')].find((r) => /anti-stuck/i.test(r.textContent));
+    const h = document[Symbol.for('f7a2')];
+    const out = { shown: pill && getComputedStyle(pill).display, cls: pill && pill.className, box: row && row.querySelector('input').checked };
+    row.querySelector('input').click();
+    out.off = h.CFG.antiStuck;
+    out.saved = JSON.parse(localStorage.getItem('sl.ui')).antiStuck;
+    row.querySelector('input').click();
+    h.S.stuck = false; h.S.stuckUntil = 0;
+    return out;
+  })()`);
+  assert.notEqual(stuckUi.shown, 'none', 'anti-stuck pill is visible while recovering');
+  assert.equal(stuckUi.box, true, 'anti-stuck row is on by default');
+  assert.equal(stuckUi.off, false, 'row turns anti-stuck off');
+  assert.equal(stuckUi.saved, false, 'anti-stuck off is saved');
+  await sleep(120);
+
   // 7. Auto join: death -> Play Again pressed once after the wait.
   // Clear the counters and the history in the same tick as the death so the
   // run that ends at the menu is the only recorded one.
@@ -628,6 +721,8 @@ async function main() {
     for (const name of ['clear history', 'reset lifetime', 'reset runs']) {
       [...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === name).click();
     }
+    const h = document[Symbol.for('f7a2')];
+    h.S.alive = true; h.S.runOpen = true; h.S.runStartAt = performance.now() - 2500;
     window.slither = null; window.playing = false; window.__plays = 0;
     document.getElementById('playh').style.display = 'block';
     return Number([...document.querySelectorAll('.sob-runs b')].map((b) => b.textContent)[0]);
@@ -761,7 +856,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, food cluster, spawn shield, hunt assist, value food, config export/import, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row)');
+  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row)');
 
   cdp.close();
   await chrome.close();

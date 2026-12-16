@@ -39,7 +39,7 @@ function findBrowser() {
   return candidates.find((candidate) => candidate && fs.existsSync(candidate)) || null;
 }
 
-function buildArgs(profile) {
+function buildArgs(profile, extraArgs) {
   return [
     '--headless=new',
     '--remote-debugging-port=0',
@@ -56,6 +56,7 @@ function buildArgs(profile) {
     '--hide-scrollbars',
     '--mute-audio',
     '--window-size=1280,900',
+    ...(extraArgs || []),
     'about:blank'
   ];
 }
@@ -104,12 +105,13 @@ function removeProfile(profile) {
   }
 }
 
-async function launch() {
+async function launch(options) {
+  const opts = options || {};
   const binary = findBrowser();
   if (!binary) return { missing: true };
 
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'chess-wraith-chrome-'));
-  const child = spawn(binary, buildArgs(profile), { stdio: 'ignore', detached: true });
+  const child = spawn(binary, buildArgs(profile, opts.extraArgs), { stdio: 'ignore', detached: true });
   const portFile = path.join(profile, 'DevToolsActivePort');
   const until = Date.now() + READY_MS;
 
