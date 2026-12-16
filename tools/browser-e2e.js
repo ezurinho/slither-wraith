@@ -603,6 +603,49 @@ async function main() {
   assert.equal(clearSlide.restored, 26, 'the clearance returns to the default for the shots');
   assert.equal(clearSlide.restoredLabel, '+26 px');
 
+  // 5c-quater. Boost controls: the boost gap, duty and min size sliders and the
+  // boost guard / farm boost rows save, and the guard pill shows while held.
+  const boostCtl = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const wrapFor = (name) => [...document.querySelectorAll('.sob-slider')].find((s) => s.querySelector('.name') && s.querySelector('.name').textContent === name);
+    const gap = wrapFor('boost gap');
+    const duty = wrapFor('boost duty');
+    const min = wrapFor('boost min size');
+    if (!gap || !duty || !min) return null;
+    const setSlide = (w, v) => { const i = w.querySelector('input'); i.value = String(v); i.dispatchEvent(new Event('input', { bubbles: true })); return w.querySelector('.val').textContent; };
+    const before = { gap: h.CFG.boostSafe, duty: h.CFG.boostDuty, min: h.CFG.boostMinSize };
+    const labels = [setSlide(gap, 420), setSlide(duty, 55), setSlide(min, 900)];
+    const stored = JSON.parse(localStorage.getItem('sl.ui'));
+    const after = { gap: h.CFG.boostSafe, duty: h.CFG.boostDuty, min: h.CFG.boostMinSize, stored: { gap: stored.boostSafe, duty: stored.boostDuty, min: stored.boostMinSize } };
+    setSlide(gap, 260); setSlide(duty, 34); setSlide(min, 320);
+    const rows = {};
+    for (const name of ['boost guard', 'farm boost']) {
+      const row = [...document.querySelectorAll('.sob-row')].find((r) => new RegExp(name, 'i').test(r.textContent));
+      const box = row && row.querySelector('input');
+      if (!box) return { before, labels, after, rows: null };
+      const start = box.checked;
+      box.click();
+      const flipped = h.CFG[name === 'farm boost' ? 'farmBoost' : 'boostGuard'];
+      box.click();
+      rows[name] = { start, flipped, end: h.CFG[name === 'farm boost' ? 'farmBoost' : 'boostGuard'] };
+    }
+    const pill = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'boost guard');
+    h.S.boostHeld = true; h.dbg.paint();
+    const shown = pill && getComputedStyle(pill).display;
+    h.S.boostHeld = false; h.dbg.paint();
+    const hidden = pill && getComputedStyle(pill).display;
+    return { before, labels, after, rows, restored: { gap: h.CFG.boostSafe, duty: h.CFG.boostDuty, min: h.CFG.boostMinSize }, shown, hidden };
+  })()`);
+  assert.ok(boostCtl, 'the boost sliders are in the panel');
+  assert.deepEqual(boostCtl.before, { gap: 260, duty: 0.34, min: 320 });
+  assert.deepEqual(boostCtl.labels, ['420 px', '55%', '900']);
+  assert.deepEqual(boostCtl.after, { gap: 420, duty: 0.55, min: 900, stored: { gap: 420, duty: 0.55, min: 900 } });
+  assert.ok(boostCtl.rows && boostCtl.rows['boost guard'].start === true && boostCtl.rows['boost guard'].flipped === false && boostCtl.rows['boost guard'].end === true, 'the boost guard row toggles and saves');
+  assert.ok(boostCtl.rows && boostCtl.rows['farm boost'].start === false && boostCtl.rows['farm boost'].flipped === true && boostCtl.rows['farm boost'].end === false, 'the farm boost row toggles and saves');
+  assert.deepEqual(boostCtl.restored, { gap: 260, duty: 0.34, min: 320 });
+  assert.notEqual(boostCtl.shown, 'none', 'the boost guard pill shows while held');
+  assert.equal(boostCtl.hidden, 'none', 'the boost guard pill hides when clear');
+
   // 5c-ter. Run history CSV export: the real button hands a text/csv blob to
   // the anchor with the header and one row per saved run.
   const csvExport = await evaluate(`(async () => {
@@ -711,6 +754,9 @@ async function main() {
     await evaluate(`(() => { const b = document.querySelector('.sob-body'); const g = document.querySelector('.sob-goals'); b.scrollTop = Math.max(0, g.offsetTop - b.offsetTop - 8); })()`);
     await sleep(250);
     await shot('panel-cards-1366x768-carbon.png');
+    await evaluate(`(() => { const b = document.querySelector('.sob-body'); const t = document.querySelector('.sob-sec'); const secs = [...document.querySelectorAll('.sob-sec')].find((s) => /^tuning/.test(s.textContent)); b.scrollTop = Math.max(0, secs.offsetTop - b.offsetTop - 8); })()`);
+    await sleep(250);
+    await shot('panel-tuning-1366x768-carbon.png');
     await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);
     await sleep(150);
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });

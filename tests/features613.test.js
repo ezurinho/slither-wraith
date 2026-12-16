@@ -163,8 +163,8 @@ function miniButton(app, label) {
 }
 
 test('6.13 source contract: today goals, danger alert and health card exist', () => {
-  assert.match(source, /\/\/ @version\s+6\.13\.0/);
-  assert.match(source, /const VERSION = "6\.13\.0";/);
+  assert.match(source, /\/\/ @version\s+6\.\d+\.\d+/);
+  assert.match(source, /const VERSION = "6\.\d+\.\d+";/);
   assert.match(source, /const DAILY_KEY = "sl\.daily";/);
   assert.match(source, /warnAlert: true,/);
   assert.match(source, /warnDist: 300,/);

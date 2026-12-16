@@ -128,7 +128,14 @@ every config key.
   cost, with hysteresis so the snake does not twitch between equal options.
 - **Human model**: adds reaction delay, overshoot, settle time and burst pauses,
   and rate-limits steering. It does not teleport the heading.
-- **Boost**: a duty cycle with a reserve, not a permanent sprint.
+- **Boost**: a duty cycle with a reserve, not a permanent sprint. **Boost
+  guard** (on by default) holds a new boost back while the nearest enemy head is
+  inside the **boost gap** (`boostSafe`, 260 px, slider 100-600) and drops a
+  live burst when a head closes inside 60% of the gap, unless the snake is
+  escaping; a `boost guard` pill shows in diagnostics while it holds. **Farm
+  boost** (off by default) spends boost bursts on a dense food cluster while
+  the water is clear. Tuning adds **boost gap**, **boost duty**
+  (`boostDuty`, 5-100%) and **boost min size** (`boostMinSize`, 0-2000).
 - **Update badge**: the footer shows the version; once per six hours it asks the
   releases API and turns into an **update vX.Y.Z** pill when a newer tag exists,
   with up to two lines of the release notes under it. Tampermonkey also reads

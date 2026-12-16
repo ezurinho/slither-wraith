@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.13.0
+// @version      6.14.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -36,7 +36,7 @@
   const RUNS_KEY = "sl.runs";
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
-  const VERSION = "6.13.0";
+  const VERSION = "6.14.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -80,6 +80,9 @@
     stats: true,
     assist: false,
     boost: true,
+    boostGuard: true,
+    boostSafe: 260,
+    farmBoost: false,
     hunt: false,
     huntAssist: false,
     huntAssistW: 26,
@@ -435,6 +438,7 @@
     num("senseRadius", 200, 2000);
     num("boostMinSize", 0, 5000);
     num("boostDuty", 0, 1);
+    num("boostSafe", 100, 600);
     num("boostWindowMs", 2000, 120000);
     num("takeOverMs", 0, 10000);
     num("huntBonus", 0, 200);
@@ -453,6 +457,8 @@
 
     c.enabled = !!c.enabled;
     c.boost = !!c.boost;
+    c.boostGuard = c.boostGuard !== false;
+    c.farmBoost = c.farmBoost === true;
     c.hunt = !!c.hunt;
     c.huntAssist = c.huntAssist === true;
     c.valueFood = c.valueFood !== false;
@@ -641,6 +647,7 @@
     boostLog: [],
     burstEnd: 0,
     burstReady: 0,
+    boostHeld: false,
 
     state: "STARTING",
     kind: "off",
@@ -1692,9 +1699,18 @@
     return used;
   }
 
+  // Nearest enemy head distance from a fresh sample, or null when the reading
+  // is stale so a dead menu frame cannot hold a boost back.
+  function nearHeadDist() {
+    const near = S.heads && S.heads.length ? S.heads[0] : null;
+    if (!near || !S.headsAt || now() - S.headsAt > 1500) return null;
+    return near.d;
+  }
+
   function updateBoost(t) {
     const self = window.slither;
     if (!self) return;
+    S.boostHeld = false;
     if (CFG.antiStuck && S.stuck && t < S.stuckUntil) {
       if (S.boosting) setBoost(false);
       return;
@@ -1708,19 +1724,38 @@
     const budgetOk = boostUsedMs() / CFG.boostWindowMs < CFG.boostDuty;
     const bigEnough = S.size > CFG.boostMinSize;
     const walled = Math.hypot(S.x, S.y) > CFG.wallRadius * (CFG.wallSoft + 0.03) || atEdge();
+    // Boost guard: an enemy head inside the gap means tight water. A live
+    // boost is dropped when the head closes inside 60% of the gap; an escape
+    // boost is always allowed because it is the way out.
+    const near = nearHeadDist();
+    const gapClose = CFG.boostGuard && near != null && near < CFG.boostSafe;
+    const activeGap = CFG.boostGuard && near != null && near < CFG.boostSafe * 0.6;
 
     if (S.boosting) {
-      if (!budgetOk || walled || t >= S.burstEnd) setBoost(false);
+      if (!budgetOk || walled || t >= S.burstEnd) {
+        setBoost(false);
+        return;
+      }
+      if (activeGap && !S.esc) {
+        S.boostHeld = true;
+        setBoost(false);
+      }
       return;
     }
     if (!CFG.boost || !budgetOk || !bigEnough || walled) return;
     if (t < S.burstReady || t < S.mistakeUntil) return;
 
+    const farm = CFG.farmBoost && S.cluster && S.cluster.strength >= 0.55 && S.threat < 0.25;
     const urgent =
       S.esc ||
       (CFG.encircle && S.prey && hyp(S.prey.x, S.prey.y, S.x, S.y) < 460) ||
-      (CFG.hunt && S.size > 400 && S.threat < 0.25 && S.gain > 2.5);
+      (CFG.hunt && S.size > 400 && S.threat < 0.25 && S.gain > 2.5) ||
+      farm;
     if (!urgent) return;
+    if (gapClose && !S.esc) {
+      S.boostHeld = true;
+      return;
+    }
 
     S.burstEnd = t + rand(H.burstMin, H.burstMax);
     S.burstReady = S.burstEnd + rand(H.burstPauseMin, H.burstPauseMax);
@@ -2316,9 +2351,17 @@
   dWarn.style.display = "none";
   dWarn.title = "Nearest enemy head is inside the danger distance";
   diag.appendChild(dWarn);
+  const dBoostHold = node("span", "", "boost guard");
+  dBoostHold.style.display = "none";
+  dBoostHold.title = "Boost held back while the nearest enemy head is inside the boost gap";
+  diag.appendChild(dBoostHold);
 
   const playSec = node("div", "sob-sec", "play");
   const rBoost = checkRow("boost", () => CFG.boost, (v) => (CFG.boost = v));
+  const rBoostGuard = checkRow("boost guard", () => CFG.boostGuard, (v) => (CFG.boostGuard = v));
+  rBoostGuard.title = "Hold boost back while the nearest enemy head is inside the boost gap; an escape boost still runs";
+  const rFarmBoost = checkRow("farm boost", () => CFG.farmBoost, (v) => (CFG.farmBoost = v));
+  rFarmBoost.title = "Use boost bursts on a dense food cluster while the water is clear";
   const rHunt = checkRow("hunt small snakes", () => CFG.hunt, (v) => (CFG.hunt = v));
   const rHuntAssist = checkRow("hunt assist", () => CFG.huntAssist, (v) => (CFG.huntAssist = v));
   rHuntAssist.title = "Opt-in intercept heading toward a smaller enemy head; silent near the wall or under the lag guard";
@@ -2501,6 +2544,12 @@
   const sTurn = slider("turn cost", 0.5, 6, 0.1, () => CFG.turnW, (v) => (CFG.turnW = v), (v) => v.toFixed(1));
   const sClear = slider("clearance", 0, 240, 1, () => CFG.padExtra, (v) => (CFG.padExtra = v), (v) => "+" + Math.round(v) + " px");
   sClear.title = "Extra pad around the head in the body and wall model; the turn radius still wins when it is larger";
+  const sBoostGap = slider("boost gap", 100, 600, 10, () => CFG.boostSafe, (v) => (CFG.boostSafe = v), (v) => Math.round(v) + " px");
+  sBoostGap.title = "Nearest enemy head distance below which boost guard holds a boost back";
+  const sBoostDuty = slider("boost duty", 5, 100, 1, () => CFG.boostDuty * 100, (v) => (CFG.boostDuty = v / 100), (v) => Math.round(v) + "%");
+  sBoostDuty.title = "Share of the boost window the boost may run";
+  const sBoostMin = slider("boost min size", 0, 2000, 10, () => CFG.boostMinSize, (v) => (CFG.boostMinSize = v), (v) => commas(Math.round(v)));
+  sBoostMin.title = "Smallest length that may boost";
   const sWarn = slider("danger distance", 100, 600, 10, () => CFG.warnDist, (v) => (CFG.warnDist = v), (v) => Math.round(v) + " px");
   sWarn.title = "Nearest enemy head distance that turns on the danger badge, radar ring and diagnostics pill";
   const sGoalRuns = slider("daily runs", 1, 50, 1, () => CFG.goalRuns, (v) => (CFG.goalRuns = v), (v) => String(Math.round(v)));
@@ -2570,6 +2619,8 @@
   body.appendChild(diag);
   body.appendChild(playSec);
   body.appendChild(rBoost);
+  body.appendChild(rBoostGuard);
+  body.appendChild(rFarmBoost);
   body.appendChild(rHunt);
   body.appendChild(rHuntAssist);
   body.appendChild(rValue);
@@ -2602,6 +2653,9 @@
   body.appendChild(sLook);
   body.appendChild(sTurn);
   body.appendChild(sClear);
+  body.appendChild(sBoostGap);
+  body.appendChild(sBoostDuty);
+  body.appendChild(sBoostMin);
   body.appendChild(sWarn);
   body.appendChild(sGoalRuns);
   body.appendChild(sGoalBest);
@@ -2742,6 +2796,8 @@
 
   function syncPanel() {
     rBoost._box.checked = !!CFG.boost;
+    rBoostGuard._box.checked = !!CFG.boostGuard;
+    rFarmBoost._box.checked = !!CFG.farmBoost;
     rHunt._box.checked = !!CFG.hunt;
     rHuntAssist._box.checked = !!CFG.huntAssist;
     rValue._box.checked = !!CFG.valueFood;
@@ -2758,6 +2814,10 @@
       s._val.textContent = s._fmt(s._get());
     });
     [sWarn, sGoalRuns, sGoalBest, sGoalMin].forEach(function (s) {
+      s._input.value = String(s._get());
+      s._val.textContent = s._fmt(s._get());
+    });
+    [sBoostGap, sBoostDuty, sBoostMin].forEach(function (s) {
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });
@@ -3265,6 +3325,12 @@
       dShield.className = "warn";
     } else {
       dShield.style.display = "none";
+    }
+    if (CFG.boostGuard && S.boostHeld) {
+      dBoostHold.style.display = "";
+      dBoostHold.className = "warn";
+    } else {
+      dBoostHold.style.display = "none";
     }
 
     const inMenu = window.playing === false;
@@ -3808,7 +3874,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

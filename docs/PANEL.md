@@ -1,6 +1,6 @@
 # Slither Wraith panel map
 
-One userscript (`slither-wraith.user.js`, 3.6k lines) mounts three roots plus a chip
+One userscript (`slither-wraith.user.js`, 3.9k lines) mounts three roots plus a chip
 on `slither.io` and `slither.com/io` (both hostnames plus `www.` are in `@match`;
 each root exposes `data-host`). Everything is lowercase on purpose and nothing has gradients or
 glows. Motion is 140-180 ms on transform and opacity only, and every transition
@@ -37,13 +37,13 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
    heading while the autopilot is off, never presses a button or boosts.
 6. **diagnostics** (`.sob-diag`): `game menu/live/waiting`, `inject ok`, `run ok` or
    `halted`, `wall <dist>`, `edge guard`, `lag guard · N fps`, `anti-stuck`,
-   `spawn shield`, `hunt assist`, `last <len> · <time> · <cause>` for the
-   newest finished run, and `danger <dist>` when the nearest enemy head is
-   inside `warnDist`.
-7. **play** rows: `boost`, `hunt small snakes`, `hunt assist` (off),
-   `value food` (on), `break timer`, `stats strip`, `auto join`, `radar`,
-   `danger alert` (on), `edge guard`, `lag guard`, `anti-stuck`, `food cluster`,
-   `spawn shield`.
+   `spawn shield`, `hunt assist`, `boost guard` while the guard holds a boost
+   back, `last <len> · <time> · <cause>` for the newest finished run, and
+   `danger <dist>` when the nearest enemy head is inside `warnDist`.
+7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
+   `hunt small snakes`, `hunt assist` (off), `value food` (on), `break timer`,
+   `stats strip`, `auto join`, `radar`, `danger alert` (on), `edge guard`,
+   `lag guard`, `anti-stuck`, `food cluster`, `spawn shield`.
 8. **session**: `runs`, `last`, `best` for this page load and `reset runs`.
 9. **lifetime**: `best ever`, `total runs`, `played` (persisted in `sl.life`) and
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
@@ -62,7 +62,9 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
     `health good/fair/poor/waiting · jitter N ms · ping N probes` line and
     `reset health`.
 13. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
-    (`padExtra`, 0-240 px), `danger distance` (`warnDist`, 100-600 px),
+    (`padExtra`, 0-240 px), `boost gap` (`boostSafe`, 100-600 px),
+    `boost duty` (`boostDuty`, 5-100%), `boost min size` (`boostMinSize`,
+    0-2000), `danger distance` (`warnDist`, 100-600 px),
     `daily runs`, `daily best`, `daily minutes`; section **kill**:
     `circle prey`, `kill weight`, `hotspot`.
 14. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
@@ -91,6 +93,9 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 | `padExtra` | `26` | extra clearance pad around the head (0-240 px, the `clearance` slider); the turn radius still wins when larger |
 | `warnAlert` / `warnDist` | `true` / `300` | HUD/radar/diagnostics danger alert for the nearest enemy head; distance slider 100-600 px; closing means the gap shrinks faster than 20 px/s |
 | `goalRuns` / `goalBest` / `goalMin` | `10` / `8000` / `20` | daily goals for runs, best length and play minutes shown in the today card |
+| `boostGuard` / `boostSafe` | `true` / `260` | hold a boost back while the nearest enemy head is inside the gap (100-600 px); drops a live burst inside 60% of the gap unless escaping |
+| `farmBoost` | `false` | boost bursts on a dense food cluster (`strength` >= 0.55) while `threat` < 0.25 |
+| `boostDuty` / `boostMinSize` | `0.34` / `320` | boost window share (5-100%) and the smallest length that may boost (0-2000) |
 
 ## storage
 
@@ -107,11 +112,12 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 
 ```sh
 npm run build          # meta + SHA256SUMS from the script header
-npm run check          # syntax, version sync, 50 unit tests
+npm run check          # syntax, version sync, 55 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
 The browser harness runs headless only with a temporary profile. It drives the
-real picker, rows, diagnostics, danger alert, today goals, health card, death,
-auto join and stats clear buttons. `--shots` writes 1920, 1366 and 1280 renders
-plus the panel cards and RGB frames to `docs/renders`.
+real picker, rows, diagnostics, danger alert, today goals, health card, boost
+controls, death, auto join and stats clear buttons. `--shots` writes 1920, 1366
+and 1280 renders plus the panel cards, tuning section and RGB frames to
+`docs/renders`.

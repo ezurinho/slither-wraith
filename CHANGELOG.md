@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.14.0 - 2026-12-16
+
+- New **boost guard** (on by default): a new boost is held back while the nearest fresh enemy head is inside the **boost gap** (`boostSafe`, default 260 px, slider 100-600), a live burst is dropped when a head closes inside 60% of the gap, and an escape boost is always allowed. A `boost guard` pill shows in diagnostics while the guard holds a boost, and the **boost guard** row turns it off and saves. Stale head samples never hold a boost back.
+- New **farm boost** row (off by default): spends a normal boost burst on a dense food cluster (`S.cluster.strength >= 0.55`) while the water is clear (`threat < 0.25`), so the turbo is used on energy trails while farming.
+- New boost tuning sliders in the panel: **boost gap** (`boostSafe`), **boost duty** (`boostDuty`, 5-100%) and **boost min size** (`boostMinSize`, 0-2000), saved, clamped and reset with `reset defaults`.
+- Tests: `tests/features614.test.js` adds 5 tests (55 unit tests total) for the source contract, the guard hold/escape/open-water/stale paths, the live-burst drop band, farm boost and the rows/sliders/clamps/pill. The 6.13 contract test now checks the version pattern instead of pinning 6.13.0. `tools/browser-e2e.js` drives the real boost sliders, rows and pill and `--shots` adds `panel-tuning-1366x768-carbon.png`. `npm run build`, `npm run check`, `npm run test:e2e -- --shots` and `npm run test:domains` pass.
+- Docs: README and `docs/PANEL.md` map the guard, farm boost, the three sliders and the new config keys.
+
 ## 6.13.0 - 2026-12-16
 
 - New **today** card: three saved daily goals (`goalRuns` 10, `goalBest` 8,000, `goalMin` 20) with flat bars and **reset today**; finished runs add real runs, best length and play time to `sl.daily` by local date (last 14 days survive reloads) and a live run counts towards best and minutes. Seven `.sob-bday` columns chart the last week against the runs goal, with date/runs/best/time tooltips. New sliders: `daily runs`, `daily best`, `daily minutes`.
