@@ -43,10 +43,12 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
    `danger <dist>` when the nearest enemy head is inside `warnDist`, and
    `goal done` while the session goal is reached.
 7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
-   `hunt small snakes`, `hunt assist` (off), `value food` (on), `break timer`,
-   `stats strip`, `auto join`, `radar`, `danger alert` (on), `session goal`
-   (on), `edge guard`, `lag guard`, `anti-stuck`, `food cluster`,
-   `spawn shield`.
+   `hunt small snakes`, `hunt assist` (off), `value food` (on), `sound cues`
+   (off), `break timer`, `stats strip`, `auto join`, `radar`, `danger alert`
+   (on), `session goal` (on), `edge guard`, `lag guard`, `anti-stuck`,
+   `food cluster`, `spawn shield`. The play header carries the **test sound**
+   button (`.sob-mini`), which plays the goal cue once even while the toggle is
+   off and confirms `cue played` or `no audio` in the footer.
 8. **session**: `runs`, `last`, `best`, `kills` for this page load and `reset runs`.
 9. **lifetime**: `best ever`, `total runs`, `played`, `kills` (persisted in `sl.life`) and
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
@@ -58,7 +60,10 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
     minutes.
 11. **session goal**: `.sob-sgoal` with mode buttons `length` / `time`
     (`.sob-sgoal-mode`, `aria-pressed`), an editable `.sob-sgoal-input`, a
-    flat progress bar and `current / target` readout, plus `reset goal` in
+    flat progress bar and `current / target` readout, a `.sob-sgoal-eta` line
+    (remaining clock in time mode; length mode measures the growth rate from
+    the 2 s `S.hist` samples and shows `eta m:ss · N/s` only with eight
+    samples and a positive gain, else `eta —`), plus `reset goal` in
     the section header. It exposes `data-mode`, `data-current`, `data-target`,
     `data-progress`, `data-reached` and `data-on`. Length tracks the session
     peak; time tracks `Date.now() - S.goalStartAt`. Reaching the target opens
@@ -87,7 +92,8 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 15. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
     (`padExtra`, 0-240 px), `boost gap` (`boostSafe`, 100-600 px),
     `boost duty` (`boostDuty`, 5-100%), `boost min size` (`boostMinSize`,
-    0-2000), `danger distance` (`warnDist`, 100-600 px),
+    0-2000), `cue volume` (`soundVol`, 0-100%), `danger distance`
+    (`warnDist`, 100-600 px),
     `daily runs`, `daily best`, `daily minutes`; section **kill**:
     `circle prey`, `kill weight`, `hotspot`.
 16. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
@@ -119,6 +125,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 | `lagGuard` / `lagMinFps` | `true` / `24` | low fps stops boost and grows the safety pad by 25% |
 | `antiStuck` / `stuckMs` / `stuckHoldMs` | `true` / `1200` / `1800` | no net progress past `stuckMs` locks one escape heading for `stuckHoldMs` and stops boost |
 | `radar`, `stats`, `autoJoin`, `boost`, `hunt`, `breaks`, `assist`, `encircle` | on except `Hunt` and `assist` | behaviour toggles |
+| `sound` / `soundVol` | `false` / `0.5` | sound cues for death, goal and closing danger; volume 0-1 (slider 0-100%) |
 | `padExtra` | `26` | extra clearance pad around the head (0-240 px, the `clearance` slider); the turn radius still wins when larger |
 | `warnAlert` / `warnDist` | `true` / `300` | HUD/radar/diagnostics danger alert for the nearest enemy head; distance slider 100-600 px; closing means the gap shrinks faster than 20 px/s |
 | `goalRuns` / `goalBest` / `goalMin` | `10` / `8000` / `20` | daily goals for runs, best length and play minutes shown in the today card |
@@ -143,13 +150,14 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 
 ```sh
 npm run build          # meta + SHA256SUMS from the script header
-npm run check          # syntax, version sync, 70 unit tests
+npm run check          # syntax, version sync, 74 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
 The browser harness runs headless only with a temporary profile. It drives the
 real picker, rows, diagnostics, danger alert, today goals, session goal alert
-and reset, insights card + cause filters, health card, boost controls, death,
+and reset, sound cues row + test sound button + goal eta, insights card +
+cause filters, health card, boost controls, death,
 auto join and stats clear buttons, the kill counter, the death recap and the
 saved panel position.
 `--shots` writes 1920, 1366, 1280 and 1024 renders plus the panel cards,

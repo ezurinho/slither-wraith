@@ -91,9 +91,18 @@ out the autopilot stops.
 - **Session goal** (`session goal`): one length or time target for the page
   session, saved in `sl.ui` (`sessionGoal`, `goalMode`, `goalLen` 5,000,
   `goalTimeMin` 15). Flat mode buttons and a number input edit it; a bar and
-  `current / target` track progress. Reaching it once shows a dismissible
+  `current / target` track progress, and a measured **eta** line
+  (`.sob-sgoal-eta`) shows the remaining clock in time mode or the estimate from
+  the length growth rate once 14 s of samples back it up (`eta 1:24 · 50/s`,
+  else `eta —`). Reaching the target once shows a dismissible
   `.sob-goal-alert` banner and a `goal done` diagnostics pill; **reset goal**
   clears progress, re-arms the alert and never touches run history.
+- **Sound cues** (off by default): short synthesized Web Audio tones with no
+  audio files: a falling two-tone when a run ends, a rising two-tone when the
+  session goal is reached, and one soft tick when the nearest enemy head is
+  closing in (edge-triggered, 3 s cooldown). The **sound cues** row saves the
+  choice, **test sound** in the play header plays the goal cue once, and the
+  **cue volume** slider in tuning scales it (`soundVol`, 0-100%).
 - **Danger alert** (on by default): when the nearest enemy head is closer than
   the **danger distance** (`warnDist`, 300 px, slider 100-600) the HUD shows
   `enemy 240 px · near`, turns red with `· closing` when the distance is

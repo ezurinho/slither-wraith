@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.18.0
+// @version      6.19.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -36,7 +36,7 @@
   const RUNS_KEY = "sl.runs";
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
-  const VERSION = "6.18.0";
+  const VERSION = "6.19.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -91,6 +91,8 @@
     breaks: true,
     autoJoin: true,
     radar: true,
+    sound: false,
+    soundVol: 0.5,
     warnAlert: true,
     warnDist: 300,
     goalRuns: 10,
@@ -460,6 +462,69 @@
       return false;
     }
   }
+  /* ---------------- sound cues ---------------- */
+
+  // Short synthesized cues, no audio files: death is a falling two-tone, goal
+  // a rising two-tone and danger a single soft tick. Off by default; the
+  // AudioContext is created lazily on the first cue and resumed if suspended.
+  const SOUND_CUES = {
+    death: [[440, 0, 0.16], [300, 0.15, 0.22]],
+    goal: [[520, 0, 0.1], [780, 0.1, 0.18]],
+    danger: [[680, 0, 0.06]],
+  };
+  function cueTones(name) {
+    const c = SOUND_CUES[name];
+    if (!c) return null;
+    return c.map(function (t) { return t.slice(); });
+  }
+  let audioCtx = null;
+  function audioContext() {
+    if (audioCtx) return audioCtx;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (typeof AC !== "function") return null;
+    try {
+      audioCtx = new AC();
+    } catch (e) {
+      audioCtx = null;
+    }
+    return audioCtx;
+  }
+  // force plays a cue even while the toggle is off (the test button in the
+  // panel). Returns true only when an oscillator was actually scheduled.
+  function playCue(name, force) {
+    if (!force && !CFG.sound) return false;
+    const tones = cueTones(name);
+    if (!tones) return false;
+    const ctx = audioContext();
+    if (!ctx || typeof ctx.createOscillator !== "function" || typeof ctx.createGain !== "function") {
+      return false;
+    }
+    try {
+      if (ctx.state === "suspended" && typeof ctx.resume === "function") ctx.resume();
+      const vol = Math.max(0.001, clamp(Number(CFG.soundVol) || 0, 0, 1)) * 0.18;
+      const t0 = (Number(ctx.currentTime) || 0) + 0.01;
+      tones.forEach(function (tone) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = t0 + tone[1];
+        const end = start + tone[2];
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(tone[0], start);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, tone[0] * 0.72), end);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(vol, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, end);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(end + 0.02);
+      });
+      S.cueAt[name] = Date.now();
+    } catch (e) {
+      return false;
+    }
+    return true;
+  }
   function emptyLife() {
     return { runs: 0, best: 0, ms: 0, kills: 0, causes: { wall: 0, enemy: 0, menu: 0 } };
   }
@@ -588,6 +653,27 @@
     if (CFG.goalMode === "time") return Math.max(0, wall - S.goalStartAt);
     return Math.max(0, Math.round((Number(S.goalMax) || 0) - (Number(S.goalBase) || 0)));
   }
+  // Measured time left on the active goal. Time mode is simply what remains.
+  // Length mode reads the growth rate from the 2 s length history (S.hist) and
+  // stays honest with `eta \u2014` until eight samples show a positive rate.
+  function goalEta(hist, target, current, mode) {
+    const rem = Math.max(0, Math.round((Number(target) || 0) - (Number(current) || 0)));
+    if (!rem) return "eta 0:00";
+    if (mode === "time") return "eta " + clock(rem);
+    const h = Array.isArray(hist) ? hist : [];
+    const n = h.length;
+    if (n < 8) return "eta \u2014";
+    const first = Number(h[0]);
+    const last = Number(h[n - 1]);
+    const gain = last - first;
+    if (!Number.isFinite(gain) || gain <= 0) return "eta \u2014";
+    const span = (n - 1) * 2000;
+    const rate = gain / span;
+    if (!(rate > 0)) return "eta \u2014";
+    const perSec = Math.round(rate * 10000) / 10;
+    const ms = Math.min(rem / rate, 99 * 60 * 60 * 1000);
+    return "eta " + clock(ms) + " \u00b7 " + perSec + "/s";
+  }
   function resetGoalState() {
     S.goalMax = 0;
     // A length reset starts from the size already on screen, so it cannot
@@ -599,6 +685,7 @@
     hideGoalAlert();
   }
   function showGoalAlert() {
+    playCue("goal");
     if (!goalToast) return;
     if (goalToastText) goalToastText.textContent = goalLabelText() + " reached";
     goalToast.dataset.open = "true";
@@ -690,6 +777,8 @@
     c.theme = normTheme(c.theme);
     c.stats = c.stats !== false;
     c.radar = c.radar !== false;
+    c.sound = c.sound === true;
+    num("soundVol", 0, 1);
     c.warnAlert = c.warnAlert !== false;
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;
@@ -817,6 +906,8 @@
     life: readLife(),
     daily: readDaily(),
     headsAt: 0,
+    cueAt: {},
+    nearCue: false,
     nearPrev: null,
     nearD: null,
     nearRate: 0,
@@ -2447,6 +2538,7 @@
   .sob-sgoal.done .sob-sgoal-val{color:var(--acc-2)}
   .sob-sgoal-val{font-weight:600;font-size:10.5px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
   .sob-sgoal-note{font-size:9px;color:var(--dim)}
+  .sob-sgoal-eta{font-size:9.5px;color:var(--mut);font-variant-numeric:tabular-nums}
   .sob-goal-alert{left:50%;margin-left:-146px;top:16px;width:292px;padding:10px 12px;background:var(--raise);border-color:var(--acc-line);display:none;cursor:pointer}
   .sob-goal-alert.on{display:block;animation:sob-in 160ms ease-out}
   .sob-goal-alert b{display:block;font-size:11px;letter-spacing:.04em;color:var(--acc-2);margin-bottom:3px}
@@ -2676,6 +2768,13 @@
   diag.appendChild(dBoostHold);
 
   const playSec = node("div", "sob-sec", "play");
+  const soundTest = node("button", "sob-mini", "test sound");
+  soundTest.type = "button";
+  soundTest.title = "Play the goal cue once at the current volume";
+  soundTest.addEventListener("click", function () {
+    flashSaved(playCue("goal", true) ? "cue played" : "no audio");
+  });
+  playSec.appendChild(soundTest);
   const rBoost = checkRow("boost", () => CFG.boost, (v) => (CFG.boost = v));
   const rBoostGuard = checkRow("boost guard", () => CFG.boostGuard, (v) => (CFG.boostGuard = v));
   rBoostGuard.title = "Hold boost back while the nearest enemy head is inside the boost gap; an escape boost still runs";
@@ -2686,6 +2785,8 @@
   rHuntAssist.title = "Opt-in intercept heading toward a smaller enemy head; silent near the wall or under the lag guard";
   const rValue = checkRow("value food", () => CFG.valueFood, (v) => (CFG.valueFood = v));
   rValue.title = "Weight larger food orbs above single pellets in food, cluster and top-food scores";
+  const rSound = checkRow("sound cues", () => CFG.sound, (v) => (CFG.sound = v));
+  rSound.title = "Short synthesized tones when a run ends, the session goal is reached, or an enemy closes in";
   const rBreaks = checkRow("break timer", () => CFG.breaks, (v) => (CFG.breaks = v));
   const rStats = checkRow("stats strip", () => CFG.stats, (v) => (CFG.stats = v));
   const rJoin = checkRow("auto join", () => CFG.autoJoin, (v) => (CFG.autoJoin = v));
@@ -2981,8 +3082,10 @@
   sessGoalRowEl.appendChild(sessGoalTrack);
   sessGoalRowEl.appendChild(sessGoalVal);
   const sessGoalNote = node("div", "sob-sgoal-note", "one alert per goal \u00b7 resets on reload");
+  const sessGoalEta = node("div", "sob-sgoal-eta", "eta \u2014");
   sessGoalBox.appendChild(sessGoalTop);
   sessGoalBox.appendChild(sessGoalRowEl);
+  sessGoalBox.appendChild(sessGoalEta);
   sessGoalBox.appendChild(sessGoalNote);
   sessGoalReset.addEventListener("click", function () {
     resetGoalState();
@@ -3003,6 +3106,8 @@
   sBoostDuty.title = "Share of the boost window the boost may run";
   const sBoostMin = slider("boost min size", 0, 2000, 10, () => CFG.boostMinSize, (v) => (CFG.boostMinSize = v), (v) => commas(Math.round(v)));
   sBoostMin.title = "Smallest length that may boost";
+  const sSoundVol = slider("cue volume", 0, 100, 5, () => CFG.soundVol * 100, (v) => (CFG.soundVol = v / 100), (v) => Math.round(v) + "%");
+  sSoundVol.title = "Volume of the sound cues";
   const sWarn = slider("danger distance", 100, 600, 10, () => CFG.warnDist, (v) => (CFG.warnDist = v), (v) => Math.round(v) + " px");
   sWarn.title = "Nearest enemy head distance that turns on the danger badge, radar ring and diagnostics pill";
   const sGoalRuns = slider("daily runs", 1, 50, 1, () => CFG.goalRuns, (v) => (CFG.goalRuns = v), (v) => String(Math.round(v)));
@@ -3077,6 +3182,7 @@
   body.appendChild(rHunt);
   body.appendChild(rHuntAssist);
   body.appendChild(rValue);
+  body.appendChild(rSound);
   body.appendChild(rBreaks);
   body.appendChild(rStats);
   body.appendChild(rJoin);
@@ -3116,6 +3222,7 @@
   body.appendChild(sBoostGap);
   body.appendChild(sBoostDuty);
   body.appendChild(sBoostMin);
+  body.appendChild(sSoundVol);
   body.appendChild(sWarn);
   body.appendChild(sGoalRuns);
   body.appendChild(sGoalBest);
@@ -3337,6 +3444,7 @@
     rHunt._box.checked = !!CFG.hunt;
     rHuntAssist._box.checked = !!CFG.huntAssist;
     rValue._box.checked = !!CFG.valueFood;
+    rSound._box.checked = !!CFG.sound;
     rBreaks._box.checked = !!CFG.breaks;
     rStats._box.checked = !!CFG.stats;
     rRadar._box.checked = !!CFG.radar;
@@ -3364,7 +3472,7 @@
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });
-    [sBoostGap, sBoostDuty, sBoostMin].forEach(function (s) {
+    [sBoostGap, sBoostDuty, sBoostMin, sSoundVol].forEach(function (s) {
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });
@@ -3870,6 +3978,7 @@
       : mode === "time"
         ? clock(current) + " / " + clock(target)
         : commas(Math.round(current)) + " / " + commas(target);
+    sessGoalEta.textContent = !on ? "eta \u2014" : goalEta(S.hist, target, current, mode);
   }
 
   function paint() {
@@ -3904,6 +4013,11 @@
     }
     hud.setAttribute("data-near", nearUi.d == null ? "" : String(Math.round(nearUi.d)));
     hud.setAttribute("data-near-state", nearUi.on ? (nearUi.closing ? "closing" : "near") : "clear");
+    const dangerCue = nearUi.on && nearUi.closing;
+    if (dangerCue && !S.nearCue && CFG.sound && Date.now() - (S.cueAt.danger || 0) > 3000) {
+      playCue("danger");
+    }
+    S.nearCue = dangerCue;
     if (nearUi.on) {
       dWarn.textContent = "danger " + distText(nearUi.d);
       dWarn.className = nearUi.level;
@@ -4144,6 +4258,7 @@
     writeLife();
     if (isFinite(S.x) && isFinite(S.y)) S.deathSpot = { x: S.x, y: S.y };
     showRecap({ len: len, peak: Math.round(S.peak), kills: S.kills, ms: ms, cause: why, best: newBest });
+    playCue("death");
     return true;
   }
 
@@ -4545,7 +4660,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, statsLine: statsLine, copySummary: copySummary, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

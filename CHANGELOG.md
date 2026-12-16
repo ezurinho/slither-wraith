@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.19.0 - 2026-12-16
+
+- New **sound cues** (off by default, `sound`): short synthesized Web Audio tones with no audio files: a falling two-tone when a run ends (`death`), a rising two-tone when the session goal is reached (`goal`) and one soft tick when the nearest enemy head is closing in (`danger`, edge-triggered with a 3 s cooldown). The AudioContext is created lazily on the first cue and resumed if suspended; a missing Web Audio constructor fails quietly. Cues sound only when the toggle is on, and `cue volume` (`soundVol`, 0-100%, default 50%, slider in tuning) scales them. The **sound cues** row in play saves the choice and the **test sound** button in the play header plays the goal cue once, confirming `cue played` or `no audio` in the footer.
+- New **session goal ETA** line (`.sob-sgoal-eta`): time mode shows the remaining clock (`eta 10:00`); length mode reads the growth rate from the 2 s length history (`S.hist`) and shows `eta 1:24 · 50/s` only after eight samples (14 s) with a positive gain, else `eta —`; a completed goal shows `eta 0:00` and turning the card off shows `eta —`. No invented rates.
+- Tests: `tests/features619.test.js` adds 4 tests (74 unit tests total) for the source contract, cue tone shapes, the saved row, lazy AudioContext, volume slider and junk clamping, death/goal/danger triggers with the cooldown, and the ETA math and painted card. `tools/browser-e2e.js` drives the real sound cues row, test sound button, AudioContext cue and the eta line, and `--shots` regenerates the 1920/1366/1280/1024 renders. `npm run build`, `npm run check`, `npm run test:e2e -- --shots` and `npm run test:domains` pass.
+- Docs: README and `docs/PANEL.md` map the sound cues, `cue volume`, `sound` / `soundVol`, the ETA line and the 74-test count.
+
 ## 6.18.0 - 2026-12-16
 
 - New **copy summary** button in the insights header (`copy summary`): copies a single plain-text line with saved lifetime totals (`runs`, `best`, `avg` length, `time`, `kills`), the current `focus` cause with its tip and today's `runs` and time (`slither 6.18.0 · lifetime 4 runs · best 2,000 · avg 1,500 · time 2:00 · kills 0 · focus wall (raise clearance) · today 4 runs · 2:00`). Empty data prints zeros and `focus none`; it never divides by zero or invents values. Uses the clipboard API when available and falls back to a hidden textarea, confirming `copied` or `no copy` in the footer.

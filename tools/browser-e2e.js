@@ -766,7 +766,7 @@ async function main() {
   assert.equal(insights.got.type, 'application/json', 'the stats download is a JSON blob');
   assert.match(insights.got.name || '', /^slither-stats-\d{8}\.json$/, 'the stats file name carries the day key');
   const statsOut = JSON.parse(insights.got.text);
-  assert.equal(statsOut.version, '6.18.0');
+  assert.equal(statsOut.version, '6.19.0');
   assert.equal(statsOut.runs.length, 4);
   assert.equal(statsOut.lifetime.runs, 4);
   assert.equal(statsOut.lifetime.causes.wall, 3);
@@ -1386,6 +1386,35 @@ async function main() {
   assert.equal(goalUi.time.unit, 'min');
   assert.equal(goalUi.time.stored.goalMode, 'time');
   assert.equal(goalUi.time.stored.goalTimeMin, 1);
+
+  // 10d. Sound cues and goal eta: the row saves, the test button fires a cue
+  // through the real AudioContext, and the session goal card carries an eta.
+  const soundUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const row = [...document.querySelectorAll('.sob-row')].find((r) => /^sound cues$/.test(r.textContent.trim()));
+    const before = h.CFG.sound;
+    row.querySelector('input').click();
+    const after = h.CFG.sound;
+    const stored = JSON.parse(localStorage.getItem('sl.ui') || 'null').sound;
+    [...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === 'test sound').click();
+    const played = h.dbg.playCue('goal', true);
+    const eta = document.querySelector('.sob-sgoal-eta');
+    const etaText = eta ? eta.textContent : '';
+    const vol = [...document.querySelectorAll('.sob-slider')].find((s) => s.textContent.includes('cue volume'));
+    const saved = document.querySelector('.sob-saved').textContent;
+    row.querySelector('input').click();
+    const reverted = h.CFG.sound;
+    h.save();
+    return { before, after, stored, played, etaText, hasVol: !!vol, saved, reverted };
+  })()`);
+  assert.equal(soundUi.before, false, 'sound cues start off');
+  assert.equal(soundUi.after, true, 'the sound cues row turns it on');
+  assert.equal(soundUi.stored, true, 'the sound cues choice is saved');
+  assert.equal(soundUi.played, true, 'playCue schedules through the real AudioContext');
+  assert.equal(soundUi.saved, 'cue played', 'the test button confirms in the footer');
+  assert.match(soundUi.etaText, /^eta /, 'the session goal card has an eta line');
+  assert.equal(soundUi.hasVol, true, 'the cue volume slider exists');
+  assert.equal(soundUi.reverted, false, 'the row toggles back off');
 
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
