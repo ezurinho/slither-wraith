@@ -191,8 +191,8 @@ function walk(root, cls, out) {
 }
 
 test('6.19 source contract: sound cues and goal eta exist and are exposed', () => {
-  assert.match(source, /\/\/ @version\s+6\.19\.0/);
-  assert.match(source, /const VERSION = "6\.19\.0";/);
+  assert.match(source, /\/\/ @version\s+6\.20\.0/);
+  assert.match(source, /const VERSION = "6\.20\.0";/);
   assert.match(source, /sound: false,/);
   assert.match(source, /soundVol: 0\.5,/);
   assert.match(source, /const SOUND_CUES = \{/);

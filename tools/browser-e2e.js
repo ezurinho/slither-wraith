@@ -766,7 +766,7 @@ async function main() {
   assert.equal(insights.got.type, 'application/json', 'the stats download is a JSON blob');
   assert.match(insights.got.name || '', /^slither-stats-\d{8}\.json$/, 'the stats file name carries the day key');
   const statsOut = JSON.parse(insights.got.text);
-  assert.equal(statsOut.version, '6.19.0');
+  assert.equal(statsOut.version, '6.20.0');
   assert.equal(statsOut.runs.length, 4);
   assert.equal(statsOut.lifetime.runs, 4);
   assert.equal(statsOut.lifetime.causes.wall, 3);
@@ -1416,6 +1416,31 @@ async function main() {
   assert.equal(soundUi.hasVol, true, 'the cue volume slider exists');
   assert.equal(soundUi.reverted, false, 'the row toggles back off');
 
+  // 10e. Run timeline strip and persistent goal completion history.
+  const timelineUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const bars = document.querySelector('.sob-runbars');
+    const line = document.querySelector('.sob-runline');
+    const hist = document.querySelector('.sob-sgoal-hist');
+    const box = document.querySelector('.sob-sgoal');
+    const stored = JSON.parse(localStorage.getItem('sl.goalhist') || 'null');
+    return {
+      count: bars ? bars.querySelectorAll('.sob-rbar').length : -1,
+      line: line ? line.textContent : '',
+      hist: hist ? hist.textContent : '',
+      done: box ? box.dataset.goalDone : '',
+      storedCount: stored ? stored.count : 0,
+      firstLen: bars && bars.querySelector('.sob-rbar') ? bars.querySelector('.sob-rbar').dataset.len : '',
+      firstTitle: bars && bars.querySelector('.sob-rbar') ? bars.querySelector('.sob-rbar').title : ''
+    };
+  })()`);
+  assert.ok(timelineUi.count >= 1, 'the run timeline paints one bar per saved run');
+  assert.match(timelineUi.line, /^last \d+ \u00b7 longest [\d,]+ \u00b7 median [\d,]+$/, 'timeline names count, longest and median');
+  assert.match(timelineUi.firstTitle, /\d/, 'each bar carries a range tooltip');
+  assert.match(timelineUi.hist, /^done [1-9]\d* \u00b7 last (length|time) /, 'the goal card names completed goals');
+  assert.equal(timelineUi.storedCount >= 2, true, 'goal completions persist across resets');
+  assert.equal(timelineUi.done, String(timelineUi.storedCount), 'the card exposes the persisted count');
+
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
   const clickRadar = `(() => {
@@ -1432,7 +1457,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, kill counter, death recap, saved panel position, session goal alert + reset, 1024 fit)');
+  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1024 fit)');
 
   cdp.close();
   await chrome.close();

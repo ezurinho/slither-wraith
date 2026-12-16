@@ -162,8 +162,8 @@ function walk(root, cls, out) {
 }
 
 test('6.17 source contract: session goal config, card, alert and reset exist', () => {
-  assert.match(source, /\/\/ @version\s+6\.19\.0/);
-  assert.match(source, /const VERSION = "6\.19\.0";/);
+  assert.match(source, /\/\/ @version\s+6\.20\.0/);
+  assert.match(source, /const VERSION = "6\.20\.0";/);
   assert.match(source, /sessionGoal: true,/);
   assert.match(source, /goalMode: "length",/);
   assert.match(source, /goalLen: 5000,/);
@@ -343,10 +343,10 @@ test('6.18 copy summary: one-line stats from saved data, button copies it', asyn
   const daily = { days: { '2026-12-16': { runs: 4, best: 2000, ms: 120000 } } };
   const when = new Date(2026, 11, 16, 12, 0, 0).getTime();
   const line = app.hook.dbg.statsLine(runs, life, daily, when);
-  assert.match(line, /^slither 6\.19\.0 · lifetime 4 runs · best 2,000 · avg 1,500 · time 2:00 · kills 0 · focus wall \(raise clearance\) · today 4 runs · 2:00$/);
+  assert.match(line, /^slither 6\.20\.0 · lifetime 4 runs · best 2,000 · avg 1,500 · time 2:00 · kills 0 · focus wall \(raise clearance\) · today 4 runs · 2:00$/);
   // Empty data stays honest instead of dividing by zero or inventing a focus.
   const empty = app.hook.dbg.statsLine([], null, null, when);
-  assert.match(empty, /^slither 6\.19\.0 · lifetime 0 runs · best 0 · avg 0 · time 0:00 · kills 0 · focus none · today 0 runs · 0:00$/);
+  assert.match(empty, /^slither 6\.20\.0 · lifetime 0 runs · best 0 · avg 0 · time 0:00 · kills 0 · focus none · today 0 runs · 0:00$/);
   // The button sits in the insights card header and copies that same line.
   const body = panelBody(app);
   const sec = body.children.find((el) => el.className === 'sob-sec' && el.textContent.startsWith('insights'));
@@ -355,7 +355,7 @@ test('6.18 copy summary: one-line stats from saved data, button copies it', asyn
   btn.click();
   await Promise.resolve();
   assert.equal(app.copied.length, 1);
-  assert.match(app.copied[0], /^slither 6\.19\.0 · lifetime 0 runs /);
+  assert.match(app.copied[0], /^slither 6\.20\.0 · lifetime 0 runs /);
   // Clipboard failure falls back without claiming a copy.
   app.hook.dbg.copySummary('x');
   await Promise.resolve();

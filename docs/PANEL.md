@@ -69,11 +69,18 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
     peak; time tracks `Date.now() - S.goalStartAt`. Reaching the target opens
     `.sob-goal-alert.on` once (`length goal · 5,000 reached` / `time goal ·
     15 min reached`), adds the `goal done` pill and stays dismissed until
-    reset or edit. A length reset starts from the current size.
+    reset or edit. A length reset starts from the current size. A
+    `.sob-sgoal-hist` line reads `done N` (or `done N · last length 2,000 ·
+    14:05`) from `sl.goalhist`; each arm counts once and `data-goal-done`
+    repeats the count.
 12. **run history**: last ten finished runs (length, cause, duration and local
     time) from `sl.runs`, `clear history` and `export csv` (downloads
     `slither-runs-<yyyymmdd>.csv` with `cause,at,len,peak,ms`, ISO-8601 time,
-    `exported` or `no export` in the footer). The `.sob-filters` row has
+    `exported` or `no export` in the footer). Above the rows, `.sob-runbars`
+    draws the last ten runs oldest to newest as `.sob-rbar` bars (`data-cause`,
+    `data-len`, `data-best`, `.best`, cause colour, range tooltip) and
+    `.sob-runline` reads `last N · longest X · median Y`; an empty log says
+    `no runs yet`. The `.sob-filters` row has
     `.sob-filter` buttons `all`, `wall`, `enemy`, `menu` with
     `data-filter` and `aria-pressed`; a filter hides non-matching rows
     (`.sob-hist .empty` says `no <cause> runs yet`) and `clear history`
@@ -143,6 +150,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 | `sl.runs` | array of up to 10 `{ len, peak, ms, cause, at }`; cause is `wall`, `enemy` or `menu` |
 | `sl.life` | `{ runs, best, ms, kills, causes: { wall, enemy, menu } }` totals across page loads |
 | `sl.daily` | `{ days: { "YYYY-MM-DD": { runs, best, ms } } }` last 14 local days for the today card |
+| `sl.goalhist` | `{ count, lastAt, lastMode, lastTarget }` reached session goals across reloads; junk reads as zero |
 | `sl.panel` | `{ left, top }` saved panel drop position; restored clamped, junk falls back to the default dock |
 | `sl.upd.at` | timestamp of the last release check (6 h cache) |
 
@@ -150,13 +158,13 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 
 ```sh
 npm run build          # meta + SHA256SUMS from the script header
-npm run check          # syntax, version sync, 74 unit tests
+npm run check          # syntax, version sync, 77 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
 The browser harness runs headless only with a temporary profile. It drives the
 real picker, rows, diagnostics, danger alert, today goals, session goal alert
-and reset, sound cues row + test sound button + goal eta, insights card +
+and reset, goal completion history, sound cues row + test sound button + goal eta, run timeline strip, insights card +
 cause filters, health card, boost controls, death,
 auto join and stats clear buttons, the kill counter, the death recap and the
 saved panel position.

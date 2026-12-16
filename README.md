@@ -96,7 +96,15 @@ out the autopilot stops.
   the length growth rate once 14 s of samples back it up (`eta 1:24 · 50/s`,
   else `eta —`). Reaching the target once shows a dismissible
   `.sob-goal-alert` banner and a `goal done` diagnostics pill; **reset goal**
-  clears progress, re-arms the alert and never touches run history.
+  clears progress, re-arms the alert and never touches run history. A
+  `.sob-sgoal-hist` line (`done 2 · last length 2,000 · 14:05`) counts reached
+  goals across reloads in `sl.goalhist`; resetting re-arms the alert without
+  clearing that count.
+- **Run timeline**: above the run history rows, `.sob-runbars` draws the last
+  ten saved runs oldest to newest as flat bars scaled to the longest run,
+  coloured by cause and outlined for the best; hovering names length, cause,
+  time and duration. `.sob-runline` reads `last 3 · longest 3,000 · median
+  2,000`; an empty log says `no runs yet`.
 - **Sound cues** (off by default): short synthesized Web Audio tones with no
   audio files: a falling two-tone when a run ends, a rising two-tone when the
   session goal is reached, and one soft tick when the nearest enemy head is

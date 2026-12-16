@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.20.0 - 2026-12-16
+
+- New **run timeline** strip above the run history rows (`.sob-runbars`): up to ten saved runs, oldest to newest, each `.sob-rbar` scaled to the longest run, coloured by cause and marked `.best` for the longest. Every bar carries `data-cause`, `data-len`, `data-best`, a range tooltip with length, cause, duration and time, and an aria-label. A `.sob-runline` line reads `last 3 · longest 3,000 · median 2,000`, and an empty log says `no runs yet` / `last 0 runs` instead of inventing bars. Pure `runTimeline()` helper exposed in `dbg`.
+- New **goal completion history** in the session goal card: `.sob-sgoal-hist` reads `done 0` or `done 2 · last length 2,000 · 14:05` (date added when the last completion was on another local day), persisted in `sl.goalhist` as `{ count, lastAt, lastMode, lastTarget }`. A reach adds exactly one count per arm via `recordGoalDone()`; `reset goal` re-arms the alert without clearing the count; bad JSON or junk fields read as zero. The card exposes `data-goal-done`.
+- Sources compared: Slither Pro's death recap and live HUD (https://slitherpro.xyz/), NTL MOD's movable ping/fps histogram (https://ntl-slither.com/slither/modhelp.php), and Slither Bot's session recorder stats (https://github.com/humaidan/slither_bot). None of them keeps a flat per-run bar strip with a median or a persistent session-goal completion count, so both stay local and derived only from saved runs.
+- Tests: `tests/features620.test.js` adds 3 tests (77 unit tests total) for the source contract, `runTimeline()` ordering/scaling/median/empty states and the painted strip, and the one-count-per-arm goal history with reset re-arm and junk sanitizing. `tools/browser-e2e.js` drives the real timeline bars and the persisted goal history line.
+- Docs: README and `docs/PANEL.md` map the timeline strip, the goal history line, `data-goal-done`, `sl.goalhist` and the 77-test count.
+
 ## 6.19.0 - 2026-12-16
 
 - New **sound cues** (off by default, `sound`): short synthesized Web Audio tones with no audio files: a falling two-tone when a run ends (`death`), a rising two-tone when the session goal is reached (`goal`) and one soft tick when the nearest enemy head is closing in (`danger`, edge-triggered with a 3 s cooldown). The AudioContext is created lazily on the first cue and resumed if suspended; a missing Web Audio constructor fails quietly. Cues sound only when the toggle is on, and `cue volume` (`soundVol`, 0-100%, default 50%, slider in tuning) scales them. The **sound cues** row in play saves the choice and the **test sound** button in the play header plays the goal cue once, confirming `cue played` or `no audio` in the footer.

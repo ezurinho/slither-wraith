@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.19.0
+// @version      6.20.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -36,7 +36,8 @@
   const RUNS_KEY = "sl.runs";
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
-  const VERSION = "6.19.0";
+  const GOAL_KEY = "sl.goalhist";
+  const VERSION = "6.20.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -365,6 +366,38 @@
       tip: focus ? FOCUS_TIPS[focus] : "",
     };
   }
+  // Flat timeline for the history card: the last ten saved runs, oldest to
+  // newest, each bar scaled to the longest run and coloured by its cause. Pure
+  // over its input so the test harness can pin the rows without a page.
+  function runTimeline(list) {
+    const src = (Array.isArray(list) ? list : [])
+      .filter((r) => r && typeof r === "object" && Number.isFinite(Number(r.len)))
+      .slice(0, 10)
+      .map((r) => ({
+        len: Math.max(0, Math.round(Number(r.len) || 0)),
+        peak: Math.max(0, Math.round(Number(r.peak || r.len) || 0)),
+        ms: Math.max(0, Math.round(Number(r.ms) || 0)),
+        cause: CAUSES.indexOf(r.cause) >= 0 ? r.cause : "enemy",
+        at: Math.max(0, Math.round(Number(r.at) || 0)),
+      }))
+      .reverse();
+    const sorted = src.map((r) => r.len).sort((a, b) => a - b);
+    const max = sorted.length ? sorted[sorted.length - 1] : 0;
+    const median = sorted.length
+      ? (sorted.length % 2
+        ? sorted[(sorted.length - 1) / 2]
+        : Math.round((sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2))
+      : 0;
+    return {
+      rows: src.map((r) => Object.assign({}, r, {
+        best: max > 0 && r.len === max,
+        pct: max > 0 ? Math.max(8, Math.round((r.len / max) * 100)) : 0,
+      })),
+      count: src.length,
+      longest: max,
+      median: median,
+    };
+  }
   function formatTrend(v) {
     if (v == null) return "\u2014";
     return (v > 0 ? "+" : "") + v + "%";
@@ -633,6 +666,51 @@
       out.push(dayStamp(new Date(base.getFullYear(), base.getMonth(), base.getDate() - i).getTime()));
     }
     return out;
+  }
+
+  // Reached session goals kept across reloads: a small bounded object, with
+  // bad JSON or junk fields reading as zero instead of crashing the panel.
+  function readGoalHist() {
+    try {
+      const o = JSON.parse(localStorage.getItem(GOAL_KEY) || "null");
+      if (!o || typeof o !== "object") return { count: 0, lastAt: 0, lastMode: "", lastTarget: 0 };
+      const mode = o.lastMode === "time" ? "time" : o.lastMode === "length" ? "length" : "";
+      return {
+        count: Math.max(0, Math.round(Number(o.count) || 0)),
+        lastAt: Math.max(0, Math.round(Number(o.lastAt) || 0)),
+        lastMode: mode,
+        lastTarget: Math.max(0, Math.round(Number(o.lastTarget) || 0)),
+      };
+    } catch (e) {
+      return { count: 0, lastAt: 0, lastMode: "", lastTarget: 0 };
+    }
+  }
+  function writeGoalHist(h) {
+    try {
+      localStorage.setItem(GOAL_KEY, JSON.stringify(h));
+    } catch (e) {}
+  }
+  function recordGoalDone(mode, target, when) {
+    const h = readGoalHist();
+    h.count += 1;
+    h.lastAt = Math.max(0, Math.round(Number(when) || Date.now()));
+    h.lastMode = mode === "time" ? "time" : "length";
+    h.lastTarget = Math.max(0, Math.round(Number(target) || 0));
+    writeGoalHist(h);
+    return h;
+  }
+  function goalHistLine(h, when) {
+    const g = h && typeof h === "object" ? h : readGoalHist();
+    const n = Math.max(0, Math.round(Number(g.count) || 0));
+    if (!n) return "done 0";
+    const at = Math.max(0, Math.round(Number(g.lastAt) || 0));
+    const d = new Date(at);
+    const hh = (d.getHours() < 10 ? "0" : "") + d.getHours();
+    const mm = (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+    const stamp = dayStamp(at) === dayStamp(when) ? hh + ":" + mm : dayStamp(at) + " " + hh + ":" + mm;
+    const mode = g.lastMode === "time" ? "time" : "length";
+    const tgt = g.lastMode === "time" ? Math.max(1, Math.round(Number(g.lastTarget) / 60000)) + " min" : commas(g.lastTarget);
+    return "done " + n + " \u00b7 last " + mode + " " + tgt + " \u00b7 " + stamp;
   }
 
   // Session goal: one length or time target for this page load. The mode and
@@ -2539,6 +2617,16 @@
   .sob-sgoal-val{font-weight:600;font-size:10.5px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
   .sob-sgoal-note{font-size:9px;color:var(--dim)}
   .sob-sgoal-eta{font-size:9.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .sob-sgoal-hist{font-size:9.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .sob-runbars{display:flex;align-items:flex-end;gap:4px;height:34px;margin:2px 0 3px;padding:6px 8px 0;border:1px solid var(--line);border-radius:8px;background:var(--raise)}
+  .sob-rbar{flex:1;height:100%;display:flex;align-items:flex-end;min-width:4px;max-width:22px}
+  .sob-rbar em{display:block;width:100%;min-height:2px;background:var(--acc);border-radius:2px 2px 0 0;opacity:.72;transition:height 180ms ease,opacity 180ms ease,transform 180ms ease}
+  .sob-rbar.wall em{background:var(--bad)}
+  .sob-rbar.menu em{background:var(--dim)}
+  .sob-rbar.best em{opacity:1;box-shadow:inset 0 0 0 1px var(--acc-2)}
+  .sob-rbar:hover em{transform:translateY(-2px);opacity:1}
+  .sob-runline{font-size:9px;color:var(--dim);font-variant-numeric:tabular-nums;margin:0 0 4px}
+  .sob-rbar-empty{font-size:10px;color:var(--dim);line-height:20px}
   .sob-goal-alert{left:50%;margin-left:-146px;top:16px;width:292px;padding:10px 12px;background:var(--raise);border-color:var(--acc-line);display:none;cursor:pointer}
   .sob-goal-alert.on{display:block;animation:sob-in 160ms ease-out}
   .sob-goal-alert b{display:block;font-size:11px;letter-spacing:.04em;color:var(--acc-2);margin-bottom:3px}
@@ -2878,6 +2966,8 @@
     const ok = downloadText("slither-runs-" + dayKey() + ".csv", runsCsv(S.runsLog), "text/csv");
     flashSaved(ok ? "exported" : "no export");
   });
+  const histBars = node("div", "sob-runbars");
+  const histLine = node("div", "sob-runline", "last \u2014");
   const histBox = node("div", "sob-hist");
   const histFilters = node("div", "sob-filters");
   const histFilterDefs = ["all", "wall", "enemy", "menu"];
@@ -3083,9 +3173,11 @@
   sessGoalRowEl.appendChild(sessGoalVal);
   const sessGoalNote = node("div", "sob-sgoal-note", "one alert per goal \u00b7 resets on reload");
   const sessGoalEta = node("div", "sob-sgoal-eta", "eta \u2014");
+  const sessGoalHist = node("div", "sob-sgoal-hist", "done 0");
   sessGoalBox.appendChild(sessGoalTop);
   sessGoalBox.appendChild(sessGoalRowEl);
   sessGoalBox.appendChild(sessGoalEta);
+  sessGoalBox.appendChild(sessGoalHist);
   sessGoalBox.appendChild(sessGoalNote);
   sessGoalReset.addEventListener("click", function () {
     resetGoalState();
@@ -3205,6 +3297,8 @@
   body.appendChild(sessGoalSec);
   body.appendChild(sessGoalBox);
   body.appendChild(histSec);
+  body.appendChild(histBars);
+  body.appendChild(histLine);
   body.appendChild(histFilters);
   body.appendChild(histBox);
   body.appendChild(insSec);
@@ -3581,6 +3675,33 @@
       histBox.innerHTML = "";
     }
     syncHistFilters();
+    const tl = runTimeline(S.runsLog);
+    if (typeof histBars.replaceChildren === "function") histBars.replaceChildren();
+    else {
+      histBars.children = [];
+      histBars.innerHTML = "";
+    }
+    histBars.setAttribute("data-count", String(tl.count));
+    if (!tl.count) {
+      histBars.appendChild(node("div", "sob-rbar-empty", "no runs yet"));
+      histLine.textContent = "last 0 runs";
+    } else {
+      for (let i = 0; i < tl.rows.length; i += 1) {
+        const r = tl.rows[i];
+        const bar = node("div", "sob-rbar " + r.cause + (r.best ? " best" : ""));
+        bar.setAttribute("data-cause", r.cause);
+        bar.setAttribute("data-len", String(r.len));
+        bar.setAttribute("data-best", String(r.best));
+        const when = r.at ? new Date(r.at).toTimeString().slice(0, 5) : "--:--";
+        bar.title = commas(r.len) + " \u00b7 " + r.cause + " \u00b7 " + clock(r.ms) + " \u00b7 " + when;
+        bar.setAttribute("aria-label", "run " + commas(r.len) + " by " + r.cause);
+        const fill = node("em", "");
+        fill.style.height = r.pct + "%";
+        bar.appendChild(fill);
+        histBars.appendChild(bar);
+      }
+      histLine.textContent = "last " + tl.count + " \u00b7 longest " + commas(tl.longest) + " \u00b7 median " + commas(tl.median);
+    }
     if (!S.runsLog.length) {
       histBox.appendChild(node("div", "empty", "no runs yet"));
       return;
@@ -3961,6 +4082,8 @@
     if (reached && !S.goalHit) {
       S.goalHit = true;
       S.goalAlert = true;
+      const hist = recordGoalDone(mode, target, wall);
+      sessGoalBox.setAttribute("data-goal-done", String(hist.count));
       showGoalAlert();
     }
     const frac = clamp(target > 0 ? current / target : 0, 0, 1);
@@ -3979,6 +4102,9 @@
         ? clock(current) + " / " + clock(target)
         : commas(Math.round(current)) + " / " + commas(target);
     sessGoalEta.textContent = !on ? "eta \u2014" : goalEta(S.hist, target, current, mode);
+    const ghist = readGoalHist();
+    sessGoalBox.setAttribute("data-goal-done", String(ghist.count));
+    sessGoalHist.textContent = goalHistLine(ghist, wall);
   }
 
   function paint() {
@@ -4660,7 +4786,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

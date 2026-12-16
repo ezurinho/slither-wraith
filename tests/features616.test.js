@@ -145,8 +145,8 @@ const makeSnake = (x, y) => ({ xx: x, yy: y, sc: 1, wang: 0, pts: [{ xx: x, yy: 
 const view = (self, snakes) => ({ self, snakes, foods: [], foodCount: 0 });
 
 test('6.16 source contract: kill credit, recap, radar mark and panel position exist', () => {
-  assert.match(source, /\/\/ @version\s+6\.19\.0/);
-  assert.match(source, /const VERSION = "6\.19\.0";/);
+  assert.match(source, /\/\/ @version\s+6\.20\.0/);
+  assert.match(source, /const VERSION = "6\.20\.0";/);
   assert.match(source, /const PANEL_KEY = "sl\.panel";/);
   assert.match(source, /function ownHitAt\(x, y, extra\) \{/);
   assert.match(source, /function recordKill\(t\) \{/);
