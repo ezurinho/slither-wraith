@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.11.0
+// @version      6.12.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -35,7 +35,7 @@
   const BUDGET_KEY = "sl.sess";
   const RUNS_KEY = "sl.runs";
   const LIFE_KEY = "sl.life";
-  const VERSION = "6.11.0";
+  const VERSION = "6.12.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -265,6 +265,39 @@
       localStorage.setItem(RUNS_KEY, JSON.stringify(S.runsLog.slice(0, 10)));
     } catch (e) {}
   }
+  // Saved runs as CSV: one header row plus one row per run, matching the
+  // localStorage keys so a spreadsheet opens the export without renaming.
+  // Every field is numeric or ISO-8601, so nothing needs quoting.
+  function runsCsv(list) {
+    const rows = ["cause,at,len,peak,ms"];
+    const src = Array.isArray(list) ? list : [];
+    for (let i = 0; i < src.length; i += 1) {
+      const r = src[i] || {};
+      const cause = CAUSES.indexOf(r.cause) >= 0 ? r.cause : "enemy";
+      const at = Math.max(0, Math.round(Number(r.at) || 0));
+      const iso = at ? new Date(at).toISOString() : "";
+      const len = Math.max(0, Math.round(Number(r.len) || 0));
+      const peak = Math.max(0, Math.round(Number(r.peak || r.len) || 0));
+      const ms = Math.max(0, Math.round(Number(r.ms) || 0));
+      rows.push([cause, iso, len, peak, ms].join(","));
+    }
+    return rows.join("\n") + "\n";
+  }
+  // Blob download shared by F6 and the run CSV button; false when the browser
+  // refuses, so the caller can say so instead of claiming an export.
+  function downloadText(name, text, type) {
+    try {
+      const blob = new Blob([text], { type: type || "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
   function emptyLife() {
     return { runs: 0, best: 0, ms: 0, causes: { wall: 0, enemy: 0, menu: 0 } };
   }
@@ -323,7 +356,7 @@
     num("clusterW", 0, 60);
     num("wallRadius", 1000, 40000);
     num("wallSoft", 0.5, 0.99);
-    num("padExtra", 0, 80);
+    num("padExtra", 0, 240);
     num("headReach", 20, 300);
     num("senseRadius", 200, 2000);
     num("boostMinSize", 0, 5000);
@@ -2229,6 +2262,14 @@
   histClear.type = "button";
   histClear.title = "Clear the last runs kept across reloads";
   histSec.appendChild(histClear);
+  const histCsv = node("button", "sob-mini", "export csv");
+  histCsv.type = "button";
+  histCsv.title = "Download the saved runs as CSV: cause, time, length, peak, duration";
+  histSec.appendChild(histCsv);
+  histCsv.addEventListener("click", function () {
+    const ok = downloadText("slither-runs-" + dayKey() + ".csv", runsCsv(S.runsLog), "text/csv");
+    flashSaved(ok ? "exported" : "no export");
+  });
   const histBox = node("div", "sob-hist");
   histClear.addEventListener("click", function () {
     S.runsLog = [];
@@ -2245,6 +2286,8 @@
   const sCaution = slider("careful", 0.6, 1.7, 0.05, () => CFG.caution, (v) => (CFG.caution = v), (v) => v.toFixed(2));
   const sLook = slider("look ahead", 300, 800, 20, () => CFG.horizonMs, (v) => (CFG.horizonMs = v), (v) => v + " ms");
   const sTurn = slider("turn cost", 0.5, 6, 0.1, () => CFG.turnW, (v) => (CFG.turnW = v), (v) => v.toFixed(1));
+  const sClear = slider("clearance", 0, 240, 1, () => CFG.padExtra, (v) => (CFG.padExtra = v), (v) => "+" + Math.round(v) + " px");
+  sClear.title = "Extra pad around the head in the body and wall model; the turn radius still wins when it is larger";
 
   const rCircle = checkRow("circle prey", () => CFG.encircle, (v) => (CFG.encircle = v));
   const sKill = slider("kill weight", 0, 40, 1, () => CFG.killW, (v) => (CFG.killW = v), (v) => String(Math.round(v)));
@@ -2332,6 +2375,7 @@
   body.appendChild(sCaution);
   body.appendChild(sLook);
   body.appendChild(sTurn);
+  body.appendChild(sClear);
   body.appendChild(node("div", "sob-sec", "kill"));
   body.appendChild(rCircle);
   body.appendChild(sKill);
@@ -2478,7 +2522,7 @@
     rLag._box.checked = !!CFG.lagGuard;
     rStuck._box.checked = !!CFG.antiStuck;
     rCircle._box.checked = !!CFG.encircle;
-    [sCaution, sLook, sTurn, sKill, sHot].forEach(function (s) {
+    [sCaution, sLook, sTurn, sClear, sKill, sHot].forEach(function (s) {
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });
@@ -3364,7 +3408,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg },
+    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText },
   };
 
   paint();

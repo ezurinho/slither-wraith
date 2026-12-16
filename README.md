@@ -56,8 +56,14 @@ out the autopilot stops.
   the card counts every saved run by what ended it (`wall`, `enemy`, `menu`)
   and resets with the same button. **run history** keeps the
   last ten finished runs (length, cause `wall` / `enemy` / `menu`, duration and
-  time); **clear history** empties it. The diagnostics row adds a `last 1.2k · 0:12 · enemy`
-  pill for the newest run.
+  time); **clear history** empties it and **export csv** downloads the saved runs
+  as `slither-runs-<yyyymmdd>.csv` (`cause,at,len,peak,ms`, one row per run, the
+  time in ISO-8601) with `exported` in the footer. The diagnostics row adds a
+  `last 1.2k · 0:12 · enemy` pill for the newest run.
+- **Clearance** slider in the tuning section: drives `padExtra` (0-240 px,
+  default 26) and is saved like any other setting. Widening it gives the body
+  and wall model more room around the head; the turn radius still wins when it
+  is larger.
 - **Config** (`config`): **export** writes the current settings as JSON into a
   small box (and copies it to the clipboard when the browser allows); **import**
   applies the JSON in the box, filling missing keys from the defaults, clamping

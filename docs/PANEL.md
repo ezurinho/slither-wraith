@@ -1,6 +1,6 @@
 # Slither Wraith panel map
 
-One userscript (`slither-wraith.user.js`, 3.2k lines) mounts three roots plus a chip
+One userscript (`slither-wraith.user.js`, 3.4k lines) mounts three roots plus a chip
 on `slither.io` and `slither.com/io` (both hostnames plus `www.` are in `@match`;
 each root exposes `data-host`). Everything is lowercase on purpose and nothing has gradients or
 glows. Motion is 140-180 ms on transform and opacity only, and every transition
@@ -47,8 +47,11 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
    `enemy` and `menu`.
 10. **run history**: last ten finished runs (length, cause, duration and local
-    time) from `sl.runs`, and `clear history`.
-11. **tuning**: sliders `careful`, `look ahead`, `turn cost`; section **kill**:
+    time) from `sl.runs`, `clear history` and `export csv` (downloads
+    `slither-runs-<yyyymmdd>.csv` with `cause,at,len,peak,ms`, ISO-8601 time,
+    `exported` or `no export` in the footer).
+11. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
+    (`padExtra`, 0-240 px); section **kill**:
     `circle prey`, `kill weight`, `hotspot`.
 12. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
     the textarea (and tries the clipboard); `import` loads the JSON in the box
@@ -73,6 +76,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 | `lagGuard` / `lagMinFps` | `true` / `24` | low fps stops boost and grows the safety pad by 25% |
 | `antiStuck` / `stuckMs` / `stuckHoldMs` | `true` / `1200` / `1800` | no net progress past `stuckMs` locks one escape heading for `stuckHoldMs` and stops boost |
 | `radar`, `stats`, `autoJoin`, `boost`, `hunt`, `breaks`, `assist`, `encircle` | on except `Hunt` and `assist` | behaviour toggles |
+| `padExtra` | `26` | extra clearance pad around the head (0-240 px, the `clearance` slider); the turn radius still wins when larger |
 
 ## storage
 
@@ -88,7 +92,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 
 ```sh
 npm run build          # meta + SHA256SUMS from the script header
-npm run check          # syntax, version sync, 36 unit tests
+npm run check          # syntax, version sync, 44 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 

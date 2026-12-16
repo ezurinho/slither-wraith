@@ -129,8 +129,10 @@ test('metadata and snapshots cover slither.io and slither.com/io with the same l
     assert.ok(meta.includes(line), `meta matches ${host}`);
     assert.ok(source.includes(line), `userscript matches ${host}`);
   }
-  const io = fs.readFileSync(path.join(root, 'tests/fixtures/slither-io.html'), 'utf8');
-  const com = fs.readFileSync(path.join(root, 'tests/fixtures/slither-com-io.html'), 'utf8');
+  // Normalise CRLF first so a Windows checkout hashes the same LF snapshot the
+  // upstream fixture was pinned to.
+  const io = fs.readFileSync(path.join(root, 'tests/fixtures/slither-io.html'), 'utf8').replace(/\r\n/g, '\n');
+  const com = fs.readFileSync(path.join(root, 'tests/fixtures/slither-com-io.html'), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(io, com, 'slither.io and slither.com/io serve the same start page');
   const sha = crypto.createHash('sha256').update(io).digest('hex');
   assert.equal(sha, '86a86bbada89f63b57d567ce78558c35a448e294bcbd677169b4ca8c9e465643');

@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.12.0 - 2026-12-16
+
+- New **run history CSV export**: a `export csv` button in the run history card downloads the saved runs as `slither-runs-<yyyymmdd>.csv` (`cause,at,len,peak,ms`, one row per saved run, ISO-8601 time, `text/csv`), and the footer confirms with `exported` or `no export`. Junk rows degrade to `enemy` and zeros instead of failing, and an empty history still writes the header row.
+- New **clearance** slider in the tuning section: it drives `padExtra` (0-240 px, default 26) and is saved like any other setting, so the safety pad around the head can be widened without editing the config JSON. The sanitizer now clamps `padExtra` to 0-240 up from 0-80; the turn radius still wins when it is larger.
+- The 6.11 snapshot test now normalises CRLF before hashing, so a Windows checkout matches the pinned LF sha256 and `npm run check` passes as-is.
+- Tests: new `tests/features612.test.js` checks the CSV header and rows, junk rows, the export button downloading a `text/csv` blob named by day, and the clearance slider driving/saving `padExtra`, clamping out-of-range values and following `reset defaults`. The browser e2e drives the real clearance slider and the real `export csv` button (blob type, name and text). `npm run build`, `npm run check` and `npm run test:e2e` pass.
+- Docs: README and `docs/PANEL.md` map the CSV export, the clearance slider and the widened `padExtra` range.
+
 ## 6.11.0 - 2026-12-16
 
 - New **anti-stuck recovery** (on by default, 1.2 s window, 1.8 s hold, both tunable and saved): when the head makes no net progress for 1.2 s the planner locks one escape heading (toward open water, or away from the origin if no escape is found), stops boosting, shows the HUD state `UNSTICK` and an `anti-stuck` pill in diagnostics, and counts recoveries. The **anti-stuck** row in play turns it off and on and saves the choice. Works on both `slither.io` and `slither.com/io`.

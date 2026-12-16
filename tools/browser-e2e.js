@@ -579,6 +579,58 @@ async function main() {
   assert.equal(cfgRestored.theme, 'carbon', 'the carbon skin is back on after the config checks');
   assert.equal(cfgRestored.edgeGuard, true, 'the edge guard is back on after the config checks');
 
+  // 5c-bis. Clearance slider: dragging it moves padExtra in the live config and
+  // saves it, then goes back so the shots keep the default pad.
+  const clearSlide = await evaluate(`(() => {
+    const wrap = [...document.querySelectorAll('.sob-slider')].find((s) => s.querySelector('.name') && s.querySelector('.name').textContent === 'clearance');
+    if (!wrap) return null;
+    const inp = wrap.querySelector('input');
+    const val = wrap.querySelector('.val');
+    const before = { value: inp.value, label: val.textContent, pad: document[Symbol.for('f7a2')].CFG.padExtra };
+    inp.value = '160';
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    const after = { label: val.textContent, pad: document[Symbol.for('f7a2')].CFG.padExtra, stored: JSON.parse(localStorage.getItem('sl.ui')).padExtra };
+    inp.value = '26';
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    return { before, after, restored: document[Symbol.for('f7a2')].CFG.padExtra, restoredLabel: val.textContent };
+  })()`);
+  assert.ok(clearSlide, 'the clearance slider is in the panel');
+  assert.equal(clearSlide.before.pad, 26, 'clearance starts at the default pad');
+  assert.equal(clearSlide.before.label, '+26 px');
+  assert.equal(clearSlide.after.pad, 160, 'the slider writes padExtra');
+  assert.equal(clearSlide.after.stored, 160, 'the clearance is saved');
+  assert.equal(clearSlide.after.label, '+160 px');
+  assert.equal(clearSlide.restored, 26, 'the clearance returns to the default for the shots');
+  assert.equal(clearSlide.restoredLabel, '+26 px');
+
+  // 5c-ter. Run history CSV export: the real button hands a text/csv blob to
+  // the anchor with the header and one row per saved run.
+  const csvExport = await evaluate(`(async () => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    S.runsLog = [{ len: 1200, peak: 1200, ms: 45000, cause: 'enemy', at: 0 }];
+    const got = {};
+    const origCreate = URL.createObjectURL;
+    const origClick = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = function (b) { got.blob = b; return 'blob:stub'; };
+    HTMLAnchorElement.prototype.click = function () { got.name = this.download; };
+    const sec = [...document.querySelectorAll('.sob-sec')].find((s) => /^run history/.test(s.textContent));
+    const btn = sec && [...sec.querySelectorAll('button')].find((b) => b.textContent === 'export csv');
+    if (btn) btn.click();
+    URL.createObjectURL = origCreate;
+    HTMLAnchorElement.prototype.click = origClick;
+    got.hasBtn = !!btn;
+    got.type = got.blob ? got.blob.type : null;
+    got.text = got.blob ? await got.blob.text() : '';
+    got.saved = document.querySelector('.sob-saved').textContent;
+    return got;
+  })()`);
+  assert.equal(csvExport.hasBtn, true, 'the export csv button is in the run history card');
+  assert.equal(csvExport.type, 'text/csv', 'the download is a csv blob');
+  assert.match(csvExport.name || '', /^slither-runs-\d{8}\.csv$/, 'the file name carries the day key');
+  assert.equal(csvExport.text, 'cause,at,len,peak,ms\nenemy,,1200,1200,45000\n', 'header plus one row per run');
+  assert.equal(csvExport.saved, 'exported', 'the footer confirms the export');
+
   // 5d. Anti-stuck: a pinned snake holds an escape heading, stops boosting,
   // shows the pill in diagnostics, and the matrix row turns it off and on.
   await evaluate(`(() => {
@@ -856,7 +908,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row)');
+  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row)');
 
   cdp.close();
   await chrome.close();
