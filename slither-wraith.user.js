@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.12.0
+// @version      6.13.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -35,7 +35,8 @@
   const BUDGET_KEY = "sl.sess";
   const RUNS_KEY = "sl.runs";
   const LIFE_KEY = "sl.life";
-  const VERSION = "6.12.0";
+  const DAILY_KEY = "sl.daily";
+  const VERSION = "6.13.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -86,6 +87,11 @@
     breaks: true,
     autoJoin: true,
     radar: true,
+    warnAlert: true,
+    warnDist: 300,
+    goalRuns: 10,
+    goalBest: 8000,
+    goalMin: 20,
     edgeGuard: true,
     lagGuard: true,
     lagMinFps: 24,
@@ -326,6 +332,67 @@
     } catch (e) {}
   }
 
+  // Daily totals kept by local date for the today card and the seven-day bars.
+  // Fourteen days survive reloads; junk dates or entries are dropped, never fatal.
+  function dayStamp(ts) {
+    const d = new Date(ts === undefined ? Date.now() : ts);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function emptyDaily() {
+    return { days: {} };
+  }
+  function readDaily() {
+    try {
+      const o = JSON.parse(localStorage.getItem(DAILY_KEY) || "null");
+      const out = emptyDaily();
+      if (!o || typeof o !== "object" || !o.days || typeof o.days !== "object") return out;
+      const keys = Object.keys(o.days);
+      for (let i = 0; i < keys.length; i += 1) {
+        const k = keys[i];
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+        const r = o.days[k];
+        if (!r || typeof r !== "object") continue;
+        out.days[k] = {
+          runs: Math.max(0, Math.round(Number(r.runs) || 0)),
+          best: Math.max(0, Math.round(Number(r.best) || 0)),
+          ms: Math.max(0, Math.round(Number(r.ms) || 0)),
+        };
+      }
+      return out;
+    } catch (e) {
+      return emptyDaily();
+    }
+  }
+  function writeDaily() {
+    try {
+      const keys = Object.keys(S.daily.days).sort().slice(-14);
+      const days = {};
+      keys.forEach(function (k) { days[k] = S.daily.days[k]; });
+      S.daily = { days: days };
+      localStorage.setItem(DAILY_KEY, JSON.stringify(S.daily));
+    } catch (e) {}
+  }
+  function recordDaily(len, ms, cause, when) {
+    const d = readDaily();
+    const k = dayStamp(when);
+    const r = d.days[k] || { runs: 0, best: 0, ms: 0 };
+    r.runs += 1;
+    r.best = Math.max(r.best, Math.max(0, Math.round(Number(len) || 0)));
+    r.ms += Math.max(0, Math.round(Number(ms) || 0));
+    d.days[k] = r;
+    S.daily = d;
+    writeDaily();
+    return r;
+  }
+  function recentDays(n) {
+    const out = [];
+    const base = new Date();
+    for (let i = n - 1; i >= 0; i -= 1) {
+      out.push(dayStamp(new Date(base.getFullYear(), base.getMonth(), base.getDate() - i).getTime()));
+    }
+    return out;
+  }
+
   function sanitizeCfg(c) {
     const num = (k, lo, hi) => {
       const v = Number(c[k]);
@@ -357,6 +424,13 @@
     num("wallRadius", 1000, 40000);
     num("wallSoft", 0.5, 0.99);
     num("padExtra", 0, 240);
+    num("warnDist", 100, 800);
+    num("goalRuns", 1, 50);
+    num("goalBest", 1000, 100000);
+    num("goalMin", 5, 240);
+    c.goalRuns = Math.round(c.goalRuns);
+    c.goalBest = Math.round(c.goalBest / 100) * 100;
+    c.goalMin = Math.round(c.goalMin);
     num("headReach", 20, 300);
     num("senseRadius", 200, 2000);
     num("boostMinSize", 0, 5000);
@@ -387,6 +461,7 @@
     c.theme = normTheme(c.theme);
     c.stats = c.stats !== false;
     c.radar = c.radar !== false;
+    c.warnAlert = c.warnAlert !== false;
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;
     c.antiStuck = c.antiStuck !== false;
@@ -508,6 +583,15 @@
     huntTip: null,
     runsLog: readRuns(),
     life: readLife(),
+    daily: readDaily(),
+    headsAt: 0,
+    nearPrev: null,
+    nearD: null,
+    nearRate: 0,
+    fpsLog: [],
+    pingLog: [],
+    pingMiss: 0,
+    pingTries: 0,
     lifeSaveAt: 0,
     alive: false,
     x: 0,
@@ -729,6 +813,23 @@
 
     heads.sort((a, b) => a.d - b.d);
     S.heads = heads.slice(0, 32);
+    S.headsAt = t;
+    const near = S.heads[0] || null;
+    if (near) {
+      const prev = S.nearPrev;
+      if (prev && t - prev.at > 8 && t - prev.at < 1500) {
+        const rate = (prev.d - near.d) / ((t - prev.at) / 1000);
+        S.nearRate = lerp(S.nearRate, rate, 0.35);
+      } else if (!prev || t - prev.at >= 1500) {
+        S.nearRate = 0;
+      }
+      S.nearPrev = { d: near.d, at: t };
+      S.nearD = near.d;
+    } else {
+      S.nearPrev = null;
+      S.nearD = null;
+      S.nearRate = 0;
+    }
 
     const radarFoods = [];
     for (let i = 0; i < w.foodCount; i++) {
@@ -1892,6 +1993,10 @@
   .sob-radar{display:block;width:100%;height:104px;margin:2px 0 7px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
   .sob-hline{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--dim);margin-top:3px}
   .sob-hline b{font-weight:400;color:var(--ink-2);min-width:34px}
+  .sob-alert{display:none;align-items:center;gap:6px;margin:2px 0 4px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-size:10.5px;font-weight:600;color:var(--mut);background:var(--bg);transition:transform 140ms ease,opacity 140ms ease}
+  .sob-alert.on{display:flex;animation:sob-in 150ms ease-out}
+  .sob-alert.warn{color:var(--warn);border-color:var(--warn)}
+  .sob-alert.bad{color:var(--bad);border-color:var(--bad)}
   .sob-gauge{margin-left:auto;letter-spacing:.1em;color:var(--acc);font-size:11px}
 
   .sob-stats{left:14px;top:14px;display:flex;align-items:center;gap:12px;padding:6px 10px;
@@ -1971,6 +2076,7 @@
     .sob-panel{top:56px;right:10px;left:10px;width:auto}
     .sob-body{max-height:calc(100vh - 290px)}
     .sob-hud{left:10px;bottom:10px;width:calc(100vw - 20px)}
+    .sob-health{grid-template-columns:repeat(2,1fr)}
   }
   /* Layout pass: the panel was cramped at 252 px with 9-12 px text. Wider
      sheet, one clear step between sections, taller controls and a 160 ms
@@ -2003,6 +2109,28 @@
   .sob-hist .row.wall b{color:var(--bad)}
   .sob-hist .empty{padding:6px 8px;font-size:10px;color:var(--dim)}
   .sob-causes{margin:2px 0 4px;font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .sob-goals{display:flex;flex-direction:column;gap:5px;margin:2px 0 7px}
+  .sob-goal{display:grid;grid-template-columns:44px 1fr 62px;align-items:center;gap:7px;font-size:10px;color:var(--mut)}
+  .sob-goal i{font-style:normal;color:var(--dim);letter-spacing:.04em}
+  .sob-goal b{font-weight:600;font-size:10.5px;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+  .sob-goal.done b{color:var(--acc-2)}
+  .sob-track{display:block;height:6px;border:1px solid var(--line);border-radius:999px;background:var(--bg);overflow:hidden}
+  .sob-track em{display:block;height:100%;width:0;background:var(--acc);border-radius:999px;transition:width 180ms ease,opacity 180ms ease}
+  .sob-goal.done .sob-track em{background:var(--acc-2)}
+  .sob-bars{display:flex;align-items:flex-end;gap:5px;height:40px;margin:4px 0 4px}
+  .sob-bday{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;font-size:8.5px;color:var(--dim)}
+  .sob-bday em{display:block;width:100%;height:0;min-height:2px;background:var(--acc-bg);border-top:2px solid var(--acc);border-radius:2px 2px 0 0;transition:height 180ms ease,opacity 180ms ease}
+  .sob-bday.on em{background:var(--acc);border-top-color:var(--acc-2)}
+  .sob-bday u{text-decoration:none;letter-spacing:.02em}
+  .sob-bday.on u{color:var(--ink-2)}
+  .sob-health{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:2px 0 4px}
+  .sob-health span{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--raise);transition:transform 160ms ease,opacity 160ms ease}
+  .sob-health i{font-style:normal;font-size:9px;letter-spacing:.05em;color:var(--dim)}
+  .sob-health b{font-weight:600;font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .sob-hstatus{margin:2px 0 4px;font-size:10px;color:var(--mut)}
+  .sob-hstatus.good{color:var(--acc-2)}
+  .sob-hstatus.fair{color:var(--warn)}
+  .sob-hstatus.poor{color:var(--bad)}
   .sob-io{width:100%;box-sizing:border-box;margin:2px 0 4px;padding:6px 8px;resize:vertical;min-height:44px;
     font:9.5px/1.5 ui-monospace,Consolas,monospace;color:var(--mut);background:var(--raise);border:1px solid var(--line);border-radius:8px}
   .sob-io:focus{outline:1px solid var(--acc);outline-offset:1px;color:var(--ink)}
@@ -2052,6 +2180,9 @@
   radar.className = "sob-radar";
   radar.title = "Threat radar: you in the centre, enemies amber, close ones red, food dim";
 
+  const hAlert = node("div", "sob-alert", "");
+  hAlert.setAttribute("role", "status");
+
   const lineThreat = node("div", "sob-hline");
   lineThreat.appendChild(node("b", "", "threat"));
   const gThreat = node("span", "sob-gauge", "");
@@ -2071,6 +2202,7 @@
   hud.appendChild(hBig);
   hud.appendChild(spark);
   hud.appendChild(radar);
+  hud.appendChild(hAlert);
   hud.appendChild(lineThreat);
   hud.appendChild(lineBoost);
   hud.appendChild(lineSess);
@@ -2180,6 +2312,10 @@
   dLast.style.display = "none";
   dLast.title = "Most recent finished run: length, duration and what ended it";
   diag.appendChild(dLast);
+  const dWarn = node("span", "", "danger");
+  dWarn.style.display = "none";
+  dWarn.title = "Nearest enemy head is inside the danger distance";
+  diag.appendChild(dWarn);
 
   const playSec = node("div", "sob-sec", "play");
   const rBoost = checkRow("boost", () => CFG.boost, (v) => (CFG.boost = v));
@@ -2194,6 +2330,8 @@
   rJoin.title = "After a death, press Play Again once after a short random wait";
   const rRadar = checkRow("radar", () => CFG.radar, (v) => (CFG.radar = v));
   rRadar.title = "Threat radar in the HUD: you in the centre, enemies and food around you";
+  const rWarn = checkRow("danger alert", () => CFG.warnAlert, (v) => (CFG.warnAlert = v));
+  rWarn.title = "Show a HUD badge and radar ring when the nearest enemy head is inside the danger distance";
   const rEdge = checkRow("edge guard", () => CFG.edgeGuard, (v) => (CFG.edgeGuard = v));
   rEdge.title = "Near the arena wall the autopilot turns straight inward and stops boosting";
   const rLag = checkRow("lag guard", () => CFG.lagGuard, (v) => (CFG.lagGuard = v));
@@ -2271,6 +2409,35 @@
     flashSaved(ok ? "exported" : "no export");
   });
   const histBox = node("div", "sob-hist");
+
+  // Health card: measured frame rate and local probe latency, no invented numbers.
+  const healthSec = node("div", "sob-sec", "health");
+  const healthReset = node("button", "sob-mini", "reset health");
+  healthReset.type = "button";
+  healthReset.title = "Clear the rolling frame-rate and ping samples";
+  healthSec.appendChild(healthReset);
+  const healthBox = node("div", "sob-health");
+  function healthCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "\u2014");
+    cell.appendChild(b);
+    healthBox.appendChild(cell);
+    return b;
+  }
+  const hFpsAvg = healthCell("fps avg");
+  const hFpsMin = healthCell("fps min");
+  const hPingAvg = healthCell("ping avg");
+  const hPingMax = healthCell("ping max");
+  const healthLine = node("div", "sob-hstatus", "health waiting");
+  healthReset.addEventListener("click", function () {
+    S.fpsLog = [];
+    S.pingLog = [];
+    S.pingMiss = 0;
+    S.pingTries = 0;
+    paintHealth();
+    flashSaved();
+  });
   histClear.addEventListener("click", function () {
     S.runsLog = [];
     writeRuns();
@@ -2282,12 +2449,63 @@
   const lifeCauses = node("div", "sob-causes", "causes \u2014");
   lifeCauses.title = "Lifetime runs by what ended them: wall, enemy or menu";
 
+  // Today card: three saved goals with flat bars and seven real daily columns.
+  const daySec = node("div", "sob-sec", "today");
+  const dayReset = node("button", "sob-mini", "reset today");
+  dayReset.type = "button";
+  dayReset.title = "Clear today's runs, best and play time from the daily card";
+  daySec.appendChild(dayReset);
+  const goalsBox = node("div", "sob-goals");
+  function goalRow(name) {
+    const el = node("div", "sob-goal");
+    el.setAttribute("data-goal", name);
+    const label = node("i", "", name);
+    const value = node("b", "", "0");
+    const track = node("span", "sob-track");
+    const fill = node("em", "");
+    track.appendChild(fill);
+    el.appendChild(label);
+    el.appendChild(track);
+    el.appendChild(value);
+    goalsBox.appendChild(el);
+    return { el: el, value: value, fill: fill };
+  }
+  const goalRunsRow = goalRow("runs");
+  const goalBestRow = goalRow("best");
+  const goalMinRow = goalRow("play");
+  const dayBars = node("div", "sob-bars");
+  dayBars.title = "Last seven days by local date: bar height is runs against the daily runs goal";
+  const dayCols = [];
+  for (let i = 0; i < 7; i += 1) {
+    const col = node("span", "sob-bday");
+    const bar = node("em", "");
+    const lab = node("u", "", "");
+    col.appendChild(bar);
+    col.appendChild(lab);
+    dayBars.appendChild(col);
+    dayCols.push({ col: col, bar: bar, lab: lab });
+  }
+  dayReset.addEventListener("click", function () {
+    const d = readDaily();
+    delete d.days[dayStamp(Date.now())];
+    S.daily = d;
+    writeDaily();
+    paintDaily();
+    paint();
+    flashSaved();
+  });
+
   const tuneSec = node("div", "sob-sec", "tuning");
   const sCaution = slider("careful", 0.6, 1.7, 0.05, () => CFG.caution, (v) => (CFG.caution = v), (v) => v.toFixed(2));
   const sLook = slider("look ahead", 300, 800, 20, () => CFG.horizonMs, (v) => (CFG.horizonMs = v), (v) => v + " ms");
   const sTurn = slider("turn cost", 0.5, 6, 0.1, () => CFG.turnW, (v) => (CFG.turnW = v), (v) => v.toFixed(1));
   const sClear = slider("clearance", 0, 240, 1, () => CFG.padExtra, (v) => (CFG.padExtra = v), (v) => "+" + Math.round(v) + " px");
   sClear.title = "Extra pad around the head in the body and wall model; the turn radius still wins when it is larger";
+  const sWarn = slider("danger distance", 100, 600, 10, () => CFG.warnDist, (v) => (CFG.warnDist = v), (v) => Math.round(v) + " px");
+  sWarn.title = "Nearest enemy head distance that turns on the danger badge, radar ring and diagnostics pill";
+  const sGoalRuns = slider("daily runs", 1, 50, 1, () => CFG.goalRuns, (v) => (CFG.goalRuns = v), (v) => String(Math.round(v)));
+  const sGoalBest = slider("daily best", 1000, 100000, 1000, () => CFG.goalBest, (v) => (CFG.goalBest = v), (v) => commas(v));
+  const sGoalMin = slider("daily minutes", 5, 240, 5, () => CFG.goalMin, (v) => (CFG.goalMin = v), (v) => Math.round(v) + "m");
 
   const rCircle = checkRow("circle prey", () => CFG.encircle, (v) => (CFG.encircle = v));
   const sKill = slider("kill weight", 0, 40, 1, () => CFG.killW, (v) => (CFG.killW = v), (v) => String(Math.round(v)));
@@ -2359,6 +2577,7 @@
   body.appendChild(rStats);
   body.appendChild(rJoin);
   body.appendChild(rRadar);
+  body.appendChild(rWarn);
   body.appendChild(rEdge);
   body.appendChild(rLag);
   body.appendChild(rStuck);
@@ -2369,13 +2588,24 @@
   body.appendChild(lifeSec);
   body.appendChild(lifeBox);
   body.appendChild(lifeCauses);
+  body.appendChild(daySec);
+  body.appendChild(goalsBox);
+  body.appendChild(dayBars);
   body.appendChild(histSec);
   body.appendChild(histBox);
+  body.appendChild(healthSec);
+  body.appendChild(healthReset);
+  body.appendChild(healthBox);
+  body.appendChild(healthLine);
   body.appendChild(tuneSec);
   body.appendChild(sCaution);
   body.appendChild(sLook);
   body.appendChild(sTurn);
   body.appendChild(sClear);
+  body.appendChild(sWarn);
+  body.appendChild(sGoalRuns);
+  body.appendChild(sGoalBest);
+  body.appendChild(sGoalMin);
   body.appendChild(node("div", "sob-sec", "kill"));
   body.appendChild(rCircle);
   body.appendChild(sKill);
@@ -2518,11 +2748,16 @@
     rBreaks._box.checked = !!CFG.breaks;
     rStats._box.checked = !!CFG.stats;
     rRadar._box.checked = !!CFG.radar;
+    rWarn._box.checked = !!CFG.warnAlert;
     rEdge._box.checked = !!CFG.edgeGuard;
     rLag._box.checked = !!CFG.lagGuard;
     rStuck._box.checked = !!CFG.antiStuck;
     rCircle._box.checked = !!CFG.encircle;
     [sCaution, sLook, sTurn, sClear, sKill, sHot].forEach(function (s) {
+      s._input.value = String(s._get());
+      s._val.textContent = s._fmt(s._get());
+    });
+    [sWarn, sGoalRuns, sGoalBest, sGoalMin].forEach(function (s) {
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });
@@ -2613,6 +2848,18 @@
   function gauge(v) {
     const n = Math.round(clamp(v, 0, 1) * 5);
     return "\u25B0".repeat(n) + "\u25B1".repeat(5 - n);
+  }
+
+  // Closest enemy head with a fresh sample: alert only when the reading is
+  // recent, so a dead menu frame cannot leave a stale danger badge on screen.
+  function nearInfo() {
+    const near = S.heads && S.heads.length ? S.heads[0] : null;
+    const fresh = !!(near && S.headsAt && now() - S.headsAt < 1500);
+    const d = fresh ? near.d : null;
+    const on = !!(CFG.warnAlert && d != null && d < CFG.warnDist);
+    const closing = on && S.nearRate > 20;
+    const level = !on ? "clear" : closing || d < CFG.warnDist * 0.55 ? "bad" : "warn";
+    return { on: on, d: d, closing: closing, level: level, rate: S.nearRate || 0 };
   }
 
   function drawSpark() {
@@ -2727,6 +2974,19 @@
     }
     ctx.globalAlpha = 1;
 
+    if (CFG.warnAlert && isFinite(CFG.warnDist)) {
+      const wr = CFG.warnDist * scale;
+      if (wr > 6 && wr <= edge) {
+        ctx.globalAlpha = 0.5;
+        ctx.strokeStyle = "#e2b13c";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, wr, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+
     const heads = S.heads || [];
     for (let i = 0; i < heads.length; i += 1) {
       const e = heads[i];
@@ -2738,6 +2998,13 @@
       ctx.arc(px, py, r, 0, Math.PI * 2);
       ctx.fillStyle = e.d < 320 ? "#e2573c" : "#e2b13c";
       ctx.fill();
+      if (i === 0 && CFG.warnAlert && e.d < CFG.warnDist) {
+        ctx.strokeStyle = e.d < CFG.warnDist * 0.55 || S.nearRate > 20 ? "#e2573c" : "#e2b13c";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(px, py, r + 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
 
     ctx.save();
@@ -2783,14 +3050,111 @@
     const at = Date.now();
     if (at - S.pingAt < 15000) return;
     S.pingAt = at;
+    S.pingTries = (S.pingTries || 0) + 1;
     const started = now();
     fetch(location.origin + "/favicon.ico?sw=" + at, { cache: "no-store", mode: "no-cors" })
       .then(function () {
-        S.ping = Math.max(1, Math.round(now() - started));
+        const ms = Math.max(1, Math.round(now() - started));
+        S.ping = ms;
+        S.pingLog.push(ms);
+        if (S.pingLog.length > 16) S.pingLog.shift();
       })
       .catch(function () {
         S.ping = null;
+        S.pingMiss = (S.pingMiss || 0) + 1;
       });
+  }
+
+  function paintDaily() {
+    const todayKey = dayStamp(Date.now());
+    const rec = (S.daily && S.daily.days && S.daily.days[todayKey]) || { runs: 0, best: 0, ms: 0 };
+    const liveBest = Math.max(rec.best, S.runOpen ? Math.round(S.peak || 0) : 0);
+    const liveMs = rec.ms + (S.runOpen ? Math.max(0, now() - S.runStartAt) : 0);
+    const runs = rec.runs;
+    const best = liveBest;
+    const mins = liveMs / 60000;
+    function setGoal(row, actual, goal, text) {
+      const frac = clamp(goal > 0 ? actual / goal : 0, 0, 1);
+      row.value.textContent = text;
+      row.fill.style.width = Math.round(frac * 100) + "%";
+      row.el.className = "sob-goal" + (actual >= goal ? " done" : "");
+    }
+    setGoal(goalRunsRow, runs, Math.round(CFG.goalRuns), runs + " / " + Math.round(CFG.goalRuns));
+    setGoal(goalBestRow, best, Math.round(CFG.goalBest), commas(best) + " / " + commas(Math.round(CFG.goalBest)));
+    const minNow = Math.floor(mins);
+    setGoal(goalMinRow, mins, CFG.goalMin, minNow + " / " + Math.round(CFG.goalMin) + "m");
+    goalsBox.setAttribute("data-runs", String(runs));
+    goalsBox.setAttribute("data-best", String(best));
+    goalsBox.setAttribute("data-ms", String(Math.round(liveMs)));
+    goalsBox.setAttribute("data-goal-runs", String(Math.round(CFG.goalRuns)));
+    goalsBox.setAttribute("data-goal-best", String(Math.round(CFG.goalBest)));
+    goalsBox.setAttribute("data-goal-min", String(Math.round(CFG.goalMin)));
+    const days = recentDays(7);
+    const names = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+    for (let i = 0; i < dayCols.length; i += 1) {
+      const key = days[i];
+      const r = S.daily && S.daily.days && S.daily.days[key];
+      const runsDay = r ? r.runs : 0;
+      const pct = clamp(runsDay / Math.max(1, CFG.goalRuns), 0, 1) * 100;
+      const col = dayCols[i];
+      col.bar.style.height = Math.round(pct) + "%";
+      col.lab.textContent = names[new Date(key + "T12:00:00").getDay()];
+      col.col.className = "sob-bday" + (key === todayKey ? " on" : "") + (runsDay > 0 ? " has" : "");
+      col.col.title = key + " \u00b7 " + runsDay + " runs \u00b7 best " + commas(r ? r.best : 0) + " \u00b7 " + clock(r ? r.ms : 0);
+    }
+  }
+
+  function paintHealth() {
+    const fp = S.fpsLog || [];
+    let fAvg = 0;
+    let fMin = 0;
+    if (fp.length) {
+      let sum = 0;
+      fMin = fp[0];
+      for (let i = 0; i < fp.length; i += 1) {
+        sum += fp[i];
+        if (fp[i] < fMin) fMin = fp[i];
+      }
+      fAvg = sum / fp.length;
+    }
+    const pp = (S.pingLog || []).filter((v) => Number.isFinite(Number(v))).map(Number);
+    let pAvg = null;
+    let pMax = null;
+    let jit = null;
+    if (pp.length) {
+      let sum = 0;
+      pMax = pp[0];
+      for (let i = 0; i < pp.length; i += 1) {
+        sum += pp[i];
+        if (pp[i] > pMax) pMax = pp[i];
+      }
+      pAvg = sum / pp.length;
+      if (pp.length > 1) {
+        let dsum = 0;
+        for (let i = 1; i < pp.length; i += 1) dsum += Math.abs(pp[i] - pp[i - 1]);
+        jit = dsum / (pp.length - 1);
+      }
+    }
+    hFpsAvg.textContent = fp.length ? String(Math.round(fAvg)) : "\u2014";
+    hFpsMin.textContent = fp.length ? String(Math.round(fMin)) : "\u2014";
+    hPingAvg.textContent = pAvg == null ? "\u2014" : Math.round(pAvg) + " ms";
+    hPingMax.textContent = pMax == null ? "\u2014" : Math.round(pMax) + " ms";
+    let grade = "waiting";
+    if (fp.length) {
+      grade = fAvg >= 45 && (pAvg == null || pAvg <= 120) ? "good" : fAvg >= 25 ? "fair" : "poor";
+      if (pAvg != null && pAvg > 250) grade = "poor";
+    }
+    healthBox.setAttribute("data-health", grade);
+    healthBox.setAttribute("data-fps-avg", fp.length ? String(Math.round(fAvg)) : "");
+    healthBox.setAttribute("data-fps-min", fp.length ? String(Math.round(fMin)) : "");
+    healthBox.setAttribute("data-ping-avg", pAvg == null ? "" : String(Math.round(pAvg)));
+    healthBox.setAttribute("data-ping-max", pMax == null ? "" : String(Math.round(pMax)));
+    const tries = S.pingTries || 0;
+    const miss = S.pingMiss || 0;
+    healthLine.className = "sob-hstatus " + grade;
+    healthLine.textContent = grade === "waiting"
+      ? "health waiting \u00b7 fps and ping samples"
+      : "health " + grade + (jit != null ? " \u00b7 jitter " + Math.round(jit) + " ms" : "") + " \u00b7 ping " + tries + " probe" + (tries === 1 ? "" : "s") + (miss ? " \u00b7 " + miss + " missed" : "");
   }
 
   function paint() {
@@ -2810,6 +3174,27 @@
     pDot.className = "sob-dot " + kind;
     updateStats();
     pingTick();
+    paintDaily();
+    paintHealth();
+    const nearUi = nearInfo();
+    if (nearUi.on) {
+      hAlert.textContent = "enemy " + distText(nearUi.d) + " px \u00b7 " + (nearUi.closing ? "closing" : "near");
+      hAlert.title = "Nearest enemy head " + Math.round(nearUi.d) + " px away" + (nearUi.closing ? ", closing at " + Math.round(nearUi.rate) + " px/s" : "");
+      hAlert.className = "sob-alert on " + nearUi.level;
+    } else {
+      hAlert.textContent = "";
+      hAlert.title = "";
+      hAlert.className = "sob-alert";
+    }
+    hud.setAttribute("data-near", nearUi.d == null ? "" : String(Math.round(nearUi.d)));
+    hud.setAttribute("data-near-state", nearUi.on ? (nearUi.closing ? "closing" : "near") : "clear");
+    if (nearUi.on) {
+      dWarn.textContent = "danger " + distText(nearUi.d);
+      dWarn.className = nearUi.level;
+      dWarn.style.display = "";
+    } else {
+      dWarn.style.display = "none";
+    }
 
     hSize.textContent = commas(S.size);
     gThreat.textContent = gauge(S.threat);
@@ -3016,6 +3401,7 @@
     S.runsLog.unshift({ len: len, peak: len, ms: ms, cause: why, at: Date.now() });
     if (S.runsLog.length > 10) S.runsLog.length = 10;
     writeRuns();
+    recordDaily(len, ms, why, Date.now());
 
     S.life.runs += 1;
     S.life.ms += ms;
@@ -3068,6 +3454,10 @@
     if (t - S.fpsAt >= 1000) {
       S.fps = S.frames;
       S.frames = 0;
+      if (S.fps > 0) {
+        S.fpsLog.push(S.fps);
+        if (S.fpsLog.length > 60) S.fpsLog.shift();
+      }
       S.fpsAt = t;
       S.lagging = CFG.lagGuard && S.fps > 0 && S.fps < CFG.lagMinFps;
     }
@@ -3114,6 +3504,11 @@
         if (S.deadZones.length > 8) S.deadZones.shift();
       }
       finishRun(t, window.playing === false ? "menu" : S.wallDist < CFG.wallRadius * 0.08 ? "wall" : "enemy");
+      S.heads = [];
+      S.headsAt = 0;
+      S.nearPrev = null;
+      S.nearD = null;
+      S.nearRate = 0;
       S.wallDist = Infinity;
       S.edge = false;
       S.shield = false;
@@ -3174,6 +3569,11 @@
       if (S.boosting) setBoost(false);
       finishRun(t, S.wallDist < CFG.wallRadius * 0.08 ? "wall" : "enemy");
       S.alive = false;
+      S.heads = [];
+      S.headsAt = 0;
+      S.nearPrev = null;
+      S.nearD = null;
+      S.nearRate = 0;
       S.lastX = w.self.xx;
       S.lastY = w.self.yy;
       S.lastMove = t;
@@ -3408,7 +3808,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText },
+    dbg: { simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

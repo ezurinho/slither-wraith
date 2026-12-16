@@ -30,8 +30,14 @@ if (version[1] !== pkg.version) {
   console.error(`build: @version ${version[1]} does not match package.json ${pkg.version}`);
   process.exit(1);
 }
-const meta = header + '\n';
-const sum = crypto.createHash('sha256').update(source).digest('hex') + '  slither-wraith.user.js\n';
+// Normalize CRLF so a Windows checkout and the Linux CI runner write the same
+// meta file and the same LF artifact hash into SHA256SUMS.txt.
+const cr = String.fromCharCode(13);
+const nl = String.fromCharCode(10);
+const lfSource = source.split(cr).join('');
+const normalized = header.split(cr).join('');
+const meta = normalized + nl;
+const sum = crypto.createHash('sha256').update(lfSource).digest('hex') + '  slither-wraith.user.js' + nl;
 
 const check = process.argv.includes('--check');
 if (check) {

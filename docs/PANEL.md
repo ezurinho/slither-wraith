@@ -1,6 +1,6 @@
 # Slither Wraith panel map
 
-One userscript (`slither-wraith.user.js`, 3.4k lines) mounts three roots plus a chip
+One userscript (`slither-wraith.user.js`, 3.6k lines) mounts three roots plus a chip
 on `slither.io` and `slither.com/io` (both hostnames plus `www.` are in `@match`;
 each root exposes `data-host`). Everything is lowercase on purpose and nothing has gradients or
 glows. Motion is 140-180 ms on transform and opacity only, and every transition
@@ -11,7 +11,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 | root | class | where | what |
 |---|---|---|---|
 | stats strip | `.sob-stats` | top left | fps, ping, len, session peak, rank, hide `x` |
-| hud | `.sob-hud` | bottom left | state, size, sparkline, threat radar, threat/boost/session gauges |
+| hud | `.sob-hud` | bottom left | state, size, sparkline, threat radar, danger badge (`data-near` / `data-near-state`), threat/boost/session gauges |
 | panel | `.sob-panel` | top right, draggable by the header | theme button, controls, stats cards, tuning |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
 
@@ -37,27 +37,39 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
    heading while the autopilot is off, never presses a button or boosts.
 6. **diagnostics** (`.sob-diag`): `game menu/live/waiting`, `inject ok`, `run ok` or
    `halted`, `wall <dist>`, `edge guard`, `lag guard · N fps`, `anti-stuck`,
-   `spawn shield`, `hunt assist`, and `last <len> · <time> · <cause>` for the
-   newest finished run.
+   `spawn shield`, `hunt assist`, `last <len> · <time> · <cause>` for the
+   newest finished run, and `danger <dist>` when the nearest enemy head is
+   inside `warnDist`.
 7. **play** rows: `boost`, `hunt small snakes`, `hunt assist` (off),
    `value food` (on), `break timer`, `stats strip`, `auto join`, `radar`,
-   `edge guard`, `lag guard`, `anti-stuck`, `food cluster`, `spawn shield`.
+   `danger alert` (on), `edge guard`, `lag guard`, `anti-stuck`, `food cluster`,
+   `spawn shield`.
 8. **session**: `runs`, `last`, `best` for this page load and `reset runs`.
 9. **lifetime**: `best ever`, `total runs`, `played` (persisted in `sl.life`) and
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
    `enemy` and `menu`.
-10. **run history**: last ten finished runs (length, cause, duration and local
+10. **today**: `runs`, `best` and `play` goals (`goalRuns` / `goalBest` /
+    `goalMin`) with flat bars, `reset today`, and seven `.sob-bday` columns for
+    the last seven local days (height is runs against `goalRuns`, today has
+    `.on`); totals live in `sl.daily` and a live run counts towards best and
+    minutes.
+11. **run history**: last ten finished runs (length, cause, duration and local
     time) from `sl.runs`, `clear history` and `export csv` (downloads
     `slither-runs-<yyyymmdd>.csv` with `cause,at,len,peak,ms`, ISO-8601 time,
     `exported` or `no export` in the footer).
-11. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
-    (`padExtra`, 0-240 px); section **kill**:
+12. **health**: `fps avg`, `fps min` (last 60 one-second samples), `ping avg`,
+    `ping max` (last 16 local favicon probes, one every 15 s), a
+    `health good/fair/poor/waiting · jitter N ms · ping N probes` line and
+    `reset health`.
+13. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
+    (`padExtra`, 0-240 px), `danger distance` (`warnDist`, 100-600 px),
+    `daily runs`, `daily best`, `daily minutes`; section **kill**:
     `circle prey`, `kill weight`, `hotspot`.
-12. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
+14. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
     the textarea (and tries the clipboard); `import` loads the JSON in the box
     over the defaults, sanitizes, saves and repaints. Broken JSON shows
     `bad config` and changes nothing.
-13. **reset defaults** and the footer: key help, `session m:ss`, version link and the
+15. **reset defaults** and the footer: key help, `session m:ss`, version link and the
     update pill with up to two short note lines.
 
 ## config keys (`localStorage["sl.ui"]`)
@@ -77,6 +89,8 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 | `antiStuck` / `stuckMs` / `stuckHoldMs` | `true` / `1200` / `1800` | no net progress past `stuckMs` locks one escape heading for `stuckHoldMs` and stops boost |
 | `radar`, `stats`, `autoJoin`, `boost`, `hunt`, `breaks`, `assist`, `encircle` | on except `Hunt` and `assist` | behaviour toggles |
 | `padExtra` | `26` | extra clearance pad around the head (0-240 px, the `clearance` slider); the turn radius still wins when larger |
+| `warnAlert` / `warnDist` | `true` / `300` | HUD/radar/diagnostics danger alert for the nearest enemy head; distance slider 100-600 px; closing means the gap shrinks faster than 20 px/s |
+| `goalRuns` / `goalBest` / `goalMin` | `10` / `8000` / `20` | daily goals for runs, best length and play minutes shown in the today card |
 
 ## storage
 
@@ -86,15 +100,18 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 | `sl.sess` | `{ d: yyyymmdd, ms, cap }` daily play budget |
 | `sl.runs` | array of up to 10 `{ len, peak, ms, cause, at }`; cause is `wall`, `enemy` or `menu` |
 | `sl.life` | `{ runs, best, ms, causes: { wall, enemy, menu } }` totals across page loads |
+| `sl.daily` | `{ days: { "YYYY-MM-DD": { runs, best, ms } } }` last 14 local days for the today card |
 | `sl.upd.at` | timestamp of the last release check (6 h cache) |
 
 ## tests
 
 ```sh
 npm run build          # meta + SHA256SUMS from the script header
-npm run check          # syntax, version sync, 44 unit tests
+npm run check          # syntax, version sync, 50 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
 The browser harness runs headless only with a temporary profile. It drives the
-real picker, rows, diagnostics, death, auto join and stats clear buttons.
+real picker, rows, diagnostics, danger alert, today goals, health card, death,
+auto join and stats clear buttons. `--shots` writes 1920, 1366 and 1280 renders
+plus the panel cards and RGB frames to `docs/renders`.

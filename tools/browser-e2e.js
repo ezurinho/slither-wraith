@@ -705,6 +705,28 @@ async function main() {
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
     await sleep(450);
     await shot('page-1366x768-carbon.png');
+    await evaluate(`document.querySelector('.sob-body').scrollTop = document.querySelector('.sob-body').scrollHeight`);
+    await sleep(250);
+    await shot('panel-bottom-1366x768-carbon.png');
+    await evaluate(`(() => { const b = document.querySelector('.sob-body'); const g = document.querySelector('.sob-goals'); b.scrollTop = Math.max(0, g.offsetTop - b.offsetTop - 8); })()`);
+    await sleep(250);
+    await shot('panel-cards-1366x768-carbon.png');
+    await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);
+    await sleep(150);
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await sleep(450);
+    await shot('page-1280x800-carbon.png');
+    const fit1280 = await evaluate(`(() => {
+      const p = document.querySelector('.sob-panel').getBoundingClientRect();
+      const body = document.querySelector('.sob-body');
+      return { left: p.left, right: p.right, bottom: p.bottom, inner: innerWidth, innerH: innerHeight, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth, bodyOverflowX: body.scrollWidth > body.clientWidth + 1 };
+    })()`);
+    assert.ok(fit1280.left >= 0 && fit1280.right <= fit1280.inner, 'the panel fits horizontally at 1280');
+    assert.ok(fit1280.bottom <= fit1280.innerH + 1, 'the panel stays inside the viewport at 1280x800');
+    assert.equal(fit1280.overflow, false, 'the page does not scroll horizontally at 1280');
+    assert.equal(fit1280.bodyOverflowX, false, 'the panel body does not overflow horizontally');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+    await sleep(200);
 
     // Theme picker open at 1366.
     await evaluate(`document.querySelector('.sob-theme').click()`);
@@ -724,7 +746,7 @@ async function main() {
     const hueAfter = await evaluate(`parseFloat(getComputedStyle(document.querySelector('.sob-hud')).getPropertyValue('--sl-hue'))`);
     await shot('rgb-1366x768-t1.png');
     assert.notEqual(Math.round(hueBefore), Math.round(hueAfter), 'RGB proof frames landed at different hues');
-    console.log(`renders: 1920/1366 dark and RGB proof hue ${hueBefore.toFixed(1)} -> ${hueAfter.toFixed(1)}`);
+    console.log(`renders: 1920/1366/1280 dark and RGB proof hue ${hueBefore.toFixed(1)} -> ${hueAfter.toFixed(1)}`);
   }
 
   // 6c. Anti-stuck: no net progress triggers the hold, forces the escape
@@ -770,7 +792,7 @@ async function main() {
   // Clear the counters and the history in the same tick as the death so the
   // run that ends at the menu is the only recorded one.
   const runsBefore = await evaluate(`(() => {
-    for (const name of ['clear history', 'reset lifetime', 'reset runs']) {
+    for (const name of ['clear history', 'reset lifetime', 'reset runs', 'reset today']) {
       [...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === name).click();
     }
     const h = document[Symbol.for('f7a2')];
@@ -865,6 +887,185 @@ async function main() {
   const stillOn = await evaluate(`document.querySelector('.sob-big') && document.querySelector('.sob-btn').textContent`);
   assert.equal(stillOn, 'stop', 'reset runs leaves the autopilot on');
 
+  // 7c. Today goals: the finished run wrote today's real totals; three goal
+  // rows, seven day bars and the reset-today button work in the real panel.
+  const dailyUi = await evaluate(`(() => {
+    const box = document.querySelector('.sob-goals');
+    const bars = document.querySelector('.sob-bars');
+    const rows = [...box.querySelectorAll('.sob-goal')].map((r) => r.querySelector('b').textContent);
+    const stored = JSON.parse(localStorage.getItem('sl.daily') || 'null');
+    return {
+      rows,
+      runs: box.getAttribute('data-runs'),
+      best: box.getAttribute('data-best'),
+      ms: Number(box.getAttribute('data-ms')),
+      goalRuns: box.getAttribute('data-goal-runs'),
+      goalBest: box.getAttribute('data-goal-best'),
+      goalMin: box.getAttribute('data-goal-min'),
+      cols: bars.querySelectorAll('.sob-bday').length,
+      todayOn: bars.querySelectorAll('.sob-bday')[6].className,
+      height: bars.querySelectorAll('.sob-bday')[6].querySelector('em').style.height,
+      stored,
+      days: stored ? Object.keys(stored.days).length : 0,
+    };
+  })()`);
+  assert.deepEqual(dailyUi.rows.slice(0, 2), ['1 / 10', '1,200 / 8,000'], 'today card counts the finished run');
+  assert.equal(dailyUi.runs, '1');
+  assert.equal(dailyUi.best, '1200');
+  assert.ok(dailyUi.ms > 0, 'today play time came from the run duration');
+  assert.equal(dailyUi.goalRuns, '10');
+  assert.equal(dailyUi.goalBest, '8000');
+  assert.equal(dailyUi.goalMin, '20');
+  assert.equal(dailyUi.cols, 7, 'seven day bars are drawn');
+  assert.match(dailyUi.todayOn, /\bon\b/, 'today is highlighted');
+  assert.equal(dailyUi.height, '10%', 'one run is a tenth of the default runs goal');
+  assert.equal(dailyUi.days, 1, 'daily totals are stored in sl.daily');
+  assert.ok(dailyUi.stored.days[Object.keys(dailyUi.stored.days)[0]].runs === 1);
+  await evaluate(`[...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === 'reset today').click()`);
+  await sleep(180);
+  const dailyReset = await evaluate(`(() => {
+    const box = document.querySelector('.sob-goals');
+    const bars = document.querySelector('.sob-bars');
+    return {
+      rows: [...box.querySelectorAll('.sob-goal')].map((r) => r.querySelector('b').textContent),
+      runs: box.getAttribute('data-runs'),
+      height: bars.querySelectorAll('.sob-bday')[6].querySelector('em').style.height,
+      stored: JSON.parse(localStorage.getItem('sl.daily') || 'null'),
+    };
+  })()`);
+  assert.deepEqual(dailyReset.rows, ['0 / 10', '0 / 8,000', '0 / 20m'], 'reset today puts the goal rows back to zero');
+  assert.equal(dailyReset.runs, '0');
+  assert.equal(dailyReset.height, '0%');
+  assert.deepEqual(dailyReset.stored.days, {}, 'reset today removes only the current day');
+
+  // 7d. Daily goal sliders save, and the danger distance slider feeds the alert.
+  const goalSliders = await evaluate(`(() => {
+    const set = (label, value) => {
+      const wrap = [...document.querySelectorAll('.sob-slider')].find((s) => s.querySelector('.name') && s.querySelector('.name').textContent === label);
+      if (!wrap) return null;
+      const inp = wrap.querySelector('input');
+      inp.value = String(value);
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      return { label: wrap.querySelector('.val').textContent, stored: JSON.parse(localStorage.getItem('sl.ui')) };
+    };
+    const out = { runs: set('daily runs', 12), best: set('daily best', 10000), mins: set('daily minutes', 30), dist: set('danger distance', 420) };
+    return out;
+  })()`);
+  assert.ok(goalSliders.runs && goalSliders.best && goalSliders.mins && goalSliders.dist, 'all four new sliders exist');
+  assert.equal(goalSliders.runs.label, '12');
+  assert.equal(goalSliders.runs.stored.goalRuns, 12);
+  assert.equal(goalSliders.best.label, '10,000');
+  assert.equal(goalSliders.best.stored.goalBest, 10000);
+  assert.equal(goalSliders.mins.label, '30m');
+  assert.equal(goalSliders.mins.stored.goalMin, 30);
+  assert.equal(goalSliders.dist.label, '420 px');
+  assert.equal(goalSliders.dist.stored.warnDist, 420);
+  await sleep(320);
+  assert.equal(await evaluate(`document.querySelector('.sob-goals').getAttribute('data-goal-runs')`), '12');
+
+  // 7e. Danger alert: a fresh close head turns the badge, diagnostics pill and
+  // radar ring on; far, stale, or switched off hides them; the row saves.
+  const alertOn = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    h.CFG.warnDist = 300;
+    h.S.heads = [{ d: 180, x: h.S.x + 180, y: h.S.y, rad: 14 }];
+    h.S.headsAt = performance.now();
+    h.S.nearRate = 55;
+    h.S.alive = true;
+    h.dbg.paint();
+    const a = document.querySelector('.sob-alert');
+    const pill = [...document.querySelectorAll('.sob-diag span')].find((s) => /^danger /.test(s.textContent));
+    return {
+      text: a.textContent, cls: a.className, shown: getComputedStyle(a).display,
+      near: document.querySelector('.sob-hud').getAttribute('data-near'),
+      state: document.querySelector('.sob-hud').getAttribute('data-near-state'),
+      pill: pill ? pill.textContent : null, pillCls: pill ? pill.className : null,
+    };
+  })()`);
+  assert.equal(alertOn.text, 'enemy 180 px \u00b7 closing', 'the HUD names the distance and closing trend');
+  assert.equal(alertOn.cls, 'sob-alert on bad');
+  assert.notEqual(alertOn.shown, 'none');
+  assert.equal(alertOn.near, '180');
+  assert.equal(alertOn.state, 'closing');
+  assert.equal(alertOn.pill, 'danger 180');
+  assert.equal(alertOn.pillCls, 'bad');
+  const alertCalm = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    h.S.nearRate = 0;
+    h.S.heads = [{ d: 240, x: h.S.x + 240, y: h.S.y, rad: 14 }];
+    h.S.headsAt = performance.now();
+    h.dbg.paint();
+    const a = document.querySelector('.sob-alert');
+    const near = { text: a.textContent, cls: a.className };
+    h.S.heads = [{ d: 520, x: h.S.x + 520, y: h.S.y, rad: 14 }];
+    h.dbg.paint();
+    const far = { text: document.querySelector('.sob-alert').textContent, cls: document.querySelector('.sob-alert').className };
+    h.S.heads = [{ d: 120, x: h.S.x + 120, y: h.S.y, rad: 14 }];
+    h.S.headsAt = performance.now() - 4000;
+    h.dbg.paint();
+    const stale = { cls: document.querySelector('.sob-alert').className };
+    return { near, far, stale };
+  })()`);
+  assert.equal(alertCalm.near.text, 'enemy 240 px \u00b7 near');
+  assert.equal(alertCalm.near.cls, 'sob-alert on warn');
+  assert.equal(alertCalm.far.cls, 'sob-alert', 'far enemy hides the alert');
+  assert.equal(alertCalm.stale.cls, 'sob-alert', 'stale samples hide the alert');
+  const alertRow = await evaluate(`(() => {
+    const row = [...document.querySelectorAll('.sob-row')].find((r) => /^danger alert$/i.test(r.textContent.trim()));
+    if (!row) return null;
+    const box = row.querySelector('input');
+    const before = box.checked;
+    box.click();
+    const off = { saved: JSON.parse(localStorage.getItem('sl.ui')).warnAlert, checked: box.checked };
+    box.click();
+    return { before, off, on: JSON.parse(localStorage.getItem('sl.ui')).warnAlert };
+  })()`);
+  assert.ok(alertRow, 'the danger alert row exists');
+  assert.equal(alertRow.before, true);
+  assert.equal(alertRow.off.saved, false, 'turning danger alert off is saved');
+  assert.equal(alertRow.off.checked, false);
+  assert.equal(alertRow.on, true, 'turning danger alert back on is saved');
+
+  // 7f. Health card: measured fps/ping samples show real values and grade;
+  // reset health clears the samples back to waiting.
+  const healthUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    h.S.pingAt = Date.now() + 100000;
+    h.S.fpsLog = [60, 58, 50];
+    h.S.pingLog = [10, 14, 18];
+    h.S.pingTries = 3;
+    h.S.pingMiss = 0;
+    h.dbg.paint();
+    const box = document.querySelector('.sob-health');
+    const line = document.querySelector('.sob-hstatus');
+    const good = {
+      vals: [...box.querySelectorAll('b')].map((b) => b.textContent),
+      grade: box.getAttribute('data-health'), line: line.textContent, cls: line.className,
+    };
+    h.S.fpsLog = [20, 18];
+    h.S.pingLog = [300];
+    h.S.pingTries = 4;
+    h.S.pingMiss = 1;
+    h.dbg.paint();
+    const poor = { grade: box.getAttribute('data-health'), line: line.textContent, cls: line.className };
+    [...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === 'reset health').click();
+    const reset = {
+      grade: box.getAttribute('data-health'),
+      vals: [...box.querySelectorAll('b')].map((b) => b.textContent),
+      fps: h.S.fpsLog.length, ping: h.S.pingLog.length,
+    };
+    return { good, poor, reset };
+  })()`);
+  assert.deepEqual(healthUi.good.vals, ['56', '50', '14 ms', '18 ms'], 'health card shows measured averages and minimum');
+  assert.equal(healthUi.good.grade, 'good');
+  assert.match(healthUi.good.line, /^health good \u00b7 jitter 4 ms \u00b7 ping 3 probes$/);
+  assert.equal(healthUi.poor.grade, 'poor', 'low fps and high ping grade poor');
+  assert.match(healthUi.poor.line, /4 probes \u00b7 1 missed/);
+  assert.equal(healthUi.reset.grade, 'waiting');
+  assert.deepEqual(healthUi.reset.vals, ['\u2014', '\u2014', '\u2014', '\u2014']);
+  assert.equal(healthUi.reset.fps, 0);
+  assert.equal(healthUi.reset.ping, 0);
+
   // 8. A saved RGB theme comes back after reload.
   await evaluate(`localStorage.setItem('sl.ui', JSON.stringify({ theme: 'rgb', radar: false, clusterFeed: false, spawnShield: false }))`);
   await evaluate(`location.reload()`);
@@ -908,7 +1109,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row)');
+  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card)');
 
   cdp.close();
   await chrome.close();

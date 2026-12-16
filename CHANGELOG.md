@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.13.0 - 2026-12-16
+
+- New **today** card: three saved daily goals (`goalRuns` 10, `goalBest` 8,000, `goalMin` 20) with flat bars and **reset today**; finished runs add real runs, best length and play time to `sl.daily` by local date (last 14 days survive reloads) and a live run counts towards best and minutes. Seven `.sob-bday` columns chart the last week against the runs goal, with date/runs/best/time tooltips. New sliders: `daily runs`, `daily best`, `daily minutes`.
+- New **danger alert**: when the nearest enemy head is closer than the selectable `danger distance` (`warnDist`, default 300 px, 100-600 slider) the HUD shows `enemy N px · near`, turns red with `· closing` when the gap shrinks faster than 20 px/s, adds the `danger N` diagnostics pill, a warning ring on the radar and a ring around that enemy; stale samples or the **danger alert** row hide it. HUD exposes `data-near` and `data-near-state`.
+- New **health** card: measured `fps avg` / `fps min` from the last 60 one-second frame counts and `ping avg` / `ping max` / jitter from up to 16 local favicon probes, with a `good` / `fair` / `poor` / `waiting` grade, missed-probe count and **reset health**. No synthetic values.
+- Fixed: enemy heads are cleared on death/menu so the radar and danger badge cannot keep stale dots.
+- Fixed: `tools/build.js` normalizes CRLF before hashing, so a Windows checkout and the Linux CI runner write the same `slither-wraith.meta.js` and LF artifact hash in `SHA256SUMS.txt`.
+- Tests: `tests/features613.test.js` adds 6 tests (50 unit tests total) for daily storage, 14-day cap, junk days, goal rows/bars/reset, slider clamps, danger alert states, and health grade/reset. `tools/browser-e2e.js` drives the real today card, goal sliders, danger alert row/badge, health card/reset and asserts the panel fits at 1280x800; `--shots` now writes 1920/1366/1280 renders plus `panel-cards-1366x768-carbon.png` and `panel-bottom-1366x768-carbon.png`. `npm run check`, `npm run test:e2e`, `npm run test:domains` (15 rows on both domains) and `--shots` pass.
+- Docs: README and `docs/PANEL.md` map the three features, `sl.daily`, the new config keys and the 50-test count.
+
 ## 6.12.0 - 2026-12-16
 
 - New **run history CSV export**: a `export csv` button in the run history card downloads the saved runs as `slither-runs-<yyyymmdd>.csv` (`cause,at,len,peak,ms`, one row per saved run, ISO-8601 time, `text/csv`), and the footer confirms with `exported` or `no export`. Junk rows degrade to `enemy` and zeros instead of failing, and an empty history still writes the header row.

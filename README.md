@@ -60,6 +60,24 @@ out the autopilot stops.
   as `slither-runs-<yyyymmdd>.csv` (`cause,at,len,peak,ms`, one row per run, the
   time in ISO-8601) with `exported` in the footer. The diagnostics row adds a
   `last 1.2k · 0:12 · enemy` pill for the newest run.
+- **Today** (`today`): three daily goals saved in `sl.ui` and shown with flat
+  bars: **runs** (`goalRuns`, 10), **best** length (`goalBest`, 8,000) and
+  **play** minutes (`goalMin`, 20). A finished run adds its real length and
+  duration to the local day in `sl.daily` (last 14 days survive reloads), a
+  live run counts towards best and minutes, and **reset today** clears only the
+  current day. Below the goals, seven day columns show the last week against
+  the runs goal; their tooltip names date, runs, best and played time.
+- **Danger alert** (on by default): when the nearest enemy head is closer than
+  the **danger distance** (`warnDist`, 300 px, slider 100-600) the HUD shows
+  `enemy 240 px · near`, turns red with `· closing` when the distance is
+  shrinking by more than 20 px/s, adds the `danger <dist>` diagnostics pill and
+  draws a radar ring plus a ring around that enemy. A stale sample or the
+  **danger alert** row hides it. **danger distance** is also in tuning.
+- **Health** (`health`): rolling measurements, never invented numbers: **fps
+  avg** and **fps min** from the last 60 one-second frame counts, **ping avg**
+  and **ping max** from the last 16 local favicon probes (one every 15 s), plus
+  a jitter line and a `good` / `fair` / `poor` / `waiting` grade. **reset
+  health** clears the samples.
 - **Clearance** slider in the tuning section: drives `padExtra` (0-240 px,
   default 26) and is saved like any other setting. Widening it gives the body
   and wall model more room around the head; the turn radius still wins when it
@@ -120,7 +138,10 @@ every config key.
 - **Both entry domains**: the script matches `slither.io`, `www.slither.io`,
   `slither.com` and `www.slither.com`; both domains serve the same start page.
   Each mounted root carries `data-host` with the stripped hostname so diagnostics
-  and tests can tell which domain loaded it.
+  and tests can tell which domain loaded it. The HUD carries `data-near` and
+  `data-near-state` (`clear`, `near`, `closing`) for the danger alert.
+- **Today and health cards**: persistent local-day goals with a seven-day
+  column history and measured performance/latency grades.
 - **Safe steering assist**: an armed guard that only points the cursor toward
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
