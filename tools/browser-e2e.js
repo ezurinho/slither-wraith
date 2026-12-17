@@ -850,6 +850,26 @@ async function main() {
     await shot('panel-trace-1920x1080-carbon.png');
     await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^weekly recap/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
     await sleep(200);
+    // 6.25: seed a deterministic week plus an earlier week so the delta chip
+    // renders and asserts its time and best parts at all three sizes.
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (!h) return;
+      const st = (n) => { const d = new Date(); d.setDate(d.getDate() - n);
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+      h.S.daily = { days: {} };
+      h.S.daily.days[st(0)] = { runs: 3, best: 1200, ms: 180000 };
+      h.S.daily.days[st(1)] = { runs: 2, best: 800, ms: 90000 };
+      h.S.daily.days[st(8)] = { runs: 2, best: 900, ms: 120000 };
+      h.dbg.paintWeek(); })()`);
+    await sleep(250);
+    const weekDeltaView = await evaluate(`(() => { const c = document.querySelector('.sob-week-delta'); if (!c) return null;
+      return { cls: c.className, text: c.textContent, ms: c.getAttribute('data-diff-ms'),
+        bn: c.getAttribute('data-best-now'), bb: c.getAttribute('data-best-before') }; })()`);
+    assert.ok(weekDeltaView, 'the week delta chip is in the panel');
+    assert.equal(weekDeltaView.cls.replace(' pop', ''), 'sob-week-delta up');
+    assert.match(weekDeltaView.text, /runs \+3 \(\+150%\) \u00b7 time \+2m 30s \u00b7 best 900 \u2192 1,200/);
+    assert.equal(weekDeltaView.ms, '150000');
+    assert.equal(weekDeltaView.bn, '1200');
+    assert.equal(weekDeltaView.bb, '900');
     await shot('panel-week-1920x1080-carbon.png');
     await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
     await sleep(200);
@@ -872,6 +892,15 @@ async function main() {
     await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^steer trace/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
     await sleep(200);
     await shot('panel-trace-1440x900-carbon.png');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (!h) return;
+      const st = (n) => { const d = new Date(); d.setDate(d.getDate() - n);
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+      h.S.daily = { days: {} };
+      h.S.daily.days[st(0)] = { runs: 3, best: 1200, ms: 180000 };
+      h.S.daily.days[st(1)] = { runs: 2, best: 800, ms: 90000 };
+      h.S.daily.days[st(8)] = { runs: 2, best: 900, ms: 120000 };
+      h.dbg.paintWeek(); })()`);
+    await sleep(250);
     await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^weekly recap/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
     await sleep(200);
     await shot('panel-week-1440x900-carbon.png');
@@ -933,6 +962,15 @@ async function main() {
     await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^steer trace/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
     await sleep(200);
     await shot('panel-trace-390x844-carbon.png');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (!h) return;
+      const st = (n) => { const d = new Date(); d.setDate(d.getDate() - n);
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+      h.S.daily = { days: {} };
+      h.S.daily.days[st(0)] = { runs: 3, best: 1200, ms: 180000 };
+      h.S.daily.days[st(1)] = { runs: 2, best: 800, ms: 90000 };
+      h.S.daily.days[st(8)] = { runs: 2, best: 900, ms: 120000 };
+      h.dbg.paintWeek(); })()`);
+    await sleep(250);
     await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^weekly recap/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
     await sleep(200);
     await shot('panel-week-390x844-carbon.png');

@@ -150,8 +150,8 @@ function walk(rootEl, cls, out) {
 }
 
 test('6.24 source contract: week delta helpers, chip and animation exist', () => {
-  assert.match(source, /\/\/ @version\s+6\.24\.0/);
-  assert.match(source, /const VERSION = "6\.24\.0";/);
+  assert.match(source, /\/\/ @version\s+6\.25\.0/);
+  assert.match(source, /const VERSION = "6\.25\.0";/);
   assert.match(source, /function weekDelta\(daily, todayKey\) \{/);
   assert.match(source, /function weekDeltaLine\(delta\) \{/);
   assert.match(source, /function weekDeltaClass\(delta\) \{/);
@@ -191,14 +191,14 @@ test('weekDelta compares this week with the seven days before, honestly', () => 
   assert.equal(up.diffRuns, -7);
   assert.equal(up.pct, -54);
   assert.equal(dbg.weekDeltaClass(up), 'down');
-  assert.equal(dbg.weekDeltaLine(up), 'vs last week · runs -7 (-54%) · this week 6 vs 13');
+  assert.equal(dbg.weekDeltaLine(up), 'vs last week · runs -7 (-54%) · time +2m · best 9,999 → 800');
 
   // Fewer runs this week than last week reads as a drop.
   const down = dbg.weekDelta({ days: { '2026-12-17': { runs: 1 }, '2026-12-09': { runs: 5 } } }, '2026-12-17');
   assert.equal(down.diffRuns, -4);
   assert.equal(down.pct, -80);
   assert.equal(dbg.weekDeltaClass(down), 'down');
-  assert.equal(dbg.weekDeltaLine(down), 'vs last week \u00b7 runs -4 (-80%) \u00b7 this week 1 vs 5');
+  assert.equal(dbg.weekDeltaLine(down), 'vs last week · runs -4 (-80%) · time 0s · best 0');
 
   // Equal runs on both halves: flat with 0%.
   const flat = dbg.weekDelta({ days: { '2026-12-12': { runs: 2 }, '2026-12-05': { runs: 2 } } }, '2026-12-17');

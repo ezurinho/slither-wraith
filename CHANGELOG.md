@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.25.0 - 2026-12-17
+
+- The **this week vs last week** chip now also shows the played-time delta and the best-length change: `vs last week · runs +2 (+50%) · time +4m 10s · best 72 → 98` (`best 72` when equal, `0s` when neither week has a duration). New helpers `deltaSpan`, `weekDeltaTime` and `weekDeltaBest` (exported in `dbg`), new data on the chip: `data-diff-ms`, `data-best-now`, `data-best-before`; the 180 ms `sob-delta-in` pop and the `prefers-reduced-motion` rule are unchanged.
+- `tests/features625.test.js` pins the source contract, the duration and best formatting, the line for same runs / fewer runs / bare records / empty week, and the painted attributes; `tools/browser-e2e.js --shots` seeds an earlier week, asserts `data-diff-ms`, `data-best-now`, `data-best-before` and the chip text at 1920/1440/390, and regenerates `docs/renders/panel-week-*`; 91 unit tests total.
+- Docs: README and `docs/PANEL.md` describe the time and best parts of the chip.
+
 ## 6.24.0 - 2026-12-17
 
 - New **this week vs last week** chip in the weekly recap card (`.sob-week-delta`, `.sob-delta-arrow`, `.sob-delta-text`): `weekDelta(daily, todayKey)` adds the seven local days before the current seven and the chip shows the run delta, the percentage and an arrow (`vs last week · runs +2 (+50%) · this week 6 vs 4`). `up`, `down` and `flat` classes colour it; when last week has no data the chip reads `vs last week — no earlier week yet` instead of inventing a zero.

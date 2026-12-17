@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.24.0
+// @version      6.25.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.24.0";
+  const VERSION = "6.25.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -441,12 +441,34 @@
       pct: pct,
     };
   }
+  // Compact duration for the chip: 45s, 4m 10s, 2m, 1h 5m. Zero stays 0s.
+  function deltaSpan(ms) {
+    const abs = Math.abs(Math.round(Number(ms) || 0));
+    if (abs < 1000) return "0s";
+    const s = Math.round(abs / 1000);
+    if (s < 60) return s + "s";
+    const m = Math.floor(s / 60);
+    if (m < 60) return m + "m" + (s % 60 ? " " + (s % 60) + "s" : "");
+    const h = Math.floor(m / 60);
+    return h + "h" + (m % 60 ? " " + (m % 60) + "m" : "");
+  }
+  function weekDeltaTime(ms) {
+    const n = Number(ms) || 0;
+    const sign = n > 0 ? "+" : n < 0 ? "-" : "";
+    return sign + deltaSpan(n);
+  }
+  function weekDeltaBest(delta) {
+    const d = delta || {};
+    const now = Math.round(Number(d.now && d.now.best) || 0);
+    const before = Math.round(Number(d.before && d.before.best) || 0);
+    return now === before ? "best " + commas(now) : "best " + commas(before) + " \u2192 " + commas(now);
+  }
   function weekDeltaLine(delta) {
     const d = delta || {};
     if (!d.hasBefore) return "vs last week \u2014 no earlier week yet";
     const pct = d.pct == null ? "" : " (" + (d.pct > 0 ? "+" : "") + d.pct + "%)";
     const runs = (d.diffRuns > 0 ? "+" : "") + (Number(d.diffRuns) || 0);
-    return "vs last week \u00b7 runs " + runs + pct + " \u00b7 this week " + ((d.now && d.now.runs) || 0) + " vs " + ((d.before && d.before.runs) || 0);
+    return "vs last week \u00b7 runs " + runs + pct + " \u00b7 time " + weekDeltaTime(d.diffMs) + " \u00b7 " + weekDeltaBest(d);
   }
   function weekDeltaClass(delta) {
     const d = delta || {};
@@ -3338,7 +3360,7 @@
   const weekLine = node("div", "sob-focus sob-week-line", "week \u2014");
   weekLine.title = "Last seven local days from the saved daily totals";
   const weekDeltaChip = node("span", "sob-week-delta flat");
-  weekDeltaChip.title = "Runs this week against the seven local days before";
+  weekDeltaChip.title = "Runs, time and best length this week against the seven local days before";
   const weekDeltaArrow = node("span", "sob-delta-arrow", "\u2192");
   weekDeltaChip.appendChild(weekDeltaArrow);
   const weekDeltaText = node("span", "sob-delta-text", "vs last week \u2014 no earlier week yet");
@@ -4130,6 +4152,9 @@
     weekDeltaChip.setAttribute("data-pct", delta.pct == null ? "" : String(delta.pct));
     weekDeltaChip.setAttribute("data-now", String(delta.now.runs));
     weekDeltaChip.setAttribute("data-before", String(delta.before.runs));
+    weekDeltaChip.setAttribute("data-diff-ms", String(delta.diffMs));
+    weekDeltaChip.setAttribute("data-best-now", String((delta.now && delta.now.best) || 0));
+    weekDeltaChip.setAttribute("data-best-before", String((delta.before && delta.before.best) || 0));
   }
 
   function gauge(v) {
@@ -5245,7 +5270,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

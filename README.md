@@ -168,7 +168,7 @@ every config key.
 ## Features
 
 - **Weekly recap** (`weekly recap`): the last seven local days from the saved daily totals: days played, runs, best day, current and best streak, with a `copy recap` button.
-- **This week vs last week** (`.sob-week-delta`): the weekly recap card also compares the last seven local days with the seven before: run delta, percentage, arrow and an honest `no earlier week yet` state.
+- **This week vs last week** (`.sob-week-delta`): the weekly recap card also compares the last seven local days with the seven before: run delta, percentage, played-time delta, best-length change (`best 72 → 98`), arrow and an honest `no earlier week yet` state.
 - **Perception**: samples the minimap and the play area, keeps a short memory of
   enemy heads and bodies, and builds an occupancy grid.
 - **Planning**: scores headings by reward, body danger, wall distance and turn
@@ -221,7 +221,7 @@ every config key.
 
 ```sh
 npm run build   # writes the meta file and SHA256SUMS.txt
-npm run check   # syntax, version sync and 80 unit tests (footer update pill included)
+npm run check   # syntax, version sync and 91 unit tests (footer update pill included)
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```
