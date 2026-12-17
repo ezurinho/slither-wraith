@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.21.0
+// @version      6.22.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.21.0";
+  const VERSION = "6.22.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -2668,6 +2668,14 @@
   .sob-foot a.new{display:inline-block;padding:1px 8px;border:1px solid var(--acc-line);border-radius:999px;background:var(--acc-bg);color:var(--acc-2);font-weight:700;transition:transform 160ms ease,opacity 160ms ease}
   .sob-foot a.new:hover{text-decoration:none;transform:translateY(-1px)}
   .sob-note{margin-top:4px;font-size:10px;line-height:1.45;color:var(--mut);display:none}
+  .sob-upd-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--tx)}
+  .sob-upd-dot{width:6px;height:6px;border-radius:50%;background:var(--mut);display:inline-block}
+  .sob-upd-pill.new{border-color:var(--acc);color:var(--acc);font-weight:700}
+  .sob-upd-pill.new .sob-upd-dot{background:var(--acc)}
+  .sob-upd-pill.ok .sob-upd-dot{background:#3fb27f}
+  .sob-upd-pill.err .sob-upd-dot{background:#d9534f}
+  .sob-upd-get{margin-left:6px;color:var(--acc);font-weight:700;text-decoration:underline}
+  .sob-upd-get[hidden]{display:none}
   .sob-note.on{display:block}
   .sob-saved{font-size:10px;color:var(--dim);margin-top:8px;min-height:12px}
   @media (max-width:560px){
@@ -3416,7 +3424,8 @@
     "<b>f6</b> log &nbsp; <b>f7</b> panel &nbsp; <b>f8</b> start/stop<br>" +
     "<b>f9</b> boost &nbsp; <b>f10</b> stop now<br>" +
     '<span id="sob-session">session 0:00</span> &nbsp; ' +
-    '<a id="sob-upd" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener noreferrer" aria-label="Check for updates on GitHub" title="Open the latest release and changelog">v' + VERSION + '</a>' +
+    '<a id="sob-upd" class="sob-upd-pill" data-state="idle" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener noreferrer" aria-label="Check for updates on GitHub" title="Check GitHub for a newer version"><span class="sob-upd-dot" aria-hidden="true"></span><span id="sob-upd-label">check update</span></a> ' +
+    '<a id="sob-upd-get" class="sob-upd-get" target="_blank" rel="noopener noreferrer" hidden></a>' +
     '<div class="sob-note" id="sob-upd-note"></div>';
 
   body.appendChild(mainBtn);
@@ -4910,39 +4919,77 @@
 
   // One release read per six hours. A failed read leaves the footer plain and
   // does not burn the window: the next load tries again.
-  function checkUpdate() {
+  function paintUpdate(state, tag, note, url) {
+    const link = document.getElementById("sob-upd");
+    if (!link) return;
+    const label = document.getElementById("sob-upd-label");
+    const get = document.getElementById("sob-upd-get");
+    const box = document.getElementById("sob-upd-note");
+    link.className = "sob-upd-pill " + state;
+    link.dataset.state = state;
+    if (label) {
+      // label text carries the state; the pill className carries the visual state too
+      label.textContent = state === "new" && tag ? "update v" + tag : (state === "ok" ? "up to date" : (state === "err" ? "retry update" : "check update"));
+      link.setAttribute("data-label", label.textContent);
+    }
+    if (get) {
+      if (state === "new" && url) {
+        get.href = url;
+        get.textContent = "download v" + tag;
+        get.hidden = false;
+      } else {
+        get.hidden = true;
+        if (typeof get.removeAttribute === "function") get.removeAttribute("href");
+        else get.href = "";
+        get.textContent = "";
+      }
+    }
+    if (box) {
+      box.textContent = note || "";
+      box.className = note ? "sob-note on" : "sob-note";
+    }
+  }
+  function checkUpdate(force) {
     const link = document.getElementById("sob-upd");
     if (!link || typeof fetch !== "function") return;
     let at = 0;
     try {
-      at = Number(localStorage.getItem(UPDATE_KEY)) || 0;
+      // Only a check from this release counts as fresh: a stamp written by an
+      // older version must not hide the new pill for the next six hours.
+      const saved = JSON.parse(localStorage.getItem(UPDATE_KEY) || "null");
+      at = saved && saved.v === VERSION ? Number(saved.at) || 0 : 0;
     } catch (_) {
       at = 0;
     }
-    if (Date.now() - at < UPDATE_MS) return;
+    if (!force && Date.now() - at < UPDATE_MS) return;
+    if (link.dataset.state === "checking") return;
+    paintUpdate("checking", "", "", "");
     fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { cache: "no-store" })
       .then(function (r) {
-        return r.ok ? r.json() : null;
+        return r && r.ok ? r.json() : null;
       })
       .then(function (rel) {
         const tag = rel && String(rel.tag_name || "").replace(/^v/, "");
-        if (!tag) return;
-        try {
-          localStorage.setItem(UPDATE_KEY, String(Date.now()));
-        } catch (_) {}
-        if (!newerVersion(tag, VERSION)) return;
-        const notes = shortNotes(rel.body, 2);
-        const note = notes.join(" \u00b7 ");
-        link.textContent = "update v" + tag;
-        link.title = "v" + tag + " is available. Click to open the release." + (note ? " " + note : "");
-        link.className = "new";
-        const box = document.getElementById("sob-upd-note");
-        if (box && note) {
-          box.textContent = note;
-          box.className = "sob-note on";
+        if (!tag) {
+          paintUpdate("err", "", "", "");
+          return;
         }
+        try {
+          localStorage.setItem(UPDATE_KEY, JSON.stringify({ v: VERSION, at: Date.now() }));
+        } catch (_) {}
+        if (!newerVersion(tag, VERSION)) {
+          paintUpdate("ok", tag, "", "");
+          return;
+        }
+        const notes = shortNotes(rel.body, 1);
+        const note = notes.join("");
+        const asset = "https://github.com/" + REPO + "/releases/download/v" + tag + "/slither-wraith.user.js";
+        const page = rel.html_url || ("https://github.com/" + REPO + "/releases/latest");
+        paintUpdate("new", tag, note, asset || page);
       })
-      .catch(function () {});
+      .catch(function () {
+        paintUpdate("err", "", "", "");
+      });
   }
 
   /* ---------------- boot ---------------- */
@@ -4951,7 +4998,14 @@
   syncPanel();
   applyVisibility();
   applyPanelPos();
-  checkUpdate();
+  checkUpdate(false);
+  (function () {
+    const link = document.getElementById("sob-upd");
+    if (link) link.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      checkUpdate(true);
+    });
+  })();
   if (CFG.human.stealth) {
     togglePanel(false);
     chip.textContent = "\u00b7";

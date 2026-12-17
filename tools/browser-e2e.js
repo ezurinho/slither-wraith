@@ -190,12 +190,13 @@ async function main() {
   const upd = await evaluate(`(() => {
     const a = document.getElementById('sob-upd');
     const n = document.getElementById('sob-upd-note');
-    return { text: a.textContent, cls: a.className, note: n.textContent, noteCls: n.className,
+    return { text: a.textContent, cls: a.className, state: a.dataset.state, note: n.textContent, noteCls: n.className,
       pill: getComputedStyle(a).borderRadius, title: a.title };
   })()`);
   assert.equal(upd.text, 'update v9.9.9');
-  assert.equal(upd.cls, 'new');
-  assert.equal(upd.note, 'Radar shows enemies and food around the head \u00b7 RGB skin animates its hue');
+  assert.equal(upd.cls, 'sob-upd-pill new');
+  assert.equal(upd.state, 'new');
+  assert.equal(upd.note, 'Radar shows enemies and food around the head');
   assert.equal(upd.noteCls, 'sob-note on');
   assert.equal(upd.pill, '999px');
 

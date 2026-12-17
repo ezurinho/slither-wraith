@@ -109,7 +109,14 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
     over the defaults, sanitizes, saves and repaints. Broken JSON shows
     `bad config` and changes nothing.
 18. **reset defaults** and the footer: key help, `session m:ss`, version link and the
-    update pill with up to two short note lines.
+    **update pill** (`#sob-upd.sob-upd-pill`, `data-state="idle|checking|ok|new|err"`,
+    visible outside every card and never inside a menu): `check update` -> `checking` ->
+    `up to date` / `update vX.Y.Z` / `retry update`. On `new` the pill links to the
+    release page, `#sob-upd-note.sob-note.on` shows ONE short changelog line (first
+    bullet of the release body) and `#sob-upd-get.sob-upd-get` (`download vX.Y.Z`)
+    points at `releases/download/vX.Y.Z/slither-wraith.user.js`. The check runs once
+    per release per six hours (`localStorage["sl.upd"]` = `{v, at}`); a click on the
+    pill re-checks at once.
 19. **death recap** (`.sob-recap`): off until a life ends; `.sob-recap.on` opens
     with `data-open="true"`, `data-cause`, title `died · <cause>` or
     `ended · menu`, a `.sob-recap-grid` of `length`, `peak`, `kills`, `time`,

@@ -27,5 +27,7 @@ test('the update check is cached and reads the release API', () => {
   assert.match(source, /UPDATE_MS = 6 \* 60 \* 60 \* 1000/);
   assert.match(source, /api\.github\.com\/repos\/" \+ REPO \+ "\/releases\/latest/);
   assert.match(source, /function newerVersion/);
-  assert.match(source, /checkUpdate\(\);/);
+  assert.match(source, /checkUpdate\(false\);/);
+  assert.match(source, /checkUpdate\(true\);/);
+  assert.match(source, /class="sob-upd-pill"/);
 });

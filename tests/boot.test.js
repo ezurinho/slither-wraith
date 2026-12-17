@@ -38,9 +38,17 @@ function makeElement(tag) {
     removeEventListener() {},
     setAttribute(key, value) {
       this.attributes[key] = String(value);
+      if (key === 'hidden') this.hidden = true;
     },
     getAttribute(key) {
       return this.attributes[key];
+    },
+    removeAttribute(key) {
+      delete this.attributes[key];
+      if (key === 'hidden') this.hidden = false;
+    },
+    hasAttribute(key) {
+      return Object.prototype.hasOwnProperty.call(this.attributes, key);
     },
     querySelector() {
       return null;
@@ -267,10 +275,12 @@ test('the stats strip paints fps, ping, length, peak and rank and hides on the x
 test('a newer release turns the footer into update plus a short note', async () => {
   const link = makeElement('a');
   const note = makeElement('div');
-  boot(
+  const label = makeElement('span');
+  const get = makeElement('a');
+  const app = boot(
     {},
     {
-      elements: { 'sob-upd': link, 'sob-upd-note': note },
+      elements: { 'sob-upd': link, 'sob-upd-note': note, 'sob-upd-label': label, 'sob-upd-get': get, 'sob-upd-dot': makeElement('span') },
       fetch: async () => ({
         ok: true,
         json: async () => ({ tag_name: 'v7.0.0', body: '- Fix the panel edges\n\nMore text' }),
@@ -278,11 +288,15 @@ test('a newer release turns the footer into update plus a short note', async () 
     }
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(link.textContent, 'update v7.0.0');
-  assert.equal(link.className, 'new');
-  assert.equal(note.textContent, 'Fix the panel edges \u00b7 More text');
+  // 6.22.0: the footer pill reads "update vX.Y.Z", shows ONE short changelog line and a download link.
+  assert.equal(label.textContent, 'update v7.0.0');
+  assert.equal(link.className, 'sob-upd-pill new');
+  assert.equal(link.dataset.state, 'new');
+  assert.equal(note.textContent, 'Fix the panel edges');
   assert.equal(note.className, 'sob-note on');
-  assert.match(link.title, /Fix the panel edges/);
+  assert.equal(get.hidden, false);
+  assert.equal(get.textContent, 'download v7.0.0');
+  assert.equal(get.href, 'https://github.com/ezurinho/slither-wraith/releases/download/v7.0.0/slither-wraith.user.js');
 });
 
 test('the assist button arms and disarms and is off after a reset', () => {

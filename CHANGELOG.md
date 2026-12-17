@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.22.0 - 2026-12-17
+
+- New **visible update pill** in the footer of every panel (`.sob-upd-pill`, `#sob-upd`): it sits outside every collapsible card, shows `check update`, `checking`, `up to date`, `update vX.Y.Z` or `retry update`, and is a real link when a newer release exists.
+- The pill reads `https://api.github.com/repos/ezurinho/slither-wraith/releases/latest` once per release per six hours, keeps a `{v, at}` stamp so a stamp from an older version cannot hide the pill, and a click re-checks immediately.
+- A newer release adds **one short changelog line** under the pill (`.sob-note.on`, first bullet of `body`) and a **download link** (`.sob-upd-get`) to `releases/download/vX.Y.Z/slither-wraith.user.js`.
+- Fixed while testing: the footer HTML lost the `+` before the note `<div>`, so `#sob-upd-note` never mounted in a real browser; the boot test mock now implements `removeAttribute`/`hasAttribute` like the DOM and `paintUpdate` falls back to `href = ""` when a minimal DOM lacks `removeAttribute`.
+- Tests: `npm run check` 80/80 (boot footer test asserts the pill, note and download link for v7.0.0).
+- Docs: README and `docs/PANEL.md` describe the pill and the 80-test count.
+
 ## 6.21.0 - 2026-12-16
 
 - New **steer trace** card (`.sob-trace`, `steer trace`) under health: records the last planner decision in `S.trace` and a bounded reason-change mix in `S.traceLog` (max 24). It shows the reason (`escape`, `hunt`, `food`, `roam`, `hold`, `bait`, `shield`, `cluster`, `cruise`, `fallback`, `anti-stuck`), the chosen turn in degrees, `scored` candidates, `rejected` count, `margin`, `danger`, `reward`, a one-line `why <reason> · <turn> · N rejected` headline and `recent N · reason count ...`; **reset trace** clears both. Junk values are clamped or fall back to `cruise`/empty, and the card exposes `data-reason`, `data-deg`, `data-scored` and `data-rejected`.
