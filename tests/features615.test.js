@@ -219,7 +219,7 @@ test('statsJson exports the saved shapes with version and ISO time', () => {
   const text = statsJson(RUNS, LIFE, DAILY, Date.UTC(2026, 11, 16, 12, 0, 0));
   assert.ok(text.endsWith('\n'));
   const o = JSON.parse(text);
-  assert.equal(o.version, '6.22.0');
+  assert.equal(o.version, '6.23.0');
   assert.equal(o.exportedAt, '2026-12-16T12:00:00.000Z');
   assert.deepEqual(o.lifetime, LIFE);
   assert.deepEqual(o.daily, DAILY.days);
@@ -263,7 +263,7 @@ test('insights card paints real averages, trend, focus and exports JSON', async 
   const blob = [...app.blobs.values()][app.blobs.size - 1];
   assert.equal(blob.type, 'application/json');
   const out = JSON.parse(blob.parts[0]);
-  assert.equal(out.version, '6.22.0');
+  assert.equal(out.version, '6.23.0');
   assert.equal(out.lifetime.runs, 4);
   assert.equal(out.runs.length, 4);
   assert.ok(out.daily && typeof out.daily === 'object');

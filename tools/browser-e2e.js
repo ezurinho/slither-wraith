@@ -848,6 +848,9 @@ async function main() {
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (h) { h.dbg.plan(); h.dbg.paint(); } const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^steer trace/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
     await sleep(200);
     await shot('panel-trace-1920x1080-carbon.png');
+    await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^weekly recap/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
+    await sleep(200);
+    await shot('panel-week-1920x1080-carbon.png');
     await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
     await sleep(200);
     await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);
@@ -869,6 +872,9 @@ async function main() {
     await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^steer trace/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
     await sleep(200);
     await shot('panel-trace-1440x900-carbon.png');
+    await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^weekly recap/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
+    await sleep(200);
+    await shot('panel-week-1440x900-carbon.png');
 
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
     await sleep(450);
@@ -927,6 +933,9 @@ async function main() {
     await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^steer trace/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
     await sleep(200);
     await shot('panel-trace-390x844-carbon.png');
+    await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^weekly recap/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
+    await sleep(200);
+    await shot('panel-week-390x844-carbon.png');
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
     await sleep(200);
     await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);

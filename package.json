@@ -1,6 +1,6 @@
 {
   "name": "slither-wraith",
-  "version": "6.22.0",
+  "version": "6.23.0",
   "private": true,
   "description": "Slither.io autopilot userscript with a predictive body model and a visible update badge.",
   "license": "MIT",

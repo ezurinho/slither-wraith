@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.23.0 - 2026-12-17
+
+- New **weekly recap** card (`weekly recap`, `.sob-week`, `.sob-week-line`): the last seven local days from the saved daily totals: days played (`n/7`), runs, best day, current streak and best streak, all from `weekRecap(daily, todayKey)` and the `weekRecapLine` summary. A `copy recap` button copies the one-line recap.
+- `tests/features623.test.js` pins the source contract, the recap math (empty, one day, a gap, a seven-day streak, junk fields), the painted card and the copied line; 83 unit tests total.
+- Docs: README and `docs/PANEL.md` describe the weekly recap card and the test count.
+
 ## 6.22.0 - 2026-12-17
 
 - New **visible update pill** in the footer of every panel (`.sob-upd-pill`, `#sob-upd`): it sits outside every collapsible card, shows `check update`, `checking`, `up to date`, `update vX.Y.Z` or `retry update`, and is a real link when a newer release exists.

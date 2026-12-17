@@ -167,6 +167,7 @@ every config key.
 
 ## Features
 
+- **Weekly recap** (`weekly recap`): the last seven local days from the saved daily totals: days played, runs, best day, current and best streak, with a `copy recap` button.
 - **Perception**: samples the minimap and the play area, keeps a short memory of
   enemy heads and bodies, and builds an occupancy grid.
 - **Planning**: scores headings by reward, body danger, wall distance and turn

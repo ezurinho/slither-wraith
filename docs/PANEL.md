@@ -97,6 +97,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
     `health good/fair/poor/waiting · jitter N ms · ping N probes` line and
     `reset health`.
 15. **steer trace** (`.sob-trace`, `steer trace`): the last planner decision with `margin`, `danger`, `scored` (`N/total`), `reward`, a `why <reason> · <turn> · N rejected` line and a `recent N · reason count ...` mix, plus **reset trace** in the section header. It exposes `data-reason`, `data-deg`, `data-scored` and `data-rejected`; an empty trace shows `why —` / `recent —`. Reasons stay lowercase and bounded; junk sanitizes to `cruise` or empty.
+15b. **weekly recap** (`.sob-week`, `weekly recap`): `days` (`n/7`), `runs`, `best day`, `streak` (with `best N`), the `week N/7 days · N runs · avg N/day · best N (MM-DD) · streak N (best N)` line and `copy recap`; the numbers come from the saved daily totals of the last seven local days.
 16. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
     (`padExtra`, 0-240 px), `boost gap` (`boostSafe`, 100-600 px),
     `boost duty` (`boostDuty`, 5-100%), `boost min size` (`boostMinSize`,
@@ -166,7 +167,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 80 unit tests
+npm run check          # syntax, version sync, 83 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -177,4 +178,4 @@ cause filters, steer trace card + reset, health card, boost controls, death,
 auto join and stats clear buttons, the kill counter, the death recap and the
 saved panel position.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the steer
-trace frames, panel cards, tuning section, death recap and RGB frames to `docs/renders`.
+trace frames, weekly recap frames, panel cards, tuning section, death recap and RGB frames to `docs/renders`.

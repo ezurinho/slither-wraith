@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.22.0
+// @version      6.23.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.22.0";
+  const VERSION = "6.23.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -305,6 +305,92 @@
     enemy: "keep the boost gap",
     menu: "turn on auto join",
   };
+  // Weekly recap for the saved daily totals: how many of the last seven local
+  // days were played, the best day, the current and best streak of played
+  // days, and the daily average of runs and length. Pure over its inputs so
+  // the unit test can pin the numbers without a page.
+  function prevDayKey(key) {
+    const parts = String(key || "").split("-");
+    const y = Number(parts[0]);
+    const m = Number(parts[1]);
+    const d = Number(parts[2]);
+    if (!y || !m || !d) return "";
+    const t = new Date(y, m - 1, d - 1, 12, 0, 0);
+    return dayStamp(t.getTime());
+  }
+  function weekRecap(daily, todayKey) {
+    const days = daily && daily.days && typeof daily.days === "object" ? daily.days : {};
+    const today = typeof todayKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(todayKey) ? todayKey : dayStamp(Date.now());
+    const keys = [];
+    let cur = today;
+    for (let i = 0; i < 7; i += 1) {
+      keys.push(cur);
+      cur = prevDayKey(cur);
+    }
+    let played = 0;
+    let runs = 0;
+    let ms = 0;
+    let bestLen = 0;
+    let bestDay = "";
+    for (let i = 0; i < keys.length; i += 1) {
+      const r = days[keys[i]];
+      const dayRuns = r && Number.isFinite(Number(r.runs)) ? Math.max(0, Math.round(Number(r.runs))) : 0;
+      const dayBest = r && Number.isFinite(Number(r.best)) ? Math.max(0, Math.round(Number(r.best))) : 0;
+      const dayMs = r && Number.isFinite(Number(r.ms)) ? Math.max(0, Math.round(Number(r.ms))) : 0;
+      if (dayRuns > 0) played += 1;
+      runs += dayRuns;
+      ms += dayMs;
+      if (dayBest > bestLen) {
+        bestLen = dayBest;
+        bestDay = keys[i];
+      }
+    }
+    // Current streak: consecutive played days ending today (or yesterday when
+    // today has not had a run yet).
+    let streak = 0;
+    for (let i = 0; i < keys.length; i += 1) {
+      const r = days[keys[i]];
+      const n = r && Number.isFinite(Number(r.runs)) ? Math.round(Number(r.runs)) : 0;
+      if (n > 0) streak += 1;
+      else if (i === 0) continue;
+      else break;
+    }
+    // Best streak across the saved daily history (oldest to newest).
+    const all = Object.keys(days).sort();
+    let bestStreak = 0;
+    let run = 0;
+    let prev = "";
+    for (let i = 0; i < all.length; i += 1) {
+      const k = all[i];
+      const r = days[k];
+      const n = r && Number.isFinite(Number(r.runs)) ? Math.round(Number(r.runs)) : 0;
+      if (n <= 0) { run = 0; prev = ""; continue; }
+      run = prev && prevDayKey(k) === prev ? run + 1 : 1;
+      if (run > bestStreak) bestStreak = run;
+      prev = k;
+    }
+    return {
+      played: played,
+      runs: runs,
+      ms: ms,
+      bestLen: bestLen,
+      bestDay: bestDay,
+      streak: streak,
+      bestStreak: bestStreak,
+      avgRuns: played ? runs / played : 0,
+      avgLen: runs ? 0 : 0,
+      days: keys,
+    };
+  }
+  function weekRecapLine(recap) {
+    const r = recap || {};
+    const played = Math.max(0, Number(r.played) || 0);
+    if (!played) return "week \u2014 no plays yet";
+    const avg = Math.round(Number(r.avgRuns) || 0);
+    return "week " + played + "/7 days \u00b7 " + (Number(r.runs) || 0) + " runs \u00b7 avg " + avg + "/day"
+      + " \u00b7 best " + commas(Number(r.bestLen) || 0) + (r.bestDay ? " (" + String(r.bestDay).slice(5) + ")" : "")
+      + " \u00b7 streak " + (Number(r.streak) || 0) + " (best " + (Number(r.bestStreak) || 0) + ")";
+  }
   // Saved-run aggregate for the insights card: average length, average
   // duration, trend of the newest half against the older half (needs four
   // runs) and the cause that ends most runs. Pure over its inputs so the test
@@ -2774,6 +2860,11 @@
   .sob-insight b.up{color:var(--acc-2)}
   .sob-insight b.down{color:var(--warn)}
   .sob-focus{margin:2px 0 4px;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .sob-week{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:2px 0 4px}
+  .sob-week span{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--raise);transition:transform 160ms ease,opacity 160ms ease}
+  .sob-week i{font-style:normal;font-size:9px;letter-spacing:.05em;color:var(--dim)}
+  .sob-week b{font-weight:600;font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .sob-week-line{color:var(--mut)}
   .sob-focus.wall{color:var(--bad)}
   .sob-focus.enemy{color:var(--warn)}
   .sob-focus.menu{color:var(--acc-2)}
@@ -3152,6 +3243,30 @@
   const insTrend = insCell("trend");
   const insFocus = node("div", "sob-focus", "focus —");
   insFocus.title = "What ends most of your saved runs, with the setting to adjust";
+  // Weekly recap card: the saved daily totals of the last seven local days.
+  const weekSec = node("div", "sob-sec", "weekly recap");
+  const weekCopy = node("button", "sob-mini", "copy recap");
+  weekCopy.type = "button";
+  weekCopy.title = "Copy a one-line recap of the last seven days";
+  weekSec.appendChild(weekCopy);
+  const weekBox = node("div", "sob-week");
+  function weekCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "\u2014");
+    cell.appendChild(b);
+    weekBox.appendChild(cell);
+    return b;
+  }
+  const weekPlayed = weekCell("days");
+  const weekRuns = weekCell("runs");
+  const weekBest = weekCell("best day");
+  const weekStreak = weekCell("streak");
+  const weekLine = node("div", "sob-focus sob-week-line", "week \u2014");
+  weekLine.title = "Last seven local days from the saved daily totals";
+  weekCopy.addEventListener("click", function () {
+    copySummary(weekRecapLine(weekRecap(S.daily, dayStamp(Date.now()))));
+  });
   insJson.addEventListener("click", function () {
     const ok = downloadText("slither-stats-" + dayKey() + ".json", statsJson(S.runsLog, S.life, S.daily, Date.now()), "application/json");
     flashSaved(ok ? "exported" : "no export");
@@ -3470,6 +3585,9 @@
   body.appendChild(insSec);
   body.appendChild(insBox);
   body.appendChild(insFocus);
+  body.appendChild(weekSec);
+  body.appendChild(weekBox);
+  body.appendChild(weekLine);
   body.appendChild(healthSec);
   body.appendChild(healthReset);
   body.appendChild(healthBox);
@@ -3902,6 +4020,21 @@
     insFocus.textContent = x.focus ? "focus " + x.focus + " \u00b7 " + x.tip : "focus \u2014";
     insFocus.setAttribute("data-focus", x.focus || "");
     insFocus.className = "sob-focus" + (x.focus ? " " + x.focus : "");
+  }
+
+  function paintWeek() {
+    const recap = weekRecap(S.daily, dayStamp(Date.now()));
+    weekPlayed.textContent = recap.played + "/7";
+    weekRuns.textContent = String(recap.runs);
+    weekBest.textContent = recap.bestLen > 0 ? commas(recap.bestLen) : "\u2014";
+    weekStreak.textContent = String(recap.streak) + (recap.bestStreak > recap.streak ? " (best " + recap.bestStreak + ")" : "");
+    weekLine.textContent = weekRecapLine(recap);
+    weekBox.setAttribute("data-played", String(recap.played));
+    weekBox.setAttribute("data-runs", String(recap.runs));
+    weekBox.setAttribute("data-best", String(recap.bestLen));
+    weekBox.setAttribute("data-streak", String(recap.streak));
+    weekBox.setAttribute("data-best-streak", String(recap.bestStreak));
+    weekBox.setAttribute("data-best-day", recap.bestDay || "");
   }
 
   function gauge(v) {
@@ -4364,6 +4497,7 @@
       : "causes \u2014";
     paintHist();
     paintInsights();
+    paintWeek();
     const lastRec = S.runsLog[0];
     if (lastRec) {
       dLast.textContent = "last " + commas(lastRec.len) + " \u00b7 " + clock(lastRec.ms) + " \u00b7 " + lastRec.cause;
@@ -5016,7 +5150,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, paintWeek: paintWeek, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();
