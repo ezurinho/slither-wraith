@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.24.0 - 2026-12-17
+
+- New **this week vs last week** chip in the weekly recap card (`.sob-week-delta`, `.sob-delta-arrow`, `.sob-delta-text`): `weekDelta(daily, todayKey)` adds the seven local days before the current seven and the chip shows the run delta, the percentage and an arrow (`vs last week · runs +2 (+50%) · this week 6 vs 4`). `up`, `down` and `flat` classes colour it; when last week has no data the chip reads `vs last week — no earlier week yet` instead of inventing a zero.
+- The chip animates its change with a 180 ms opacity and translate keyframe (`sob-delta-in`), disabled under `prefers-reduced-motion`, and still follows the dark default and the RGB accent.
+- `tests/features624.test.js` pins the source contract, the delta math (up, down, flat, junk, empty) and the painted chip; 86 unit tests total.
+- Docs: README and `docs/PANEL.md` describe the chip.
+
+
 ## 6.23.0 - 2026-12-17
 
 - New **weekly recap** card (`weekly recap`, `.sob-week`, `.sob-week-line`): the last seven local days from the saved daily totals: days played (`n/7`), runs, best day, current streak and best streak, all from `weekRecap(daily, todayKey)` and the `weekRecapLine` summary. A `copy recap` button copies the one-line recap.

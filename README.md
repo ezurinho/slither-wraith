@@ -168,6 +168,7 @@ every config key.
 ## Features
 
 - **Weekly recap** (`weekly recap`): the last seven local days from the saved daily totals: days played, runs, best day, current and best streak, with a `copy recap` button.
+- **This week vs last week** (`.sob-week-delta`): the weekly recap card also compares the last seven local days with the seven before: run delta, percentage, arrow and an honest `no earlier week yet` state.
 - **Perception**: samples the minimap and the play area, keeps a short memory of
   enemy heads and bodies, and builds an occupancy grid.
 - **Planning**: scores headings by reward, body danger, wall distance and turn

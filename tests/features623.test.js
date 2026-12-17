@@ -155,7 +155,7 @@ test('6.23 source contract: weekly recap helpers, card and dbg exports exist', (
   assert.match(source, /const weekSec = node\("div", "sob-sec", "weekly recap"\);/);
   assert.match(source, /const weekBox = node\("div", "sob-week"\);/);
   assert.match(source, /const weekLine = node\("div", "sob-focus sob-week-line", "week \\u2014"\);/);
-  assert.match(source, /weekRecap: weekRecap, weekRecapLine: weekRecapLine, paintWeek: paintWeek/);
+  assert.match(source, /weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek/);
 });
 
 test('weekRecap counts played days, runs, best day and streaks, and ignores junk', () => {
