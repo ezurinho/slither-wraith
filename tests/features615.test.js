@@ -159,8 +159,8 @@ const LIFE = { runs: 4, best: 2000, ms: 120000, kills: 0, causes: { wall: 3, ene
 const DAILY = { days: { '2026-12-16': { runs: 4, best: 2000, ms: 120000 } } };
 
 test('6.15 source contract: insights card, JSON export and cause filters exist', () => {
-  assert.match(source, /\/\/ @version\s+6\.20\.0/);
-  assert.match(source, /const VERSION = "6\.20\.0";/);
+  assert.match(source, /\/\/ @version\s+6\.\d+\.\d+/);
+  assert.match(source, /const VERSION = "6\.\d+\.\d+";/);
   assert.match(source, /const FOCUS_TIPS = \{/);
   assert.match(source, /function insightsOf\(list, life\) \{/);
   assert.match(source, /function statsJson\(list, life, daily, when\) \{/);
@@ -219,7 +219,7 @@ test('statsJson exports the saved shapes with version and ISO time', () => {
   const text = statsJson(RUNS, LIFE, DAILY, Date.UTC(2026, 11, 16, 12, 0, 0));
   assert.ok(text.endsWith('\n'));
   const o = JSON.parse(text);
-  assert.equal(o.version, '6.20.0');
+  assert.equal(o.version, '6.21.0');
   assert.equal(o.exportedAt, '2026-12-16T12:00:00.000Z');
   assert.deepEqual(o.lifetime, LIFE);
   assert.deepEqual(o.daily, DAILY.days);
@@ -257,11 +257,13 @@ test('insights card paints real averages, trend, focus and exports JSON', async 
   const btn = [...sec.children].find((c) => c.textContent === 'export json');
   assert.ok(btn, 'export json sits in the insights header');
   btn.click();
-  assert.equal(app.anchor().download, 'slither-stats-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.json');
+  const now = new Date();
+  const localDay = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
+  assert.equal(app.anchor().download, 'slither-stats-' + localDay + '.json');
   const blob = [...app.blobs.values()][app.blobs.size - 1];
   assert.equal(blob.type, 'application/json');
   const out = JSON.parse(blob.parts[0]);
-  assert.equal(out.version, '6.20.0');
+  assert.equal(out.version, '6.21.0');
   assert.equal(out.lifetime.runs, 4);
   assert.equal(out.runs.length, 4);
   assert.ok(out.daily && typeof out.daily === 'object');

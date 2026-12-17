@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.20.0
+// @version      6.21.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.20.0";
+  const VERSION = "6.21.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -397,6 +397,71 @@
       longest: max,
       median: median,
     };
+  }
+  // Steering trace: a compact, honest view of the last planner decision.
+  // Reasons stay lowercase and bounded; junk reads as an empty trace instead
+  // of inventing a heading or a score.
+  const TRACE_REASONS = ["escape", "hunt", "food", "roam", "hold", "bait", "shield", "cluster", "cruise", "fallback", "anti-stuck"];
+  function traceInfo(raw) {
+    if (!raw || typeof raw !== "object" || raw.valid === false) {
+      return { valid: false, reason: "", deg: 0, scored: 0, rejected: 0, margin: null, danger: 0, reward: 0, wall: 0, switch: false, locked: false };
+    }
+    const reason = TRACE_REASONS.indexOf(raw.reason) >= 0 ? raw.reason : "cruise";
+    const num = function (v, fallback) { return Number.isFinite(Number(v)) ? Number(v) : fallback; };
+    const deg = Math.max(-180, Math.min(180, Math.round(num(raw.deg, 0))));
+    const scored = Math.max(0, Math.round(num(raw.scored, 0)));
+    const rejected = Math.max(0, Math.round(num(raw.rejected, 0)));
+    const margin = raw.margin == null || !Number.isFinite(Number(raw.margin)) ? null : Math.round(Number(raw.margin) * 10) / 10;
+    return {
+      valid: true,
+      reason: reason,
+      deg: deg,
+      scored: scored,
+      rejected: rejected,
+      margin: margin,
+      danger: Math.round(Math.max(0, num(raw.danger, 0)) * 100) / 100,
+      reward: Math.round(Math.max(0, num(raw.reward, 0)) * 10) / 10,
+      wall: Math.round(Math.max(0, num(raw.wall, 0)) * 100) / 100,
+      switch: raw.switch === true,
+      locked: raw.locked === true,
+    };
+  }
+  function traceHeadline(raw) {
+    const tr = traceInfo(raw);
+    if (!tr.valid) return "why \u2014";
+    const dir = tr.deg === 0 ? "hold" : (tr.deg > 0 ? "+" : "") + tr.deg + "\u00b0";
+    return "why " + tr.reason + " \u00b7 " + dir + " \u00b7 " + tr.rejected + " rejected";
+  }
+  function traceMix(log) {
+    const src = Array.isArray(log) ? log.slice(-24) : [];
+    const counts = {};
+    let total = 0;
+    for (let i = 0; i < src.length; i += 1) {
+      const r = TRACE_REASONS.indexOf(src[i]) >= 0 ? src[i] : "cruise";
+      counts[r] = (counts[r] || 0) + 1;
+      total += 1;
+    }
+    if (!total) return "recent \u2014";
+    const order = TRACE_REASONS.slice().sort(function (a, b) { return (counts[b] || 0) - (counts[a] || 0); });
+    const parts = order.filter(function (r) { return counts[r]; }).map(function (r) { return r + " " + counts[r]; });
+    return "recent " + total + " \u00b7 " + parts.join(" \u00b7 ");
+  }
+  function recordTrace(raw) {
+    const tr = traceInfo(raw);
+    S.trace = tr;
+    if (tr.valid) {
+      const log = Array.isArray(S.traceLog) ? S.traceLog : [];
+      if (!log.length || log[log.length - 1] !== tr.reason) {
+        log.push(tr.reason);
+        if (log.length > 24) log.shift();
+      }
+      S.traceLog = log;
+    }
+    return tr;
+  }
+  function resetTrace() {
+    S.trace = null;
+    S.traceLog = [];
   }
   function formatTrend(v) {
     if (v == null) return "\u2014";
@@ -1031,6 +1096,8 @@
     threat: 0,
     esc: false,
     gain: 0,
+    trace: null,
+    traceLog: [],
 
     prey: null,
     preyAt: 0,
@@ -2013,6 +2080,18 @@
       S.threat = best.danger;
       S.escDir = null;
       S.escAt = 0;
+      recordTrace({
+        reason: "fallback",
+        deg: 0,
+        scored: cands.length - rejected,
+        rejected: rejected,
+        margin: null,
+        danger: best.danger,
+        reward: best.reward,
+        wall: best.wall,
+        switch: false,
+        locked: false,
+      });
       return;
     }
 
@@ -2055,6 +2134,31 @@
     S.esc = !blind && !S.bait && (here.danger > 0.7 || best.danger > 0.7);
     S.gain = best.reward;
 
+    let reason = "cruise";
+    if (blind) reason = "hold";
+    else if (locked || S.esc) reason = "escape";
+    else if (!switchNow) reason = "hold";
+    else if (S.bait) reason = "bait";
+    else if (shield) reason = "shield";
+    else if (S.prey) reason = "hunt";
+    else if (S.cluster) reason = "cluster";
+    else if (best.reward > 0.0001) reason = "food";
+    else if (S.roam) reason = "roam";
+    const chosenDir = switchNow ? best.dir : base;
+    const margin = Number.isFinite(best.u) && Number.isFinite(hereU) ? best.u - hereU : null;
+    recordTrace({
+      reason: reason,
+      deg: Math.round(angDiff(chosenDir, base) * 180 / Math.PI),
+      scored: cands.length - rejected,
+      rejected: rejected,
+      margin: margin,
+      danger: Math.max(here.danger, best.danger),
+      reward: best.reward,
+      wall: best.wall,
+      switch: switchNow,
+      locked: locked,
+    });
+
     // Anti-stuck: when the head makes no net progress for stuckMs, hold one
     // escape heading until stuckUntil, stop boosting, and let the planner
     // breathe again after the hold. The user can turn it off in the panel.
@@ -2064,6 +2168,18 @@
       S.escAt = t;
       S.esc = true;
       S.gain = 0;
+      recordTrace({
+        reason: "anti-stuck",
+        deg: Math.round(angDiff(S.stuckDir, base) * 180 / Math.PI),
+        scored: cands.length - rejected,
+        rejected: rejected,
+        margin: null,
+        danger: S.threat,
+        reward: 0,
+        wall: best.wall,
+        switch: true,
+        locked: true,
+      });
       return;
     }
   }
@@ -2560,6 +2676,7 @@
     .sob-body{max-height:calc(100vh - 290px)}
     .sob-hud{left:10px;bottom:10px;width:calc(100vw - 20px)}
     .sob-health{grid-template-columns:repeat(2,1fr)}
+    .sob-trace{grid-template-columns:repeat(2,1fr)}
   }
   /* Layout pass: the panel was cramped at 252 px with 9-12 px text. Wider
      sheet, one clear step between sections, taller controls and a 160 ms
@@ -2657,6 +2774,12 @@
   .sob-filter:hover{color:var(--ink);border-color:var(--line-2)}
   .sob-filter:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
   .sob-filter.on{color:var(--ink);border-color:var(--acc);background:var(--acc-bg)}
+  .sob-trace{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:2px 0 4px}
+  .sob-trace span{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--raise);transition:transform 160ms ease,opacity 160ms ease}
+  .sob-trace i{font-style:normal;font-size:9px;letter-spacing:.05em;color:var(--dim)}
+  .sob-trace b{font-weight:600;font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .sob-trace-why{margin:2px 0 4px;font-size:10px;color:var(--mut);line-height:1.4;font-variant-numeric:tabular-nums}
+  .sob-trace-mix{margin:2px 0 4px;font-size:9.5px;color:var(--dim);font-variant-numeric:tabular-nums;line-height:1.4}
   .sob-hstatus{margin:2px 0 4px;font-size:10px;color:var(--mut)}
   .sob-hstatus.good{color:var(--acc-2)}
   .sob-hstatus.fair{color:var(--warn)}
@@ -2679,6 +2802,13 @@
   .sob-stat{padding:2px 6px}
   .sob-foot{margin-top:14px;line-height:1.7;font-size:10.5px}
   .sob-btn,.sob-seg button,.sob-theme,.sob-chip,.sob-stats-x,.sob-stat,.sob-mini{transition:transform 160ms ease,opacity 160ms ease}
+  /* Narrow screens: keep the sheet inside the viewport after the wider
+     layout pass above (the earlier 560px query was overridden by it). */
+  @media (max-width:560px){
+    .sob-panel{top:56px;left:10px;right:10px;width:auto}
+    .sob-body{max-height:calc(100vh - 290px)}
+    .sob-health,.sob-trace{grid-template-columns:repeat(2,1fr)}
+  }
   @media (prefers-reduced-motion:reduce){.sob,.sob *{transition:none!important;animation:none!important}.sob[data-theme="rgb"]{--sl-hue:190}}
   `;
 
@@ -3034,6 +3164,33 @@
     healthBox.appendChild(cell);
     return b;
   }
+  // Steer trace card: why the last plan picked its heading, how many candidates
+  // were scored or rejected, and the recent reason mix. All local and honest.
+  const traceSec = node("div", "sob-sec", "steer trace");
+  const traceReset = node("button", "sob-mini", "reset trace");
+  traceReset.type = "button";
+  traceReset.title = "Clear the recent steering decision mix";
+  traceSec.appendChild(traceReset);
+  const traceBox = node("div", "sob-trace");
+  const traceWhy = node("div", "sob-trace-why", "why \u2014");
+  const traceMixLine = node("div", "sob-trace-mix", "recent \u2014");
+  function traceCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "\u2014");
+    cell.appendChild(b);
+    traceBox.appendChild(cell);
+    return b;
+  }
+  const trMargin = traceCell("margin");
+  const trDanger = traceCell("danger");
+  const trScored = traceCell("scored");
+  const trReward = traceCell("reward");
+  traceReset.addEventListener("click", function () {
+    resetTrace();
+    paintTrace();
+    flashSaved();
+  });
   const hFpsAvg = healthCell("fps avg");
   const hFpsMin = healthCell("fps min");
   const hPingAvg = healthCell("ping avg");
@@ -3308,6 +3465,10 @@
   body.appendChild(healthReset);
   body.appendChild(healthBox);
   body.appendChild(healthLine);
+  body.appendChild(traceSec);
+  body.appendChild(traceBox);
+  body.appendChild(traceWhy);
+  body.appendChild(traceMixLine);
   body.appendChild(tuneSec);
   body.appendChild(sCaution);
   body.appendChild(sLook);
@@ -4107,6 +4268,20 @@
     sessGoalHist.textContent = goalHistLine(ghist, wall);
   }
 
+  function paintTrace() {
+    const tr = traceInfo(S.trace);
+    traceBox.setAttribute("data-reason", tr.valid ? tr.reason : "");
+    traceBox.setAttribute("data-deg", String(tr.deg));
+    traceBox.setAttribute("data-scored", String(tr.scored));
+    traceBox.setAttribute("data-rejected", String(tr.rejected));
+    traceWhy.textContent = traceHeadline(tr);
+    trMargin.textContent = tr.margin == null ? "\u2014" : (tr.margin > 0 ? "+" : "") + tr.margin.toFixed(1);
+    trDanger.textContent = tr.valid ? tr.danger.toFixed(2) : "\u2014";
+    trScored.textContent = tr.valid ? tr.scored + "/" + (tr.scored + tr.rejected) : "\u2014";
+    trReward.textContent = tr.valid ? tr.reward.toFixed(1) : "\u2014";
+    traceMixLine.textContent = traceMix(S.traceLog);
+  }
+
   function paint() {
     const t = now();
     const budget = 1 - clamp(boostUsedMs() / (CFG.boostWindowMs * CFG.boostDuty), 0, 1);
@@ -4126,6 +4301,7 @@
     pingTick();
     paintDaily();
     paintHealth();
+    paintTrace();
     paintGoal();
     const nearUi = nearInfo();
     if (nearUi.on) {
@@ -4786,7 +4962,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

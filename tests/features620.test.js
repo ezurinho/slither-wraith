@@ -192,8 +192,8 @@ function walk(root, cls, out) {
 
 
 test('6.20 source contract: run timeline and goal history exist and are exposed', () => {
-  assert.match(source, /\/\/ @version\s+6\.20\.0/);
-  assert.match(source, /const VERSION = "6\.20\.0";/);
+  assert.match(source, /\/\/ @version\s+6\.\d+\.\d+/);
+  assert.match(source, /const VERSION = "6\.\d+\.\d+";/);
   assert.match(source, /const GOAL_KEY = "sl\.goalhist";/);
   assert.match(source, /function runTimeline\(list\) \{/);
   assert.match(source, /function readGoalHist\(\) \{/);
@@ -203,7 +203,7 @@ test('6.20 source contract: run timeline and goal history exist and are exposed'
   assert.match(source, /const histLine = node\("div", "sob-runline"/);
   assert.match(source, /const sessGoalHist = node\("div", "sob-sgoal-hist"/);
   assert.match(source, /\.sob-runbars\{/);
-  assert.match(source, /runTimeline: runTimeline, readGoalHist: readGoalHist/);
+  assert.match(source, /runTimeline: runTimeline, .*readGoalHist: readGoalHist/);
 });
 
 test('run timeline: bars oldest to newest, best marked, median honest, paints empty', () => {

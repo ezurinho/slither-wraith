@@ -24,6 +24,7 @@ const { findBrowser, launch } = require('./chrome');
 const ROOT = path.resolve(__dirname, '..');
 const SCRIPT = fs.readFileSync(path.join(ROOT, 'slither-wraith.user.js'), 'utf8');
 const RENDERS = path.join(ROOT, 'docs', 'renders');
+const PKG_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 const SHOTS = process.argv.includes('--shots');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -766,7 +767,7 @@ async function main() {
   assert.equal(insights.got.type, 'application/json', 'the stats download is a JSON blob');
   assert.match(insights.got.name || '', /^slither-stats-\d{8}\.json$/, 'the stats file name carries the day key');
   const statsOut = JSON.parse(insights.got.text);
-  assert.equal(statsOut.version, '6.20.0');
+  assert.equal(statsOut.version, PKG_VERSION);
   assert.equal(statsOut.runs.length, 4);
   assert.equal(statsOut.lifetime.runs, 4);
   assert.equal(statsOut.lifetime.causes.wall, 3);
@@ -843,10 +844,35 @@ async function main() {
     await sleep(700);
     const d1920 = await evaluate(`document.querySelector('.sob-panel').dataset.theme`);
     assert.equal(d1920, 'carbon');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (h) { h.dbg.plan(); h.dbg.paint(); } const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^steer trace/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
+    await sleep(200);
+    await shot('panel-trace-1920x1080-carbon.png');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+    await sleep(200);
+    await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);
+    await sleep(150);
     await shot('page-1920x1080-carbon.png');
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await sleep(450);
+    await shot('page-1440x900-carbon.png');
+    const fit1440 = await evaluate(`(() => {
+      const p = document.querySelector('.sob-panel').getBoundingClientRect();
+      const body = document.querySelector('.sob-body');
+      return { left: p.left, right: p.right, bottom: p.bottom, inner: innerWidth, innerH: innerHeight, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth, bodyOverflowX: body.scrollWidth > body.clientWidth + 1 };
+    })()`);
+    assert.ok(fit1440.left >= 0 && fit1440.right <= fit1440.inner, 'the panel fits horizontally at 1440');
+    assert.ok(fit1440.bottom <= fit1440.innerH + 1, 'the panel stays inside the viewport at 1440x900');
+    assert.equal(fit1440.overflow, false, 'the page does not scroll horizontally at 1440');
+    assert.equal(fit1440.bodyOverflowX, false, 'the panel body does not overflow horizontally at 1440');
+    await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^steer trace/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
+    await sleep(200);
+    await shot('panel-trace-1440x900-carbon.png');
 
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
     await sleep(450);
+    await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);
+    await sleep(150);
     await shot('page-1366x768-carbon.png');
     await evaluate(`document.querySelector('.sob-body').scrollTop = document.querySelector('.sob-body').scrollHeight`);
     await sleep(250);
@@ -883,8 +909,27 @@ async function main() {
     assert.ok(fit1024.bottom <= fit1024.innerH + 1, 'the panel stays inside the viewport at 1024x768');
     assert.equal(fit1024.overflow, false, 'the page does not scroll horizontally at 1024');
     assert.equal(fit1024.bodyOverflowX, false, 'the panel body does not overflow horizontally at 1024');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+    await sleep(450);
+    await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);
+    await sleep(150);
+    await shot('page-390x844-carbon.png');
+    const fit390 = await evaluate(`(() => {
+      const p = document.querySelector('.sob-panel').getBoundingClientRect();
+      const body = document.querySelector('.sob-body');
+      return { left: p.left, right: p.right, bottom: p.bottom, inner: innerWidth, innerH: innerHeight, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth, bodyOverflowX: body.scrollWidth > body.clientWidth + 1 };
+    })()`);
+    assert.ok(fit390.left >= 0 && fit390.right <= fit390.inner, 'the panel fits horizontally at 390');
+    assert.ok(fit390.bottom <= fit390.innerH + 1, 'the panel stays inside the viewport at 390x844');
+    assert.equal(fit390.overflow, false, 'the page does not scroll horizontally at 390');
+    assert.equal(fit390.bodyOverflowX, false, 'the panel body does not overflow horizontally at 390');
+    await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^steer trace/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
+    await sleep(200);
+    await shot('panel-trace-390x844-carbon.png');
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
     await sleep(200);
+    await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);
+    await sleep(150);
 
     // Death recap card at 1366.
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; h.S.x = 4100; h.S.y = 4000; h.dbg.showRecap({ len: 2400, peak: 2400, kills: 3, ms: 252000, cause: 'wall', best: true }); })()`);
@@ -911,7 +956,7 @@ async function main() {
     const hueAfter = await evaluate(`parseFloat(getComputedStyle(document.querySelector('.sob-hud')).getPropertyValue('--sl-hue'))`);
     await shot('rgb-1366x768-t1.png');
     assert.notEqual(Math.round(hueBefore), Math.round(hueAfter), 'RGB proof frames landed at different hues');
-    console.log(`renders: 1920/1366/1280/1024 dark, death recap and RGB proof hue ${hueBefore.toFixed(1)} -> ${hueAfter.toFixed(1)}`);
+    console.log(`renders: 1920/1440/1366/1280/1024/390 dark, steer trace card, death recap and RGB proof hue ${hueBefore.toFixed(1)} -> ${hueAfter.toFixed(1)}`);
   }
 
   // 6c. Anti-stuck: no net progress triggers the hold, forces the escape
@@ -1441,6 +1486,37 @@ async function main() {
   assert.equal(timelineUi.storedCount >= 2, true, 'goal completions persist across resets');
   assert.equal(timelineUi.done, String(timelineUi.storedCount), 'the card exposes the persisted count');
 
+  // 10f. Steer trace card: the planner decision is painted and reset clears it.
+  const traceUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    S.alive = true; S.wakeAt = 0; S.x = 300; S.y = 0; S.speed = 0.32; S.cursor = 0; S.want = 0;
+    S.heads = []; S.prey = null; S.escDir = null; S.escAt = 0; S.roam = null; S.bait = false; S.cluster = null;
+    S.huntTip = null; S.shieldUntil = 0; S.stuck = true; S.stuckDir = 1; S.stuckUntil = performance.now() + 5000;
+    h.dbg.grid.clear(); h.dbg.foodGrid.clear();
+    h.dbg.plan();
+    h.dbg.paint();
+    const box = document.querySelector('.sob-trace');
+    const why = document.querySelector('.sob-trace-why');
+    const mix = document.querySelector('.sob-trace-mix');
+    const before = { reason: box ? box.dataset.reason : '', deg: box ? box.dataset.deg : '', why: why ? why.textContent : '', mix: mix ? mix.textContent : '', cells: box ? [...box.querySelectorAll('span b')].map((b) => b.textContent) : [] };
+    const reset = [...document.querySelectorAll('.sob-mini')].find((b) => b.textContent === 'reset trace');
+    if (reset) reset.click();
+    const after = { reason: box ? box.dataset.reason : '', why: why ? why.textContent : '', mix: mix ? mix.textContent : '' };
+    h.dbg.paint();
+    S.stuck = false; S.stuckUntil = 0;
+    return { before, after, hasReset: !!reset };
+  })()`);
+  assert.equal(traceUi.hasReset, true, 'reset trace button exists');
+  assert.equal(traceUi.before.reason, 'anti-stuck', 'the trace card names the planner reason');
+  assert.equal(traceUi.before.deg, '57', 'the trace card exposes the chosen turn in degrees');
+  assert.match(traceUi.before.why, /^why anti-stuck \u00b7 \+57\u00b0 \u00b7 \d+ rejected$/, 'the trace headline explains the decision');
+  assert.equal(traceUi.before.cells.length, 4, 'four trace cells are painted');
+  assert.ok(traceUi.before.mix.startsWith('recent '), 'the recent mix line paints');
+  assert.equal(traceUi.after.reason, '', 'reset trace clears the current reason');
+  assert.equal(traceUi.after.why, 'why \u2014');
+  assert.equal(traceUi.after.mix, 'recent \u2014');
+
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
   const clickRadar = `(() => {
@@ -1457,7 +1533,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1024 fit)');
+  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

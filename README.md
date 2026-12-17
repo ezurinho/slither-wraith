@@ -81,6 +81,7 @@ out the autopilot stops.
   `focus menu · turn on auto join`). **export json** downloads
   `slither-stats-<yyyymmdd>.json` with `version`, `exportedAt`, `lifetime`,
   `daily` totals and `runs`.
+- **Steer trace** (`steer trace`): the card under health shows why the planner picked the last heading: reason (`escape`, `hunt`, `food`, `roam`, `hold`, `bait`, `shield`, `cluster`, `cruise`, `fallback`, `anti-stuck`), turn in degrees, `scored`/`rejected` counts, `margin`, `danger` and `reward`, plus a compact recent reason mix (`S.traceLog`, last 24 changes). **reset trace** clears the current trace and mix; junk values never invent a heading or score.
 - **Today** (`today`): three daily goals saved in `sl.ui` and shown with flat
   bars: **runs** (`goalRuns`, 10), **best** length (`goalBest`, 8,000) and
   **play** minutes (`goalMin`, 20). A finished run adds its real length and
@@ -225,4 +226,4 @@ npm run test:domains  # real slither.io and slither.com/io snapshots in headless
 
 The userscript is the source of truth. `tools/build.js` reads its header, checks
 `@version` against `package.json`, then writes `slither-wraith.meta.js` and
-`SHA256SUMS.txt`.
+`SHA256SUMS.txt` with LF hashes for both the userscript and the meta file.

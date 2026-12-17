@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.21.0 - 2026-12-16
+
+- New **steer trace** card (`.sob-trace`, `steer trace`) under health: records the last planner decision in `S.trace` and a bounded reason-change mix in `S.traceLog` (max 24). It shows the reason (`escape`, `hunt`, `food`, `roam`, `hold`, `bait`, `shield`, `cluster`, `cruise`, `fallback`, `anti-stuck`), the chosen turn in degrees, `scored` candidates, `rejected` count, `margin`, `danger`, `reward`, a one-line `why <reason> · <turn> · N rejected` headline and `recent N · reason count ...`; **reset trace** clears both. Junk values are clamped or fall back to `cruise`/empty, and the card exposes `data-reason`, `data-deg`, `data-scored` and `data-rejected`.
+- Fixed the narrow layout: the final `@media (max-width:560px)` rule now overrides the wide panel so the sheet and trace grid stay inside 390 px, with a two-column trace grid.
+- Sources compared: SlitherAI's assisted autopilot and offline tests (https://github.com/humaidan/slither_bot), Slither Pro's paid AI/HUD (https://chromewebstore.google.com/detail/slither-pro-game-mods/enmfiochppnjpbfjfadankojkcngpgjm), and Hoobs Slither Mod's polar threat radar (https://github.com/iteacher/slither-bot). None shows a local, bounded explanation of the planner's chosen heading and rejected candidates, so the trace stays local and derived from the live planner.
+- Tests: `tests/features621.test.js` adds 3 tests (80 unit tests total) for the source contract, trace sanitizing/paint/reset and the real anti-stuck/normal planner path; `tools/browser-e2e.js` drives reset and the steer trace card and adds 1440x900 and 390x844 renders plus fit checks. `SHA256SUMS.txt` now covers `slither-wraith.user.js` and `slither-wraith.meta.js` on LF.
+- Docs: README and `docs/PANEL.md` map the steer trace card, reset, data attributes and the 80-test count.
+
 ## 6.20.0 - 2026-12-16
 
 - New **run timeline** strip above the run history rows (`.sob-runbars`): up to ten saved runs, oldest to newest, each `.sob-rbar` scaled to the longest run, coloured by cause and marked `.best` for the longest. Every bar carries `data-cause`, `data-len`, `data-best`, a range tooltip with length, cause, duration and time, and an aria-label. A `.sob-runline` line reads `last 3 · longest 3,000 · median 2,000`, and an empty log says `no runs yet` / `last 0 runs` instead of inventing bars. Pure `runTimeline()` helper exposed in `dbg`.

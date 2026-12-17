@@ -96,20 +96,21 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
     `ping max` (last 16 local favicon probes, one every 15 s), a
     `health good/fair/poor/waiting · jitter N ms · ping N probes` line and
     `reset health`.
-15. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
+15. **steer trace** (`.sob-trace`, `steer trace`): the last planner decision with `margin`, `danger`, `scored` (`N/total`), `reward`, a `why <reason> · <turn> · N rejected` line and a `recent N · reason count ...` mix, plus **reset trace** in the section header. It exposes `data-reason`, `data-deg`, `data-scored` and `data-rejected`; an empty trace shows `why —` / `recent —`. Reasons stay lowercase and bounded; junk sanitizes to `cruise` or empty.
+16. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
     (`padExtra`, 0-240 px), `boost gap` (`boostSafe`, 100-600 px),
     `boost duty` (`boostDuty`, 5-100%), `boost min size` (`boostMinSize`,
     0-2000), `cue volume` (`soundVol`, 0-100%), `danger distance`
     (`warnDist`, 100-600 px),
     `daily runs`, `daily best`, `daily minutes`; section **kill**:
     `circle prey`, `kill weight`, `hotspot`.
-16. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
+17. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
     the textarea (and tries the clipboard); `import` loads the JSON in the box
     over the defaults, sanitizes, saves and repaints. Broken JSON shows
     `bad config` and changes nothing.
-17. **reset defaults** and the footer: key help, `session m:ss`, version link and the
+18. **reset defaults** and the footer: key help, `session m:ss`, version link and the
     update pill with up to two short note lines.
-18. **death recap** (`.sob-recap`): off until a life ends; `.sob-recap.on` opens
+19. **death recap** (`.sob-recap`): off until a life ends; `.sob-recap.on` opens
     with `data-open="true"`, `data-cause`, title `died · <cause>` or
     `ended · menu`, a `.sob-recap-grid` of `length`, `peak`, `kills`, `time`,
     a `.sob-recap-best` badge when the life beat the saved best, and a click
@@ -157,16 +158,16 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 ## tests
 
 ```sh
-npm run build          # meta + SHA256SUMS from the script header
-npm run check          # syntax, version sync, 77 unit tests
+npm run build          # meta + SHA256SUMS (script and meta) from the script header
+npm run check          # syntax, version sync, 80 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
 The browser harness runs headless only with a temporary profile. It drives the
 real picker, rows, diagnostics, danger alert, today goals, session goal alert
 and reset, goal completion history, sound cues row + test sound button + goal eta, run timeline strip, insights card +
-cause filters, health card, boost controls, death,
+cause filters, steer trace card + reset, health card, boost controls, death,
 auto join and stats clear buttons, the kill counter, the death recap and the
 saved panel position.
-`--shots` writes 1920, 1366, 1280 and 1024 renders plus the panel cards,
-tuning section, death recap and RGB frames to `docs/renders`.
+`--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the steer
+trace frames, panel cards, tuning section, death recap and RGB frames to `docs/renders`.

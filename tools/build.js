@@ -31,13 +31,15 @@ if (version[1] !== pkg.version) {
   process.exit(1);
 }
 // Normalize CRLF so a Windows checkout and the Linux CI runner write the same
-// meta file and the same LF artifact hash into SHA256SUMS.txt.
+// meta file and the same LF artifact hashes into SHA256SUMS.txt.
 const cr = String.fromCharCode(13);
 const nl = String.fromCharCode(10);
 const lfSource = source.split(cr).join('');
 const normalized = header.split(cr).join('');
 const meta = normalized + nl;
-const sum = crypto.createHash('sha256').update(lfSource).digest('hex') + '  slither-wraith.user.js' + nl;
+const userSum = crypto.createHash('sha256').update(lfSource).digest('hex') + '  slither-wraith.user.js' + nl;
+const metaSum = crypto.createHash('sha256').update(meta).digest('hex') + '  slither-wraith.meta.js' + nl;
+const sum = userSum + metaSum;
 
 const check = process.argv.includes('--check');
 if (check) {
@@ -57,4 +59,4 @@ if (check) {
 
 fs.writeFileSync(metaPath, meta);
 fs.writeFileSync(sumsPath, sum);
-console.log('build: wrote slither-wraith.meta.js and SHA256SUMS.txt at ' + pkg.version);
+console.log('build: wrote slither-wraith.meta.js and SHA256SUMS.txt (script + meta) at ' + pkg.version);
