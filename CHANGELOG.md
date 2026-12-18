@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.29.0 - 2026-12-18
+
+- **Kills per minute**: a line under the session card shows the kill pace of this page load: `3.0 kills/min · 90.0 kills/hh` from the session kills over the elapsed session time. Zero kills or no time yet reads `kills —`.
+- `tests/features629.test.js` pins the helpers, the edge cases and the painted line; `tools/browser-e2e.js` checks it in headless Chrome.
+
 ## 6.28.0 - 2026-12-18
 
 - **Survival record from the saved runs**: a line under the session card shows the longest run time and the mean run length of the last saved runs (`S.runsLog`), e.g. `best time 4m 12s · avg length 900`. With no saved runs it reads `best time — · avg length —`. Pure helpers `bestTimeLine`, `surviveStats` and `surviveLine` (exported in `dbg`); the line is `.sob-survive` with `data-best-ms`, `data-avg-len` and `data-runs`. It stays visible in Simple mode.

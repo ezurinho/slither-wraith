@@ -55,8 +55,9 @@ out the autopilot stops.
   while it waits. The **auto join** row turns it off.
 - **Run stats** in the panel (`session`): **runs**, **last**, **best** length and
   **kills** of the session, plus the **score rate** of the last run (`rate` line:
-  `K/min` and `K/hh`, K per half hour, above 40K/min), and the **survival** line (`best time` and `avg length`
-  from the last saved runs). A life is counted once when it ends, either back at
+  `K/min` and `K/hh`, K per half hour, above 40K/min), the **survival** line (`best time` and `avg length`
+  from the last saved runs) and the **kills per minute** line (`kills/min` and `kills/hh` from the session
+  kills over the elapsed session time). A life is counted once when it ends, either back at
   the menu or after the snake stops moving for 2.5 s. **reset runs** clears the
   four cells.
 - **Lifetime** (`lifetime`): **best ever**, **total runs**, **played** time and

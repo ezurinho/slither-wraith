@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.28.0
+// @version      6.29.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.28.0";
+  const VERSION = "6.29.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -520,6 +520,22 @@
     const avg = st.avgLen > 0 ? commas(st.avgLen) : "\u2014";
     const best = st.bestMs > 0 ? deltaSpan(st.bestMs) : "\u2014";
     return "best time " + best + " \u00b7 avg length " + avg;
+  }
+  // Kills per minute this session: kills over elapsed session time. Zero
+  // kills or no time reads as a dash, never a made-up rate.
+  function kpm(kills, ms) {
+    const k = Number(kills) || 0;
+    const t = Number(ms) || 0;
+    if (!(k > 0) || !(t >= 1000)) return 0;
+    return k / (t / 60000);
+  }
+  function fmtKpm(v) {
+    return (Math.round(v * 10) / 10).toFixed(1);
+  }
+  function kpmLine(kills, ms) {
+    const v = kpm(kills, ms);
+    if (!(v > 0)) return "kills \u2014";
+    return fmtKpm(v) + " kills/min \u00b7 " + fmtKpm(v * 30) + " kills/hh";
   }
   function weekDeltaLine(delta) {
     const d = delta || {};
@@ -2952,6 +2968,8 @@
   .sob-rate.fast b{color:var(--acc)}
   .sob-survive{margin:0 0 4px;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
   .sob-survive b{color:var(--acc-2);font-weight:600}
+  .sob-kpm{margin:0 0 4px;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .sob-kpm b{color:var(--acc-2);font-weight:600}
   .sob-hist{margin:2px 0 4px;border:1px solid var(--line);border-radius:8px;background:var(--raise);overflow:hidden}
   .sob-hist .row{display:flex;align-items:baseline;gap:8px;padding:5px 8px;border-top:1px solid var(--line);font-size:11px;color:var(--mut)}
   .sob-hist .row:first-child{border-top:0}
@@ -3323,6 +3341,10 @@
   runSurvive.title = "Longest run time and mean run length from the last saved runs";
   const runSurviveVal = node("b", "sob-survive-val", "best time \u2014 \u00b7 avg length \u2014");
   runSurvive.appendChild(runSurviveVal);
+  const runKpm = node("div", "sob-kpm");
+  runKpm.title = "Kills per minute this session: kills over the elapsed session time";
+  const runKpmVal = node("b", "sob-kpm-val", "kills \u2014");
+  runKpm.appendChild(runKpmVal);
   runClear.addEventListener("click", function () {
     S.runs = 0;
     S.lastRun = 0;
@@ -3756,6 +3778,7 @@
   body.appendChild(runBox);
   body.appendChild(runRate);
   body.appendChild(runSurvive);
+  body.appendChild(runKpm);
   body.appendChild(lifeSec);
   body.appendChild(lifeBox);
   body.appendChild(lifeCauses);
@@ -4726,6 +4749,12 @@
     runSurvive.setAttribute("data-best-ms", surv.runs ? String(surv.bestMs) : "");
     runSurvive.setAttribute("data-avg-len", surv.runs ? String(surv.avgLen) : "");
     runSurvive.setAttribute("data-runs", surv.runs ? String(surv.runs) : "");
+    const kElapsed = S.sessionStart ? Math.max(0, Date.now() - S.sessionStart) : 0;
+    const kv = kpm(S.killSession, kElapsed);
+    runKpmVal.textContent = kv > 0 ? kpmLine(S.killSession, kElapsed) : "kills \u2014";
+    runKpm.setAttribute("data-kpm", kv > 0 ? fmtKpm(kv) : "");
+    runKpm.setAttribute("data-khh", kv > 0 ? fmtKpm(kv * 30) : "");
+    runKpm.setAttribute("data-kills", kv > 0 ? String(S.killSession) : "");
     lifeBest.textContent = S.life.best > 0 ? commas(S.life.best) : "\u2014";
     lifeRuns.textContent = String(S.life.runs);
     lifeTime.textContent = clock(S.life.ms);
@@ -5392,7 +5421,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

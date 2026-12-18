@@ -251,6 +251,29 @@ async function main() {
   assert.equal(surv.adv, null, 'the survival line stays in simple mode');
   assert.notEqual(surv.display, 'none', 'the survival line is visible in simple mode');
 
+  // 2d. 6.29: kill pace line from the session kills and elapsed time.
+  const kpmUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const el = document.querySelector('.sob-kpm');
+    const val = () => document.querySelector('.sob-kpm-val').textContent;
+    const prevKills = h.S.killSession; const prevStart = h.S.sessionStart;
+    h.S.killSession = 0; h.S.sessionStart = 0; h.dbg.paint();
+    const empty = { text: val(), kpm: el.getAttribute('data-kpm'), kills: el.getAttribute('data-kills') };
+    h.S.killSession = 3; h.S.sessionStart = Date.now() - 60000; h.dbg.paint();
+    const full = { text: val(), kpm: el.getAttribute('data-kpm'), khh: el.getAttribute('data-khh'), kills: el.getAttribute('data-kills') };
+    h.S.killSession = prevKills; h.S.sessionStart = prevStart; h.dbg.paint();
+    return { empty, full, display: getComputedStyle(el).display, adv: el.getAttribute('data-adv') };
+  })()`);
+  assert.equal(kpmUi.empty.text, 'kills \u2014', 'no kills reads empty');
+  assert.equal(kpmUi.empty.kpm, '');
+  assert.equal(kpmUi.empty.kills, '');
+  assert.equal(kpmUi.full.text, '3.0 kills/min \u00b7 90.0 kills/hh');
+  assert.equal(kpmUi.full.kpm, '3.0');
+  assert.equal(kpmUi.full.khh, '90.0');
+  assert.equal(kpmUi.full.kills, '3');
+  assert.equal(kpmUi.adv, null, 'the kill pace line stays in simple mode');
+  assert.notEqual(kpmUi.display, 'none', 'the kill pace line is visible in simple mode');
+
   // 3. Radar canvas paints real pixels (ring, self arrow, enemy dots, food).
   await sleep(400);
   const radar = await evaluate(`(() => {
