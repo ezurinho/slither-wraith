@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.27.0 - 2026-12-18
+
+- **Score rate of the last run**: a line under the session card shows the pace of the last run: `6.0 K/min · 180.0 K/hh` below 40K/min, `1350.0 K/hh` (K per half hour, the NTL pace unit) at 40K/min and above, and K/min only for runs under a minute. Pure helpers `rateKMin`, `rateHalfHour` and `rateLine` (exported in `dbg`); the line is `.sob-rate` with `data-kmin`, `data-khh` and a `fast` class at 40K/min or more. It stays visible in Simple mode and resets with `reset runs`.
+- `tests/features627.test.js` pins the helpers, the edge cases and the painted line; `tools/browser-e2e.js` checks it in headless Chrome.
+
 ## 6.26.0 - 2026-12-18
 
 - **Simple / Advanced panel mode**: a `simple`/`advanced` button in the panel header (`.sob-mode`) flips the panel. Simple is the default and keeps the essentials: start/stop, presets, diagnostics, session, today goals, weekly recap with the delta chip and the footer. Advanced shows every card, slider and the config box (`data-adv` nodes). The choice is saved in `sl.ui` (`mode`), carried by config export/import, and reset defaults returns to simple. The advanced body fades in with a 180 ms opacity and translate keyframe (`sob-mode-in`), off under `prefers-reduced-motion`.

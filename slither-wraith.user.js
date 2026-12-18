@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.26.0
+// @version      6.27.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.26.0";
+  const VERSION = "6.27.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -470,6 +470,29 @@
     const now = Math.round(Number(d.now && d.now.best) || 0);
     const before = Math.round(Number(d.before && d.before.best) || 0);
     return now === before ? "best " + commas(now) : "best " + commas(before) + " \u2192 " + commas(now);
+  }
+  // Score rate from a run or a day: length in pixels over time in ms, shown
+  // as K/min below 40K/min and as K/hh (K per half hour, the NTL pace unit)
+  // at or above it. Runs under a minute only show K/min; no time, no rate.
+  function rateKMin(len, ms) {
+    const l = Number(len) || 0;
+    const t = Number(ms) || 0;
+    if (!(l > 0) || !(t >= 1000)) return 0;
+    return l / 1000 / (t / 60000);
+  }
+  function rateHalfHour(len, ms) {
+    return rateKMin(len, ms) * 30;
+  }
+  function fmtRate(v) {
+    return (Math.round(v * 10) / 10).toFixed(1);
+  }
+  function rateLine(len, ms) {
+    const kmin = rateKMin(len, ms);
+    const t = Number(ms) || 0;
+    if (!(kmin > 0)) return "rate \u2014";
+    if (t < 60000) return fmtRate(kmin) + " K/min";
+    if (kmin >= 40) return fmtRate(rateHalfHour(len, ms)) + " K/hh";
+    return fmtRate(kmin) + " K/min \u00b7 " + fmtRate(rateHalfHour(len, ms)) + " K/hh";
   }
   function weekDeltaLine(delta) {
     const d = delta || {};
@@ -2897,6 +2920,9 @@
   .sob-runs span,.sob-life span{flex:1;display:flex;flex-direction:column;gap:1px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--raise)}
   .sob-runs i,.sob-life i{font-style:normal;font-size:9px;letter-spacing:.05em;color:var(--dim)}
   .sob-runs b,.sob-life b{font-weight:600;font-size:12.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .sob-rate{margin:2px 0 4px;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .sob-rate b{color:var(--acc-2);font-weight:600}
+  .sob-rate.fast b{color:var(--acc)}
   .sob-hist{margin:2px 0 4px;border:1px solid var(--line);border-radius:8px;background:var(--raise);overflow:hidden}
   .sob-hist .row{display:flex;align-items:baseline;gap:8px;padding:5px 8px;border-top:1px solid var(--line);font-size:11px;color:var(--mut)}
   .sob-hist .row:first-child{border-top:0}
@@ -3260,6 +3286,10 @@
   const runBest = runCell("best");
   const runKills = runCell("kills");
   runKills.parentNode.title = "Enemies that crashed into your body this page load";
+  const runRate = node("div", "sob-rate");
+  runRate.title = "Score rate of the last run: length over time. K/hh is K per half hour";
+  const runRateVal = node("b", "sob-rate-val", "rate \u2014");
+  runRate.appendChild(runRateVal);
   runClear.addEventListener("click", function () {
     S.runs = 0;
     S.lastRun = 0;
@@ -3691,6 +3721,7 @@
   body.appendChild(rShield);
   body.appendChild(runSec);
   body.appendChild(runBox);
+  body.appendChild(runRate);
   body.appendChild(lifeSec);
   body.appendChild(lifeBox);
   body.appendChild(lifeCauses);
@@ -4651,6 +4682,11 @@
     runLast.textContent = S.runs ? commas(S.lastRun) : "\u2014";
     runBest.textContent = S.runs ? commas(S.bestRun) : "\u2014";
     runKills.textContent = String(S.killSession);
+    const kmin = rateKMin(S.runs ? S.lastRun : 0, S.lastRunMs);
+    runRateVal.textContent = S.runs ? rateLine(S.lastRun, S.lastRunMs) : "rate \u2014";
+    runRate.setAttribute("data-kmin", kmin > 0 ? (Math.round(kmin * 10) / 10).toString() : "");
+    runRate.setAttribute("data-khh", kmin > 0 ? (Math.round(kmin * 300) / 10).toString() : "");
+    runRate.className = "sob-rate" + (kmin >= 40 ? " fast" : "");
     lifeBest.textContent = S.life.best > 0 ? commas(S.life.best) : "\u2014";
     lifeRuns.textContent = String(S.life.runs);
     lifeTime.textContent = clock(S.life.ms);
@@ -5317,7 +5353,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

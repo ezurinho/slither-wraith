@@ -53,7 +53,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
    `food cluster`, `spawn shield`. The play header carries the **test sound**
    button (`.sob-mini`), which plays the goal cue once even while the toggle is
    off and confirms `cue played` or `no audio` in the footer.
-8. **session**: `runs`, `last`, `best`, `kills` for this page load and `reset runs`.
+8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more) and `reset runs`.
 9. **lifetime**: `best ever`, `total runs`, `played`, `kills` (persisted in `sl.life`) and
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
    `enemy` and `menu`.

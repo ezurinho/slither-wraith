@@ -200,6 +200,30 @@ async function main() {
   assert.equal(upd.noteCls, 'sob-note on');
   assert.equal(upd.pill, '999px');
 
+  // 2b. 6.27: score rate line in the session card from the last run.
+  const rate = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const el = document.querySelector('.sob-rate');
+    const val = () => document.querySelector('.sob-rate-val').textContent;
+    const before = { text: val(), kmin: el.getAttribute('data-kmin'), khh: el.getAttribute('data-khh'), cls: el.className };
+    h.S.runs = 1; h.S.lastRun = 12000; h.S.lastRunMs = 120000; h.dbg.paint();
+    const normal = { text: val(), kmin: el.getAttribute('data-kmin'), khh: el.getAttribute('data-khh'), cls: el.className };
+    h.S.lastRun = 50000; h.S.lastRunMs = 60000; h.dbg.paint();
+    const fast = { text: val(), kmin: el.getAttribute('data-kmin'), khh: el.getAttribute('data-khh'), cls: el.className };
+    h.S.runs = 0; h.S.lastRun = 0; h.S.lastRunMs = 0; h.dbg.paint();
+    return { before, normal, fast, empty: val(), display: getComputedStyle(el).display };
+  })()`);
+  assert.equal(rate.before.text, 'rate \u2014', 'no run yet reads empty');
+  assert.equal(rate.before.kmin, '');
+  assert.equal(rate.normal.text, '6.0 K/min \u00b7 180.0 K/hh');
+  assert.equal(rate.normal.kmin, '6');
+  assert.equal(rate.normal.khh, '180');
+  assert.equal(rate.normal.cls, 'sob-rate');
+  assert.equal(rate.fast.text, '1500.0 K/hh', '50K/min shows K/hh only');
+  assert.equal(rate.fast.cls, 'sob-rate fast');
+  assert.equal(rate.empty, 'rate \u2014');
+  assert.notEqual(rate.display, 'none', 'the rate line is visible in simple mode');
+
   // 3. Radar canvas paints real pixels (ring, self arrow, enemy dots, food).
   await sleep(400);
   const radar = await evaluate(`(() => {
@@ -899,6 +923,8 @@ async function main() {
     assert.equal(weekDeltaView.bn, '1200');
     assert.equal(weekDeltaView.bb, '900');
     await shot('panel-week-1920x1080-carbon.png');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; h.S.runs = 1; h.S.lastRun = 12000; h.S.lastRunMs = 120000; h.dbg.paint(); })()`);
+    await sleep(150);
     await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
     await sleep(200);
     await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);

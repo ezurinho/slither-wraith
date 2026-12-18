@@ -54,7 +54,8 @@ out the autopilot stops.
   first game still starts by hand; the diagnostics row says `game menu · join N.Ns`
   while it waits. The **auto join** row turns it off.
 - **Run stats** in the panel (`session`): **runs**, **last**, **best** length and
-  **kills** of the session. A life is counted once when it ends, either back at
+  **kills** of the session, plus the **score rate** of the last run (`rate` line:
+  `K/min` and `K/hh`, K per half hour, above 40K/min). A life is counted once when it ends, either back at
   the menu or after the snake stops moving for 2.5 s. **reset runs** clears the
   four cells.
 - **Lifetime** (`lifetime`): **best ever**, **total runs**, **played** time and
@@ -226,7 +227,7 @@ every config key.
 
 ```sh
 npm run build   # writes the meta file and SHA256SUMS.txt
-npm run check   # syntax, version sync and 99 unit tests (footer update pill included)
+npm run check   # syntax, version sync and 104 unit tests (footer update pill included)
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```
