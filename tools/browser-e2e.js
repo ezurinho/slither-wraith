@@ -224,6 +224,33 @@ async function main() {
   assert.equal(rate.empty, 'rate \u2014');
   assert.notEqual(rate.display, 'none', 'the rate line is visible in simple mode');
 
+  // 2c. 6.28: survival line in the session card from the saved runs.
+  const surv = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const el = document.querySelector('.sob-survive');
+    const val = () => document.querySelector('.sob-survive-val').textContent;
+    const prev = h.S.runsLog;
+    h.S.runsLog = []; h.dbg.paint();
+    const empty = { text: val(), best: el.getAttribute('data-best-ms'), avg: el.getAttribute('data-avg-len'), runs: el.getAttribute('data-runs') };
+    h.S.runsLog = [
+      { len: 1200, ms: 60000, cause: 'enemy' },
+      { len: 900, ms: 252000, cause: 'wall' },
+      { len: 600, ms: 30000, cause: 'enemy' },
+    ];
+    h.dbg.paint();
+    const full = { text: val(), best: el.getAttribute('data-best-ms'), avg: el.getAttribute('data-avg-len'), runs: el.getAttribute('data-runs') };
+    h.S.runsLog = prev; h.dbg.paint();
+    return { empty, full, display: getComputedStyle(el).display, adv: el.getAttribute('data-adv') };
+  })()`);
+  assert.equal(surv.empty.text, 'best time \u2014 \u00b7 avg length \u2014', 'no saved runs reads empty');
+  assert.equal(surv.empty.best, '');
+  assert.equal(surv.full.text, 'best time 4m 12s \u00b7 avg length 900');
+  assert.equal(surv.full.best, '252000');
+  assert.equal(surv.full.avg, '900');
+  assert.equal(surv.full.runs, '3');
+  assert.equal(surv.adv, null, 'the survival line stays in simple mode');
+  assert.notEqual(surv.display, 'none', 'the survival line is visible in simple mode');
+
   // 3. Radar canvas paints real pixels (ring, self arrow, enemy dots, food).
   await sleep(400);
   const radar = await evaluate(`(() => {

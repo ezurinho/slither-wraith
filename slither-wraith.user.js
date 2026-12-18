@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.27.0
+// @version      6.28.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.27.0";
+  const VERSION = "6.28.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -493,6 +493,33 @@
     if (t < 60000) return fmtRate(kmin) + " K/min";
     if (kmin >= 40) return fmtRate(rateHalfHour(len, ms)) + " K/hh";
     return fmtRate(kmin) + " K/min \u00b7 " + fmtRate(rateHalfHour(len, ms)) + " K/hh";
+  }
+  // Survival record from the last saved runs (S.runsLog): the longest run
+  // duration and the mean run length. No runs, no numbers; never invent a 0.
+  function bestTimeLine(ms) {
+    const n = Math.round(Number(ms) || 0);
+    if (!(n > 0)) return "best \u2014";
+    return "best " + deltaSpan(n);
+  }
+  function surviveStats(log) {
+    const rows = Array.isArray(log) ? log.filter(function (r) { return r && (Number(r.ms) > 0 || Number(r.len) > 0); }) : [];
+    if (!rows.length) return { runs: 0, bestMs: 0, avgLen: 0 };
+    let bestMs = 0;
+    let sum = 0;
+    rows.forEach(function (r) {
+      const ms = Math.max(0, Number(r.ms) || 0);
+      const len = Math.max(0, Number(r.len) || 0);
+      if (ms > bestMs) bestMs = ms;
+      sum += len;
+    });
+    return { runs: rows.length, bestMs: bestMs, avgLen: Math.round(sum / rows.length) };
+  }
+  function surviveLine(log) {
+    const st = surviveStats(log);
+    if (!st.runs) return "best time \u2014 \u00b7 avg length \u2014";
+    const avg = st.avgLen > 0 ? commas(st.avgLen) : "\u2014";
+    const best = st.bestMs > 0 ? deltaSpan(st.bestMs) : "\u2014";
+    return "best time " + best + " \u00b7 avg length " + avg;
   }
   function weekDeltaLine(delta) {
     const d = delta || {};
@@ -2923,6 +2950,8 @@
   .sob-rate{margin:2px 0 4px;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
   .sob-rate b{color:var(--acc-2);font-weight:600}
   .sob-rate.fast b{color:var(--acc)}
+  .sob-survive{margin:0 0 4px;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .sob-survive b{color:var(--acc-2);font-weight:600}
   .sob-hist{margin:2px 0 4px;border:1px solid var(--line);border-radius:8px;background:var(--raise);overflow:hidden}
   .sob-hist .row{display:flex;align-items:baseline;gap:8px;padding:5px 8px;border-top:1px solid var(--line);font-size:11px;color:var(--mut)}
   .sob-hist .row:first-child{border-top:0}
@@ -3290,6 +3319,10 @@
   runRate.title = "Score rate of the last run: length over time. K/hh is K per half hour";
   const runRateVal = node("b", "sob-rate-val", "rate \u2014");
   runRate.appendChild(runRateVal);
+  const runSurvive = node("div", "sob-survive");
+  runSurvive.title = "Longest run time and mean run length from the last saved runs";
+  const runSurviveVal = node("b", "sob-survive-val", "best time \u2014 \u00b7 avg length \u2014");
+  runSurvive.appendChild(runSurviveVal);
   runClear.addEventListener("click", function () {
     S.runs = 0;
     S.lastRun = 0;
@@ -3722,6 +3755,7 @@
   body.appendChild(runSec);
   body.appendChild(runBox);
   body.appendChild(runRate);
+  body.appendChild(runSurvive);
   body.appendChild(lifeSec);
   body.appendChild(lifeBox);
   body.appendChild(lifeCauses);
@@ -4687,6 +4721,11 @@
     runRate.setAttribute("data-kmin", kmin > 0 ? (Math.round(kmin * 10) / 10).toString() : "");
     runRate.setAttribute("data-khh", kmin > 0 ? (Math.round(kmin * 300) / 10).toString() : "");
     runRate.className = "sob-rate" + (kmin >= 40 ? " fast" : "");
+    const surv = surviveStats(S.runsLog);
+    runSurviveVal.textContent = surviveLine(S.runsLog);
+    runSurvive.setAttribute("data-best-ms", surv.runs ? String(surv.bestMs) : "");
+    runSurvive.setAttribute("data-avg-len", surv.runs ? String(surv.avgLen) : "");
+    runSurvive.setAttribute("data-runs", surv.runs ? String(surv.runs) : "");
     lifeBest.textContent = S.life.best > 0 ? commas(S.life.best) : "\u2014";
     lifeRuns.textContent = String(S.life.runs);
     lifeTime.textContent = clock(S.life.ms);
@@ -5353,7 +5392,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

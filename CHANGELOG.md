@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.28.0 - 2026-12-18
+
+- **Survival record from the saved runs**: a line under the session card shows the longest run time and the mean run length of the last saved runs (`S.runsLog`), e.g. `best time 4m 12s · avg length 900`. With no saved runs it reads `best time — · avg length —`. Pure helpers `bestTimeLine`, `surviveStats` and `surviveLine` (exported in `dbg`); the line is `.sob-survive` with `data-best-ms`, `data-avg-len` and `data-runs`. It stays visible in Simple mode.
+- `tests/features628.test.js` pins the helpers, the edge cases and the painted line; `tools/browser-e2e.js` checks it in headless Chrome.
+
 ## 6.27.0 - 2026-12-18
 
 - **Score rate of the last run**: a line under the session card shows the pace of the last run: `6.0 K/min · 180.0 K/hh` below 40K/min, `1350.0 K/hh` (K per half hour, the NTL pace unit) at 40K/min and above, and K/min only for runs under a minute. Pure helpers `rateKMin`, `rateHalfHour` and `rateLine` (exported in `dbg`); the line is `.sob-rate` with `data-kmin`, `data-khh` and a `fast` class at 40K/min or more. It stays visible in Simple mode and resets with `reset runs`.

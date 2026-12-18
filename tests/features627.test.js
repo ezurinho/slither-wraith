@@ -154,8 +154,8 @@ function walk(rootEl, cls, out) {
 }
 
 test('6.27 source contract: rate helpers, session line and reduced motion', () => {
-  assert.match(source, /\/\/ @version\s+6\.27\.0/);
-  assert.match(source, /const VERSION = "6\.27\.0";/);
+  assert.match(source, /\/\/ @version\s+6.28.0/);
+  assert.match(source, /const VERSION = "6.28.0";/);
   assert.match(source, /function rateKMin\(len, ms\) \{/);
   assert.match(source, /function rateHalfHour\(len, ms\) \{/);
   assert.match(source, /function rateLine\(len, ms\) \{/);
