@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.30.0 - 2026-12-18
+
+- **slither.com/io and the update fix**: the script and manifest match `slither.io`, `www.slither.io`, `slither.com` and `www.slither.com`; the domain check now loads all four hosts and the real `http://slither.com/io` path. The update check asks `api.github.com/repos/ezurinho/slither-wraith/releases/latest` first (CORS `*`), then raw `main` meta, then the release asset URL, because GitHub release asset URLs send no CORS header in browsers. The pill shows only when the tag is newer than this build.
+- **Verified download**: the download link fetches with up to three tries (a retry after a partial body asks for the rest with a Range header), checks the SHA-256 against the release `SHA256SUMS.txt` served from raw GitHub and saves the file through a Blob link. A pure JS SHA-256 runs on plain http pages where `crypto.subtle` is absent. Any failure opens the GitHub asset page instead.
+- **Minimap**: a 140x140 canvas in the HUD with the arena wall circle, you at the centre, enemies (amber, red inside 320 px) and food. Pure helpers `minimapView` and `minimapPoint`; toggle `minimap` (on by default) in the play rows.
+- **Session summary card**: `.sob-sesscard` shows runs, best, time on this page, kills and mean length of the saved runs (`runs 3 · best 1,200 · time 1:00 · kills 2 · avg 1,000`), with `session —` when empty. Pure helpers `sessionSummary` and `sessionSummaryLine`.
+- **Auto restart**: `auto restart` (on by default) presses Play Again after a random 0.8-2.2 s wait on the menu; when it handles the menu, auto join stands down. `tests/features630.test.js` and `tools/domains-check.js` pin all of it.
+
 ## 6.29.0 - 2026-12-18
 
 - **Kills per minute**: a line under the session card shows the kill pace of this page load: `3.0 kills/min · 90.0 kills/hh` from the session kills over the elapsed session time. Zero kills or no time yet reads `kills —`.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.29.0
+// @version      6.30.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.29.0";
+  const VERSION = "6.30.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -92,7 +92,9 @@
     valueFood: true,
     breaks: true,
     autoJoin: true,
+    autoRestart: true,
     radar: true,
+    minimap: true,
     sound: false,
     soundVol: 0.5,
     warnAlert: true,
@@ -2828,6 +2830,7 @@
   .sob-delta.neg{color:var(--bad)}
   .sob-spark{display:block;width:100%;height:30px;margin:6px 0 7px}
   .sob-radar{display:block;width:100%;height:104px;margin:2px 0 7px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+  .sob-minimap{display:block;width:140px;height:140px;margin:0 auto 7px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
   .sob-hline{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--dim);margin-top:3px}
   .sob-hline b{font-weight:400;color:var(--ink-2);min-width:34px}
   .sob-alert{display:none;align-items:center;gap:6px;margin:2px 0 4px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-size:10.5px;font-weight:600;color:var(--mut);background:var(--bg);transition:transform 140ms ease,opacity 140ms ease}
@@ -2970,6 +2973,8 @@
   .sob-survive b{color:var(--acc-2);font-weight:600}
   .sob-kpm{margin:0 0 4px;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
   .sob-kpm b{color:var(--acc-2);font-weight:600}
+  .sob-sesscard{margin:8px 0 2px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--raise);font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums;animation:sob-in 160ms ease-out}
+  .sob-sesscard b{color:var(--acc-2);font-weight:600}
   .sob-hist{margin:2px 0 4px;border:1px solid var(--line);border-radius:8px;background:var(--raise);overflow:hidden}
   .sob-hist .row{display:flex;align-items:baseline;gap:8px;padding:5px 8px;border-top:1px solid var(--line);font-size:11px;color:var(--mut)}
   .sob-hist .row:first-child{border-top:0}
@@ -3122,6 +3127,9 @@
   const radar = document.createElement("canvas");
   radar.className = "sob-radar";
   radar.title = "Threat radar: you in the centre, enemies amber, close ones red, food dim";
+  const minimap = document.createElement("canvas");
+  minimap.className = "sob-minimap";
+  minimap.title = "Minimap: arena wall, you at the centre, enemies and food";
 
   const hAlert = node("div", "sob-alert", "");
   hAlert.setAttribute("role", "status");
@@ -3145,6 +3153,7 @@
   hud.appendChild(hBig);
   hud.appendChild(spark);
   hud.appendChild(radar);
+  hud.appendChild(minimap);
   hud.appendChild(hAlert);
   hud.appendChild(lineThreat);
   hud.appendChild(lineBoost);
@@ -3299,6 +3308,10 @@
   rJoin.title = "After a death, press Play Again once after a short random wait";
   const rRadar = checkRow("radar", () => CFG.radar, (v) => (CFG.radar = v));
   rRadar.title = "Threat radar in the HUD: you in the centre, enemies and food around you";
+  const rMinimap = checkRow("minimap", () => CFG.minimap !== false, (v) => (CFG.minimap = v));
+  rMinimap.title = "Arena minimap in the HUD: wall circle, you, enemies and food";
+  const rRestart = checkRow("auto restart", () => CFG.autoRestart !== false, (v) => (CFG.autoRestart = v));
+  rRestart.title = "After a run ends, press Play Again after a random 0.8-2.2 s wait";
   const rWarn = checkRow("danger alert", () => CFG.warnAlert, (v) => (CFG.warnAlert = v));
   rWarn.title = "Show a HUD badge and radar ring when the nearest enemy head is inside the danger distance";
   const rSessGoal = checkRow("session goal", () => CFG.sessionGoal, (v) => { CFG.sessionGoal = v; resetGoalState(); });
@@ -3345,6 +3358,10 @@
   runKpm.title = "Kills per minute this session: kills over the elapsed session time";
   const runKpmVal = node("b", "sob-kpm-val", "kills \u2014");
   runKpm.appendChild(runKpmVal);
+  const sessCard = node("div", "sob-sesscard");
+  sessCard.title = "Session summary: runs, best run, time on this page, kills and mean length of the saved runs";
+  const sessCardVal = node("b", "sob-sesscard-val", "session \u2014");
+  sessCard.appendChild(sessCardVal);
   runClear.addEventListener("click", function () {
     S.runs = 0;
     S.lastRun = 0;
@@ -3766,7 +3783,9 @@
   body.appendChild(rBreaks);
   body.appendChild(rStats);
   body.appendChild(rJoin);
+  body.appendChild(rRestart);
   body.appendChild(rRadar);
+  body.appendChild(rMinimap);
   body.appendChild(rWarn);
   body.appendChild(rSessGoal);
   body.appendChild(rEdge);
@@ -3779,6 +3798,7 @@
   body.appendChild(runRate);
   body.appendChild(runSurvive);
   body.appendChild(runKpm);
+  body.appendChild(sessCard);
   body.appendChild(lifeSec);
   body.appendChild(lifeBox);
   body.appendChild(lifeCauses);
@@ -3834,7 +3854,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [assistBtn, playSec, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRadar, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, resetBtn].forEach(function (el) {
+  [assistBtn, playSec, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 
@@ -4349,6 +4369,112 @@
   }
 
   // Threat radar: a small local map around the head. Self is the arrow in the
+  // Minimap geometry: the arena wall (a circle of wallRadius around world
+  // origin) is fitted into the canvas, you sit at the centre and every enemy
+  // or food dot is placed with the same scale. Pure so the placement can be
+  // checked without a canvas.
+  function minimapView(wallRadius, size) {
+    const n = Math.max(40, Number(size) || 140);
+    const r = Math.max(8, n / 2 - 6);
+    const radius = Math.max(1, Number(wallRadius) || 1);
+    return { cx: n / 2, cy: n / 2, r: r, scale: r / radius };
+  }
+  function minimapPoint(px, py, sx, sy, view) {
+    return { x: view.cx + (px - sx) * view.scale, y: view.cy + (py - sy) * view.scale };
+  }
+
+  // Session summary: runs, best run, time on this page, kills and the mean
+  // length of the saved runs. Empty state reads "session \u2014", never zeros.
+  function sessionSummary(log, s, nowMs) {
+    const list = Array.isArray(log) ? log : [];
+    const src = s || {};
+    const runs = Number(src.runs) || 0;
+    const best = Number(src.bestRun) || 0;
+    const ms = src.sessionStart ? Math.max(0, Number(nowMs) - Number(src.sessionStart)) : 0;
+    const kills = Number(src.killSession) || 0;
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < list.length; i += 1) {
+      const r = list[i];
+      if (r && isFinite(r.len)) {
+        sum += Number(r.len);
+        n += 1;
+      }
+    }
+    return { runs: runs, best: best, ms: isFinite(ms) ? ms : 0, kills: kills, avgLen: n ? Math.round(sum / n) : 0, saved: n };
+  }
+  function sessionSummaryLine(v) {
+    if (!v || (!v.runs && !v.ms && !v.kills)) return "session \u2014";
+    return "runs " + v.runs
+      + " \u00b7 best " + (v.best ? commas(v.best) : "\u2014")
+      + " \u00b7 time " + clock(v.ms)
+      + " \u00b7 kills " + v.kills
+      + " \u00b7 avg " + (v.avgLen ? commas(v.avgLen) : "\u2014");
+  }
+
+  function drawMinimap() {
+    const dpr = window.devicePixelRatio || 1;
+    const size = 140;
+    if (minimap.width !== Math.round(size * dpr)) {
+      minimap.width = Math.round(size * dpr);
+      minimap.height = Math.round(size * dpr);
+    }
+    const ctx = minimap.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+    const view = minimapView(CFG.wallRadius, size);
+    let acc = "#3ddc8f";
+    try {
+      if (typeof window.getComputedStyle === "function") {
+        const v = window.getComputedStyle(hud).getPropertyValue("--acc");
+        if (v && v.trim()) acc = v.trim();
+      }
+    } catch (_) { /* keep the carbon accent */ }
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(view.cx, view.cy, view.r, 0, Math.PI * 2);
+    if (typeof ctx.clip === "function") ctx.clip();
+    ctx.strokeStyle = acc;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 1;
+    const wall = minimapPoint(0, 0, S.x, S.y, view);
+    ctx.beginPath();
+    ctx.arc(wall.x, wall.y, Math.max(2, CFG.wallRadius * view.scale), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    const foods = S.radarFoods || [];
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = acc;
+    for (let i = 0; i < foods.length && i < 120; i += 1) {
+      const f = foods[i];
+      const p = minimapPoint(f.x, f.y, S.x, S.y, view);
+      ctx.fillRect(p.x - 0.8, p.y - 0.8, 1.6, 1.6);
+    }
+    ctx.globalAlpha = 1;
+    const heads = S.heads || [];
+    for (let i = 0; i < heads.length; i += 1) {
+      const e = heads[i];
+      const p = minimapPoint(e.x, e.y, S.x, S.y, view);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = e.d < 320 ? "#e2573c" : "#e2b13c";
+      ctx.fill();
+    }
+    ctx.save();
+    ctx.translate(view.cx, view.cy);
+    ctx.rotate(S.cursor || 0);
+    ctx.beginPath();
+    ctx.moveTo(6, 0);
+    ctx.lineTo(-3, 3.4);
+    ctx.lineTo(-3, -3.4);
+    ctx.closePath();
+    ctx.fillStyle = acc;
+    ctx.fill();
+    ctx.restore();
+    ctx.restore();
+  }
+
   // centre turned to the cursor heading, enemies are amber dots that turn red
   // inside 320 px, food is a dim field of pixels. Scale follows senseRadius.
   function drawRadar() {
@@ -4755,6 +4881,13 @@
     runKpm.setAttribute("data-kpm", kv > 0 ? fmtKpm(kv) : "");
     runKpm.setAttribute("data-khh", kv > 0 ? fmtKpm(kv * 30) : "");
     runKpm.setAttribute("data-kills", kv > 0 ? String(S.killSession) : "");
+    const sv = sessionSummary(S.runsLog, S, Date.now());
+    sessCardVal.textContent = sessionSummaryLine(sv);
+    sessCard.setAttribute("data-runs", String(sv.runs));
+    sessCard.setAttribute("data-best", String(sv.best));
+    sessCard.setAttribute("data-ms", String(Math.round(sv.ms)));
+    sessCard.setAttribute("data-kills", String(sv.kills));
+    sessCard.setAttribute("data-avg-len", String(sv.avgLen));
     lifeBest.textContent = S.life.best > 0 ? commas(S.life.best) : "\u2014";
     lifeRuns.textContent = String(S.life.runs);
     lifeTime.textContent = clock(S.life.ms);
@@ -4835,6 +4968,12 @@
     dRun.textContent = S.halted ? "halted" : "run ok";
     dRun.className = S.halted ? "bad" : "ok";
     if (CFG.radar) drawRadar();
+    if (CFG.minimap !== false) {
+      if (minimap.style.display !== "block") minimap.style.display = "block";
+      drawMinimap();
+    } else if (minimap.style.display !== "none") {
+      minimap.style.display = "none";
+    }
 
     mainBtn.textContent = CFG.enabled ? "stop" : "start";
     mainBtn.className = "sob-btn" + (CFG.enabled ? " stop" : "");
@@ -4871,6 +5010,38 @@
     return null;
   }
 
+  // Auto restart: while the page sits on a menu and the option is on, press
+  // Play Again after a random 0.8-2.2 s wait. Unlike auto join it does not
+  // wait for a live race first. When it handles the menu, auto join stands
+  // down so the button is never clicked twice.
+  function autoRestartTick(t) {
+    if (window.playing !== false) {
+      S.restartAt = 0;
+      return false;
+    }
+    if (CFG.autoRestart === false || S.halted) {
+      S.restartAt = 0;
+      return false;
+    }
+    if (!S.restartAt) {
+      S.restartAt = t + rand(800, 2200);
+      if (typeof log === "function") log("auto restart: play again in " + ((S.restartAt - t) / 1000).toFixed(1) + " s");
+      return true;
+    }
+    if (t < S.restartAt) return true;
+    const b = playButton();
+    if (!b) {
+      S.restartAt = t + 500;
+      return true;
+    }
+    S.restartAt = 0;
+    try { b.click(); } catch (e) {
+      try { b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window })); } catch (e2) { /* no button */ }
+    }
+    if (typeof log === "function") log("auto restart: pressed play again");
+    return true;
+  }
+
   function autoJoinTick(t) {
     if (window.playing !== false) {
       if (window.playing === true || window.slither) S.wasLive = true;
@@ -4880,6 +5051,7 @@
     if (!CFG.autoJoin || S.halted || !S.wasLive) return false;
     if (!S.joinAt) {
       S.joinAt = t + rand(CFG.joinMinMs, CFG.joinMaxMs);
+      S.restartAt = 0;
       S.joinTries = 0;
       if (typeof log === "function") log("auto join: play again in " + ((S.joinAt - t) / 1000).toFixed(1) + " s");
       return false;
@@ -5028,7 +5200,10 @@
     const dt = Math.min(0.05, (t - S.frameT) / 1000);
     S.frameT = t;
 
-    autoJoinTick(t);
+    // Auto join owns the menu while it has a join scheduled (it waits for a
+    // live race first); auto restart takes over when auto join does not.
+    const joinedNow = autoJoinTick(t);
+    if (!joinedNow && !S.joinAt) autoRestartTick(t);
 
     if (!CFG.enabled || document.hidden) {
       if (S.boosting) setBoost(false);
@@ -5329,6 +5504,7 @@
     const box = document.getElementById("sob-upd-note");
     link.className = "sob-upd-pill " + state;
     link.dataset.state = state;
+    link.dataset.tag = state === "new" && tag ? String(tag) : "";
     // The update control shows only when a newer release truly exists: hidden
     // when the check says up to date or failed.
     link.style.display = (state === "ok" || state === "err") ? "none" : "";
@@ -5354,6 +5530,120 @@
       box.className = note ? "sob-note on" : "sob-note";
     }
   }
+  const UPDATE_API_URL = "https://api.github.com/repos/" + REPO + "/releases/latest";
+  const UPDATE_RAW_META_URL = "https://raw.githubusercontent.com/" + REPO + "/main/slither-wraith.meta.js";
+  const UPDATE_ASSET_BASE = "https://github.com/" + REPO + "/releases/download/v";
+  const UPDATE_RAW_BASE = "https://raw.githubusercontent.com/" + REPO + "/v";
+
+  function parseMetaVersion(text) {
+    const m = String(text || "").match(/@version\s+([\d.]+)/);
+    return m ? m[1] : "";
+  }
+  // One SHA256SUMS line for a file name: "<64 hex>  name" or "<64 hex> *name".
+  function parseSumHash(text, name) {
+    const lines = String(text || "").split(/\r?\n/);
+    for (let i = 0; i < lines.length; i += 1) {
+      const m = lines[i].match(/^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$/);
+      if (m && m[2] === name) return m[1].toLowerCase();
+    }
+    return "";
+  }
+  // SHA-256 of a byte array as lowercase hex. Pure so it also runs on plain
+  // http pages (slither.com/io), where crypto.subtle is not available.
+  function sha256Hex(bytes) {
+    const K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ];
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+    const bitLen = data.length * 8;
+    const padLen = ((data.length + 9 + 63) >> 6) << 6;
+    const buf = new Uint8Array(padLen);
+    buf.set(data);
+    buf[data.length] = 0x80;
+    buf[padLen - 5] = Math.floor(bitLen / 0x100000000) & 0xff;
+    buf[padLen - 4] = (bitLen >>> 24) & 0xff;
+    buf[padLen - 3] = (bitLen >>> 16) & 0xff;
+    buf[padLen - 2] = (bitLen >>> 8) & 0xff;
+    buf[padLen - 1] = bitLen & 0xff;
+    const w = new Uint32Array(64);
+    for (let off = 0; off < padLen; off += 64) {
+      for (let i = 0; i < 16; i += 1) {
+        w[i] = ((buf[off + i * 4] << 24) | (buf[off + i * 4 + 1] << 16) | (buf[off + i * 4 + 2] << 8) | buf[off + i * 4 + 3]) >>> 0;
+      }
+      for (let i = 16; i < 64; i += 1) {
+        const s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3);
+        const s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (let i = 0; i < 64; i += 1) {
+        const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+        const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    let out = "";
+    for (let i = 0; i < 8; i += 1) out += ("00000000" + H[i].toString(16)).slice(-8);
+    return out;
+  }
+
+  async function fetchWithRetries(url, tries, asText) {
+    const max = Math.max(1, Number(tries) || 2);
+    let lastErr = null;
+    for (let i = 0; i < max; i += 1) {
+      try {
+        const r = await fetch(url, { cache: "no-store", credentials: "omit" });
+        if (r && r.ok) return asText ? await r.text() : await r.arrayBuffer();
+        lastErr = new Error("HTTP " + (r ? r.status : 0));
+      } catch (e) { lastErr = e; }
+      if (i + 1 < max) await new Promise(function (res) { setTimeout(res, 600 * (i + 1)); });
+    }
+    throw lastErr || new Error("fetch failed");
+  }
+
+  // Download a release asset with up to three tries. A retry after a partial
+  // body asks for the rest with a Range header; when the server answers 200
+  // again, the buffer starts over from byte zero.
+  async function downloadBytes(url, tries, fetchImpl) {
+    const doFetch = typeof fetchImpl === "function" ? fetchImpl : fetch;
+    const max = Math.max(1, Number(tries) || 3);
+    let buf = new Uint8Array(0);
+    let lastErr = null;
+    for (let i = 0; i < max; i += 1) {
+      try {
+        const headers = {};
+        if (buf.length > 0) headers.Range = "bytes=" + buf.length + "-";
+        const r = await doFetch(url, { cache: "no-store", credentials: "omit", headers: headers });
+        if (!r || !r.ok) throw new Error("HTTP " + (r ? r.status : 0));
+        const part = new Uint8Array(await r.arrayBuffer());
+        if (r.status === 206 && buf.length > 0) {
+          const merged = new Uint8Array(buf.length + part.length);
+          merged.set(buf);
+          merged.set(part, buf.length);
+          buf = merged;
+        } else {
+          buf = part;
+        }
+        return buf;
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error("download failed");
+  }
+
   function checkUpdate(force) {
     const link = document.getElementById("sob-upd");
     if (!link || typeof fetch !== "function") return;
@@ -5369,32 +5659,97 @@
     if (!force && Date.now() - at < UPDATE_MS) return;
     if (link.dataset.state === "checking") return;
     paintUpdate("checking", "", "", "");
-    fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { cache: "no-store" })
-      .then(function (r) {
-        return r && r.ok ? r.json() : null;
-      })
-      .then(function (rel) {
-        const tag = rel && String(rel.tag_name || "").replace(/^v/, "");
-        if (!tag) {
-          paintUpdate("err", "", "", "");
-          return;
+    // Source order: GitHub API (CORS *; tag, body and assets), raw main meta
+    // (CORS *; version only), then the release asset meta URL. The asset URL
+    // has no CORS header in browsers, so it is only a last resort.
+    (async function () {
+      let tag = "";
+      let body = "";
+      let assetUrl = "";
+      try {
+        const r = await fetch(UPDATE_API_URL, { cache: "no-store", credentials: "omit" });
+        if (r && r.ok) {
+          const rel = await r.json();
+          tag = String((rel && rel.tag_name) || "").replace(/^v/, "");
+          body = String((rel && rel.body) || "");
+          const list = rel && Array.isArray(rel.assets) ? rel.assets : [];
+          for (let i = 0; i < list.length; i += 1) {
+            const a = list[i];
+            const u = String((a && a.browser_download_url) || "");
+            if (a && a.name === "slither-wraith.user.js" && u.indexOf("https://github.com/" + REPO + "/releases/download/") === 0) {
+              assetUrl = u;
+              break;
+            }
+          }
         }
-        try {
-          localStorage.setItem(UPDATE_KEY, JSON.stringify({ v: VERSION, at: Date.now() }));
-        } catch (_) {}
-        if (!newerVersion(tag, VERSION)) {
-          paintUpdate("ok", tag, "", "");
-          return;
-        }
-        const notes = shortNotes(rel.body, 1);
-        const note = notes.join("");
-        const asset = "https://github.com/" + REPO + "/releases/download/v" + tag + "/slither-wraith.user.js";
-        const page = rel.html_url || ("https://github.com/" + REPO + "/releases/latest");
-        paintUpdate("new", tag, note, asset || page);
-      })
-      .catch(function () {
+      } catch (_) { /* try the next source */ }
+      if (!tag) {
+        try { tag = parseMetaVersion(await fetchWithRetries(UPDATE_RAW_META_URL, 1, true)); } catch (_) { tag = ""; }
+      }
+      if (!tag) {
+        try { tag = parseMetaVersion(await fetchWithRetries(UPDATE_ASSET_BASE + "latest/slither-wraith.meta.js", 1, true)); } catch (_) { tag = ""; }
+      }
+      if (!tag) {
         paintUpdate("err", "", "", "");
-      });
+        return;
+      }
+      try {
+        localStorage.setItem(UPDATE_KEY, JSON.stringify({ v: VERSION, at: Date.now() }));
+      } catch (_) {}
+      if (!newerVersion(tag, VERSION)) {
+        paintUpdate("ok", tag, "", "");
+        return;
+      }
+      let note = shortNotes(body, 1).join("");
+      if (!note) {
+        try {
+          const log = await fetchWithRetries(UPDATE_RAW_BASE + tag + "/CHANGELOG.md", 1, true);
+          const sec = String(log || "").split(/^##\s+/m)[1] || "";
+          note = shortNotes(sec, 1).join("");
+        } catch (_) { note = ""; }
+      }
+      const asset = assetUrl || (UPDATE_ASSET_BASE + tag + "/slither-wraith.user.js");
+      paintUpdate("new", tag, note, asset);
+    })().catch(function () {
+      paintUpdate("err", "", "", "");
+    });
+  }
+
+  // Verify and save the update: download with retries, compare the SHA-256
+  // with the release SHA256SUMS.txt served from raw GitHub, then save the file
+  // through a Blob link. Any failure returns false so the caller can open the
+  // release asset URL instead.
+  async function saveVerifiedUpdate(url, tag, box) {
+    if (box) { box.textContent = "downloading v" + tag + " ..."; box.className = "sob-note on"; }
+    const bytes = await downloadBytes(url, 3);
+    let sum = "";
+    try {
+      const txt = await fetchWithRetries(UPDATE_RAW_BASE + tag + "/SHA256SUMS.txt", 2, true);
+      sum = parseSumHash(txt, "slither-wraith.user.js");
+    } catch (_) { sum = ""; }
+    const hex = sha256Hex(bytes);
+    if (sum && sum !== hex) {
+      if (box) { box.textContent = "checksum mismatch - opening GitHub"; box.className = "sob-note on"; }
+      return false;
+    }
+    const U = window.URL || window.webkitURL;
+    if (!U || typeof U.createObjectURL !== "function") return false;
+    const href = U.createObjectURL(new Blob([bytes], { type: "text/javascript" }));
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = "slither-wraith-" + tag + ".user.js";
+    a.style.display = "none";
+    (document.body || document.documentElement).appendChild(a);
+    if (typeof a.click === "function") a.click();
+    setTimeout(function () {
+      try { U.revokeObjectURL(href); } catch (_) {}
+      try { if (a.parentNode) a.parentNode.removeChild(a); } catch (_) {}
+    }, 4000);
+    if (box) {
+      box.textContent = "saved slither-wraith-" + tag + ".user.js" + (sum ? " (sha256 ok)" : "");
+      box.className = "sob-note on";
+    }
+    return true;
   }
 
   /* ---------------- boot ---------------- */
@@ -5410,6 +5765,20 @@
       ev.preventDefault();
       checkUpdate(true);
     });
+    const get = document.getElementById("sob-upd-get");
+    if (get) get.addEventListener("click", function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      const url = get.href;
+      if (!url) return;
+      const tag = (link && link.dataset && link.dataset.tag) || "";
+      const box = document.getElementById("sob-upd-note");
+      saveVerifiedUpdate(url, tag, box).then(function (ok) {
+        if (!ok && typeof window.open === "function") window.open(url, "_blank", "noopener");
+      }).catch(function () {
+        if (box) { box.textContent = "download failed - opening GitHub"; box.className = "sob-note on"; }
+        if (typeof window.open === "function") window.open(url, "_blank", "noopener");
+      });
+    });
   })();
   if (CFG.human.stealth) {
     togglePanel(false);
@@ -5421,7 +5790,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

@@ -11,7 +11,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 | root | class | where | what |
 |---|---|---|---|
 | stats strip | `.sob-stats` | top left | fps, ping, len, session peak, rank, hide `x` |
-| hud | `.sob-hud` | bottom left | state, size, sparkline, threat radar, danger badge (`data-near` / `data-near-state`), threat/boost/session gauges |
+| hud | `.sob-hud` | bottom left | state, size, sparkline, threat radar, minimap `.sob-minimap` (140 px, arena wall + enemies + food, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges |
 | panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | theme button, controls, stats cards, tuning |
 | death recap | `.sob-recap` | bottom centre, 6 s after a life ends | length, peak, kills, time, cause, `new best` badge, click to dismiss |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
@@ -48,12 +48,12 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
    `goal done` while the session goal is reached.
 7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
    `hunt small snakes`, `hunt assist` (off), `value food` (on), `sound cues`
-   (off), `break timer`, `stats strip`, `auto join`, `radar`, `danger alert`
+   (off), `break timer`, `stats strip`, `auto join`, `auto restart`, `radar`, `minimap`, `danger alert`
    (on), `session goal` (on), `edge guard`, `lag guard`, `anti-stuck`,
    `food cluster`, `spawn shield`. The play header carries the **test sound**
    button (`.sob-mini`), which plays the goal cue once even while the toggle is
    off and confirms `cue played` or `no audio` in the footer.
-8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more), the survival line `.sob-survive` (`best time` and `avg length` from the saved runs; `data-best-ms`, `data-avg-len`, `data-runs`), the kills-per-minute line `.sob-kpm` (`kills/min` and `kills/hh` from the session kills and elapsed time; `data-kpm`, `data-khh`, `data-kills`) and `reset runs`.
+8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more), the survival line `.sob-survive` (`best time` and `avg length` from the saved runs; `data-best-ms`, `data-avg-len`, `data-runs`), the kills-per-minute line `.sob-kpm` (`kills/min` and `kills/hh` from the session kills and elapsed time; `data-kpm`, `data-khh`, `data-kills`), the session summary card `.sob-sesscard` (runs, best, time, kills, avg; `data-runs`, `data-best`, `data-ms`, `data-kills`, `data-avg-len`) and `reset runs`.
 9. **lifetime**: `best ever`, `total runs`, `played`, `kills` (persisted in `sl.life`) and
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
    `enemy` and `menu`.

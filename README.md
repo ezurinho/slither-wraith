@@ -191,14 +191,13 @@ every config key.
   boost** (off by default) spends boost bursts on a dense food cluster while
   the water is clear. Tuning adds **boost gap**, **boost duty**
   (`boostDuty`, 5-100%) and **boost min size** (`boostMinSize`, 0-2000).
-- **Update badge**: the footer shows the version; once per six hours it asks the
-  releases API and turns into an **update vX.Y.Z** pill when a newer tag exists,
-  with up to two lines of the release notes under it. Tampermonkey also reads
-  `@updateURL` and lands on the same install page.
+- **Update badge**: the footer asks `api.github.com/.../releases/latest` first (CORS `*`), then raw `main` meta, then the release asset URL, and turns into an **update vX.Y.Z** pill only when a newer tag exists, with one short changelog line under it. The download link retries, resumes with a Range header and checks the SHA-256 against the release `SHA256SUMS.txt` before saving the file.
+- **Minimap and session summary**: a 140x140 minimap in the HUD (arena wall, you, enemies, food; `minimap` toggle) and a `.sob-sesscard` with runs, best, time, kills and mean length. **Auto restart** (on) presses Play Again after a 0.8-2.2 s wait on the menu.
 - **Stats strip**: a compact bar with fps, ping to the page origin, length, session peak and
   rank by length among the snakes loaded in the tab.
-- **Both entry domains**: the script matches `slither.io`, `www.slither.io`,
-  `slither.com` and `www.slither.com`; both domains serve the same start page.
+- **Both entry domains**: the script and manifest match `slither.io`, `www.slither.io`,
+  `slither.com` and `www.slither.com`; both domains serve the same start page and
+  `tools/domains-check.js` proves the panel mounts on all four, including `http://slither.com/io`.
   Each mounted root carries `data-host` with the stripped hostname so diagnostics
   and tests can tell which domain loaded it. The HUD carries `data-near` and
   `data-near-state` (`clear`, `near`, `closing`) for the danger alert.

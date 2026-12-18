@@ -21,7 +21,9 @@ const SNAP_IO = fs.readFileSync(path.join(ROOT, 'tests/fixtures/slither-io.html'
 const SNAP_COM = fs.readFileSync(path.join(ROOT, 'tests/fixtures/slither-com-io.html'));
 const CASES = [
   { urlPath: 'slither.io', path: '/', host: 'slither.io', html: SNAP_IO },
+  { urlPath: 'www.slither.io', path: '/', host: 'slither.io', html: SNAP_IO },
   { urlPath: 'slither.com', path: '/io', host: 'slither.com', html: SNAP_COM },
+  { urlPath: 'www.slither.com', path: '/io', host: 'slither.com', html: SNAP_COM },
 ];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -29,7 +31,8 @@ function serve() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const clean = (req.url || '/').split('?')[0];
-      const hit = CASES.find((c) => c.path === clean);
+      const host = String(req.headers.host || '').replace(/:\d+$/, '');
+      const hit = CASES.find((c) => c.path === clean && c.urlPath === host);
       if (!hit) {
         res.writeHead(404);
         res.end('not found');
@@ -51,7 +54,7 @@ async function main() {
   assert.ok(browser, 'Chrome not found; set CHROME_PATH');
   const { server, port } = await serve();
   const chrome = await launch({
-    extraArgs: ['--host-resolver-rules=MAP slither.io 127.0.0.1, MAP slither.com 127.0.0.1'],
+    extraArgs: ['--host-resolver-rules=MAP slither.io 127.0.0.1, MAP www.slither.io 127.0.0.1, MAP slither.com 127.0.0.1, MAP www.slither.com 127.0.0.1'],
   });
   const cdp = await connect(chrome.wsUrl);
   try {
@@ -69,6 +72,19 @@ async function main() {
       await sleep(500);
       const before = await evaluate(`({ href: location.href, title: document.title, playh: !!document.getElementById('playh'), canvas: !!document.getElementById('csk') })`);
       assert.equal(before.href, url, `page loaded on ${c.urlPath}`);
+      // Stub fetch so the update check sees a newer release: the API is the
+      // first source (CORS *), and the pill must show on the real page.
+      await evaluate(`(() => {
+        window.fetch = function (u) {
+          const url = String(u);
+          if (url.indexOf('api.github.com') >= 0) {
+            return Promise.resolve({ ok: true, status: 200, json: function () {
+              return Promise.resolve({ tag_name: 'v9.9.9', body: '- Update pill on slither.com', assets: [] });
+            } });
+          }
+          return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve(''); }, arrayBuffer: function () { return Promise.resolve(new ArrayBuffer(0)); } });
+        };
+      })()`);
       await evaluate(SCRIPT);
       await sleep(500);
       const info = await evaluate(`(() => {
@@ -95,7 +111,11 @@ async function main() {
       assert.ok(info.rows >= 13, `rows present on ${url}`);
       assert.equal(info.stuckRow, true, `anti-stuck row on ${url}`);
       assert.ok(info.pick.includes('rgb'), `rgb skin on ${url}`);
-      assert.match(info.upd, /^v\d+\.\d+\.\d+$/, `update button on ${url}`);
+      assert.equal(info.upd, 'update v9.9.9', `update button on ${url}`);
+      const updView = await evaluate(`(() => { const a = document.getElementById('sob-upd'); return { state: a.dataset.state, display: a.style.display, tag: a.dataset.tag }; })()`);
+      assert.equal(updView.state, 'new', `update state new on ${url}`);
+      assert.equal(updView.display, '', `update pill visible on ${url}`);
+      assert.equal(updView.tag, '9.9.9');
       console.log(`${url} -> ${info.title} | panel=${info.panel} hud=${info.hud} stats=${info.stats} theme=${info.theme} host=${info.host} rows=${info.rows} stuck=${info.stuckRow} upd=${info.upd} pick=${info.pick.join('/')}`);
     }
   } finally {
