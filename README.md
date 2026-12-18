@@ -30,6 +30,11 @@ Three presets change caution distance, look-ahead, turn weight and boost duty:
 play time, breaks, the daily budget and deaths per minute; when the budget runs
 out the autopilot stops.
 
+- **Simple / Advanced mode**: the header `simple` button flips the panel to
+  `advanced` and back. Simple (default) keeps the essentials: start/stop,
+  presets, diagnostics, session, today goals, weekly recap and the footer.
+  Advanced shows every card, slider and the config box. The choice is saved in
+  `sl.ui` and reset defaults returns to simple.
 - **Theme picker**: the header button shows the current skin and opens a flat
   picker with six: `carbon` (default), `ember`, `moss`, `tide`, `light` and
   `rgb`. Every dark skin is flat with one accent colour; `rgb` animates its hue
@@ -221,7 +226,7 @@ every config key.
 
 ```sh
 npm run build   # writes the meta file and SHA256SUMS.txt
-npm run check   # syntax, version sync and 91 unit tests (footer update pill included)
+npm run check   # syntax, version sync and 99 unit tests (footer update pill included)
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```

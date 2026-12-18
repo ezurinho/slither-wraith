@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.26.0 - 2026-12-18
+
+- **Simple / Advanced panel mode**: a `simple`/`advanced` button in the panel header (`.sob-mode`) flips the panel. Simple is the default and keeps the essentials: start/stop, presets, diagnostics, session, today goals, weekly recap with the delta chip and the footer. Advanced shows every card, slider and the config box (`data-adv` nodes). The choice is saved in `sl.ui` (`mode`), carried by config export/import, and reset defaults returns to simple. The advanced body fades in with a 180 ms opacity and translate keyframe (`sob-mode-in`), off under `prefers-reduced-motion`.
+- **Update pill only when newer**: `#sob-upd` now hides (`display:none`) when the check says `ok` (up to date) or `err` (check failed). It shows only on `new` (a newer release exists), with the download link and the one-line note.
+- `tests/features626.test.js` pins the source contract, the toggle and saved mode, the `data-adv` split, reset/import, and the update pill visibility on ok, err and new. `tools/browser-e2e.js` checks the mode toggle in headless Chrome and writes `panel-simple-1920x1080-carbon.png`, `panel-advanced-1920x1080-carbon.png` and `panel-simple-390x844-carbon.png`.
+- Docs: README and `docs/PANEL.md` describe the mode button and the hidden update pill.
+
 ## 6.25.0 - 2026-12-17
 
 - The **this week vs last week** chip now also shows the played-time delta and the best-length change: `vs last week · runs +2 (+50%) · time +4m 10s · best 72 → 98` (`best 72` when equal, `0s` when neither week has a duration). New helpers `deltaSpan`, `weekDeltaTime` and `weekDeltaBest` (exported in `dbg`), new data on the chip: `data-diff-ms`, `data-best-now`, `data-best-before`; the 180 ms `sob-delta-in` pop and the `prefers-reduced-motion` rule are unchanged.

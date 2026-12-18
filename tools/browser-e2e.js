@@ -830,6 +830,29 @@ async function main() {
   })()`);
   await sleep(300);
 
+  // 5b. Simple/Advanced mode: fresh panel starts simple, the header toggle
+  // flips it, hides or shows the advanced sections and saves the choice.
+  const modeUi = await evaluate(`(() => {
+    const panel = document.querySelector('.sob-panel');
+    const btn = document.querySelector('.sob-mode');
+    const advShown = () => [...document.querySelectorAll('.sob-panel [data-adv]')].filter((el) => getComputedStyle(el).display !== 'none').length;
+    const before = { mode: panel.dataset.mode, label: btn && btn.textContent, adv: advShown(), stored: JSON.parse(localStorage.getItem('sl.ui') || '{}').mode };
+    btn.click();
+    const after = { mode: panel.dataset.mode, label: btn.textContent, adv: advShown(), stored: JSON.parse(localStorage.getItem('sl.ui') || '{}').mode };
+    btn.click();
+    const back = { mode: panel.dataset.mode, adv: advShown() };
+    return { before, after, back };
+  })()`);
+  assert.equal(modeUi.before.mode, 'simple', 'a fresh panel starts in simple mode');
+  assert.equal(modeUi.before.label, 'simple');
+  assert.equal(modeUi.before.adv, 0, 'simple mode hides every advanced section');
+  assert.equal(modeUi.after.mode, 'advanced');
+  assert.equal(modeUi.after.label, 'advanced');
+  assert.ok(modeUi.after.adv >= 40, 'advanced mode shows the advanced sections: ' + modeUi.after.adv);
+  assert.equal(modeUi.after.stored, 'advanced', 'the mode is saved in sl.ui');
+  assert.equal(modeUi.back.mode, 'simple');
+  assert.equal(modeUi.back.adv, 0);
+
   // 6. Shots: 1920 carbon, 1366 carbon, picker open, RGB two moments.
   if (SHOTS) {
     fs.mkdirSync(RENDERS, { recursive: true });
@@ -845,6 +868,11 @@ async function main() {
     await sleep(700);
     const d1920 = await evaluate(`document.querySelector('.sob-panel').dataset.theme`);
     assert.equal(d1920, 'carbon');
+    await shot('panel-simple-1920x1080-carbon.png');
+    await evaluate(`document.querySelector('.sob-mode').click()`);
+    await sleep(260);
+    await shot('panel-advanced-1920x1080-carbon.png');
+    await sleep(120);
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (h) { h.dbg.plan(); h.dbg.paint(); } const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^steer trace/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
     await sleep(200);
     await shot('panel-trace-1920x1080-carbon.png');
@@ -950,6 +978,11 @@ async function main() {
     await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);
     await sleep(150);
     await shot('page-390x844-carbon.png');
+    await evaluate(`document.querySelector('.sob-mode').click()`);
+    await sleep(260);
+    await shot('panel-simple-390x844-carbon.png');
+    await evaluate(`document.querySelector('.sob-mode').click()`);
+    await sleep(260);
     const fit390 = await evaluate(`(() => {
       const p = document.querySelector('.sob-panel').getBoundingClientRect();
       const body = document.querySelector('.sob-body');

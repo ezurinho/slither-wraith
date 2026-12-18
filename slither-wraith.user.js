@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.25.0
+// @version      6.26.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.25.0";
+  const VERSION = "6.26.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -79,6 +79,7 @@
     preset: "normal",
     enabled: true,
     theme: "carbon",
+    mode: "simple",
     stats: true,
     assist: false,
     boost: true,
@@ -171,6 +172,7 @@
     try {
       const raw = localStorage.getItem(KEY);
       const o = Object.assign({}, DEFAULTS, raw ? JSON.parse(raw) : {});
+      o.mode = normMode(o.mode);
       o.human = Object.assign(
         {},
         HUMAN_DEFAULTS,
@@ -254,6 +256,12 @@
   function normTheme(v) {
     if (v === "dark") return "carbon";
     return THEMES.indexOf(v) >= 0 ? v : "carbon";
+  }
+
+  // Two panel modes: simple (default) shows the essentials, advanced shows
+  // every card, slider and the config box. Unknown values fall back to simple.
+  function normMode(v) {
+    return v === "advanced" ? "advanced" : "simple";
   }
 
   // Run history and lifetime totals live in localStorage and survive reloads.
@@ -1090,6 +1098,7 @@
     c.breaks = !!c.breaks;
     c.encircle = c.encircle !== false;
     c.theme = normTheme(c.theme);
+    c.mode = normMode(c.mode);
     c.stats = c.stats !== false;
     c.radar = c.radar !== false;
     c.sound = c.sound === true;
@@ -2781,7 +2790,14 @@
   .sob-title{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--acc-2)}
   .sob-theme{margin-left:auto;padding:2px 7px;font:inherit;font-size:9px;letter-spacing:.04em;cursor:pointer;
     color:var(--mut);background:transparent;border:1px solid var(--line);border-radius:6px}
-  .sob-theme:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}
+  .sob-mode{padding:2px 7px;font:inherit;font-size:9px;letter-spacing:.04em;cursor:pointer;
+    color:var(--mut);background:transparent;border:1px solid var(--line);border-radius:6px}
+  .sob-mode:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}
+  .sob-mode:active{transform:translateY(0) scale(.98)}
+  .sob-mode:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+  .sob-panel[data-mode="simple"] [data-adv]{display:none}
+  .sob-panel[data-mode="advanced"] .sob-body{animation:sob-mode-in 180ms ease-out}
+  @keyframes sob-mode-in{from{opacity:.6;transform:translateY(4px)}to{opacity:1;transform:none}}
   .sob-x{cursor:pointer;color:var(--mut);font-size:14px;line-height:1;padding:0 2px}
   .sob-x:hover{color:var(--ink)}
   .sob-body{padding:11px 12px 12px;max-height:calc(100vh - 90px);overflow:auto}
@@ -2816,7 +2832,7 @@
   .sob-seg button:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}
   .sob-seg button:active{transform:translateY(0) scale(.98)}
   .sob-seg button.on{background:var(--acc-bg);color:var(--acc-2);border-color:var(--acc-line)}
-  .sob-btn,.sob-seg button,.sob-theme,.sob-chip,.sob-stats-x{transition:transform 140ms ease,opacity 140ms ease}
+  .sob-btn,.sob-seg button,.sob-theme,.sob-mode,.sob-chip,.sob-stats-x{transition:transform 140ms ease,opacity 140ms ease}
 
   .sob-sec{margin:14px 0 6px;font-size:9px;letter-spacing:.05em;color:var(--dim);font-weight:600}
   .sob-row{display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer}
@@ -2995,7 +3011,7 @@
   .sob-stats{padding:8px 12px;gap:14px;font-size:11px}
   .sob-stat{padding:2px 6px}
   .sob-foot{margin-top:14px;line-height:1.7;font-size:10.5px}
-  .sob-btn,.sob-seg button,.sob-theme,.sob-chip,.sob-stats-x,.sob-stat,.sob-mini{transition:transform 160ms ease,opacity 160ms ease}
+  .sob-btn,.sob-seg button,.sob-theme,.sob-mode,.sob-chip,.sob-stats-x,.sob-stat,.sob-mini{transition:transform 160ms ease,opacity 160ms ease}
   /* Narrow screens: keep the sheet inside the viewport after the wider
      layout pass above (the earlier 560px query was overridden by it). */
   @media (max-width:560px){
@@ -3073,10 +3089,15 @@
   pTheme.title = "Pick a theme";
   pTheme.setAttribute("aria-haspopup", "true");
   pTheme.setAttribute("aria-expanded", "false");
+  const pMode = node("button", "sob-mode", "simple");
+  pMode.type = "button";
+  pMode.title = "Panel mode: simple (click for advanced)";
+  pMode.setAttribute("aria-pressed", "false");
   const pClose = node("span", "sob-x", "\u00d7");
   head.appendChild(pDot);
   head.appendChild(pTitle);
   head.appendChild(pTheme);
+  head.appendChild(pMode);
   head.appendChild(pClose);
 
   const body = node("div", "sob-body");
@@ -3711,7 +3732,8 @@
   body.appendChild(sGoalRuns);
   body.appendChild(sGoalBest);
   body.appendChild(sGoalMin);
-  body.appendChild(node("div", "sob-sec", "kill"));
+  const killSec = node("div", "sob-sec", "kill");
+  body.appendChild(killSec);
   body.appendChild(rCircle);
   body.appendChild(sKill);
   body.appendChild(sHot);
@@ -3720,6 +3742,13 @@
   body.appendChild(resetBtn);
   body.appendChild(saved);
   body.appendChild(foot);
+
+  // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
+  // today goals, weekly recap and the footer). Everything else is marked
+  // data-adv and hidden by CSS while the panel is in simple mode.
+  [assistBtn, playSec, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRadar, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, resetBtn].forEach(function (el) {
+    if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
+  });
 
   panel.appendChild(head);
   panel.appendChild(body);
@@ -3851,6 +3880,15 @@
       pickBtns[name].setAttribute("aria-pressed", String(name === theme));
     });
     pick.style.display = pickOpen ? "flex" : "none";
+    applyMode();
+  }
+
+  function applyMode() {
+    const mode = normMode(CFG.mode);
+    panel.dataset.mode = mode;
+    pMode.textContent = mode;
+    pMode.title = "Panel mode: " + mode + " (click for " + (mode === "simple" ? "advanced" : "simple") + ")";
+    pMode.setAttribute("aria-pressed", String(mode === "advanced"));
   }
 
   function checkRow(label, get, set) {
@@ -3989,6 +4027,12 @@
   pTheme.addEventListener("click", function () {
     pickOpen = !pickOpen;
     applyTheme();
+  });
+  pMode.addEventListener("click", function () {
+    CFG.mode = normMode(CFG.mode) === "advanced" ? "simple" : "advanced";
+    saveCfg();
+    applyMode();
+    flashSaved();
   });
   pClose.addEventListener("click", function () {
     togglePanel(false);
@@ -5181,6 +5225,9 @@
     const box = document.getElementById("sob-upd-note");
     link.className = "sob-upd-pill " + state;
     link.dataset.state = state;
+    // The update control shows only when a newer release truly exists: hidden
+    // when the check says up to date or failed.
+    link.style.display = (state === "ok" || state === "err") ? "none" : "";
     if (label) {
       // label text carries the state; the pill className carries the visual state too
       label.textContent = state === "new" && tag ? "update v" + tag : (state === "ok" ? "up to date" : (state === "err" ? "retry update" : "check update"));

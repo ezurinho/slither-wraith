@@ -29,7 +29,11 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 ## panel sections
 
 1. **header**: status dot, `autopilot`, theme button (shows the current skin; opens
-   the picker), close `x`.
+   the picker), mode button (`.sob-mode`: `simple` / `advanced`), close `x`.
+   Simple is the default and hides every node marked `data-adv` (play toggles,
+   lifetime, run history, insights, session goal, health, steer trace, tuning,
+   kill, config, reset). Advanced shows all of them. The mode is saved in
+   `sl.ui` (`mode`), carried by export/import and reset to simple by reset defaults.
 2. **main button**: `stop` / `start`.
 3. **theme picker** (`.sob-pick`): `carbon` (default), `ember`, `moss`, `tide`,
    `light`, `rgb`. The picker is flat; the choice is saved in `sl.ui`.
@@ -113,7 +117,8 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 18. **reset defaults** and the footer: key help, `session m:ss`, version link and the
     **update pill** (`#sob-upd.sob-upd-pill`, `data-state="idle|checking|ok|new|err"`,
     visible outside every card and never inside a menu): `check update` -> `checking` ->
-    `up to date` / `update vX.Y.Z` / `retry update`. On `new` the pill links to the
+    `up to date` / `update vX.Y.Z` / `retry update`. The pill is hidden (`display:none`)
+    when the state is `ok` or `err`: it shows only when a newer release exists. On `new` the pill links to the
     release page, `#sob-upd-note.sob-note.on` shows ONE short changelog line (first
     bullet of the release body) and `#sob-upd-get.sob-upd-get` (`download vX.Y.Z`)
     points at `releases/download/vX.Y.Z/slither-wraith.user.js`. The check runs once
