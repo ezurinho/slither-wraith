@@ -6,6 +6,8 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
+Current version: **6.32.0** (see [CHANGELOG.md](CHANGELOG.md)).
+
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).

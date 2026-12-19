@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.31.0
+// @version      6.32.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.31.0";
+  const VERSION = "6.32.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -3100,6 +3100,14 @@
   .sob-recbars .sob-rb{flex:1;height:100%;display:flex;align-items:flex-end;min-width:4px;max-width:22px}
   .sob-recbars .sob-rb-fill{display:block;width:100%;min-height:2px;background:var(--acc);border-radius:2px 2px 0 0;opacity:.55;transition:height 180ms ease,opacity 180ms ease,transform 180ms ease}
   .sob-recbars .sob-rb.rec .sob-rb-fill{opacity:1;box-shadow:inset 0 0 0 1px var(--acc-2)}
+.sob-lastbars{display:flex;align-items:flex-end;gap:3px;height:34px;margin:4px 0 2px}
+.sob-lastbars .sob-lbar{flex:1;display:flex;align-items:flex-end;height:100%;min-width:6px;max-width:26px;border-radius:3px 3px 0 0;background:var(--line);overflow:hidden}
+.sob-lastbars .sob-lbar i{display:block;width:100%;min-height:2px;border-radius:3px 3px 0 0;transition:height 180ms ease}
+.sob-lastbars .sob-lbar.win i{background:var(--acc)}
+.sob-lastbars .sob-lbar.loss i{background:var(--bad)}
+.sob-lastbars .sob-lbar.rec{box-shadow:inset 0 0 0 1px var(--acc-2)}
+.sob-lastbars .sob-lbar-label{font-size:9px;letter-spacing:.05em;color:var(--dim);margin-left:6px}
+.sob-lastbars .sob-lbar-label b{color:var(--acc-2);font-weight:600;font-variant-numeric:tabular-nums}
   .sob-recbars .sob-rb:hover .sob-rb-fill{transform:translateY(-2px);opacity:1}
   @keyframes sob-delta-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
   .sob-focus.wall{color:var(--bad)}
@@ -3564,6 +3572,9 @@
   const recLine = node("div", "sob-focus sob-records-line", "records \u2014 no new best yet");
   recLine.title = "Runs that beat every saved run before them (last ten saved runs)";
   const recBars = node("div", "sob-runbars sob-recbars");
+  const last14Strip = node("div", "sob-lastbars");
+  const last14Line = node("div", "sob-focus sob-last14-line", "last 14 days \u2014 no runs");
+  last14Line.title = "Best run per day over the last fourteen days (bars: best, hover for day and runs)";
 
   // Health card: measured frame rate and local probe latency, no invented numbers.
   const healthSec = node("div", "sob-sec", "health");
@@ -3892,6 +3903,8 @@
   body.appendChild(recBox);
   body.appendChild(recLine);
   body.appendChild(recBars);
+  body.appendChild(last14Strip);
+  body.appendChild(last14Line);
   body.appendChild(healthSec);
   body.appendChild(healthReset);
   body.appendChild(healthBox);
@@ -4378,6 +4391,34 @@
       recBars.appendChild(col);
       painted += 1;
     }
+    paintLast14();
+  }
+
+  function paintLast14() {
+    if (!last14Strip) return;
+    const rows = lastDays(S.daily, dayStamp(Date.now()), 14);
+    const line = lastDaysLine(rows);
+    if (last14Line && last14Line.textContent !== line) last14Line.textContent = line;
+    const top = rows.reduce(function (m, r) { return Math.max(m, r && r.best ? r.best : 0); }, 0);
+    if (typeof last14Strip.replaceChildren === "function") last14Strip.replaceChildren();
+    else last14Strip.innerHTML = "";
+    for (let i = 0; i < rows.length; i += 1) {
+      const r = rows[i];
+      const cell = node("div", "sob-lbar " + (r.last != null ? (r.last >= r.best && r.runs > 0 ? "win" : "loss") : "") + (i === rows.length - 1 ? " rec" : ""));
+      const bar = node("i");
+      const h = top > 0 && r.best > 0 ? Math.max(8, Math.round(clamp(r.best / top, 0, 1) * 100)) : 0;
+      bar.style.height = h + "%";
+      cell.appendChild(bar);
+      cell.title = r.key + " \u00b7 " + (r.runs ? r.runs + " run" + (r.runs === 1 ? "" : "s") + " \u00b7 best " + commas(r.best) + (r.last != null ? " \u00b7 last " + commas(r.last) : "") : "no runs");
+      cell.setAttribute("data-key", r.key);
+      cell.setAttribute("data-runs", String(r.runs));
+      cell.setAttribute("data-best", String(r.best));
+      last14Strip.appendChild(cell);
+    }
+    if (last14Strip.setAttribute) {
+      last14Strip.setAttribute("data-days", String(rows.length));
+      last14Strip.setAttribute("data-played", String(rows.filter(function (r) { return r.runs > 0; }).length));
+    }
   }
 
   function paintWeek() {
@@ -4514,6 +4555,54 @@
       + " \u00b7 time " + clock(v.ms)
       + " \u00b7 kills " + v.kills
       + " \u00b7 avg " + (v.avgLen ? commas(v.avgLen) : "\u2014");
+  }
+  // 6.32.0: per-day best and last run for the last fourteen days. A day with
+  // no saved run reads null, so the strip never invents a zero bar.
+  function lastDays(daily, todayKey, n) {
+    const days = daily && daily.days && typeof daily.days === "object" ? daily.days : {};
+    const today = typeof todayKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(todayKey) ? todayKey : dayStamp(Date.now());
+    const count = Math.max(1, Math.round(Number(n) || 14));
+    const keys = [];
+    let cur = today;
+    for (let i = 0; i < count; i += 1) {
+      keys.push(cur);
+      cur = prevDayKey(cur);
+    }
+    keys.reverse();
+    const out = [];
+    for (let i = 0; i < keys.length; i += 1) {
+      const r = days[keys[i]];
+      const best = r && Number.isFinite(Number(r.best)) ? Math.max(0, Math.round(Number(r.best))) : 0;
+      const last = r && Number.isFinite(Number(r.last)) ? Math.max(0, Math.round(Number(r.last))) : null;
+      const runs = r && Number.isFinite(Number(r.runs)) ? Math.max(0, Math.round(Number(r.runs))) : 0;
+      out.push({ key: keys[i], runs: runs, best: best, last: last });
+    }
+    return out;
+  }
+  function lastDaysLine(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    let played = 0;
+    let best = 0;
+    let bestKey = "";
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < list.length; i += 1) {
+      const r = list[i];
+      if (!r || !r.runs) continue;
+      played += 1;
+      if (r.best > best) {
+        best = r.best;
+        bestKey = r.key;
+      }
+      if (r.last != null) {
+        sum += r.last;
+        n += 1;
+      }
+    }
+    if (!played) return "last 14 days \u2014 no runs";
+    return "last 14 days \u00b7 " + played + "/" + list.length + " played \u00b7 best " + commas(best)
+      + (bestKey ? " (" + String(bestKey).slice(5) + ")" : "")
+      + " \u00b7 avg last " + (n ? commas(Math.round(sum / n)) : "\u2014");
   }
 
   function drawMinimap() {
@@ -5895,7 +5984,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

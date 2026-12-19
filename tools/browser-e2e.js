@@ -1719,6 +1719,49 @@ async function main() {
   assert.equal(recordsUi.recCount, 2, 'two bars carry the record class');
   assert.match(recordsUi.line, /^records 2 \u00b7 last best 2,000 \(\+82% vs avg\) \u00b7 1 run since$/, 'the record line sums the history');
 
+  // 10h. Last 14 days strip (6.32.0): one bar per day, height from the best
+  // run, the line sums played days, best day and average of last runs.
+  const last14Ui = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const prev = S.daily;
+    const key = (offset) => {
+      const d = new Date();
+      d.setHours(12, 0, 0, 0);
+      d.setDate(d.getDate() - offset);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    };
+    const k1 = key(1);
+    const k3 = key(3);
+    S.daily = { days: { [k1]: { runs: 3, best: 1200, last: 900 }, [k3]: { runs: 1, best: 400, last: 400 } } };
+    h.dbg.paint();
+    const strip = document.querySelector('.sob-lastbars');
+    const line = document.querySelector('.sob-last14-line');
+    const cells = strip ? [...strip.querySelectorAll('.sob-lbar')] : [];
+    const result = {
+      days: strip ? strip.getAttribute('data-days') : '',
+      played: strip ? strip.getAttribute('data-played') : '',
+      cells: cells.length,
+      filled: cells.filter((c) => Number(c.getAttribute('data-runs')) > 0).length,
+      win: strip ? strip.querySelectorAll('.sob-lbar.win').length : 0,
+      today: cells.length ? cells[cells.length - 1].getAttribute('data-key') : '',
+      best: cells.length ? cells[cells.length - 2].getAttribute('data-best') : '',
+      line: line ? line.textContent : '',
+      title: cells.length ? cells[cells.length - 2].title : '',
+    };
+    S.daily = prev;
+    h.dbg.paint();
+    return result;
+  })()`);
+  assert.equal(last14Ui.days, '14', 'the strip paints fourteen days');
+  assert.equal(last14Ui.cells, 14, 'one bar per day');
+  assert.equal(last14Ui.played, '2', 'two days played');
+  assert.equal(last14Ui.filled, 2, 'only played days carry runs');
+  assert.equal(last14Ui.win, 1, 'one day is marked as a win');
+  assert.equal(last14Ui.best, '1200', 'the best day bar carries its run length');
+  assert.match(last14Ui.line, /^last 14 days \u00b7 2\/14 played \u00b7 best 1,200 \(\d{2}-\d{2}\) \u00b7 avg last 650$/, 'the last-days line sums played days, best day and average');
+  assert.match(last14Ui.title, /^\d{4}-\d{2}-\d{2} \u00b7 3 runs \u00b7 best 1,200 \u00b7 last 900$/, 'the bar title names the day, runs, best and last');
+
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
   const clickRadar = `(() => {
@@ -1735,7 +1778,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

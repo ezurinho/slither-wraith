@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.32.0 - 2026-12-19
+
+- **Last 14 days strip** in the records card (`.sob-lastbars`, advanced mode): `lastDays(daily, todayKey, 14)` builds fourteen local-day rows oldest first (runs, best, last, `null` last when not saved), `paintLast14()` draws one `.sob-lbar` per day with the bar height scaled to the best day (win/loss classes, today outlined `.rec`) and a hover title `YYYY-MM-DD · N runs · best X · last Y`. `lastDaysLine(rows)` prints `last 14 days · P/14 played · best N (MM-DD) · avg last X` or `last 14 days — no runs`. Pure helpers exported on the debug hook.
+- Tests: `tests/features632.test.js` (5 checks) and the `browser-e2e` block 10h (14 bars, played count, win class, best bar, line and title). Version 6.32.0 in the userscript header, `VERSION`, `package.json`, `slither-wraith.meta.js` and `SHA256SUMS.txt`.
+
 ## 6.31.0 - 2026-12-18
 
 - **Records card**: `.sob-records` (advanced mode) counts the saved runs that beat every run saved before them (`recordsOf`), the last record's length and jump over the average before it (`+82% vs avg`), how many runs came since the last record, and the longest gap between two records (`recordsLine`), with a bar list of the last ten runs where the record bars carry `.rec`. Pure helpers `recordsOf` and `recordsLine`, exported in the debug hook.
