@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.30.0
+// @version      6.31.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.30.0";
+  const VERSION = "6.31.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -617,6 +617,45 @@
   // Flat timeline for the history card: the last ten saved runs, oldest to
   // newest, each bar scaled to the longest run and coloured by its cause. Pure
   // over its input so the test harness can pin the rows without a page.
+  // 6.31.0: records over the saved runs (oldest is the last array entry, the
+  // array is newest first). A record run is one that beats every run saved
+  // before it: its length and the average length are compared with the runs
+  // older than it. The card also counts how many runs since the last record
+  // and the longest gap between two records. Pure over its inputs.
+  function recordsOf(list) {
+    const src = Array.isArray(list) ? list.slice().reverse() : [];
+    const out = [];
+    let bestLen = -1;
+    let sum = 0;
+    let seen = 0;
+    for (let i = 0; i < src.length; i += 1) {
+      const r = src[i] || {};
+      const len = Math.max(0, Math.round(Number(r.len) || 0));
+      if (seen > 0 && len > bestLen) {
+        out.push({ index: i, len: len, at: Math.max(0, Math.round(Number(r.at) || 0)), prev: bestLen, avgBefore: seen ? sum / seen : 0 });
+      }
+      if (len > bestLen) bestLen = len;
+      sum += len;
+      seen += 1;
+    }
+    const total = seen;
+    const last = out.length ? out[out.length - 1] : null;
+    let since = 0;
+    if (last) since = total - 1 - last.index;
+    let gap = 0;
+    for (let i = 1; i < out.length; i += 1) gap = Math.max(gap, out[i].index - out[i - 1].index);
+    return { total: total, count: out.length, runs: out, last: last, since: since, gap: gap };
+  }
+  function recordsLine(rec) {
+    const r = rec || {};
+    const n = Math.max(0, Number(r.count) || 0);
+    if (!n) return "records \u2014 no new best yet";
+    const last = r.last || {};
+    return "records " + n + " \u00b7 last best " + commas(Number(last.len) || 0)
+      + (last.avgBefore ? " (+" + Math.round(((Number(last.len) || 0) - last.avgBefore) / Math.max(1, last.avgBefore) * 100) + "% vs avg)" : "")
+      + " \u00b7 " + (r.since ? r.since + (r.since === 1 ? " run" : " runs") + " since" : "just set");
+  }
+
   function runTimeline(list) {
     const src = (Array.isArray(list) ? list : [])
       .filter((r) => r && typeof r === "object" && Number.isFinite(Number(r.len)))
@@ -3053,6 +3092,15 @@
   .sob-week-delta.up .sob-delta-arrow{transform:translateY(-1px)}
   .sob-week-delta.down .sob-delta-arrow{transform:translateY(1px)}
   .sob-week-delta.pop{animation:sob-delta-in 180ms ease-out}
+  .sob-records{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:2px 0 4px}
+  .sob-records span{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--raise);transition:transform 160ms ease,opacity 160ms ease}
+  .sob-records i{font-style:normal;font-size:9px;letter-spacing:.05em;color:var(--dim)}
+  .sob-records b{font-weight:600;font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .sob-records-line{color:var(--mut)}
+  .sob-recbars .sob-rb{flex:1;height:100%;display:flex;align-items:flex-end;min-width:4px;max-width:22px}
+  .sob-recbars .sob-rb-fill{display:block;width:100%;min-height:2px;background:var(--acc);border-radius:2px 2px 0 0;opacity:.55;transition:height 180ms ease,opacity 180ms ease,transform 180ms ease}
+  .sob-recbars .sob-rb.rec .sob-rb-fill{opacity:1;box-shadow:inset 0 0 0 1px var(--acc-2)}
+  .sob-recbars .sob-rb:hover .sob-rb-fill{transform:translateY(-2px);opacity:1}
   @keyframes sob-delta-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
   .sob-focus.wall{color:var(--bad)}
   .sob-focus.enemy{color:var(--warn)}
@@ -3496,6 +3544,27 @@
     flashSaved(ok ? "exported" : "no export");
   });
 
+  // 6.31.0: records card over the saved runs: how many times a run beat every
+  // run saved before it, the last record's length and jump over the average,
+  // how many runs came since and the longest gap between two records.
+  const recSec = node("div", "sob-sec", "records");
+  const recBox = node("div", "sob-records");
+  function recCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "\u2014");
+    cell.appendChild(b);
+    recBox.appendChild(cell);
+    return b;
+  }
+  const recCount = recCell("records");
+  const recLast = recCell("last best");
+  const recSince = recCell("since");
+  const recGap = recCell("longest gap");
+  const recLine = node("div", "sob-focus sob-records-line", "records \u2014 no new best yet");
+  recLine.title = "Runs that beat every saved run before them (last ten saved runs)";
+  const recBars = node("div", "sob-runbars sob-recbars");
+
   // Health card: measured frame rate and local probe latency, no invented numbers.
   const healthSec = node("div", "sob-sec", "health");
   const healthReset = node("button", "sob-mini", "reset health");
@@ -3819,6 +3888,10 @@
   body.appendChild(weekBox);
   body.appendChild(weekLine);
   body.appendChild(weekDeltaChip);
+  body.appendChild(recSec);
+  body.appendChild(recBox);
+  body.appendChild(recLine);
+  body.appendChild(recBars);
   body.appendChild(healthSec);
   body.appendChild(healthReset);
   body.appendChild(healthBox);
@@ -3854,7 +3927,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [assistBtn, playSec, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, resetBtn].forEach(function (el) {
+  [assistBtn, playSec, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 
@@ -4274,6 +4347,37 @@
     insFocus.textContent = x.focus ? "focus " + x.focus + " \u00b7 " + x.tip : "focus \u2014";
     insFocus.setAttribute("data-focus", x.focus || "");
     insFocus.className = "sob-focus" + (x.focus ? " " + x.focus : "");
+  }
+
+  function paintRecords() {
+    const rec = recordsOf(S.runsLog);
+    recCount.textContent = String(rec.count);
+    recLast.textContent = rec.last ? commas(rec.last.len) : "\u2014";
+    recSince.textContent = rec.last ? (rec.since ? String(rec.since) : "0") : "\u2014";
+    recGap.textContent = rec.gap ? String(rec.gap) : "\u2014";
+    recBox.setAttribute("data-count", String(rec.count));
+    recBox.setAttribute("data-total", String(rec.total));
+    recBox.setAttribute("data-last", rec.last ? String(rec.last.len) : "");
+    recBox.setAttribute("data-since", String(rec.since));
+    recBox.setAttribute("data-gap", String(rec.gap));
+    recLine.textContent = recordsLine(rec);
+    const runs = Array.isArray(S.runsLog) ? S.runsLog : [];
+    if (typeof recBars.replaceChildren === "function") recBars.replaceChildren();
+    else recBars.innerHTML = "";
+    let painted = 0;
+    for (let i = runs.length - 1; i >= 0 && painted < 10; i -= 1) {
+      const r = runs[i] || {};
+      const len = Math.max(0, Math.round(Number(r.len) || 0));
+      const col = node("div", "sob-rb");
+      const bar = node("div", "sob-rb-fill");
+      bar.style.height = Math.max(4, Math.round(clamp(len / Math.max(1, rec.last ? rec.last.len : len), 0, 1) * 100)) + "%";
+      col.appendChild(bar);
+      col.title = "run " + (i + 1) + " \u00b7 " + commas(len) + (rec.runs.some((x) => x.index === i) ? " \u00b7 record" : "");
+      const isRec = rec.runs.some((x) => x.index === i);
+      if (isRec) col.className += " rec";
+      recBars.appendChild(col);
+      painted += 1;
+    }
   }
 
   function paintWeek() {
@@ -4899,6 +5003,7 @@
     paintHist();
     paintInsights();
     paintWeek();
+    paintRecords();
     const lastRec = S.runsLog[0];
     if (lastRec) {
       dLast.textContent = "last " + commas(lastRec.len) + " \u00b7 " + clock(lastRec.ms) + " \u00b7 " + lastRec.cause;
@@ -5790,7 +5895,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

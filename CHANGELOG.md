@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.31.0 - 2026-12-18
+
+- **Records card**: `.sob-records` (advanced mode) counts the saved runs that beat every run saved before them (`recordsOf`), the last record's length and jump over the average before it (`+82% vs avg`), how many runs came since the last record, and the longest gap between two records (`recordsLine`), with a bar list of the last ten runs where the record bars carry `.rec`. Pure helpers `recordsOf` and `recordsLine`, exported in the debug hook.
+- `tests/features631.test.js` (3 checks) pins the record walks, the empty/single/falling states and the line text; `tools/browser-e2e.js` paints the card with a four-run history and checks the cells, bars and line; `docs/renders/` regenerated at 1920/1440/1366/1280/1024/390 (`node tools/browser-e2e.js --shots`).
+
 ## 6.30.0 - 2026-12-18
 
 - **slither.com/io and the update fix**: the script and manifest match `slither.io`, `www.slither.io`, `slither.com` and `www.slither.com`; the domain check now loads all four hosts and the real `http://slither.com/io` path. The update check asks `api.github.com/repos/ezurinho/slither-wraith/releases/latest` first (CORS `*`), then raw `main` meta, then the release asset URL, because GitHub release asset URLs send no CORS header in browsers. The pill shows only when the tag is newer than this build.

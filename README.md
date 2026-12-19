@@ -175,6 +175,7 @@ every config key.
 
 ## Features
 
+- **Records** (`.sob-records`, advanced): runs that beat every saved run before them, the last record's length and gain over the average, runs since, the longest gap between two records, and a bar list of the last ten runs with the record ones highlighted.
 - **Weekly recap** (`weekly recap`): the last seven local days from the saved daily totals: days played, runs, best day, current and best streak, with a `copy recap` button.
 - **This week vs last week** (`.sob-week-delta`): the weekly recap card also compares the last seven local days with the seven before: run delta, percentage, played-time delta, best-length change (`best 72 → 98`), arrow and an honest `no earlier week yet` state.
 - **Perception**: samples the minimap and the play area, keeps a short memory of

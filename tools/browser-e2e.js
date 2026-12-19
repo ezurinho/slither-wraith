@@ -1674,6 +1674,51 @@ async function main() {
   assert.equal(traceUi.after.why, 'why \u2014');
   assert.equal(traceUi.after.mix, 'recent \u2014');
 
+  // 10g. Records card (6.31.0): runs that beat every saved run before them,
+  // last best, runs since and longest gap, plus the record bars.
+  const recordsUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const prev = { runs: S.runsLog.slice() };
+    const now = Date.now();
+    S.runsLog = [
+      { len: 900, peak: 900, ms: 30000, cause: 'enemy', at: now - 500 },
+      { len: 2000, peak: 2000, ms: 40000, cause: 'wall', at: now - 1000 },
+      { len: 1200, peak: 1200, ms: 20000, cause: 'enemy', at: now - 1500 },
+      { len: 1000, peak: 1000, ms: 20000, cause: 'wall', at: now - 2000 },
+    ];
+    h.dbg.paint();
+    const box = document.querySelector('.sob-records');
+    const cells = box ? [...box.querySelectorAll('b')].map((b) => b.textContent) : [];
+    const line = document.querySelector('.sob-records-line');
+    const bars = document.querySelector('.sob-recbars');
+    const recCount = bars ? bars.querySelectorAll('.sob-rb.rec').length : 0;
+    const sec = [...document.querySelectorAll('.sob-sec')].find((s) => /^records/.test(s.textContent));
+    const result = {
+      cells, line: line ? line.textContent : '',
+      count: box ? box.dataset.count : '', total: box ? box.dataset.total : '',
+      last: box ? box.dataset.last : '', since: box ? box.dataset.since : '',
+      gap: box ? box.dataset.gap : '',
+      bars: bars ? bars.children.length : 0, recCount,
+      adv: box ? box.getAttribute('data-adv') : null,
+      hasSection: !!sec,
+    };
+    S.runsLog = prev.runs;
+    h.dbg.paint();
+    return result;
+  })()`);
+  assert.equal(recordsUi.hasSection, true, 'the records section exists');
+  assert.equal(recordsUi.adv, '1', 'the records card lives in advanced mode');
+  assert.deepEqual(recordsUi.cells, ['2', '2,000', '1', '1'], 'records paints count, last best, since and gap');
+  assert.equal(recordsUi.count, '2');
+  assert.equal(recordsUi.total, '4');
+  assert.equal(recordsUi.last, '2000');
+  assert.equal(recordsUi.since, '1');
+  assert.equal(recordsUi.gap, '1');
+  assert.equal(recordsUi.bars, 4, 'one bar per saved run');
+  assert.equal(recordsUi.recCount, 2, 'two bars carry the record class');
+  assert.match(recordsUi.line, /^records 2 \u00b7 last best 2,000 \(\+82% vs avg\) \u00b7 1 run since$/, 'the record line sums the history');
+
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
   const clickRadar = `(() => {
@@ -1690,7 +1735,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();
