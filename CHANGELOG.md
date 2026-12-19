@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.33.0 - 2026-12-19
+
+- **Boost budget line** (`.sob-boost`, session card): `boostBudget(log, windowMs, duty, t)` adds the logged bursts inside the rolling window against the duty cap (`boost 3.5s / 20s · 34% cap · 3.3s left`, or `· held` once the cap is full; the line turns red), using the same `boostLog`/`boostDuty`/`boostWindowMs` the planner uses. Attributes `data-used`, `data-cap`, `data-left`, class `full`.
+- Fix: edge guard now always returns the inward heading (`edgeSteer` returned a candidate heading within 0.6 rad of inward, which made the boot test flaky on Node 22 CI).
+- Tests: `tests/features633.test.js` (6 checks) and the `browser-e2e` block 10i (spent, window, cap, left/held, full flag).
+
 ## 6.32.0 - 2026-12-19
 
 - **Last 14 days strip** in the records card (`.sob-lastbars`, advanced mode): `lastDays(daily, todayKey, 14)` builds fourteen local-day rows oldest first (runs, best, last, `null` last when not saved), `paintLast14()` draws one `.sob-lbar` per day with the bar height scaled to the best day (win/loss classes, today outlined `.rec`) and a hover title `YYYY-MM-DD · N runs · best X · last Y`. `lastDaysLine(rows)` prints `last 14 days · P/14 played · best N (MM-DD) · avg last X` or `last 14 days — no runs`. Pure helpers exported on the debug hook.

@@ -1762,6 +1762,36 @@ async function main() {
   assert.match(last14Ui.line, /^last 14 days \u00b7 2\/14 played \u00b7 best 1,200 \(\d{2}-\d{2}\) \u00b7 avg last 650$/, 'the last-days line sums played days, best day and average');
   assert.match(last14Ui.title, /^\d{4}-\d{2}-\d{2} \u00b7 3 runs \u00b7 best 1,200 \u00b7 last 900$/, 'the bar title names the day, runs, best and last');
 
+  // 10i. Boost budget line (6.33.0): the session card shows the time spent
+  // boosting in the rolling window against the duty cap, and flags a full cap.
+  const boostUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const prev = S.boostLog;
+    const prevDuty = h.CFG ? h.CFG.boostDuty : null;
+    const now = performance.now();
+    S.boostLog = [{ on: now - 5000, off: now - 1500 }, { on: now - 45000, off: now - 40000 }];
+    h.dbg.paint();
+    const el = document.querySelector('.sob-boost');
+    const first = {
+      text: el ? el.textContent : '',
+      used: el ? el.getAttribute('data-used') : '',
+      cap: el ? el.getAttribute('data-cap') : '',
+      full: el ? el.className.includes('full') : null,
+    };
+    S.boostLog = [{ on: now - 19000, off: now - 1000 }];
+    h.dbg.paint();
+    const second = { text: el ? el.textContent : '', full: el ? el.className.includes('full') : null };
+    S.boostLog = prev;
+    h.dbg.paint();
+    return { first: first, second: second, duty: h.CFG ? h.CFG.boostDuty : prevDuty };
+  })()`);
+  assert.equal(boostUi.first.used, '3500', 'only the burst inside the window counts');
+  assert.equal(boostUi.first.full, false, 'a short burst leaves budget');
+  assert.match(boostUi.first.text, /^boost 3\.5s \/ 20s \u00b7 \d+% cap \u00b7 \d+\.\ds left$/, 'the boost line names spent, window, cap and what is left');
+  assert.equal(boostUi.second.full, true, 'a burst over the cap flags the line');
+  assert.match(boostUi.second.text, /^boost 18\.0s \/ 20s \u00b7 \d+% cap \u00b7 held$/, 'a full cap reads held');
+
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
   const clickRadar = `(() => {

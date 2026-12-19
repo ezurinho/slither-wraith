@@ -6,7 +6,7 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-Current version: **6.32.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.33.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -194,6 +194,7 @@ every config key.
   boost** (off by default) spends boost bursts on a dense food cluster while
   the water is clear. Tuning adds **boost gap**, **boost duty**
   (`boostDuty`, 5-100%) and **boost min size** (`boostMinSize`, 0-2000).
+- **Boost budget line**: the session card shows the time spent boosting in the rolling window against the duty cap: `boost 3.5s / 20s · 34% cap · 3.3s left`, or `· held` in red when the cap is full (`boostBudget`, `boostBudgetLine`).
 - **Update badge**: the footer asks `api.github.com/.../releases/latest` first (CORS `*`), then raw `main` meta, then the release asset URL, and turns into an **update vX.Y.Z** pill only when a newer tag exists, with one short changelog line under it. The download link retries, resumes with a Range header and checks the SHA-256 against the release `SHA256SUMS.txt` before saving the file.
 - **Minimap and session summary**: a 140x140 minimap in the HUD (arena wall, you, enemies, food; `minimap` toggle) and a `.sob-sesscard` with runs, best, time, kills and mean length. **Auto restart** (on) presses Play Again after a 0.8-2.2 s wait on the menu.
 - **Stats strip**: a compact bar with fps, ping to the page origin, length, session peak and
