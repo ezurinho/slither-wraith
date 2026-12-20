@@ -6,7 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-Current version: **6.33.0** (see [CHANGELOG.md](CHANGELOG.md)).
+[![Download the latest release](https://img.shields.io/badge/Download-v6.34.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+
+Current version: **6.34.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -211,6 +213,7 @@ every config key.
 - **Safe steering assist**: an armed guard that only points the cursor toward
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
+- **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap`). Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a size cap or the daily budget stops the loop with that reason on the line.
 - **Dark by default**: carbon surfaces with one accent green, five more skins in
   the picker, lowercase labels and 140-180 ms transform/opacity motion that stops
   under `prefers-reduced-motion`.
@@ -232,7 +235,7 @@ every config key.
 
 ```sh
 npm run build   # writes the meta file and SHA256SUMS.txt
-npm run check   # syntax, version sync and 104 unit tests (footer update pill included)
+npm run check   # syntax, version sync and 142 unit tests (footer update pill included)
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```

@@ -1792,6 +1792,46 @@ async function main() {
   assert.equal(boostUi.second.full, true, 'a burst over the cap flags the line');
   assert.match(boostUi.second.text, /^boost 18\.0s \/ 20s \u00b7 \d+% cap \u00b7 held$/, 'a full cap reads held');
 
+  // 10j. Endless loop line (6.34.0): rejoin count, live/menu/rejoin countdown
+  // and the stop reason, painted in the session card from the loop state.
+  const loopUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const prev = { loops: S.loops, halted: S.halted, state: S.state, joinAt: S.joinAt, restartAt: S.restartAt, enabled: h.CFG.enabled };
+    const el = document.querySelector('.sob-loop');
+    const read = () => ({
+      text: el ? el.textContent : '',
+      code: el ? el.getAttribute('data-code') : '',
+      loops: el ? el.getAttribute('data-loops') : '',
+      cls: el ? el.className : '',
+    });
+    S.loops = 3; S.halted = false; S.state = 'RUN'; S.joinAt = 0; S.restartAt = 0; h.CFG.enabled = true;
+    window.playing = true;
+    h.dbg.paint();
+    const live = read();
+    window.playing = false;
+    S.joinAt = performance.now() + 1200;
+    h.dbg.paint();
+    const join = read();
+    S.joinAt = 0; S.halted = true; S.state = 'DONE';
+    h.dbg.paint();
+    const stopped = read();
+    S.loops = prev.loops; S.halted = prev.halted; S.state = prev.state; S.joinAt = prev.joinAt; S.restartAt = prev.restartAt; h.CFG.enabled = prev.enabled;
+    window.playing = false;
+    h.dbg.paint();
+    return { live: live, join: join, stopped: stopped, exists: Boolean(el) };
+  })()`);
+  assert.equal(loopUi.exists, true, 'the loop line lives in the session card');
+  assert.equal(loopUi.live.code, 'live', 'a live race reads live');
+  assert.equal(loopUi.live.text, 'loop 3 \u00b7 live', 'the loop line carries the rejoin count and the live state');
+  assert.equal(loopUi.live.loops, '3', 'the rejoin count is exposed');
+  assert.ok(loopUi.live.cls.includes('ok'), 'live uses the ok tone');
+  assert.equal(loopUi.join.code, 'join', 'a scheduled rejoin reads join');
+  assert.match(loopUi.join.text, /^loop 3 \u00b7 menu \u00b7 rejoin in \d\.\d s$/, 'the countdown is shown in seconds');
+  assert.equal(loopUi.stopped.code, 'halted', 'a halt reads halted');
+  assert.equal(loopUi.stopped.text, 'loop 3 \u00b7 stopped: daily budget', 'the stop reason is named');
+  assert.ok(loopUi.stopped.cls.includes('bad'), 'a halt uses the bad tone');
+
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
   const clickRadar = `(() => {
@@ -1808,7 +1848,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

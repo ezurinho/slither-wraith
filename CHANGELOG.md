@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.34.0 - 2026-12-20
+
+- **Endless loop line** (`.sob-loop` in the session card): `loopState(state, t)` and `loopLine(state, t)` read the rejoin count and the current phase and print `loop 3 · live`, `loop 3 · menu`, `loop 3 · menu · rejoin in 1.2 s` (later of auto join and auto restart wins) or `loop 3 · stopped: daily budget` / `stopped: size cap`. Tone classes `ok`, `warn`, `bad`; attributes `data-code`, `data-loops`. Every click from auto join and auto restart adds one to `S.loops`.
+- **Update check every 10 minutes**: besides the check on open and on focus, `checkUpdate(false)` now also runs on a 10-minute timer; the pill, the short changelog and the verified download still appear only when a newer release exists.
+- Tests: `tests/features634.test.js` (6 checks) and `tools/browser-e2e.js` block 10j (live, countdown, stop reason, tone classes); renders regenerated at 1920/1440/1366/1280/1024/390.
+
 ## 6.33.0 - 2026-12-19
 
 - **Boost budget line** (`.sob-boost`, session card): `boostBudget(log, windowMs, duty, t)` adds the logged bursts inside the rolling window against the duty cap (`boost 3.5s / 20s · 34% cap · 3.3s left`, or `· held` once the cap is full; the line turns red), using the same `boostLog`/`boostDuty`/`boostWindowMs` the planner uses. Attributes `data-used`, `data-cap`, `data-left`, class `full`.

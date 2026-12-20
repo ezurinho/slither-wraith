@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.33.0
+// @version      6.34.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.33.0";
+  const VERSION = "6.34.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -1309,6 +1309,8 @@
     wasLive: false,
     joinAt: 0,
     joinTries: 0,
+    // How many times the endless loop pressed Play Again this page load.
+    loops: 0,
     // Runs are one life each: counted when the race ends, not when it starts.
     runs: 0,
     lastRun: 0,
@@ -3039,6 +3041,9 @@
   .sob-survive b{color:var(--acc-2);font-weight:600}
   .sob-kpm{margin:0 0 4px;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
   .sob-kpm b{color:var(--acc-2);font-weight:600}
+.sob-loop.ok b{color:var(--on,var(--acc-2))}
+.sob-loop.warn b{color:var(--warn,#e0a54a)}
+.sob-loop.bad b{color:var(--bad,#e06a5a)}
   .sob-boost.full b{color:var(--bad)}
   .sob-sesscard{margin:8px 0 2px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--raise);font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums;animation:sob-in 160ms ease-out}
   .sob-sesscard b{color:var(--acc-2);font-weight:600}
@@ -3446,6 +3451,10 @@
   runBoost.title = "Boost budget: time spent boosting in the rolling window against the duty cap";
   const runBoostVal = node("b", "sob-boost-val", "boost \u2014");
   runBoost.appendChild(runBoostVal);
+  const runLoop = node("div", "sob-kpm sob-loop");
+  runLoop.title = "Endless loop: rejoin count and what the bot is doing now";
+  const runLoopVal = node("b", "sob-loop-val", "loop 0 \u00b7 off");
+  runLoop.appendChild(runLoopVal);
   const sessCard = node("div", "sob-sesscard");
   sessCard.title = "Session summary: runs, best run, time on this page, kills and mean length of the saved runs";
   const sessCardVal = node("b", "sob-sesscard-val", "session \u2014");
@@ -3911,6 +3920,7 @@
   body.appendChild(runSurvive);
   body.appendChild(runKpm);
   body.appendChild(runBoost);
+  body.appendChild(runLoop);
   body.appendChild(sessCard);
   body.appendChild(lifeSec);
   body.appendChild(lifeBox);
@@ -5113,6 +5123,11 @@
     runBoost.setAttribute("data-cap", String(bb.capMs));
     runBoost.setAttribute("data-left", String(bb.leftMs));
     runBoost.className = "sob-kpm sob-boost" + (bb.full ? " full" : "");
+    const lp = loopState({ loops: S.loops, enabled: CFG.enabled, live: window.playing !== false, halted: S.halted, code: S.state, joinAt: S.joinAt, restartAt: S.restartAt }, now());
+    runLoopVal.textContent = lp.text;
+    runLoop.className = "sob-kpm sob-loop " + lp.tone;
+    runLoop.setAttribute("data-code", lp.code);
+    runLoop.setAttribute("data-loops", String(lp.count));
     const sv = sessionSummary(S.runsLog, S, Date.now());
     sessCardVal.textContent = sessionSummaryLine(sv);
     sessCard.setAttribute("data-runs", String(sv.runs));
@@ -5222,6 +5237,26 @@
     }
   }
 
+  // Endless loop line: how many times the bot rejoined and what it is doing now.
+  function loopState(st, t) {
+    const loops = Math.max(0, Number(st && st.loops) || 0);
+    if (st && st.halted) {
+      const why = st.code === "DONE" ? "daily budget" : (st.code === "CAP" ? "size cap" : "halted");
+      return { code: "halted", count: loops, text: "loop " + loops + " \u00b7 stopped: " + why, tone: "bad" };
+    }
+    if (!st || !st.enabled) return { code: "off", count: loops, text: "loop " + loops + " \u00b7 off", tone: "off" };
+    if (st.live) return { code: "live", count: loops, text: "loop " + loops + " \u00b7 live", tone: "ok" };
+    const at = Math.max(Number(st.joinAt) || 0, Number(st.restartAt) || 0);
+    if (at > 0) {
+      const left = Math.max(0, at - t) / 1000;
+      return { code: "join", count: loops, text: "loop " + loops + " \u00b7 menu \u00b7 rejoin in " + left.toFixed(1) + " s", tone: "warn" };
+    }
+    return { code: "menu", count: loops, text: "loop " + loops + " \u00b7 menu", tone: "warn" };
+  }
+  function loopLine(st, t) {
+    return loopState(st, t).text;
+  }
+
   /* ---------------- auto join ---------------- */
 
   // Auto next game: after a death the page returns to its start screen with a
@@ -5268,6 +5303,7 @@
       return true;
     }
     S.restartAt = 0;
+    S.loops = (S.loops || 0) + 1;
     try { b.click(); } catch (e) {
       try { b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window })); } catch (e2) { /* no button */ }
     }
@@ -5296,6 +5332,7 @@
       return false;
     }
     S.joinTries += 1;
+    S.loops = (S.loops || 0) + 1;
     S.joinAt = 0;
     S.wasLive = false;
     try { b.click(); } catch (e) {
@@ -5992,6 +6029,7 @@
   applyVisibility();
   applyPanelPos();
   checkUpdate(false);
+  setInterval(function () { checkUpdate(false); }, 10 * 60 * 1000);
   (function () {
     const link = document.getElementById("sob-upd");
     if (link) link.addEventListener("click", function (ev) {
@@ -6023,7 +6061,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { loopState: loopState, loopLine: loopLine, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();
