@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.34.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.35.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.34.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.35.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -54,9 +54,22 @@ out the autopilot stops.
   the centre, enemies as amber dots that turn red within 320 px, food as dim
   pixels and the arena wall circle when it is close. The **radar** row turns it off.
 - **Auto join** (on by default): after a death the script waits 1.4-3.8 s and then
-  presses Play Again once, so the next game starts without a manual click. The
-  first game still starts by hand; the diagnostics row says `game menu · join N.Ns`
-  while it waits. The **auto join** row turns it off.
+  presses Play Again once, so the next game starts without a manual click. With
+  **full auto** on it also starts the first game from the menu, so no click is
+  needed at all; the diagnostics row says `game menu · join N.Ns` while it waits.
+  The **auto join** row turns it off.
+- **Full auto** (on by default, Simple and Advanced): the loop runs with zero
+  manual input. It starts from the menu by itself, rejoins after every death,
+  doubles the wait (0.5 s up to 15 s) whenever the Play Again button is missing,
+  and stops on the daily budget, the size cap or an optional loop cap. The
+  session card reads `fullauto: playing · loop 3`, `fullauto: rejoin in 1.2 s ·
+  loop 3` or `fullauto: stopped: daily budget · loop 3`. The **full auto** row
+  turns it off.
+- **FPS pill and lag backoff** (Simple and Advanced): the session card shows the
+  live frame rate (`fps 60 · ok`). A short dip reads `fps 18 · low 1.2 s`; when
+  the rate stays under `lagMinFps` for 3 s the pill turns to `fps 14 · lag 4.0 s
+  · backoff x2`, boost stops and the think, perceive and steer intervals double
+  until the frame rate recovers.
 - **Run stats** in the panel (`session`): **runs**, **last**, **best** length and
   **kills** of the session, plus the **score rate** of the last run (`rate` line:
   `K/min` and `K/hh`, K per half hour, above 40K/min), the **survival** line (`best time` and `avg length`
@@ -213,7 +226,8 @@ every config key.
 - **Safe steering assist**: an armed guard that only points the cursor toward
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
-- **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap`). Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a size cap or the daily budget stops the loop with that reason on the line.
+- **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap` / `loop cap`). With full auto on the same line leads with `fullauto:` (`playing`, `rejoin in 1.2 s`, `stopped: ...`) followed by the loop count. Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a missing Play Again button backs off 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s; a size cap, a loop cap or the daily budget stops the loop with that reason on the line.
+- **FPS line in the session card**: `.sob-fpsrow` (`data-code`, `data-fps`, `data-backoff`) next to the loop line, fed by the `requestAnimationFrame` sampler every second. Under `lagMinFps` for `lagHoldMs` (3 s) it arms the backoff and the think, perceive and steer intervals grow by `lagBackoffFactor` (2).
 - **Dark by default**: carbon surfaces with one accent green, five more skins in
   the picker, lowercase labels and 140-180 ms transform/opacity motion that stops
   under `prefers-reduced-motion`.
@@ -235,7 +249,7 @@ every config key.
 
 ```sh
 npm run build   # writes the meta file and SHA256SUMS.txt
-npm run check   # syntax, version sync and 142 unit tests (footer update pill included)
+npm run check   # syntax, version sync and 150 unit tests (footer update pill included)
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```

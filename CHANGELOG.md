@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.35.0 - 2026-12-20
+
+- **Full auto** (`.sob-loop`, on by default, visible in Simple and Advanced): `CFG.fullAuto` lets auto join start the first game straight from the menu (no live race needed first), so the loop plays with zero manual input. The loop line leads with `fullauto: playing · loop 3`, `fullauto: rejoin in 1.2 s · loop 3`, `fullauto: menu · loop 2`, `fullauto: off · loop 0` or `fullauto: stopped: daily budget | size cap | loop cap | halted · loop N`. The classic `loop N · ...` line stays the same when full auto is off.
+- **Rejoin backoff and loop cap**: when the Play Again button is missing, `holdBackoff` doubles the wait (`nextBackoff`: 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s cap, `CFG.joinBackoffMs`/`joinBackoffMaxMs`) and logs the retry; a click resets it. `CFG.fullAutoMaxLoops` (0 = no cap) stops the loop with `S.halted` and state `LOOPS` when `S.loops` reaches the cap.
+- **FPS pill** (`.sob-fpsrow` in the session card, Simple and Advanced): `fpsState(state, t)` / `fpsLine(state, t)` print `fps 60 · ok`, `fps 18 · low 1.2 s`, `fps 14 · lag 4.0 s · backoff x2` or `fps — · guard off / waiting`, with tone classes `ok`/`warn`/`bad` and `data-code`, `data-fps`, `data-backoff`. The loop line also carries `data-full` and `data-backoff`.
+- **Sustained-low lag backoff**: the frame sampler tracks how long the rate stays under `lagMinFps`; after `lagHoldMs` (3000 ms) `S.lagBackoff` arms (log `lag guard: N fps for X s, input rate backed off x2`) and `inputInterval(hz, backoff, factor)` doubles the think, perceive and steer intervals until the rate recovers.
+- **Full auto row**: `full auto` check row in the play section (saved in `sl.ui`); the lag guard tooltip names the hold time and backoff factor.
+- Tests: `tests/features635.test.js` (8 checks: full auto line, classic line, backoff, fps pill, input intervals, tick gates, paint wiring) and `tools/browser-e2e.js` blocks 10k (full auto line + fps pill in the real DOM) and 10l (the real frame loop presses Play Again from the menu with no live race first). `tests/features634.test.js` paint pin and the full-auto-off cases in `tests/boot.test.js` / `tests/features630.test.js` updated. Renders regenerated at 1920/1440/1366/1280/1024/390.
+
 ## 6.34.0 - 2026-12-20
 
 - **Endless loop line** (`.sob-loop` in the session card): `loopState(state, t)` and `loopLine(state, t)` read the rejoin count and the current phase and print `loop 3 · live`, `loop 3 · menu`, `loop 3 · menu · rejoin in 1.2 s` (later of auto join and auto restart wins) or `loop 3 · stopped: daily budget` / `stopped: size cap`. Tone classes `ok`, `warn`, `bad`; attributes `data-code`, `data-loops`. Every click from auto join and auto restart adds one to `S.loops`.

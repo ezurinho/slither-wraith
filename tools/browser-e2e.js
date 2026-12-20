@@ -1797,7 +1797,7 @@ async function main() {
   const loopUi = await evaluate(`(() => {
     const h = document[Symbol.for('f7a2')];
     const S = h.S;
-    const prev = { loops: S.loops, halted: S.halted, state: S.state, joinAt: S.joinAt, restartAt: S.restartAt, enabled: h.CFG.enabled };
+    const prev = { loops: S.loops, halted: S.halted, state: S.state, joinAt: S.joinAt, restartAt: S.restartAt, enabled: h.CFG.enabled, full: h.CFG.fullAuto };
     const el = document.querySelector('.sob-loop');
     const read = () => ({
       text: el ? el.textContent : '',
@@ -1805,7 +1805,7 @@ async function main() {
       loops: el ? el.getAttribute('data-loops') : '',
       cls: el ? el.className : '',
     });
-    S.loops = 3; S.halted = false; S.state = 'RUN'; S.joinAt = 0; S.restartAt = 0; h.CFG.enabled = true;
+    S.loops = 3; S.halted = false; S.state = 'RUN'; S.joinAt = 0; S.restartAt = 0; h.CFG.enabled = true; h.CFG.fullAuto = false;
     window.playing = true;
     h.dbg.paint();
     const live = read();
@@ -1816,7 +1816,7 @@ async function main() {
     S.joinAt = 0; S.halted = true; S.state = 'DONE';
     h.dbg.paint();
     const stopped = read();
-    S.loops = prev.loops; S.halted = prev.halted; S.state = prev.state; S.joinAt = prev.joinAt; S.restartAt = prev.restartAt; h.CFG.enabled = prev.enabled;
+    S.loops = prev.loops; S.halted = prev.halted; S.state = prev.state; S.joinAt = prev.joinAt; S.restartAt = prev.restartAt; h.CFG.enabled = prev.enabled; h.CFG.fullAuto = prev.full;
     window.playing = false;
     h.dbg.paint();
     return { live: live, join: join, stopped: stopped, exists: Boolean(el) };
@@ -1831,6 +1831,92 @@ async function main() {
   assert.equal(loopUi.stopped.code, 'halted', 'a halt reads halted');
   assert.equal(loopUi.stopped.text, 'loop 3 \u00b7 stopped: daily budget', 'the stop reason is named');
   assert.ok(loopUi.stopped.cls.includes('bad'), 'a halt uses the bad tone');
+
+  // 10k. Full auto + FPS pill (6.35.0): the loop line leads with fullauto when
+  // full auto is on, and the fps line shows the live rate, a short low stretch
+  // and the sustained-low backoff.
+  const fullUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const prev = { loops: S.loops, halted: S.halted, state: S.state, joinAt: S.joinAt, restartAt: S.restartAt, enabled: CFG.enabled, fullAuto: CFG.fullAuto, fps: S.fps, lowSince: S.lowFpsSince, lowMs: S.lowFpsMs, backoff: S.lagBackoff, lagHold: CFG.lagHoldMs };
+    const loopEl = document.querySelector('.sob-loop');
+    const fpsEl = document.querySelector('.sob-fpsrow');
+    const readLoop = () => ({ text: loopEl ? loopEl.textContent : '', code: loopEl ? loopEl.getAttribute('data-code') : '', full: loopEl ? loopEl.getAttribute('data-full') : '', backoff: loopEl ? loopEl.getAttribute('data-backoff') : '', cls: loopEl ? loopEl.className : '' });
+    const readFps = () => ({ text: fpsEl ? fpsEl.textContent : '', code: fpsEl ? fpsEl.getAttribute('data-code') : '', fps: fpsEl ? fpsEl.getAttribute('data-fps') : '', backoff: fpsEl ? fpsEl.getAttribute('data-backoff') : '', cls: fpsEl ? fpsEl.className : '' });
+    window.playing = true;
+    CFG.fullAuto = true; CFG.enabled = true; S.loops = 2; S.halted = false; S.joinAt = 0; S.restartAt = 0; S.state = 'FEED';
+    h.dbg.paint();
+    const playing = readLoop();
+    window.playing = false;
+    S.joinAt = performance.now() + 1200;
+    h.dbg.paint();
+    const rejoin = readLoop();
+    S.joinAt = 0; S.halted = true; S.state = 'DONE';
+    h.dbg.paint();
+    const stopped = readLoop();
+    S.loops = prev.loops; S.halted = prev.halted; S.state = prev.state; S.joinAt = prev.joinAt; S.restartAt = prev.restartAt;
+    window.playing = true;
+    S.fps = 60; S.lowFpsSince = 0; S.lowFpsMs = 0; S.lagBackoff = false;
+    h.dbg.paint();
+    const ok = readFps();
+    S.fps = 12; S.lowFpsSince = performance.now() - 1200; S.lowFpsMs = 1200;
+    h.dbg.paint();
+    const low = readFps();
+    // the page is young, so a sustained stretch uses a short hold window
+    CFG.lagHoldMs = 500; S.lowFpsSince = performance.now() - 1200; S.lowFpsMs = 1200; S.lagBackoff = true;
+    h.dbg.paint();
+    const lag = readFps();
+    S.fps = prev.fps; S.lowFpsSince = prev.lowSince; S.lowFpsMs = prev.lowMs; S.lagBackoff = prev.backoff; CFG.lagHoldMs = prev.lagHold;
+    CFG.fullAuto = prev.fullAuto; CFG.enabled = prev.enabled;
+    window.playing = false;
+    h.dbg.paint();
+    return { exists: Boolean(loopEl && fpsEl), playing: playing, rejoin: rejoin, stopped: stopped, ok: ok, low: low, lag: lag };
+  })()`);
+  assert.equal(fullUi.exists, true, 'the loop line and the fps pill live in the session card');
+  assert.equal(fullUi.playing.full, '1', 'the loop line flags full auto');
+  assert.equal(fullUi.playing.text, 'fullauto: playing \u00b7 loop 2', 'full auto reads playing with the loop count');
+  assert.equal(fullUi.playing.code, 'live');
+  assert.equal(fullUi.rejoin.code, 'join');
+  assert.match(fullUi.rejoin.text, /^fullauto: rejoin in \d\.\d s \u00b7 loop 2$/, 'full auto shows the rejoin countdown');
+  assert.equal(fullUi.stopped.code, 'halted');
+  assert.equal(fullUi.stopped.text, 'fullauto: stopped: daily budget \u00b7 loop 2', 'full auto names the stop reason');
+  assert.equal(fullUi.ok.code, 'ok');
+  assert.equal(fullUi.ok.text, 'fps 60 \u00b7 ok', 'the fps pill shows the live rate');
+  assert.equal(fullUi.ok.fps, '60');
+  assert.equal(fullUi.low.code, 'low');
+  assert.match(fullUi.low.text, /^fps 12 \u00b7 low \d\.\d s$/, 'a short low stretch only warns');
+  assert.equal(fullUi.low.backoff, '0');
+  assert.equal(fullUi.lag.code, 'lag');
+  assert.match(fullUi.lag.text, /^fps 12 \u00b7 lag \d\.\d s \u00b7 backoff x2$/, 'a sustained low stretch arms the backoff');
+  assert.equal(fullUi.lag.backoff, '1');
+  assert.ok(fullUi.lag.cls.includes('bad'), 'the sustained lag uses the bad tone');
+
+  // 10l. Full auto starts the first game by itself: sitting on the menu with
+  // no live race yet, the real frame loop presses Play Again once.
+  const autoStart = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S; const CFG = h.CFG;
+    CFG.enabled = true; CFG.fullAuto = true; CFG.autoJoin = true;
+    S.halted = false; S.loops = 0; S.wasLive = false; S.joinAt = 0; S.joinTries = 0; S.backoffMs = 0;
+    window.slither = null; window.playing = false; window.__plays = 0;
+    document.getElementById('playh').style.display = 'block';
+    return { fullAuto: CFG.fullAuto, wasLive: S.wasLive };
+  })()`);
+  assert.equal(autoStart.wasLive, false, 'no live race yet before the full auto start');
+  let autoPlays = 0;
+  for (let i = 0; i < 40; i += 1) {
+    await sleep(200);
+    autoPlays = await evaluate(`window.__plays`);
+    if (autoPlays > 0) break;
+  }
+  assert.equal(autoPlays, 1, 'full auto presses Play Again from the menu with no live race first');
+  await sleep(250);
+  const autoLoop = await evaluate(`(() => { const el = document.querySelector('.sob-loop'); return { text: el ? el.textContent : '', code: el ? el.getAttribute('data-code') : '', loops: el ? el.getAttribute('data-loops') : '', full: el ? el.getAttribute('data-full') : '' }; })()`);
+  assert.equal(autoLoop.full, '1');
+  assert.equal(autoLoop.loops, '1', 'the auto start counts as one loop');
+  assert.match(autoLoop.text, /^fullauto: (playing|menu|rejoin in \d\.\d s) \u00b7 loop 1$/, 'the loop line reads fullauto after the automatic start');
+  assert.equal(await evaluate(`window.playing`), true, 'the fixture is live again after the automatic start');
 
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
@@ -1848,7 +1934,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

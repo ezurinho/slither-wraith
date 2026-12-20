@@ -147,8 +147,8 @@ test('6.30 matches slither.com, www.slither.com and slither.io in the script and
       assert.ok(text.includes(`// @match        *://${host}/*`), `matches ${host}`);
     }
   }
-  assert.match(source, /\/\/ @version\s+6.34.0/);
-  assert.match(source, /const VERSION = "6.34.0";/);
+  assert.match(source, /\/\/ @version\s+6.35.0/);
+  assert.match(source, /const VERSION = "6.35.0";/);
 });
 
 test('the panel mounts on http://slither.com/io and labels the host', () => {
@@ -229,7 +229,10 @@ test('auto restart presses Play Again after a random wait even before a live rac
   assert.equal(autoRestart(4000), true);
   assert.equal(clicks, 1, 'Play Again is clicked once');
   app.hook.CFG.autoRestart = false;
-  assert.equal(autoRestart(5000), false, 'off hands the menu back to auto join');
+  assert.equal(autoRestart(5000), true, 'with full auto on the menu stays handled even with auto restart off');
+  app.hook.CFG.fullAuto = false;
+  assert.equal(autoRestart(5500), false, 'off hands the menu back to auto join');
+  app.hook.CFG.fullAuto = true;
   app.window.playing = true;
   assert.equal(autoRestart(6000), false);
 });

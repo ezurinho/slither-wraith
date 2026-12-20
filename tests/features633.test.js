@@ -21,9 +21,9 @@ const build = new Function('clamp', grab('boostBudget') + '\n' + grab('boostBudg
 const boostBudget = build.boostBudget;
 const boostBudgetLine = build.boostBudgetLine;
 
-test('the userscript carries 6.34.0 and exposes the boost budget helpers', () => {
-  assert.match(source, /\/\/ @version\s+6\.34\.0/);
-  assert.match(source, /const VERSION = "6\.34\.0";/);
+test('the userscript carries 6.35.0 and exposes the boost budget helpers', () => {
+  assert.match(source, /\/\/ @version\s+6.35.0/);
+  assert.match(source, /const VERSION = "6.35.0";/);
   assert.match(source, /boostBudget: boostBudget, boostBudgetLine: boostBudgetLine/);
   assert.match(source, /const runBoost = node\("div", "sob-kpm sob-boost"\)/);
   assert.match(source, /const runBoostVal = node\("b", "sob-boost-val", "boost \\u2014"\)/);

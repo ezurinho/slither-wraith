@@ -323,6 +323,9 @@ test('auto join presses Play Again once after a death and never before a live ga
   const app = boot({}, { elements: { playh } });
   const { autoJoin } = app.hook.dbg;
   const state = app.hook.S;
+  assert.equal(app.hook.CFG.fullAuto, true, 'full auto is on by default');
+  // Classic rule (6.34): with full auto off the first game still starts by hand.
+  app.hook.CFG.fullAuto = false;
   assert.equal(app.hook.CFG.autoJoin, true, 'auto join is on by default');
   app.window.playing = false;
   autoJoin(1000);

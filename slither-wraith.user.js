@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.34.0
+// @version      6.35.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.34.0";
+  const VERSION = "6.35.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -93,6 +93,10 @@
     breaks: true,
     autoJoin: true,
     autoRestart: true,
+    fullAuto: true,
+    fullAutoMaxLoops: 0,
+    joinBackoffMs: 500,
+    joinBackoffMaxMs: 15000,
     radar: true,
     minimap: true,
     sound: false,
@@ -109,6 +113,8 @@
     edgeGuard: true,
     lagGuard: true,
     lagMinFps: 24,
+    lagHoldMs: 3000,
+    lagBackoffFactor: 2,
     antiStuck: true,
     stuckMs: 1200,
     stuckHoldMs: 1800,
@@ -1155,6 +1161,13 @@
     num("panicDanger", 0, 1.5);
     num("dangerReject", 0, 1.5);
     num("lagMinFps", 5, 60);
+    num("lagHoldMs", 500, 30000);
+    num("lagBackoffFactor", 1, 4);
+    num("fullAutoMaxLoops", 0, 100000);
+    c.fullAutoMaxLoops = Math.round(c.fullAutoMaxLoops);
+    num("joinBackoffMs", 100, 5000);
+    num("joinBackoffMaxMs", 1000, 60000);
+    if (c.joinBackoffMaxMs < c.joinBackoffMs) c.joinBackoffMaxMs = c.joinBackoffMs;
     num("stuckMs", 500, 4000);
     num("stuckHoldMs", 600, 5000);
     num("clusterW", 0, 60);
@@ -1213,6 +1226,7 @@
     c.warnAlert = c.warnAlert !== false;
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;
+    c.fullAuto = c.fullAuto !== false;
     c.antiStuck = c.antiStuck !== false;
     c.clusterFeed = c.clusterFeed !== false;
     c.spawnShield = c.spawnShield !== false;
@@ -1331,6 +1345,11 @@
     stuckDir: 0,
     stuckTries: 0,
     lagging: false,
+    lagBackoff: false,
+    lowFpsSince: 0,
+    lowFpsMs: 0,
+    backoffMs: 0,
+    joinMiss: 0,
     shield: false,
     shieldUntil: 0,
     cluster: null,
@@ -3044,6 +3063,9 @@
 .sob-loop.ok b{color:var(--on,var(--acc-2))}
 .sob-loop.warn b{color:var(--warn,#e0a54a)}
 .sob-loop.bad b{color:var(--bad,#e06a5a)}
+.sob-fpsrow.ok b{color:var(--on,var(--acc-2))}
+.sob-fpsrow.warn b{color:var(--warn,#e0a54a)}
+.sob-fpsrow.bad b{color:var(--bad,#e06a5a)}
   .sob-boost.full b{color:var(--bad)}
   .sob-sesscard{margin:8px 0 2px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--raise);font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums;animation:sob-in 160ms ease-out}
   .sob-sesscard b{color:var(--acc-2);font-weight:600}
@@ -3393,6 +3415,8 @@
   rSound.title = "Short synthesized tones when a run ends, the session goal is reached, or an enemy closes in";
   const rBreaks = checkRow("break timer", () => CFG.breaks, (v) => (CFG.breaks = v));
   const rStats = checkRow("stats strip", () => CFG.stats, (v) => (CFG.stats = v));
+  const rFull = checkRow("full auto", () => CFG.fullAuto, (v) => (CFG.fullAuto = v));
+  rFull.title = "Play nonstop: start from the menu by itself, rejoin after every death with backoff, stop on the daily budget or loop cap";
   const rJoin = checkRow("auto join", () => CFG.autoJoin, (v) => (CFG.autoJoin = v));
   rJoin.title = "After a death, press Play Again once after a short random wait";
   const rRadar = checkRow("radar", () => CFG.radar, (v) => (CFG.radar = v));
@@ -3408,7 +3432,7 @@
   const rEdge = checkRow("edge guard", () => CFG.edgeGuard, (v) => (CFG.edgeGuard = v));
   rEdge.title = "Near the arena wall the autopilot turns straight inward and stops boosting";
   const rLag = checkRow("lag guard", () => CFG.lagGuard, (v) => (CFG.lagGuard = v));
-  rLag.title = "When the frame rate drops below " + CFG.lagMinFps + " fps, boost stops and the safety margin grows";
+  rLag.title = "When the frame rate drops below " + CFG.lagMinFps + " fps, boost stops and the safety margin grows; after " + (CFG.lagHoldMs / 1000).toFixed(1) + " s the input rate backs off x" + CFG.lagBackoffFactor;
   const rStuck = checkRow("anti-stuck", () => CFG.antiStuck, (v) => (CFG.antiStuck = v));
   rStuck.title = "No net progress for " + (CFG.stuckMs / 1000).toFixed(1) + " s: hold an escape heading for " + (CFG.stuckHoldMs / 1000).toFixed(1) + " s and stop boosting";
   const rCluster = checkRow("food cluster", () => CFG.clusterFeed, (v) => (CFG.clusterFeed = v));
@@ -3455,6 +3479,10 @@
   runLoop.title = "Endless loop: rejoin count and what the bot is doing now";
   const runLoopVal = node("b", "sob-loop-val", "loop 0 \u00b7 off");
   runLoop.appendChild(runLoopVal);
+  const runFps = node("div", "sob-kpm sob-fpsrow");
+  runFps.title = "Live frame rate from requestAnimationFrame and the sustained-low lag guard";
+  const runFpsVal = node("b", "sob-fpsrow-val", "fps \u2014 \u00b7 waiting");
+  runFps.appendChild(runFpsVal);
   const sessCard = node("div", "sob-sesscard");
   sessCard.title = "Session summary: runs, best run, time on this page, kills and mean length of the saved runs";
   const sessCardVal = node("b", "sob-sesscard-val", "session \u2014");
@@ -3903,6 +3931,7 @@
   body.appendChild(rSound);
   body.appendChild(rBreaks);
   body.appendChild(rStats);
+  body.appendChild(rFull);
   body.appendChild(rJoin);
   body.appendChild(rRestart);
   body.appendChild(rRadar);
@@ -3921,6 +3950,7 @@
   body.appendChild(runKpm);
   body.appendChild(runBoost);
   body.appendChild(runLoop);
+  body.appendChild(runFps);
   body.appendChild(sessCard);
   body.appendChild(lifeSec);
   body.appendChild(lifeBox);
@@ -5123,11 +5153,19 @@
     runBoost.setAttribute("data-cap", String(bb.capMs));
     runBoost.setAttribute("data-left", String(bb.leftMs));
     runBoost.className = "sob-kpm sob-boost" + (bb.full ? " full" : "");
-    const lp = loopState({ loops: S.loops, enabled: CFG.enabled, live: window.playing !== false, halted: S.halted, code: S.state, joinAt: S.joinAt, restartAt: S.restartAt }, now());
+    const lp = loopState({ loops: S.loops, enabled: CFG.enabled, live: window.playing !== false, halted: S.halted, code: S.state, joinAt: S.joinAt, restartAt: S.restartAt, full: CFG.fullAuto, maxLoops: CFG.fullAutoMaxLoops, backoffMs: S.backoffMs }, now());
     runLoopVal.textContent = lp.text;
     runLoop.className = "sob-kpm sob-loop " + lp.tone;
     runLoop.setAttribute("data-code", lp.code);
     runLoop.setAttribute("data-loops", String(lp.count));
+    runLoop.setAttribute("data-full", CFG.fullAuto ? "1" : "0");
+    runLoop.setAttribute("data-backoff", String(Math.round(Number(S.backoffMs) || 0)));
+    const fpsUi = fpsState({ fps: S.fps, guarding: CFG.lagGuard, lagMinFps: CFG.lagMinFps, lowSince: S.lowFpsSince, holdMs: CFG.lagHoldMs, factor: CFG.lagBackoffFactor }, now());
+    runFpsVal.textContent = fpsUi.text;
+    runFps.className = "sob-kpm sob-fpsrow " + fpsUi.tone;
+    runFps.setAttribute("data-code", fpsUi.code);
+    runFps.setAttribute("data-fps", String(fpsUi.fps));
+    runFps.setAttribute("data-backoff", fpsUi.backoff ? "1" : "0");
     const sv = sessionSummary(S.runsLog, S, Date.now());
     sessCardVal.textContent = sessionSummaryLine(sv);
     sessCard.setAttribute("data-runs", String(sv.runs));
@@ -5238,23 +5276,67 @@
   }
 
   // Endless loop line: how many times the bot rejoined and what it is doing now.
+  // With full auto on the line leads with "fullauto:" so one glance tells the
+  // mode apart: playing, rejoin countdown, menu or the stop reason.
   function loopState(st, t) {
     const loops = Math.max(0, Number(st && st.loops) || 0);
+    const full = !!(st && st.full);
+    const tail = " \u00b7 loop " + loops;
     if (st && st.halted) {
-      const why = st.code === "DONE" ? "daily budget" : (st.code === "CAP" ? "size cap" : "halted");
-      return { code: "halted", count: loops, text: "loop " + loops + " \u00b7 stopped: " + why, tone: "bad" };
+      const why = st.code === "DONE" ? "daily budget" : st.code === "CAP" ? "size cap" : st.code === "LOOPS" ? "loop cap" : "halted";
+      const txt = full ? "fullauto: stopped: " + why + tail : "loop " + loops + " \u00b7 stopped: " + why;
+      return { code: "halted", count: loops, text: txt, tone: "bad" };
     }
-    if (!st || !st.enabled) return { code: "off", count: loops, text: "loop " + loops + " \u00b7 off", tone: "off" };
-    if (st.live) return { code: "live", count: loops, text: "loop " + loops + " \u00b7 live", tone: "ok" };
+    if (!st || !st.enabled) {
+      return { code: "off", count: loops, text: full ? "fullauto: off" + tail : "loop " + loops + " \u00b7 off", tone: "off" };
+    }
+    if (st.live) {
+      return { code: "live", count: loops, text: full ? "fullauto: playing" + tail : "loop " + loops + " \u00b7 live", tone: "ok" };
+    }
     const at = Math.max(Number(st.joinAt) || 0, Number(st.restartAt) || 0);
     if (at > 0) {
       const left = Math.max(0, at - t) / 1000;
-      return { code: "join", count: loops, text: "loop " + loops + " \u00b7 menu \u00b7 rejoin in " + left.toFixed(1) + " s", tone: "warn" };
+      const txt = full ? "fullauto: rejoin in " + left.toFixed(1) + " s" + tail : "loop " + loops + " \u00b7 menu \u00b7 rejoin in " + left.toFixed(1) + " s";
+      return { code: "join", count: loops, text: txt, tone: "warn" };
     }
-    return { code: "menu", count: loops, text: "loop " + loops + " \u00b7 menu", tone: "warn" };
+    return { code: "menu", count: loops, text: full ? "fullauto: menu" + tail : "loop " + loops + " \u00b7 menu", tone: "warn" };
   }
   function loopLine(st, t) {
     return loopState(st, t).text;
+  }
+
+  // FPS pill: one slow second only warns; a slow stretch of lagHoldMs arms the
+  // backoff and the think/steer intervals grow by lagBackoffFactor.
+  function fpsState(st, t) {
+    const fps = Math.max(0, Math.round(Number(st && st.fps) || 0));
+    if (!st || !st.guarding) {
+      return { code: "off", fps: fps, text: "fps " + (fps > 0 ? fps : "\u2014") + " \u00b7 guard off", tone: "off", backoff: false };
+    }
+    if (fps <= 0) return { code: "wait", fps: 0, text: "fps \u2014 \u00b7 waiting", tone: "off", backoff: false };
+    const min = Math.max(1, Number(st.lagMinFps) || 24);
+    if (fps >= min) return { code: "ok", fps: fps, text: "fps " + fps + " \u00b7 ok", tone: "ok", backoff: false };
+    const since = Number(st.lowSince) || 0;
+    const lowMs = since > 0 ? Math.max(0, t - since) : 0;
+    const hold = Math.max(1, Number(st.holdMs) || 3000);
+    const sec = (lowMs / 1000).toFixed(1);
+    if (lowMs >= hold) {
+      const f = Math.max(1, Number(st.factor) || 2);
+      return { code: "lag", fps: fps, text: "fps " + fps + " \u00b7 lag " + sec + " s \u00b7 backoff x" + f, tone: "bad", backoff: true };
+    }
+    return { code: "low", fps: fps, text: "fps " + fps + " \u00b7 low " + sec + " s", tone: "warn", backoff: false };
+  }
+  function fpsLine(st, t) {
+    return fpsState(st, t).text;
+  }
+  function nextBackoff(cur, base, max) {
+    const b = Math.max(1, Number(base) || 500);
+    const m = Math.max(b, Number(max) || 15000);
+    const c = Number(cur) || 0;
+    return c > 0 ? Math.min(m, Math.round(c * 2)) : b;
+  }
+  function inputInterval(hz, backoff, factor) {
+    const base = 1000 / Math.max(1, Number(hz) || 1);
+    return backoff ? base * Math.max(1, Number(factor) || 2) : base;
   }
 
   /* ---------------- auto join ---------------- */
@@ -5282,13 +5364,38 @@
   // Play Again after a random 0.8-2.2 s wait. Unlike auto join it does not
   // wait for a live race first. When it handles the menu, auto join stands
   // down so the button is never clicked twice.
+  // Full auto limits: an optional loop cap per page load and a backoff that
+  // doubles on every miss of the Play Again button up to joinBackoffMaxMs.
+  function loopCapHit() {
+    return CFG.fullAutoMaxLoops > 0 && S.loops >= CFG.fullAutoMaxLoops;
+  }
+  function haltForLoops() {
+    S.halted = true;
+    S.state = "LOOPS";
+    S.kind = "off";
+    S.joinAt = 0;
+    S.restartAt = 0;
+    S.backoffMs = 0;
+    if (typeof log === "function") log("full auto: loop cap reached (" + S.loops + " loops)");
+  }
+  function holdBackoff(t) {
+    S.backoffMs = nextBackoff(S.backoffMs, CFG.joinBackoffMs, CFG.joinBackoffMaxMs);
+    S.joinMiss = (S.joinMiss || 0) + 1;
+    if (typeof log === "function") log("full auto: no play button, retry in " + (S.backoffMs / 1000).toFixed(1) + " s");
+    return t + S.backoffMs;
+  }
+
   function autoRestartTick(t) {
     if (window.playing !== false) {
       S.restartAt = 0;
       return false;
     }
-    if (CFG.autoRestart === false || S.halted) {
+    if ((CFG.autoRestart === false && !CFG.fullAuto) || S.halted) {
       S.restartAt = 0;
+      return false;
+    }
+    if (CFG.fullAuto && loopCapHit()) {
+      haltForLoops();
       return false;
     }
     if (!S.restartAt) {
@@ -5299,7 +5406,7 @@
     if (t < S.restartAt) return true;
     const b = playButton();
     if (!b) {
-      S.restartAt = t + 500;
+      S.restartAt = holdBackoff(t);
       return true;
     }
     S.restartAt = 0;
@@ -5307,6 +5414,8 @@
     try { b.click(); } catch (e) {
       try { b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window })); } catch (e2) { /* no button */ }
     }
+    S.backoffMs = 0;
+    S.joinMiss = 0;
     if (typeof log === "function") log("auto restart: pressed play again");
     return true;
   }
@@ -5315,9 +5424,17 @@
     if (window.playing !== false) {
       if (window.playing === true || window.slither) S.wasLive = true;
       S.joinAt = 0;
+      S.backoffMs = 0;
       return false;
     }
-    if (!CFG.autoJoin || S.halted || !S.wasLive) return false;
+    if (!CFG.autoJoin || S.halted) return false;
+    // Full auto starts the first game from the menu too: auto join no longer
+    // waits for a live race first.
+    if (!S.wasLive && !CFG.fullAuto) return false;
+    if (CFG.fullAuto && loopCapHit()) {
+      haltForLoops();
+      return false;
+    }
     if (!S.joinAt) {
       S.joinAt = t + rand(CFG.joinMinMs, CFG.joinMaxMs);
       S.restartAt = 0;
@@ -5328,12 +5445,14 @@
     if (t < S.joinAt) return false;
     const b = playButton();
     if (!b) {
-      S.joinAt = t + 700;
+      S.joinAt = holdBackoff(t);
       return false;
     }
     S.joinTries += 1;
     S.loops = (S.loops || 0) + 1;
     S.joinAt = 0;
+    S.backoffMs = 0;
+    S.joinMiss = 0;
     S.wasLive = false;
     try { b.click(); } catch (e) {
       try { b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window })); } catch (e2) { /* no button */ }
@@ -5465,6 +5584,21 @@
       }
       S.fpsAt = t;
       S.lagging = CFG.lagGuard && S.fps > 0 && S.fps < CFG.lagMinFps;
+      // Sustained low frame rate: after lagHoldMs below lagMinFps the think,
+      // perceive and steer intervals grow by lagBackoffFactor until fps recovers.
+      if (CFG.lagGuard && S.fps > 0 && S.fps < CFG.lagMinFps) {
+        if (!S.lowFpsSince) S.lowFpsSince = t;
+        S.lowFpsMs = Math.max(0, t - S.lowFpsSince);
+        if (S.lowFpsMs >= CFG.lagHoldMs && !S.lagBackoff) {
+          S.lagBackoff = true;
+          if (typeof log === "function") log("lag guard: " + S.fps + " fps for " + (S.lowFpsMs / 1000).toFixed(1) + " s, input rate backed off x" + CFG.lagBackoffFactor);
+        }
+      } else {
+        if (S.lagBackoff && typeof log === "function") log("lag guard: fps back to " + S.fps + ", input rate normal");
+        S.lowFpsSince = 0;
+        S.lowFpsMs = 0;
+        S.lagBackoff = false;
+      }
     }
 
     const dt = Math.min(0.05, (t - S.frameT) / 1000);
@@ -5603,12 +5737,12 @@
       // tighten the sample loop only when danger is near: stale bodies are what
       // kills, but scanning every snake's trail at 30Hz all the time is wasted
       const phz = S.threat > 0.45 ? Math.max(CFG.perceiveHz, 30) : CFG.perceiveHz;
-      S.nextPerceive = t + 1000 / phz;
+      S.nextPerceive = t + inputInterval(phz, S.lagBackoff, CFG.lagBackoffFactor);
     }
 
     if (t >= S.nextThink) {
       plan();
-      S.nextThink = t + 1000 / CFG.thinkHz;
+      S.nextThink = t + inputInterval(CFG.thinkHz, S.lagBackoff, CFG.lagBackoffFactor);
       if (Math.random() < CFG.idleChance) {
         S.suppressUntil = t + rand(CFG.idleMs[0], CFG.idleMs[1]);
       }
@@ -5654,7 +5788,7 @@
 
     if (t >= S.nextSteer) {
       steer(S.cursor + wobble());
-      S.nextSteer = t + 1000 / CFG.steerHz;
+      S.nextSteer = t + inputInterval(CFG.steerHz, S.lagBackoff, CFG.lagBackoffFactor);
     }
   }
 
@@ -6061,7 +6195,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { loopState: loopState, loopLine: loopLine, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();
