@@ -35,7 +35,7 @@ function build(names) {
   const body = commas + '\n' + clock + '\n' + names.map(grab).join('\n');
   return new Function(body + '\nreturn { ' + names.join(', ') + ' };')();
 }
-const sum = build(['sessionSummary', 'sessionSummaryLine']);
+const sum = build(['sessionSummary', 'sessionSummaryLine', 'runDeltaText']);
 const sessionSummary = sum.sessionSummary;
 const sessionSummaryLine = sum.sessionSummaryLine;
 

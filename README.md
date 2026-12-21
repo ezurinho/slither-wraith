@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.40.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.41.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.40.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.41.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -229,7 +229,7 @@ every config key.
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
 - **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap` / `loop cap`). With full auto on the same line leads with `fullauto:` (`playing`, `rejoin in 1.2 s`, `stopped: ...`) followed by the loop count. Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a missing Play Again button backs off 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s; a size cap, a loop cap or the daily budget stops the loop with that reason on the line.
-- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.40.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
+- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.41.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
   `peak` is the highest length reached this session (the open run plus every saved run), `loops` is how many times the
   bot rejoined in this page load; both are left out until they are above zero, so a fresh page still says `session —`.
   The card carries `data-peak` and `data-loops`.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.40.0
+// @version      6.41.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.40.0";
+  const VERSION = "6.41.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -3488,7 +3488,7 @@
   const runFpsVal = node("b", "sob-fpsrow-val", "fps \u2014 \u00b7 waiting");
   runFps.appendChild(runFpsVal);
   const sessCard = node("div", "sob-sesscard");
-  sessCard.title = "Session summary: runs, best run, time on this page, kills, mean length, session peak length, loop count and average time per run";
+  sessCard.title = "Session summary: runs, best run, time on this page, kills, mean length, session peak length, loop count, average time per run and the change against the previous run";
   const sessCardVal = node("b", "sob-sesscard-val", "session \u2014");
   sessCard.appendChild(sessCardVal);
   const sessCopy = node("button", "sob-mini sob-sesscopy", "copy");
@@ -4634,12 +4634,17 @@
     let sum = 0;
     let n = 0;
     let peak = Math.max(0, Number(src.peakLen) || 0);
+    // 6.41.0: the two newest saved runs with a numeric length, in save order.
+    let last = 0;
+    let prev = 0;
     for (let i = 0; i < list.length; i += 1) {
       const r = list[i];
       if (r && isFinite(r.len)) {
         sum += Number(r.len);
         n += 1;
         peak = Math.max(peak, Number(r.peak) || Number(r.len) || 0);
+        prev = last;
+        last = Math.round(Number(r.len));
       }
     }
     const perMs = runs > 0 && ms > 0 ? Math.round(ms / runs) : 0;
@@ -4647,7 +4652,17 @@
       runs: runs, best: best, ms: isFinite(ms) ? ms : 0, kills: kills,
       avgLen: n ? Math.round(sum / n) : 0, saved: n,
       peak: Math.round(isFinite(peak) ? peak : 0), loops: loops, perMs: perMs,
+      last: last, prev: prev,
     };
+  }
+  // 6.41.0: how the newest saved run compares with the one before it:
+  // " \u00b7 +120 vs prev", " \u00b7 -80 vs prev", nothing when one is equal
+  // or there are fewer than two runs. Junk never prints a delta.
+  function runDeltaText(last, prev) {
+    const a = Math.round(Number(last) || 0);
+    const b = Math.round(Number(prev) || 0);
+    if (!(a > 0) || !(b > 0) || a === b) return "";
+    return " \u00b7 " + (a > b ? "+" : "-") + commas(Math.abs(a - b)) + " vs prev";
   }
   function sessionSummaryLine(v) {
     if (!v || (!v.runs && !v.ms && !v.kills)) return "session \u2014";
@@ -4658,9 +4673,10 @@
       + " \u00b7 avg " + (v.avgLen ? commas(v.avgLen) : "\u2014")
       + (v.peak > 0 ? " \u00b7 peak " + commas(v.peak) : "")
       + (v.loops > 0 ? " \u00b7 loops " + v.loops : "")
-      + (v.perMs > 0 ? " \u00b7 per run " + clock(v.perMs) : "");
+      + (v.perMs > 0 ? " \u00b7 per run " + clock(v.perMs) : "")
+      + runDeltaText(v.last, v.prev);
   }
-  // 6.40.0: one plain ASCII line for the clipboard, same fields as the
+  // 6.41.0: one plain ASCII line for the clipboard, same fields as the
   // session card. Empty sessions return "" so the button never copies junk.
   function sessionClipText(v) {
     if (!v || !(Number(v.runs) > 0 || Number(v.ms) > 0 || Number(v.kills) > 0)) return "";
@@ -5220,6 +5236,7 @@
     sessCard.setAttribute("data-peak", String(sv.peak));
     sessCard.setAttribute("data-loops", String(sv.loops));
     sessCard.setAttribute("data-per-run", String(sv.perMs));
+    sessCard.setAttribute("data-delta", runDeltaText(sv.last, sv.prev));
     lifeBest.textContent = S.life.best > 0 ? commas(S.life.best) : "\u2014";
     lifeRuns.textContent = String(S.life.runs);
     lifeTime.textContent = clock(S.life.ms);
@@ -6293,7 +6310,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

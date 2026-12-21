@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.41.0 - 2026-12-21
+
+- **Session summary: change against the previous run.** When two saved runs exist, the `.sob-sesscard` line now ends with how the newest run compares with the one before it: `runs 3 · best 1,200 · time 1:00 · kills 2 · avg 1,000 · peak 1,200 · per run 0:20 · -200 vs prev` or `· +2,000 vs prev`. `sessionSummary()` returns `last` and `prev` (the two newest saved runs with a numeric length, in save order) and `runDeltaText(last, prev)` returns nothing for one run, equal values or junk, so the existing wording only grows when there is a real change. The card carries the same text in `data-delta`, its tooltip names the new value, and `runDeltaText` is exposed on the debug hook (`dbg`). Research: the open-source slither bots show average and median score (j-c-m Slither.io-bot stats overlay) and per-run performance (YoKarson Slither.io_Bot); the run-to-run delta was the small gap left.
+- Tests: `tests/features641.test.js` (4 checks: version pins and wiring, delta wording with thousands, silence without two comparable runs, `last`/`prev` read from saved runs) and the 6.30 and 6.37 summary expectations updated for the new suffix (173 -> 177 tests).
+
 ## 6.40.0 - 2026-12-21
 
 - **Session summary: copy button.** The `.sob-sesscard` now has a small `copy` button next to the summary line. It copies the same fields as the card in one plain ASCII line: `slither 6.40.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`. Optional fields (peak, loops, per run) are left out when their value is zero, and an empty session copies nothing and flashes `no session to copy`. New pure helper `sessionClipText(v)` in the userscript and in `dbg`.

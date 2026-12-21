@@ -34,18 +34,18 @@ function build(names) {
   const body = commas + '\n' + clock + '\n' + names.map(grab).join('\n');
   return new Function(body + '\nreturn { ' + names.join(', ') + ' };')();
 }
-const sum = build(['sessionSummary', 'sessionSummaryLine']);
+const sum = build(['sessionSummary', 'sessionSummaryLine', 'runDeltaText']);
 const sessionSummary = sum.sessionSummary;
 const sessionSummaryLine = sum.sessionSummaryLine;
 
-test('the userscript carries 6.40.0 and wires the new summary fields', () => {
-  assert.ok(source.includes('// @version      6.40.0'));
-  assert.ok(source.includes('const VERSION = "6.40.0";'));
-  assert.ok(meta.includes('// @version      6.40.0'));
+test('the userscript carries 6.41.0 and wires the new summary fields', () => {
+  assert.ok(source.includes('// @version      6.41.0'));
+  assert.ok(source.includes('const VERSION = "6.41.0";'));
+  assert.ok(meta.includes('// @version      6.41.0'));
   assert.ok(source.includes('sessCard.setAttribute("data-peak", String(sv.peak));'));
   assert.ok(source.includes('sessCard.setAttribute("data-loops", String(sv.loops));'));
   assert.ok(source.includes('sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine,'));
-  assert.ok(source.includes('sessCard.title = "Session summary: runs, best run, time on this page, kills, mean length, session peak length, loop count and average time per run";'));
+  assert.ok(source.includes('sessCard.title = "Session summary: runs, best run, time on this page, kills, mean length, session peak length, loop count, average time per run and the change against the previous run";'));
 });
 
 test('sessionSummary reads the session peak from the open run and the saved runs', () => {
@@ -69,7 +69,7 @@ test('sessionSummary reads the session peak from the open run and the saved runs
   );
   assert.equal(fromOpen.peak, 5200, 'the open run peak counts for the session');
   assert.equal(fromOpen.loops, 3);
-  assert.equal(sessionSummaryLine(fromOpen), 'runs 2 ' + DOT + ' best 1,200 ' + DOT + ' time 1:00 ' + DOT + ' kills 0 ' + DOT + ' avg 1,000 ' + DOT + ' peak 5,200 ' + DOT + ' loops 3 ' + DOT + ' per run 0:30');
+  assert.equal(sessionSummaryLine(fromOpen), 'runs 2 ' + DOT + ' best 1,200 ' + DOT + ' time 1:00 ' + DOT + ' kills 0 ' + DOT + ' avg 1,000 ' + DOT + ' peak 5,200 ' + DOT + ' loops 3 ' + DOT + ' per run 0:30 ' + DOT + ' +400 vs prev');
 });
 
 test('the line appends peak and loops only when above zero', () => {
