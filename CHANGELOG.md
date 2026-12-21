@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.37.0 - 2026-12-21
+
+- **Session summary: peak length and loops**: the `.sob-sesscard` line now ends with the highest length reached this session and the number of rejoins in this page load: `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4`. `sessionSummary()` reads `peak` from the open run's `peakLen` and from every saved run's `peak`/`len` (the biggest wins), and `loops` from `S.loops`; both are clamped and rounded. `sessionSummaryLine()` appends ` · peak N` and ` · loops N` only when above zero, so an empty or older session reads exactly as before. The card carries `data-peak` and `data-loops` next to the other attributes, and its tooltip names both.
+- Tests: `tests/features637.test.js` (4 checks: version pins and wiring, peak from saved runs vs open run, append-only-when-positive wording, junk clamps) and the 6.30 summary expectation updated for the new ` · peak` suffix.
+
+
 ## 6.36.0 - 2026-12-21
 
 - **Loop cap slider** (`.sob-slider` under the full auto row, visible in Simple and Advanced): `loop cap` sets `CFG.fullAutoMaxLoops` from 0 to 50 runs per page load. The readout says `no cap` at 0, `1 loop` at 1 and `N loops` above; at the limit full auto halts with `fullauto: stopped: loop cap · loop N` (classic line: `loop N · stopped: loop cap`). Pure helpers `loopCapReached(loops, cap)` and `loopCapLabel(cap)` replace the inline check in `loopCapHit`; both are exported on the debug hook. The slider is saved in `sl.ui` and carried by export/import. Before this release the cap existed only as a config key with no control in the panel.

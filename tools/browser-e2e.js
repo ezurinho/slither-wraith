@@ -1832,7 +1832,7 @@ async function main() {
   assert.equal(loopUi.stopped.text, 'loop 3 \u00b7 stopped: daily budget', 'the stop reason is named');
   assert.ok(loopUi.stopped.cls.includes('bad'), 'a halt uses the bad tone');
 
-  // 10k. Full auto + FPS pill (6.36.0): the loop line leads with fullauto when
+  // 10k. Full auto + FPS pill (6.37.0): the loop line leads with fullauto when
   // full auto is on, and the fps line shows the live rate, a short low stretch
   // and the sustained-low backoff.
   const fullUi = await evaluate(`(() => {
@@ -1892,7 +1892,7 @@ async function main() {
   assert.equal(fullUi.lag.backoff, '1');
   assert.ok(fullUi.lag.cls.includes('bad'), 'the sustained lag uses the bad tone');
 
-  // 10m. Loop cap slider (6.36.0): the slider sits under the full auto row and
+  // 10m. Loop cap slider (6.37.0): the slider sits under the full auto row and
   // stays visible in simple mode; moving it writes CFG.fullAutoMaxLoops and the
   // readout says 'no cap' at 0, '1 loop' at 1.
   const capUi = await evaluate(`(() => {

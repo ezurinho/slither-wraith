@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.36.0
+// @version      6.37.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.36.0";
+  const VERSION = "6.37.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -3486,7 +3486,7 @@
   const runFpsVal = node("b", "sob-fpsrow-val", "fps \u2014 \u00b7 waiting");
   runFps.appendChild(runFpsVal);
   const sessCard = node("div", "sob-sesscard");
-  sessCard.title = "Session summary: runs, best run, time on this page, kills and mean length of the saved runs";
+  sessCard.title = "Session summary: runs, best run, time on this page, kills, mean length, session peak length and loop count";
   const sessCardVal = node("b", "sob-sesscard-val", "session \u2014");
   sessCard.appendChild(sessCardVal);
   runClear.addEventListener("click", function () {
@@ -4604,8 +4604,10 @@
     return { x: view.cx + (px - sx) * view.scale, y: view.cy + (py - sy) * view.scale };
   }
 
-  // Session summary: runs, best run, time on this page, kills and the mean
-  // length of the saved runs. Empty state reads "session \u2014", never zeros.
+  // Session summary: runs, best run, time on this page, kills, the mean
+  // length of the saved runs, the highest length reached this session (the
+  // open run plus every saved run) and the number of rejoins in this page
+  // load. Empty state reads "session \u2014", never zeros.
   function sessionSummary(log, s, nowMs) {
     const list = Array.isArray(log) ? log : [];
     const src = s || {};
@@ -4613,16 +4615,23 @@
     const best = Number(src.bestRun) || 0;
     const ms = src.sessionStart ? Math.max(0, Number(nowMs) - Number(src.sessionStart)) : 0;
     const kills = Number(src.killSession) || 0;
+    const loops = Math.max(0, Math.round(Number(src.loops) || 0));
     let sum = 0;
     let n = 0;
+    let peak = Math.max(0, Number(src.peakLen) || 0);
     for (let i = 0; i < list.length; i += 1) {
       const r = list[i];
       if (r && isFinite(r.len)) {
         sum += Number(r.len);
         n += 1;
+        peak = Math.max(peak, Number(r.peak) || Number(r.len) || 0);
       }
     }
-    return { runs: runs, best: best, ms: isFinite(ms) ? ms : 0, kills: kills, avgLen: n ? Math.round(sum / n) : 0, saved: n };
+    return {
+      runs: runs, best: best, ms: isFinite(ms) ? ms : 0, kills: kills,
+      avgLen: n ? Math.round(sum / n) : 0, saved: n,
+      peak: Math.round(isFinite(peak) ? peak : 0), loops: loops,
+    };
   }
   function sessionSummaryLine(v) {
     if (!v || (!v.runs && !v.ms && !v.kills)) return "session \u2014";
@@ -4630,7 +4639,9 @@
       + " \u00b7 best " + (v.best ? commas(v.best) : "\u2014")
       + " \u00b7 time " + clock(v.ms)
       + " \u00b7 kills " + v.kills
-      + " \u00b7 avg " + (v.avgLen ? commas(v.avgLen) : "\u2014");
+      + " \u00b7 avg " + (v.avgLen ? commas(v.avgLen) : "\u2014")
+      + (v.peak > 0 ? " \u00b7 peak " + commas(v.peak) : "")
+      + (v.loops > 0 ? " \u00b7 loops " + v.loops : "");
   }
   // 6.32.0: per-day best and last run for the last fourteen days. A day with
   // no saved run reads null, so the strip never invents a zero bar.
@@ -5176,6 +5187,8 @@
     sessCard.setAttribute("data-ms", String(Math.round(sv.ms)));
     sessCard.setAttribute("data-kills", String(sv.kills));
     sessCard.setAttribute("data-avg-len", String(sv.avgLen));
+    sessCard.setAttribute("data-peak", String(sv.peak));
+    sessCard.setAttribute("data-loops", String(sv.loops));
     lifeBest.textContent = S.life.best > 0 ? commas(S.life.best) : "\u2014";
     lifeRuns.textContent = String(S.life.runs);
     lifeTime.textContent = clock(S.life.ms);
