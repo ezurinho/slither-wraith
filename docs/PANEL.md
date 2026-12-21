@@ -180,7 +180,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 159 unit tests
+npm run check          # syntax, version sync, 177 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 

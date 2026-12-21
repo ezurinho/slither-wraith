@@ -5,6 +5,10 @@
   "description": "Slither.io autopilot userscript with a predictive body model and a visible update badge.",
   "license": "MIT",
   "author": "ezurinho",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezurinho/slither-wraith.git"
+  },
   "scripts": {
     "build": "node tools/build.js",
     "check": "node --check slither-wraith.user.js && node tools/build.js --check && node --test tests/*.test.js",
