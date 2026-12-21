@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.39.0
+// @version      6.40.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.39.0";
+  const VERSION = "6.40.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -3069,6 +3069,8 @@
   .sob-boost.full b{color:var(--bad)}
   .sob-sesscard{margin:8px 0 2px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--raise);font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums;animation:sob-in 160ms ease-out}
   .sob-sesscard b{color:var(--acc-2);font-weight:600}
+  .sob-sesscopy{margin-left:8px;vertical-align:baseline}
+  .sob-sesscard{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 0}
   .sob-hist{margin:2px 0 4px;border:1px solid var(--line);border-radius:8px;background:var(--raise);overflow:hidden}
   .sob-hist .row{display:flex;align-items:baseline;gap:8px;padding:5px 8px;border-top:1px solid var(--line);font-size:11px;color:var(--mut)}
   .sob-hist .row:first-child{border-top:0}
@@ -3489,6 +3491,18 @@
   sessCard.title = "Session summary: runs, best run, time on this page, kills, mean length, session peak length, loop count and average time per run";
   const sessCardVal = node("b", "sob-sesscard-val", "session \u2014");
   sessCard.appendChild(sessCardVal);
+  const sessCopy = node("button", "sob-mini sob-sesscopy", "copy");
+  sessCopy.type = "button";
+  sessCopy.title = "Copy this session summary as one line for the clipboard";
+  sessCard.appendChild(sessCopy);
+  sessCopy.addEventListener("click", function () {
+    const line = sessionClipText(sessionSummary(S.runsLog, S, Date.now()));
+    if (!line) {
+      flashSaved("no session to copy");
+      return;
+    }
+    copySummary(line);
+  });
   runClear.addEventListener("click", function () {
     S.runs = 0;
     S.lastRun = 0;
@@ -4645,6 +4659,19 @@
       + (v.peak > 0 ? " \u00b7 peak " + commas(v.peak) : "")
       + (v.loops > 0 ? " \u00b7 loops " + v.loops : "")
       + (v.perMs > 0 ? " \u00b7 per run " + clock(v.perMs) : "");
+  }
+  // 6.40.0: one plain ASCII line for the clipboard, same fields as the
+  // session card. Empty sessions return "" so the button never copies junk.
+  function sessionClipText(v) {
+    if (!v || !(Number(v.runs) > 0 || Number(v.ms) > 0 || Number(v.kills) > 0)) return "";
+    return "slither " + VERSION + " session | runs " + v.runs
+      + " | best " + (v.best ? commas(v.best) : "-")
+      + " | time " + clock(v.ms)
+      + " | kills " + v.kills
+      + " | avg " + (v.avgLen ? commas(v.avgLen) : "-")
+      + (v.peak > 0 ? " | peak " + commas(v.peak) : "")
+      + (v.loops > 0 ? " | loops " + v.loops : "")
+      + (v.perMs > 0 ? " | per run " + clock(v.perMs) : "");
   }
   // 6.32.0: per-day best and last run for the last fourteen days. A day with
   // no saved run reads null, so the strip never invents a zero bar.
@@ -6266,7 +6293,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

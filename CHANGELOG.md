@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.40.0 - 2026-12-21
+
+- **Session summary: copy button.** The `.sob-sesscard` now has a small `copy` button next to the summary line. It copies the same fields as the card in one plain ASCII line: `slither 6.40.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`. Optional fields (peak, loops, per run) are left out when their value is zero, and an empty session copies nothing and flashes `no session to copy`. New pure helper `sessionClipText(v)` in the userscript and in `dbg`.
+- Tests: `tests/features640.test.js` (4 checks: version pins and button wiring, one plain ASCII line with the card fields, optional fields left out at zero, empty and junk sessions copy nothing) and version pins bumped to 6.40.0 in the previous suites.
+
 ## 6.39.0 - 2026-12-21
 
 - **Session summary: average time per run.** The `.sob-sesscard` line now ends with the page time divided by the runs: `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01`. `sessionSummary()` returns `perMs` (rounded to the millisecond, zero when there is no run or no page time yet) and `sessionSummaryLine()` appends ` · per run m:ss` only when it is above zero, so an empty session or an object without the field reads exactly as before. The card carries `data-per-run` next to the other attributes, and its tooltip names the new value.

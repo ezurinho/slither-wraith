@@ -186,7 +186,7 @@ npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 
 The browser harness runs headless only with a temporary profile. It drives the
 real picker, rows, diagnostics, danger alert, today goals, session goal alert
-and reset, goal completion history, sound cues row + test sound button + goal eta, run timeline strip, insights card +
+and reset, the session card copy button, goal completion history, sound cues row + test sound button + goal eta, run timeline strip, insights card +
 cause filters, steer trace card + reset, health card, boost controls, death,
 auto join and stats clear buttons, the kill counter, the death recap and the
 saved panel position.
