@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.37.0
+// @version      6.38.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.37.0";
+  const VERSION = "6.38.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -3914,7 +3914,7 @@
     "<b>f6</b> log &nbsp; <b>f7</b> panel &nbsp; <b>f8</b> start/stop<br>" +
     "<b>f9</b> boost &nbsp; <b>f10</b> stop now<br>" +
     '<span id="sob-session">session 0:00</span> &nbsp; ' +
-    '<a id="sob-upd" class="sob-upd-pill" data-state="idle" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener noreferrer" aria-label="Check for updates on GitHub" title="Check GitHub for a newer version"><span class="sob-upd-dot" aria-hidden="true"></span><span id="sob-upd-label">check update</span></a> ' +
+    '<a id="sob-upd" class="sob-upd-pill" data-state="idle" style="display:none" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener noreferrer" aria-label="Check for updates on GitHub" title="Check GitHub for a newer version"><span class="sob-upd-dot" aria-hidden="true"></span><span id="sob-upd-label">check update</span></a> ' +
     '<a id="sob-upd-get" class="sob-upd-get" target="_blank" rel="noopener noreferrer" hidden></a>' +
     '<div class="sob-note" id="sob-upd-note"></div>';
 
@@ -5937,7 +5937,7 @@
     link.dataset.tag = state === "new" && tag ? String(tag) : "";
     // The update control shows only when a newer release truly exists: hidden
     // when the check says up to date or failed.
-    link.style.display = (state === "ok" || state === "err") ? "none" : "";
+    link.style.display = (state === "new") ? "" : "none";
     if (label) {
       // label text carries the state; the pill className carries the visual state too
       label.textContent = state === "new" && tag ? "update v" + tag : (state === "ok" ? "up to date" : (state === "err" ? "retry update" : "check update"));
@@ -6074,19 +6074,41 @@
     throw lastErr || new Error("download failed");
   }
 
+  // Last finished check, kept in localStorage next to this release: the tag,
+  // the short note and the asset URL. Only a record written by this release
+  // counts, so an older version never hides the pill for the next six hours.
+  function readUpdateCache() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(UPDATE_KEY) || "null");
+      if (saved && saved.v === VERSION && Number(saved.at)) return saved;
+    } catch (_) {}
+    return null;
+  }
+  function saveUpdateCache(latest, note, asset) {
+    try {
+      localStorage.setItem(UPDATE_KEY, JSON.stringify({ v: VERSION, at: Date.now(), latest: latest || "", note: note || "", asset: asset || "" }));
+    } catch (_) {}
+  }
+  // Repaint the footer from a cached check without any network call: a newer
+  // release keeps its pill, note and download link across reloads; an up to
+  // date result keeps the footer silent.
+  function paintUpdateFromCache(saved) {
+    const tag = String((saved && saved.latest) || "");
+    if (tag && newerVersion(tag, VERSION)) {
+      paintUpdate("new", tag, saved.note || "", saved.asset || (UPDATE_ASSET_BASE + tag + "/slither-wraith.user.js"));
+    } else {
+      paintUpdate("ok", tag, "", "");
+    }
+  }
+
   function checkUpdate(force) {
     const link = document.getElementById("sob-upd");
     if (!link || typeof fetch !== "function") return;
-    let at = 0;
-    try {
-      // Only a check from this release counts as fresh: a stamp written by an
-      // older version must not hide the new pill for the next six hours.
-      const saved = JSON.parse(localStorage.getItem(UPDATE_KEY) || "null");
-      at = saved && saved.v === VERSION ? Number(saved.at) || 0 : 0;
-    } catch (_) {
-      at = 0;
+    const saved = readUpdateCache();
+    if (!force && saved && Date.now() - Number(saved.at) < UPDATE_MS) {
+      paintUpdateFromCache(saved);
+      return;
     }
-    if (!force && Date.now() - at < UPDATE_MS) return;
     if (link.dataset.state === "checking") return;
     paintUpdate("checking", "", "", "");
     // Source order: GitHub API (CORS *; tag, body and assets), raw main meta
@@ -6123,10 +6145,8 @@
         paintUpdate("err", "", "", "");
         return;
       }
-      try {
-        localStorage.setItem(UPDATE_KEY, JSON.stringify({ v: VERSION, at: Date.now() }));
-      } catch (_) {}
       if (!newerVersion(tag, VERSION)) {
+        saveUpdateCache(tag, "", "");
         paintUpdate("ok", tag, "", "");
         return;
       }
@@ -6139,16 +6159,28 @@
         } catch (_) { note = ""; }
       }
       const asset = assetUrl || (UPDATE_ASSET_BASE + tag + "/slither-wraith.user.js");
+      saveUpdateCache(tag, note, asset);
       paintUpdate("new", tag, note, asset);
     })().catch(function () {
       paintUpdate("err", "", "", "");
     });
   }
 
+  // First bytes of a download as text, enough for the @version header.
+  function bytesHead(bytes, max) {
+    const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+    const n = Math.min(data.length, max || 512);
+    if (typeof TextDecoder === "function") return new TextDecoder("utf-8").decode(data.slice(0, n));
+    let s = "";
+    for (let i = 0; i < n; i += 1) s += String.fromCharCode(data[i]);
+    return s;
+  }
+
   // Verify and save the update: download with retries, compare the SHA-256
-  // with the release SHA256SUMS.txt served from raw GitHub, then save the file
-  // through a Blob link. Any failure returns false so the caller can open the
-  // release asset URL instead.
+  // with the release SHA256SUMS.txt served from raw GitHub, check the @version
+  // in the file matches the tag, then save through a Blob link. Any failure
+  // returns false so the caller can open the release asset URL instead. The
+  // checksum is required: a download without a matching sum is never saved.
   async function saveVerifiedUpdate(url, tag, box) {
     if (box) { box.textContent = "downloading v" + tag + " ..."; box.className = "sob-note on"; }
     const bytes = await downloadBytes(url, 3);
@@ -6157,9 +6189,18 @@
       const txt = await fetchWithRetries(UPDATE_RAW_BASE + tag + "/SHA256SUMS.txt", 2, true);
       sum = parseSumHash(txt, "slither-wraith.user.js");
     } catch (_) { sum = ""; }
+    if (!sum) {
+      if (box) { box.textContent = "checksum missing - opening GitHub"; box.className = "sob-note on"; }
+      return false;
+    }
     const hex = sha256Hex(bytes);
-    if (sum && sum !== hex) {
+    if (sum !== hex) {
       if (box) { box.textContent = "checksum mismatch - opening GitHub"; box.className = "sob-note on"; }
+      return false;
+    }
+    const gotVer = parseMetaVersion(bytesHead(bytes, 512));
+    if (tag && gotVer && gotVer !== String(tag).replace(/^v/, "")) {
+      if (box) { box.textContent = "version mismatch - opening GitHub"; box.className = "sob-note on"; }
       return false;
     }
     const U = window.URL || window.webkitURL;
@@ -6176,7 +6217,7 @@
       try { if (a.parentNode) a.parentNode.removeChild(a); } catch (_) {}
     }, 4000);
     if (box) {
-      box.textContent = "saved slither-wraith-" + tag + ".user.js" + (sum ? " (sha256 ok)" : "");
+      box.textContent = "saved slither-wraith-" + tag + ".user.js (sha256 ok)";
       box.className = "sob-note on";
     }
     return true;

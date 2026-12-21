@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.37.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.38.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.37.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.38.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -212,7 +212,7 @@ every config key.
   the water is clear. Tuning adds **boost gap**, **boost duty**
   (`boostDuty`, 5-100%) and **boost min size** (`boostMinSize`, 0-2000).
 - **Boost budget line**: the session card shows the time spent boosting in the rolling window against the duty cap: `boost 3.5s / 20s · 34% cap · 3.3s left`, or `· held` in red when the cap is full (`boostBudget`, `boostBudgetLine`).
-- **Update badge**: the footer asks `api.github.com/.../releases/latest` first (CORS `*`), then raw `main` meta, then the release asset URL, and turns into an **update vX.Y.Z** pill only when a newer tag exists, with one short changelog line under it. The download link retries, resumes with a Range header and checks the SHA-256 against the release `SHA256SUMS.txt` before saving the file.
+- **Update badge**: the footer checks `api.github.com/.../releases/latest` at open and every 10 minutes (CORS `*`), falling back to raw `main` meta and then the release asset URL. It stays silent unless a newer tag exists: the pill is hidden while idle, checking, up to date or offline, and turns into an **update vX.Y.Z** pill only when a newer release is found, with one short changelog line and a `download vX.Y.Z` link. The finished check is cached per release for six hours, so a reload keeps the pill without a network call and an up-to-date result stays hidden. The download retries, resumes with a Range header, requires a matching SHA-256 from the release `SHA256SUMS.txt` and a matching `@version`, and only then saves the file; a missing checksum, a mismatch or a wrong version opens the GitHub release instead.
 - **Minimap and session summary**: a 140x140 minimap in the HUD (arena wall, you, enemies, food; `minimap` toggle) and a `.sob-sesscard` with runs, best, time, kills and mean length. **Auto restart** (on) presses Play Again after a 0.8-2.2 s wait on the menu.
 - **Stats strip**: a compact bar with fps, ping to the page origin, length, session peak and
   rank by length among the snakes loaded in the tab.
@@ -256,7 +256,7 @@ every config key.
 
 ```sh
 npm run build   # writes the meta file and SHA256SUMS.txt
-npm run check   # syntax, version sync and 159 unit tests (footer update pill included)
+npm run check   # syntax, version sync and 165 unit tests (footer update pill included)
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```

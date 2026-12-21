@@ -162,8 +162,8 @@ function walk(rootEl, cls, out) {
 }
 
 test('6.26 source contract: simple/advanced mode and hidden update pill', () => {
-  assert.match(source, /\/\/ @version\s+6.37.0/);
-  assert.match(source, /const VERSION = "6.37.0";/);
+  assert.match(source, /\/\/ @version\s+6.38.0/);
+  assert.match(source, /const VERSION = "6.38.0";/);
   assert.match(source, /function normMode\(v\) \{\n    return v === "advanced" \? "advanced" : "simple";\n  \}/);
   assert.match(source, /mode: "simple",/);
   assert.match(source, /const pMode = node\("button", "sob-mode", "simple"\);/);
@@ -174,7 +174,7 @@ test('6.26 source contract: simple/advanced mode and hidden update pill', () => 
   assert.match(source, /function applyMode\(\) \{/);
   assert.match(source, /panel\.dataset\.mode = mode;/);
   assert.match(source, /pMode\.addEventListener\("click", function \(\) \{\n    CFG\.mode = normMode\(CFG\.mode\) === "advanced" \? "simple" : "advanced";/);
-  assert.match(source, /link\.style\.display = \(state === "ok" \|\| state === "err"\) \? "none" : "";/);
+  assert.match(source, /link\.style\.display = \(state === "new"\) \? "" : "none";/);
   assert.match(source, /el\.setAttribute\("data-adv", "1"\)/);
 });
 

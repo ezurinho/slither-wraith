@@ -38,10 +38,10 @@ const sum = build(['sessionSummary', 'sessionSummaryLine']);
 const sessionSummary = sum.sessionSummary;
 const sessionSummaryLine = sum.sessionSummaryLine;
 
-test('the userscript carries 6.37.0 and wires the new summary fields', () => {
-  assert.ok(source.includes('// @version      6.37.0'));
-  assert.ok(source.includes('const VERSION = "6.37.0";'));
-  assert.ok(meta.includes('// @version      6.37.0'));
+test('the userscript carries 6.38.0 and wires the new summary fields', () => {
+  assert.ok(source.includes('// @version      6.38.0'));
+  assert.ok(source.includes('const VERSION = "6.38.0";'));
+  assert.ok(meta.includes('// @version      6.38.0'));
   assert.ok(source.includes('sessCard.setAttribute("data-peak", String(sv.peak));'));
   assert.ok(source.includes('sessCard.setAttribute("data-loops", String(sv.loops));'));
   assert.ok(source.includes('sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine,'));

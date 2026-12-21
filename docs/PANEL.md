@@ -119,12 +119,18 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
     **update pill** (`#sob-upd.sob-upd-pill`, `data-state="idle|checking|ok|new|err"`,
     visible outside every card and never inside a menu): `check update` -> `checking` ->
     `up to date` / `update vX.Y.Z` / `retry update`. The pill is hidden (`display:none`)
-    when the state is `ok` or `err`: it shows only when a newer release exists. On `new` the pill links to the
+    in every state except `new` (idle, checking, ok and err are silent), and the anchor
+    starts with `style="display:none"`: it shows only when a newer release exists. On `new` the pill links to the
     release page, `#sob-upd-note.sob-note.on` shows ONE short changelog line (first
     bullet of the release body) and `#sob-upd-get.sob-upd-get` (`download vX.Y.Z`)
     points at `releases/download/vX.Y.Z/slither-wraith.user.js`. The check runs once
-    per release per six hours (`localStorage["sl.upd"]` = `{v, at}`); a click on the
-    pill re-checks at once.
+    per release per six hours (`localStorage["sl.upd.at"]` = `{v, at, latest, note, asset}`,
+    6.38.0). A fresh record is painted with no network call (`readUpdateCache` /
+    `paintUpdateFromCache`): a newer tag keeps the pill, note and link across reloads,
+    an up-to-date tag stays hidden. The download (`saveVerifiedUpdate`) fails closed:
+    no `SHA256SUMS.txt` entry, a hash mismatch or a file whose `@version` differs from
+    the tag is never saved; the footer says `checksum missing`, `checksum mismatch` or
+    `version mismatch` and the release page opens instead.
 19. **death recap** (`.sob-recap`): off until a life ends; `.sob-recap.on` opens
     with `data-open="true"`, `data-cause`, title `died · <cause>` or
     `ended · menu`, a `.sob-recap-grid` of `length`, `peak`, `kills`, `time`,

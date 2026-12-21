@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.38.0 - 2026-12-21
+
+- **Update notice: silent unless newer, and it survives reloads.** The pill is now hidden in every state except `new` (idle, checking, ok, err), and the footer anchor starts hidden, so a check in flight or a failed check never shows anything. The finished check is cached in `localStorage["sl.upd.at"]` as `{v, at, latest, note, asset}`: `readUpdateCache()` and `paintUpdateFromCache(saved)` repaint the footer from a fresh record with no network call. Before this release a reload within the six-hour window skipped the check and left the bare `check update` pill instead of the update notice; now a newer release keeps `update vX.Y.Z`, its short changelog line and the `download vX.Y.Z` link across reloads, and an up-to-date record stays hidden.
+- **Verified download fails closed.** `saveVerifiedUpdate()` now requires a matching SHA-256 from the release `SHA256SUMS.txt` (missing entry → `checksum missing - opening GitHub`) and checks that the downloaded file's `@version` equals the tag (`version mismatch - opening GitHub`). A file without a matching hash is never saved; the release page opens instead. New `bytesHead(bytes, max)` reads the header for the version check.
+- Tests: `tests/features638.test.js` (6 checks: version pins and source contract, idle/checking hidden, cached newer repaint with zero network calls, fresh up-to-date silent plus stale re-check, cache record with tag/note/asset and reload repaint, fail-closed checksum and version paths) and version pins bumped to 6.38.0 in the previous suites (165 tests total).
+
 ## 6.37.0 - 2026-12-21
 
 - **Session summary: peak length and loops**: the `.sob-sesscard` line now ends with the highest length reached this session and the number of rejoins in this page load: `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4`. `sessionSummary()` reads `peak` from the open run's `peakLen` and from every saved run's `peak`/`len` (the biggest wins), and `loops` from `S.loops`; both are clamped and rounded. `sessionSummaryLine()` appends ` · peak N` and ` · loops N` only when above zero, so an empty or older session reads exactly as before. The card carries `data-peak` and `data-loops` next to the other attributes, and its tooltip names both.
