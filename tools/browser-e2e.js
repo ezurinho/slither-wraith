@@ -1832,7 +1832,7 @@ async function main() {
   assert.equal(loopUi.stopped.text, 'loop 3 \u00b7 stopped: daily budget', 'the stop reason is named');
   assert.ok(loopUi.stopped.cls.includes('bad'), 'a halt uses the bad tone');
 
-  // 10k. Full auto + FPS pill (6.35.0): the loop line leads with fullauto when
+  // 10k. Full auto + FPS pill (6.36.0): the loop line leads with fullauto when
   // full auto is on, and the fps line shows the live rate, a short low stretch
   // and the sustained-low backoff.
   const fullUi = await evaluate(`(() => {
@@ -1891,6 +1891,44 @@ async function main() {
   assert.match(fullUi.lag.text, /^fps 12 \u00b7 lag \d\.\d s \u00b7 backoff x2$/, 'a sustained low stretch arms the backoff');
   assert.equal(fullUi.lag.backoff, '1');
   assert.ok(fullUi.lag.cls.includes('bad'), 'the sustained lag uses the bad tone');
+
+  // 10m. Loop cap slider (6.36.0): the slider sits under the full auto row and
+  // stays visible in simple mode; moving it writes CFG.fullAutoMaxLoops and the
+  // readout says 'no cap' at 0, '1 loop' at 1.
+  const capUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const CFG = h.CFG; const S = h.S;
+    const panel = document.querySelector('.sob-panel');
+    const prev = { cap: CFG.fullAutoMaxLoops, loops: S.loops, halted: S.halted, state: S.state, fullAuto: CFG.fullAuto, mode: panel.dataset.mode };
+    const el = [...document.querySelectorAll('.sob-slider')].find((r) => /^loop cap/.test(r.textContent.trim()));
+    if (!el) return { exists: false };
+    const inp = el.querySelector('input[type=range]');
+    const val = el.querySelector('.val');
+    panel.dataset.mode = 'simple';
+    const before = { adv: el.hasAttribute('data-adv'), display: getComputedStyle(el).display, val: val ? val.textContent : '', cap: CFG.fullAutoMaxLoops, min: inp.min, max: inp.max, step: inp.step };
+    inp.value = '3'; inp.dispatchEvent(new Event('input', { bubbles: true }));
+    const three = { val: val ? val.textContent : '', cap: CFG.fullAutoMaxLoops, hit: h.dbg.loopCapReached(3, CFG.fullAutoMaxLoops), miss: h.dbg.loopCapReached(2, CFG.fullAutoMaxLoops) };
+    inp.value = '1'; inp.dispatchEvent(new Event('input', { bubbles: true }));
+    const one = { val: val ? val.textContent : '', cap: CFG.fullAutoMaxLoops };
+    inp.value = '0'; inp.dispatchEvent(new Event('input', { bubbles: true }));
+    const zero = { val: val ? val.textContent : '', cap: CFG.fullAutoMaxLoops, hit: h.dbg.loopCapReached(99, CFG.fullAutoMaxLoops) };
+    CFG.fullAutoMaxLoops = prev.cap; CFG.fullAuto = prev.fullAuto; S.loops = prev.loops; S.halted = prev.halted; S.state = prev.state; panel.dataset.mode = prev.mode;
+    if (val) val.textContent = h.dbg.loopCapLabel(prev.cap);
+    inp.value = String(prev.cap);
+    h.dbg.paint();
+    return { exists: true, before: before, three: three, one: one, zero: zero };
+  })()`);
+  assert.equal(capUi.exists, true, 'the loop cap slider lives in the play section');
+  assert.equal(capUi.before.adv, false, 'the loop cap slider stays visible in simple mode');
+  assert.equal(capUi.before.display, 'block', 'the loop cap slider shows in simple mode');
+  assert.equal(capUi.before.max, '50', 'the loop cap slider tops out at 50 runs');
+  assert.equal(capUi.three.cap, 3, 'moving the loop cap slider writes CFG.fullAutoMaxLoops');
+  assert.equal(capUi.three.val, '3 loops', 'the loop cap readout names the run cap');
+  assert.equal(capUi.three.hit, true, 'the cap is reached at the chosen count');
+  assert.equal(capUi.three.miss, false, 'the cap is not reached below it');
+  assert.equal(capUi.one.val, '1 loop', 'a single run reads 1 loop');
+  assert.equal(capUi.zero.val, 'no cap', 'zero reads no cap');
+  assert.equal(capUi.zero.hit, false, 'zero never stops the loop');
 
   // 10l. Full auto starts the first game by itself: sitting on the menu with
   // no live race yet, the real frame loop presses Play Again once.

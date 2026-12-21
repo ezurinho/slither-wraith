@@ -218,7 +218,7 @@ test('6.14 source contract: boost guard, farm boost and boost sliders exist', ()
   assert.match(source, /const sBoostMin = slider\("boost min size", 0, 2000, 10,/);
   assert.match(source, /const dBoostHold = node\("span", "", "boost guard"\);/);
   assert.match(source, /if \(CFG\.boostGuard && S\.boostHeld\) \{/);
-  assert.match(source, /\[sBoostGap, sBoostDuty, sBoostMin, sSoundVol\]\.forEach\(function \(s\) \{/);
+  assert.match(source, /\[sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sLoopCap\]\.forEach\(function \(s\) \{/);
   assert.match(source, /nearHeadDist: nearHeadDist, updateBoost: updateBoost/);
   // Existing contract lines stay untouched.
   assert.match(source, /\[sCaution, sLook, sTurn, sClear, sKill, sHot\]\.forEach\(function \(s\) \{/);

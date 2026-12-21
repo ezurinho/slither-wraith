@@ -48,7 +48,8 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
    `goal done` while the session goal is reached.
 7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
    `hunt small snakes`, `hunt assist` (off), `value food` (on), `sound cues`
-   (off), `break timer`, `stats strip`, `full auto`, `auto join`, `auto restart`, `radar`, `minimap`, `danger alert`
+   (off), `break timer`, `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`),
+   `auto join`, `auto restart`, `radar`, `minimap`, `danger alert`
    (on), `session goal` (on), `edge guard`, `lag guard`, `anti-stuck`,
    `food cluster`, `spawn shield`. The play header carries the **test sound**
    button (`.sob-mini`), which plays the goal cue once even while the toggle is

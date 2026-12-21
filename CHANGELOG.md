@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.36.0 - 2026-12-21
+
+- **Loop cap slider** (`.sob-slider` under the full auto row, visible in Simple and Advanced): `loop cap` sets `CFG.fullAutoMaxLoops` from 0 to 50 runs per page load. The readout says `no cap` at 0, `1 loop` at 1 and `N loops` above; at the limit full auto halts with `fullauto: stopped: loop cap · loop N` (classic line: `loop N · stopped: loop cap`). Pure helpers `loopCapReached(loops, cap)` and `loopCapLabel(cap)` replace the inline check in `loopCapHit`; both are exported on the debug hook. The slider is saved in `sl.ui` and carried by export/import. Before this release the cap existed only as a config key with no control in the panel.
+- Tests: `tests/features636.test.js` (5 checks: helpers, slider pin, simple-mode visibility, loop line wording) and `tools/browser-e2e.js` block 10m (the real slider in the DOM: visible in simple mode, writes the cap, readout `3 loops` / `1 loop` / `no cap`, cap hit and miss).
+
 ## 6.35.0 - 2026-12-20
 
 - **Full auto** (`.sob-loop`, on by default, visible in Simple and Advanced): `CFG.fullAuto` lets auto join start the first game straight from the menu (no live race needed first), so the loop plays with zero manual input. The loop line leads with `fullauto: playing · loop 3`, `fullauto: rejoin in 1.2 s · loop 3`, `fullauto: menu · loop 2`, `fullauto: off · loop 0` or `fullauto: stopped: daily budget | size cap | loop cap | halted · loop N`. The classic `loop N · ...` line stays the same when full auto is off.

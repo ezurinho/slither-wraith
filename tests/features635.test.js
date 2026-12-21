@@ -34,9 +34,9 @@ const backoff = build(['nextBackoff', 'inputInterval']);
 const nextBackoff = backoff.nextBackoff;
 const inputInterval = backoff.inputInterval;
 
-test('the userscript carries 6.35.0 and exposes the full auto and fps helpers', () => {
-  assert.match(source, /\/\/ @version\s+6\.35\.0/);
-  assert.match(source, /const VERSION = "6\.35\.0";/);
+test('the userscript carries 6.36.0 and exposes the full auto and fps helpers', () => {
+  assert.match(source, /\/\/ @version\s+6.36.0/);
+  assert.match(source, /const VERSION = "6.36.0";/);
   assert.match(source, /fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval/);
   assert.match(source, /const rFull = checkRow\("full auto", \(\) => CFG\.fullAuto, \(v\) => \(CFG\.fullAuto = v\)\);/);
   assert.match(source, /const runFps = node\("div", "sob-kpm sob-fpsrow"\);/);
@@ -152,7 +152,7 @@ test('full auto starts from the menu, backs off on a missing button and stops on
   assert.match(restart, /S\.restartAt = holdBackoff\(t\);/);
   assert.match(restart, /S\.backoffMs = 0;\n    S\.joinMiss = 0;\n    if \(typeof log === "function"\) log\("auto restart: pressed play again"\);/);
   const cap = grab('loopCapHit');
-  assert.match(cap, /CFG\.fullAutoMaxLoops > 0 && S\.loops >= CFG\.fullAutoMaxLoops/);
+  assert.match(cap, /return loopCapReached\(S\.loops, CFG\.fullAutoMaxLoops\);/);
   const halt = grab('haltForLoops');
   assert.match(halt, /S\.halted = true;\n    S\.state = "LOOPS";/);
   assert.match(halt, /S\.joinAt = 0;\n    S\.restartAt = 0;\n    S\.backoffMs = 0;/);
