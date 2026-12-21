@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.39.0 - 2026-12-21
+
+- **Session summary: average time per run.** The `.sob-sesscard` line now ends with the page time divided by the runs: `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01`. `sessionSummary()` returns `perMs` (rounded to the millisecond, zero when there is no run or no page time yet) and `sessionSummaryLine()` appends ` · per run m:ss` only when it is above zero, so an empty session or an object without the field reads exactly as before. The card carries `data-per-run` next to the other attributes, and its tooltip names the new value.
+- Tests: `tests/features639.test.js` (4 checks: version pins and wiring, page time divided by runs with rounding, append-only-when-positive wording, empty and junk sessions) and the 6.30 and 6.37 summary expectations updated for the new suffix (169 tests total).
+
 ## 6.38.0 - 2026-12-21
 
 - **Update notice: silent unless newer, and it survives reloads.** The pill is now hidden in every state except `new` (idle, checking, ok, err), and the footer anchor starts hidden, so a check in flight or a failed check never shows anything. The finished check is cached in `localStorage["sl.upd.at"]` as `{v, at, latest, note, asset}`: `readUpdateCache()` and `paintUpdateFromCache(saved)` repaint the footer from a fresh record with no network call. Before this release a reload within the six-hour window skipped the check and left the bare `check update` pill instead of the update notice; now a newer release keeps `update vX.Y.Z`, its short changelog line and the `download vX.Y.Z` link across reloads, and an up-to-date record stays hidden.

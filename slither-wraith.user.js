@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.38.0
+// @version      6.39.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.38.0";
+  const VERSION = "6.39.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -3486,7 +3486,7 @@
   const runFpsVal = node("b", "sob-fpsrow-val", "fps \u2014 \u00b7 waiting");
   runFps.appendChild(runFpsVal);
   const sessCard = node("div", "sob-sesscard");
-  sessCard.title = "Session summary: runs, best run, time on this page, kills, mean length, session peak length and loop count";
+  sessCard.title = "Session summary: runs, best run, time on this page, kills, mean length, session peak length, loop count and average time per run";
   const sessCardVal = node("b", "sob-sesscard-val", "session \u2014");
   sessCard.appendChild(sessCardVal);
   runClear.addEventListener("click", function () {
@@ -4606,8 +4606,9 @@
 
   // Session summary: runs, best run, time on this page, kills, the mean
   // length of the saved runs, the highest length reached this session (the
-  // open run plus every saved run) and the number of rejoins in this page
-  // load. Empty state reads "session \u2014", never zeros.
+  // open run plus every saved run), the number of rejoins in this page
+  // load, plus the average time per run (page time divided by the runs).
+  // Empty state reads "session \u2014", never zeros.
   function sessionSummary(log, s, nowMs) {
     const list = Array.isArray(log) ? log : [];
     const src = s || {};
@@ -4627,10 +4628,11 @@
         peak = Math.max(peak, Number(r.peak) || Number(r.len) || 0);
       }
     }
+    const perMs = runs > 0 && ms > 0 ? Math.round(ms / runs) : 0;
     return {
       runs: runs, best: best, ms: isFinite(ms) ? ms : 0, kills: kills,
       avgLen: n ? Math.round(sum / n) : 0, saved: n,
-      peak: Math.round(isFinite(peak) ? peak : 0), loops: loops,
+      peak: Math.round(isFinite(peak) ? peak : 0), loops: loops, perMs: perMs,
     };
   }
   function sessionSummaryLine(v) {
@@ -4641,7 +4643,8 @@
       + " \u00b7 kills " + v.kills
       + " \u00b7 avg " + (v.avgLen ? commas(v.avgLen) : "\u2014")
       + (v.peak > 0 ? " \u00b7 peak " + commas(v.peak) : "")
-      + (v.loops > 0 ? " \u00b7 loops " + v.loops : "");
+      + (v.loops > 0 ? " \u00b7 loops " + v.loops : "")
+      + (v.perMs > 0 ? " \u00b7 per run " + clock(v.perMs) : "");
   }
   // 6.32.0: per-day best and last run for the last fourteen days. A day with
   // no saved run reads null, so the strip never invents a zero bar.
@@ -5189,6 +5192,7 @@
     sessCard.setAttribute("data-avg-len", String(sv.avgLen));
     sessCard.setAttribute("data-peak", String(sv.peak));
     sessCard.setAttribute("data-loops", String(sv.loops));
+    sessCard.setAttribute("data-per-run", String(sv.perMs));
     lifeBest.textContent = S.life.best > 0 ? commas(S.life.best) : "\u2014";
     lifeRuns.textContent = String(S.life.runs);
     lifeTime.textContent = clock(S.life.ms);

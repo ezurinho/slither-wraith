@@ -147,8 +147,8 @@ test('6.30 matches slither.com, www.slither.com and slither.io in the script and
       assert.ok(text.includes(`// @match        *://${host}/*`), `matches ${host}`);
     }
   }
-  assert.match(source, /\/\/ @version\s+6.38.0/);
-  assert.match(source, /const VERSION = "6.38.0";/);
+  assert.match(source, /\/\/ @version\s+6.39.0/);
+  assert.match(source, /const VERSION = "6.39.0";/);
 });
 
 test('the panel mounts on http://slither.com/io and labels the host', () => {
@@ -209,7 +209,7 @@ test('the session summary counts runs, best, time, kills and mean length', () =>
   assert.equal(sum.ms, 60000);
   assert.equal(sum.kills, 2);
   assert.equal(sum.avgLen, 1000);
-  assert.equal(dbg.sessionSummaryLine(sum), 'runs 3 \u00b7 best 1,200 \u00b7 time 1:00 \u00b7 kills 2 \u00b7 avg 1,000 \u00b7 peak 1,200');
+  assert.equal(dbg.sessionSummaryLine(sum), 'runs 3 \u00b7 best 1,200 \u00b7 time 1:00 \u00b7 kills 2 \u00b7 avg 1,000 \u00b7 peak 1,200 \u00b7 per run 0:20');
   const card = app.panel.children[1].children.find((el) => el.className === 'sob-sesscard');
   assert.ok(card, 'the summary card is mounted in the panel body');
   assert.equal(card.children[0].textContent, 'session \u2014');
