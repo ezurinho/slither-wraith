@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.44.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.45.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.44.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.45.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -229,7 +229,7 @@ every config key.
   the water is clear. Tuning adds **boost gap**, **boost duty**
   (`boostDuty`, 5-100%) and **boost min size** (`boostMinSize`, 0-2000).
 - **Boost budget line**: the session card shows the time spent boosting in the rolling window against the duty cap: `boost 3.5s / 20s · 34% cap · 3.3s left`, or `· held` in red when the cap is full (`boostBudget`, `boostBudgetLine`).
-- **Update badge**: the footer checks `api.github.com/.../releases/latest` at open and every 10 minutes (CORS `*`), falling back to raw `main` meta and then the release asset URL. It stays silent unless a newer tag exists: the pill is hidden while idle, checking, up to date or offline, and turns into an **update vX.Y.Z** pill only when a newer release is found, with one short changelog line and a `download vX.Y.Z` link. The finished check is cached per release for six hours, so a reload keeps the pill without a network call and an up-to-date result stays hidden. The download retries, resumes with a Range header, requires a matching SHA-256 from the release `SHA256SUMS.txt` and a matching `@version`, and only then saves the file; a missing checksum, a mismatch or a wrong version opens the GitHub release instead.
+- **Self update**: the footer checks `api.github.com/.../releases/latest` at open and every 10 minutes (CORS `*`), with raw `main` meta and the release meta URL as fallbacks. It stays silent unless a newer tag exists. When the API lists the script asset and its SHA-256 digest, the script downloads the file from raw GitHub at the tag (CORS `*`), checks the SHA-256 against the GitHub asset digest and the release `SHA256SUMS.txt`, checks the `@version` line, and saves the code in `localStorage` (`sl.upd.stage`). No clicks: the pill reads `update vX.Y.Z ready` with a `reload` link, and the next page load runs the saved copy first. If the saved copy throws or does not finish booting, the script drops it, remembers that hash as failed (`sl.upd.failed`) and boots the installed copy (rollback). A saved copy older than or equal to the installed version never runs. A missing checksum, a mismatch, a wrong version or full storage saves nothing (fail closed). The finished check is cached per release for six hours. The manual `download vX.Y.Z` link verifies and saves the file the same way; on any failure it opens the GitHub release instead. Tampermonkey's `@updateURL` and `@downloadURL` stay as a second update path.
 - **Minimap and session summary**: a 140x140 minimap in the HUD (arena wall, you, enemies, food; `minimap` toggle) and a `.sob-sesscard` with runs, best, time, kills and mean length. **Auto restart** (on) presses Play Again after a 0.8-2.2 s wait on the menu.
 - **Stats strip**: a compact bar with fps, ping to the page origin, length, session peak and
   rank by length among the snakes loaded in the tab.
@@ -246,7 +246,7 @@ every config key.
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
 - **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap` / `loop cap`). With full auto on the same line leads with `fullauto:` (`playing`, `rejoin in 1.2 s`, `stopped: ...`) followed by the loop count. Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a missing Play Again button backs off 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s; a size cap, a loop cap or the daily budget stops the loop with that reason on the line.
-- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.44.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
+- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.45.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
   `peak` is the highest length reached this session (the open run plus every saved run), `loops` is how many times the
   bot rejoined in this page load; both are left out until they are above zero, so a fresh page still says `session —`.
   The card carries `data-peak` and `data-loops`.
@@ -254,6 +254,7 @@ every config key.
 - **6.42.0 fixes**: `autoJoinTick` and `autoRestartTick` return early when `CFG.enabled` is false, so `stop` / `F10` no longer presses Play Again; `syncPanel` refreshes `full auto`, `auto join`, `auto restart`, `minimap`, `spawn shield` and the tilt rows after reset defaults or config import; `sessionSummary` compares the newest two saved runs (the log is newest first) instead of the two oldest.
 - **6.43.0 fixes**: `recordDaily` stores the day's newest run as `last` and `readDaily` keeps it, so the fourteen-day strip marks wins and losses and the summary shows a real `avg last`; the records bars highlight the real record run and number runs oldest to newest; `runsCsv`, `statsJson`, `statsLine`, `readRuns` and `dayStamp` survive corrupt timestamps instead of throwing; `weekRecap` drops the dead `avgLen` field and the boost gauge no longer divides by a zero `boostDuty`.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
+- **6.45.0 self update**: the script now updates itself with no clicks. It checks the latest GitHub release, downloads from raw at the tag (release asset URLs have no CORS header in browsers), verifies the SHA-256 against the GitHub asset digest and `SHA256SUMS.txt`, checks `@version`, and stages the verified code for the next load. A failed boot rolls back to the installed copy and blocks that hash. The old download path could not work in a browser because release asset URLs lack CORS; the manual link now uses raw at the tag too. The release meta fallback URL was fixed (`vlatest` was wrong).
 - **Loop cap slider** (Simple and Advanced): the optional stop at N runs per page load is a slider (`loop cap`, 0-50) under the full auto row instead of a hidden config key. `0` reads `no cap` and never stops the loop; `1` reads `1 loop`; `3 loops` stops full auto after the third run with `fullauto: stopped: loop cap · loop 3`. The cap is saved in `sl.ui` and carried by export/import.
 - **FPS line in the session card**: `.sob-fpsrow` (`data-code`, `data-fps`, `data-backoff`) next to the loop line, fed by the `requestAnimationFrame` sampler every second. Under `lagMinFps` for `lagHoldMs` (3 s) it arms the backoff and the think, perceive and steer intervals grow by `lagBackoffFactor` (2).
 - **Dark by default**: carbon surfaces with one accent green, five more skins in
@@ -279,7 +280,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # writes the meta file and SHA256SUMS.txt
-npm run check   # syntax, version sync and 198 unit tests (footer update pill included)
+npm run check   # syntax, version sync and 224 unit tests (self update included)
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```

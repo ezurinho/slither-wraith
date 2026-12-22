@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.45.0 - 2026-12-22
+
+- **Self update with no clicks.** The script checks the latest GitHub release, downloads the new file from raw GitHub at the tag, verifies the SHA-256 against the GitHub asset digest and the release `SHA256SUMS.txt`, checks the `@version` line, and saves the verified code in `localStorage` (`sl.upd.stage`). The next page load runs the saved copy first. The footer pill reads `update vX.Y.Z ready` with a `reload` link.
+- **Rollback and fail-closed.** If the saved copy throws or does not finish booting, the script drops it, remembers that hash as failed (`sl.upd.failed`) and boots the installed copy. A saved copy older than or equal to the installed version never runs. A missing checksum, a mismatch, a wrong version or full storage saves nothing. A failed hash is never staged again.
+- **Fix: browser download used a CORS-blocked URL.** Release asset URLs (`github.com/.../releases/download/...`) have no `Access-Control-Allow-Origin` header, so `fetch` from the game page failed. The download now uses `raw.githubusercontent.com/.../vTAG/slither-wraith.user.js` (CORS `*`), with the release asset URL as a fallback. The manual `download vX.Y.Z` link uses the same order.
+- **Fix: broken release meta fallback URL.** The third check source pointed at `releases/download/vlatest/...`; it now uses `releases/latest/download/slither-wraith.meta.js`.
+- **Auto update only on the trusted path.** Auto-download starts only when the GitHub API lists the script asset and its SHA-256 digest. When the API is rate limited, the footer still shows the update pill and the manual verified download works.
+- **Release workflow checks the checksums.** The release job runs `sha256sum -c SHA256SUMS.txt` before upload.
+- Research note `docs/research/round-6.45.0.md` lists the sources (GitHub asset digests, TUF spec, Android A/B updates, embedded update security, Tampermonkey docs).
+- Tests: `tests/features645.test.js` (20 checks: digest parsing, UTF-8 helpers, hash and version checks, staging, auto-stage flow, rollback, tamper, no downgrade, manual path); 224 unit tests. Version bumped to 6.45.0 everywhere; meta and SHA256SUMS.txt rebuilt.
+
 ## 6.44.0 - 2026-12-22
 
 - **Panel UI pass: four tabs in advanced mode.** The long settings list is now split into `play`, `stats`, `tune` and `config` tabs under a sticky tab bar. The command bar (start/stop, presets, assist, diagnostics) and the footer stay visible on every tab. Simple mode hides the tab bar and keeps the same basics. Every control stays a direct child of the panel body with a `data-tab` tag, so the old DOM contract still holds.
