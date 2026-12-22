@@ -52,6 +52,9 @@ jobs:
             exit 1
           fi
 
+      - name: Check the checksums match the files
+        run: sha256sum -c SHA256SUMS.txt
+
       - name: Fail early when the release is missing
         env:
           GH_TOKEN: ${{ github.token }}

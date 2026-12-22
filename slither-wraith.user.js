@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.44.0
+// @version      6.45.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -23,11 +23,31 @@
 
   const GUARD = Symbol.for("f7a1");
   if (document[GUARD]) return;
-  document[GUARD] = 1;
+
+  /* ---------------- update keys ---------------- */
+
+  const VERSION = "6.45.0";
+  const REPO = "ezurinho/slither-wraith";
+  const UPDATE_MS = 6 * 60 * 60 * 1000;
+  const UPDATE_KEY = "sl.upd.at";
+  const UPDATE_STAGE_KEY = "sl.upd.stage";
+  const UPDATE_FAIL_KEY = "sl.upd.failed";
+  const UPDATE_LAST_KEY = "sl.upd.last";
+  const UPDATE_BOOTSTRAP = Symbol.for("f7a3");
+  const BOOT_OK = Symbol.for("f7a4");
+  const MAX_STAGE_BYTES = 2000000;
 
   // Any boot failure must be visible: a silent throw looked like "the script
   // does nothing". The catch paints a small chip with the message.
   try {
+
+  // A verified update saved on an earlier load runs first. If it does not
+  // boot, drop it and run this copy. An older staged copy never runs.
+  let stagedBoot = false;
+  try { stagedBoot = runStagedUpdate(); } catch (_) { stagedBoot = false; }
+  if (stagedBoot) return;
+
+  document[GUARD] = 1;
 
   /* ---------------- config ---------------- */
 
@@ -37,11 +57,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.44.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
-  const REPO = "ezurinho/slither-wraith";
-  const UPDATE_MS = 6 * 60 * 60 * 1000;
-  const UPDATE_KEY = "sl.upd.at";
   const PANEL_KEY = "sl.panel";
 
   const PRESETS = {
@@ -6362,27 +6378,29 @@
 
   // One release read per six hours. A failed read leaves the footer plain and
   // does not burn the window: the next load tries again.
-  function paintUpdate(state, tag, note, url) {
+  function paintUpdate(state, tag, note, url, mode) {
     const link = document.getElementById("sob-upd");
     if (!link) return;
     const label = document.getElementById("sob-upd-label");
     const get = document.getElementById("sob-upd-get");
     const box = document.getElementById("sob-upd-note");
+    const ready = state === "new" && mode === "ready";
     link.className = "sob-upd-pill " + state;
     link.dataset.state = state;
     link.dataset.tag = state === "new" && tag ? String(tag) : "";
+    link.dataset.ready = ready ? "1" : "";
     // The update control shows only when a newer release truly exists: hidden
     // when the check says up to date or failed.
     link.style.display = (state === "new") ? "" : "none";
     if (label) {
       // label text carries the state; the pill className carries the visual state too
-      label.textContent = state === "new" && tag ? "update v" + tag : (state === "ok" ? "up to date" : (state === "err" ? "retry update" : "check update"));
+      label.textContent = state === "new" && tag ? (ready ? "update v" + tag + " ready" : "update v" + tag) : (state === "ok" ? "up to date" : (state === "err" ? "retry update" : "check update"));
       link.setAttribute("data-label", label.textContent);
     }
     if (get) {
       if (state === "new" && url) {
         get.href = url;
-        get.textContent = "download v" + tag;
+        get.textContent = ready ? "reload" : "download v" + tag;
         get.hidden = false;
       } else {
         get.hidden = true;
@@ -6398,8 +6416,10 @@
   }
   const UPDATE_API_URL = "https://api.github.com/repos/" + REPO + "/releases/latest";
   const UPDATE_RAW_META_URL = "https://raw.githubusercontent.com/" + REPO + "/main/slither-wraith.meta.js";
+  const UPDATE_LATEST_META_URL = "https://github.com/" + REPO + "/releases/latest/download/slither-wraith.meta.js";
   const UPDATE_ASSET_BASE = "https://github.com/" + REPO + "/releases/download/v";
   const UPDATE_RAW_BASE = "https://raw.githubusercontent.com/" + REPO + "/v";
+  let staging = false;
 
   function parseMetaVersion(text) {
     const m = String(text || "").match(/@version\s+([\d.]+)/);
@@ -6510,6 +6530,223 @@
     throw lastErr || new Error("download failed");
   }
 
+  // GitHub release asset digest: "sha256:<64 hex>". Empty when absent.
+  function parseDigest(digest) {
+    const m = /^sha256:([0-9a-f]{64})$/i.exec(String(digest || "").trim());
+    return m ? m[1].toLowerCase() : "";
+  }
+
+  // UTF-8 bytes and text without needing TextEncoder or TextDecoder.
+  function utf8Bytes(text) {
+    const s = String(text == null ? "" : text);
+    if (typeof TextEncoder === "function") return new TextEncoder().encode(s);
+    const out = [];
+    for (let i = 0; i < s.length; i += 1) {
+      let c = s.charCodeAt(i);
+      if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+        const c2 = s.charCodeAt(i + 1);
+        if (c2 >= 0xdc00 && c2 <= 0xdfff) {
+          c = 0x10000 + ((c - 0xd800) << 10) + (c2 - 0xdc00);
+          i += 1;
+        }
+      }
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return new Uint8Array(out);
+  }
+  function utf8Text(bytes) {
+    const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+    if (typeof TextDecoder === "function") return new TextDecoder("utf-8").decode(data);
+    let out = "";
+    let i = 0;
+    while (i < data.length) {
+      const b = data[i];
+      let cp = 0xfffd;
+      if (b < 0x80) { cp = b; i += 1; }
+      else if (b >= 0xc0 && b < 0xe0 && i + 1 < data.length) { cp = ((b & 31) << 6) | (data[i + 1] & 63); i += 2; }
+      else if (b >= 0xe0 && b < 0xf0 && i + 2 < data.length) { cp = ((b & 15) << 12) | ((data[i + 1] & 63) << 6) | (data[i + 2] & 63); i += 3; }
+      else if (b >= 0xf0 && b < 0xf8 && i + 3 < data.length) { cp = ((b & 7) << 18) | ((data[i + 1] & 63) << 12) | ((data[i + 2] & 63) << 6) | (data[i + 3] & 63); i += 4; }
+      else i += 1;
+      if (cp > 0xffff) {
+        cp -= 0x10000;
+        out += String.fromCharCode(0xd800 + (cp >> 10), 0xdc00 + (cp & 1023));
+      } else {
+        out += String.fromCharCode(cp);
+      }
+    }
+    return out;
+  }
+
+  // Every SHA-256 known for a release: the GitHub asset digest and the
+  // SHA256SUMS.txt line. An empty list means the file cannot be verified.
+  async function expectedHashes(tag, digest, sumsUrl) {
+    const t = String(tag || "").replace(/^v/, "");
+    const out = [];
+    const d = parseDigest(digest);
+    if (d) out.push(d);
+    const urls = [UPDATE_RAW_BASE + t + "/SHA256SUMS.txt"];
+    if (sumsUrl) urls.push(String(sumsUrl));
+    urls.push(UPDATE_ASSET_BASE + t + "/SHA256SUMS.txt");
+    for (let i = 0; i < urls.length && out.length < 2; i += 1) {
+      const u = urls[i];
+      if (u.indexOf("https://github.com/" + REPO + "/releases/download/") !== 0 && u.indexOf("https://raw.githubusercontent.com/" + REPO + "/") !== 0) continue;
+      try {
+        const txt = await fetchWithRetries(u, 1, true);
+        const got = parseSumHash(txt, "slither-wraith.user.js");
+        if (got) out.push(got);
+      } catch (_) { /* try the next checksum source */ }
+    }
+    return out;
+  }
+
+  // Check one download against every known hash and the tag version.
+  // Returns "" when the file is good, or the reason it is refused.
+  function verifyBytes(bytes, tag, expected) {
+    if (!expected || !expected.length) return "checksum missing";
+    const hex = sha256Hex(bytes);
+    for (let i = 0; i < expected.length; i += 1) {
+      if (expected[i] !== hex) return "checksum mismatch";
+    }
+    const want = String(tag || "").replace(/^v/, "");
+    const got = parseMetaVersion(bytesHead(bytes, 512));
+    if (!want || got !== want) return "version mismatch";
+    return "";
+  }
+
+  // Saved verified update: version, hash, time and source. The hash and the
+  // header version are checked again on every boot before the code runs.
+  function readStagedUpdate() {
+    try {
+      const raw = localStorage.getItem(UPDATE_STAGE_KEY);
+      if (!raw) return null;
+      if (raw.length > MAX_STAGE_BYTES * 2) return null;
+      const stage = JSON.parse(raw);
+      if (!stage || typeof stage.code !== "string" || !stage.v) return null;
+      if (stage.code.length > MAX_STAGE_BYTES) return null;
+      if (!/^[0-9a-f]{64}$/.test(String(stage.sha256 || ""))) return null;
+      const tag = String(stage.v).replace(/^v/, "");
+      if (!newerVersion(tag, VERSION)) return null;
+      if (parseMetaVersion(stage.code.slice(0, 512)) !== tag) return null;
+      if (sha256Hex(utf8Bytes(stage.code)) !== stage.sha256) return null;
+      return stage;
+    } catch (_) {
+      return null;
+    }
+  }
+  function saveStagedUpdate(tag, sha256, code) {
+    try {
+      localStorage.setItem(UPDATE_STAGE_KEY, JSON.stringify({ v: String(tag).replace(/^v/, ""), sha256: sha256, at: Date.now(), from: VERSION, code: code }));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+  function dropStagedUpdate() {
+    try { localStorage.removeItem(UPDATE_STAGE_KEY); } catch (_) {}
+  }
+  function readFailedUpdate() {
+    try {
+      const failed = JSON.parse(localStorage.getItem(UPDATE_FAIL_KEY) || "null");
+      if (failed && failed.v && typeof failed.sha256 === "string") return failed;
+    } catch (_) {}
+    return null;
+  }
+  function markFailedUpdate(tag, sha256, reason) {
+    try {
+      localStorage.setItem(UPDATE_FAIL_KEY, JSON.stringify({ v: String(tag).replace(/^v/, ""), sha256: sha256 || "", reason: reason || "", at: Date.now() }));
+    } catch (_) {}
+  }
+  function clearFailedUpdate() {
+    try { localStorage.removeItem(UPDATE_FAIL_KEY); } catch (_) {}
+  }
+  function markLastUpdate(ok, tag, reason) {
+    try {
+      localStorage.setItem(UPDATE_LAST_KEY, JSON.stringify({ v: String(tag || "").replace(/^v/, ""), from: VERSION, at: Date.now(), ok: !!ok, reason: reason || "" }));
+    } catch (_) {}
+  }
+
+  // Run a verified staged update before the installed copy. The staged code
+  // must set BOOT_OK while it boots. If it throws or leaves no marker, drop
+  // it, remember the failed hash and let the installed copy run (rollback).
+  function runStagedUpdate() {
+    if (document[UPDATE_BOOTSTRAP]) return false;
+    let raw = null;
+    try { raw = localStorage.getItem(UPDATE_STAGE_KEY); } catch (_) { return false; }
+    if (!raw) return false;
+    const stage = readStagedUpdate();
+    if (!stage) {
+      dropStagedUpdate();
+      return false;
+    }
+    const failed = readFailedUpdate();
+    if (failed && failed.v === stage.v && failed.sha256 === stage.sha256) {
+      dropStagedUpdate();
+      return false;
+    }
+    document[UPDATE_BOOTSTRAP] = 1;
+    let booted = false;
+    try {
+      const run = new Function(stage.code);
+      run();
+      booted = !!document[BOOT_OK];
+    } catch (_) {
+      booted = false;
+    }
+    if (!booted) {
+      markFailedUpdate(stage.v, stage.sha256, "boot");
+      markLastUpdate(false, stage.v, "boot");
+      dropStagedUpdate();
+      try {
+        document[GUARD] = 0;
+        document[Symbol.for("f7a2")] = undefined;
+      } catch (_) {}
+      try {
+        if (typeof document.querySelectorAll === "function") {
+          const nodes = document.querySelectorAll(".sob");
+          for (let i = 0; i < nodes.length; i += 1) {
+            const n = nodes[i];
+            if (n && n.parentNode && typeof n.parentNode.removeChild === "function") n.parentNode.removeChild(n);
+          }
+        }
+      } catch (_) {}
+      return false;
+    }
+    markLastUpdate(true, stage.v, "");
+    clearFailedUpdate();
+    return true;
+  }
+
+  // Download, verify and save one update for the next load. Fail closed:
+  // missing checksum, mismatch, wrong version or storage error saves nothing.
+  async function stageVerifiedUpdate(info) {
+    const tag = String((info && info.tag) || "").replace(/^v/, "");
+    if (!tag || !newerVersion(tag, VERSION)) return { ok: false, reason: "not newer" };
+    const list = Array.isArray(info && info.urls) ? info.urls : [];
+    const urls = [];
+    for (let i = 0; i < list.length; i += 1) {
+      const u = String(list[i] || "");
+      if (u.indexOf("https://github.com/" + REPO + "/releases/download/") === 0 || u.indexOf("https://raw.githubusercontent.com/" + REPO + "/") === 0) urls.push(u);
+    }
+    if (!urls.length) return { ok: false, reason: "bad url" };
+    let bytes = null;
+    for (let i = 0; i < urls.length && !bytes; i += 1) {
+      try { bytes = await downloadBytes(urls[i], 2); } catch (_) { bytes = null; }
+    }
+    if (!bytes) return { ok: false, reason: "download failed" };
+    const expected = await expectedHashes(tag, (info && info.digest) || "", (info && info.sumsUrl) || "");
+    const bad = verifyBytes(bytes, tag, expected);
+    if (bad) return { ok: false, reason: bad };
+    const code = utf8Text(bytes);
+    const codeSha = sha256Hex(utf8Bytes(code));
+    const failed = readFailedUpdate();
+    if (failed && failed.v === tag && failed.sha256 === codeSha) return { ok: false, reason: "boot failed before" };
+    if (!saveStagedUpdate(tag, codeSha, code)) return { ok: false, reason: "storage full" };
+    return { ok: true, v: tag, sha256: codeSha };
+  }
+
   // Last finished check, kept in localStorage next to this release: the tag,
   // the short note and the asset URL. Only a record written by this release
   // counts, so an older version never hides the pill for the next six hours.
@@ -6531,7 +6768,13 @@
   function paintUpdateFromCache(saved) {
     const tag = String((saved && saved.latest) || "");
     if (tag && newerVersion(tag, VERSION)) {
-      paintUpdate("new", tag, saved.note || "", saved.asset || (UPDATE_ASSET_BASE + tag + "/slither-wraith.user.js"));
+      const url = saved.asset || (UPDATE_ASSET_BASE + tag + "/slither-wraith.user.js");
+      const staged = readStagedUpdate();
+      if (staged && staged.v === tag) {
+        paintUpdate("new", tag, "reload to use v" + tag, url, "ready");
+      } else {
+        paintUpdate("new", tag, saved.note || "", url);
+      }
     } else {
       paintUpdate("ok", tag, "", "");
     }
@@ -6547,13 +6790,15 @@
     }
     if (link.dataset.state === "checking") return;
     paintUpdate("checking", "", "", "");
-    // Source order: GitHub API (CORS *; tag, body and assets), raw main meta
-    // (CORS *; version only), then the release asset meta URL. The asset URL
+    // Source order: GitHub API (CORS *; tag, body, asset digest), raw main
+    // meta (CORS *; version only), then the release meta URL. The asset URL
     // has no CORS header in browsers, so it is only a last resort.
     (async function () {
       let tag = "";
       let body = "";
       let assetUrl = "";
+      let digest = "";
+      let sumsUrl = "";
       try {
         const r = await fetch(UPDATE_API_URL, { cache: "no-store", credentials: "omit" });
         if (r && r.ok) {
@@ -6564,9 +6809,12 @@
           for (let i = 0; i < list.length; i += 1) {
             const a = list[i];
             const u = String((a && a.browser_download_url) || "");
-            if (a && a.name === "slither-wraith.user.js" && u.indexOf("https://github.com/" + REPO + "/releases/download/") === 0) {
+            if (!a || u.indexOf("https://github.com/" + REPO + "/releases/download/") !== 0) continue;
+            if (a.name === "slither-wraith.user.js") {
               assetUrl = u;
-              break;
+              digest = String(a.digest || "");
+            } else if (a.name === "SHA256SUMS.txt") {
+              sumsUrl = u;
             }
           }
         }
@@ -6575,7 +6823,7 @@
         try { tag = parseMetaVersion(await fetchWithRetries(UPDATE_RAW_META_URL, 1, true)); } catch (_) { tag = ""; }
       }
       if (!tag) {
-        try { tag = parseMetaVersion(await fetchWithRetries(UPDATE_ASSET_BASE + "latest/slither-wraith.meta.js", 1, true)); } catch (_) { tag = ""; }
+        try { tag = parseMetaVersion(await fetchWithRetries(UPDATE_LATEST_META_URL, 1, true)); } catch (_) { tag = ""; }
       }
       if (!tag) {
         paintUpdate("err", "", "", "");
@@ -6596,7 +6844,34 @@
       }
       const asset = assetUrl || (UPDATE_ASSET_BASE + tag + "/slither-wraith.user.js");
       saveUpdateCache(tag, note, asset);
+      const staged = readStagedUpdate();
+      if (staged && staged.v === tag) {
+        paintUpdate("new", tag, "reload to use v" + tag, asset, "ready");
+        return;
+      }
       paintUpdate("new", tag, note, asset);
+      // Auto update: only when the API gave the asset and its SHA-256 digest.
+      // No clicks: download from raw at the tag (CORS *), check every hash,
+      // then save it for the next load.
+      if (!assetUrl || !parseDigest(digest) || staging) return;
+      staging = true;
+      try {
+        const box = document.getElementById("sob-upd-note");
+        if (box) { box.textContent = "downloading v" + tag + " ..."; box.className = "sob-note on"; }
+        const res = await stageVerifiedUpdate({ tag: tag, urls: [UPDATE_RAW_BASE + tag + "/slither-wraith.user.js", assetUrl], digest: digest, sumsUrl: sumsUrl });
+        if (res && res.ok) {
+          paintUpdate("new", tag, "reload to use v" + tag, asset, "ready");
+        } else if (res && res.reason) {
+          try { localStorage.removeItem(UPDATE_KEY); } catch (_) {}
+          const why = res.reason === "boot failed before" ? "update failed before" : res.reason;
+          paintUpdate("new", tag, why + " - not updated", asset);
+        }
+      } catch (_) {
+        try { localStorage.removeItem(UPDATE_KEY); } catch (_) {}
+        paintUpdate("new", tag, "update failed - not updated", asset);
+      } finally {
+        staging = false;
+      }
     })().catch(function () {
       paintUpdate("err", "", "", "");
     });
@@ -6612,31 +6887,31 @@
     return s;
   }
 
-  // Verify and save the update: download with retries, compare the SHA-256
-  // with the release SHA256SUMS.txt served from raw GitHub, check the @version
-  // in the file matches the tag, then save through a Blob link. Any failure
+  // Verify and save the update by hand: download with retries, compare the
+  // SHA-256 with the release digest and SHA256SUMS.txt, check the @version in
+  // the file matches the tag, then save through a Blob link. Any failure
   // returns false so the caller can open the release asset URL instead. The
   // checksum is required: a download without a matching sum is never saved.
   async function saveVerifiedUpdate(url, tag, box) {
     if (box) { box.textContent = "downloading v" + tag + " ..."; box.className = "sob-note on"; }
-    const bytes = await downloadBytes(url, 3);
-    let sum = "";
-    try {
-      const txt = await fetchWithRetries(UPDATE_RAW_BASE + tag + "/SHA256SUMS.txt", 2, true);
-      sum = parseSumHash(txt, "slither-wraith.user.js");
-    } catch (_) { sum = ""; }
-    if (!sum) {
-      if (box) { box.textContent = "checksum missing - opening GitHub"; box.className = "sob-note on"; }
-      return false;
+    const t = String(tag || "").replace(/^v/, "");
+    const urls = [];
+    if (t) urls.push(UPDATE_RAW_BASE + t + "/slither-wraith.user.js");
+    if (url) urls.push(String(url));
+    let bytes = null;
+    let lastErr = null;
+    for (let i = 0; i < urls.length && !bytes; i += 1) {
+      try { bytes = await downloadBytes(urls[i], 3); } catch (e) { lastErr = e; bytes = null; }
     }
-    const hex = sha256Hex(bytes);
-    if (sum !== hex) {
-      if (box) { box.textContent = "checksum mismatch - opening GitHub"; box.className = "sob-note on"; }
-      return false;
-    }
-    const gotVer = parseMetaVersion(bytesHead(bytes, 512));
-    if (tag && gotVer && gotVer !== String(tag).replace(/^v/, "")) {
-      if (box) { box.textContent = "version mismatch - opening GitHub"; box.className = "sob-note on"; }
+    if (!bytes) throw lastErr || new Error("download failed");
+    let expected = [];
+    try { expected = await expectedHashes(tag, "", ""); } catch (_) { expected = []; }
+    const bad = verifyBytes(bytes, tag, expected);
+    if (bad) {
+      if (box) {
+        box.textContent = bad === "checksum missing" ? "checksum missing - opening GitHub" : (bad === "version mismatch" ? "version mismatch - opening GitHub" : "checksum mismatch - opening GitHub");
+        box.className = "sob-note on";
+      }
       return false;
     }
     const U = window.URL || window.webkitURL;
@@ -6680,6 +6955,16 @@
       if (!url) return;
       const tag = (link && link.dataset && link.dataset.tag) || "";
       const box = document.getElementById("sob-upd-note");
+      // A staged update is verified and waiting: a reload runs it now.
+      if (link && link.dataset && link.dataset.ready === "1") {
+        try {
+          if (window.location && typeof window.location.reload === "function") { window.location.reload(); return; }
+        } catch (_) {}
+        try {
+          if (typeof location !== "undefined" && typeof location.reload === "function") { location.reload(); return; }
+        } catch (_) {}
+        return;
+      }
       saveVerifiedUpdate(url, tag, box).then(function (ok) {
         if (!ok && typeof window.open === "function") window.open(url, "_blank", "noopener");
       }).catch(function () {
@@ -6698,11 +6983,12 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();
   requestAnimationFrame(frame);
+  document[BOOT_OK] = VERSION;
   } catch (err) {
     try {
       const box = document.createElement("div");

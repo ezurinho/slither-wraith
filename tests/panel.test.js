@@ -132,7 +132,7 @@ test('the update badge adds a short note from the release body', () => {
   assert.match(source, /function shortNote\(body\) \{\s*\n\s*return shortNotes\(body, 1\)\[0\] \|\| "";/);
   assert.match(source, /let note = shortNotes\(body, 1\)\.join\(""\);/);
   assert.match(source, /id="sob-upd-get"/);
-  assert.match(source, /function paintUpdate\(state, tag, note, url\)/);
+  assert.match(source, /function paintUpdate\(state, tag, note, url, mode\)/);
   assert.match(source, /shortNotes\(sec, 1\)\.join\(""\);/);
   assert.match(source, /download v" \+ tag/);
   assert.match(source, /id="sob-upd-note"/);
