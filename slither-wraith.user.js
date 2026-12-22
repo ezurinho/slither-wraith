@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.42.0
+// @version      6.43.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.42.0";
+  const VERSION = "6.43.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -278,10 +278,23 @@
   // Run history and lifetime totals live in localStorage and survive reloads.
   // Bad JSON or a missing store falls back to empty, never to a crash.
   const CAUSES = ["wall", "enemy", "menu"];
+  // Stored or imported timestamps can be junk (huge, negative, NaN). Clamp to
+  // a real Date range so exports never throw on an invalid time value.
+  const MAX_DATE_MS = 8640000000000000;
+  function safeWhenMs(when) {
+    const n = Number(when) || Date.now();
+    return Number.isFinite(n) && Math.abs(n) <= MAX_DATE_MS ? n : Date.now();
+  }
+  function safeIso(ms) {
+    const n = Math.round(Number(ms) || 0);
+    if (!Number.isFinite(n) || n <= 0 || n > MAX_DATE_MS) return "";
+    return new Date(n).toISOString();
+  }
   function readRuns() {
     try {
       const a = JSON.parse(localStorage.getItem(RUNS_KEY) || "[]");
       if (!Array.isArray(a)) return [];
+      const maxAt = Date.now() + 86400000;
       return a
         .filter((r) => r && typeof r === "object" && Number.isFinite(Number(r.len)))
         .slice(0, 10)
@@ -290,7 +303,7 @@
           peak: Math.max(0, Math.round(Number(r.peak || r.len) || 0)),
           ms: Math.max(0, Math.round(Number(r.ms) || 0)),
           cause: CAUSES.indexOf(r.cause) >= 0 ? r.cause : "enemy",
-          at: Math.max(0, Math.round(Number(r.at) || 0)),
+          at: Math.min(maxAt, Math.max(0, Math.round(Number(r.at) || 0))),
         }));
     } catch (e) {
       return [];
@@ -310,8 +323,7 @@
     for (let i = 0; i < src.length; i += 1) {
       const r = src[i] || {};
       const cause = CAUSES.indexOf(r.cause) >= 0 ? r.cause : "enemy";
-      const at = Math.max(0, Math.round(Number(r.at) || 0));
-      const iso = at ? new Date(at).toISOString() : "";
+      const iso = safeIso(r.at);
       const len = Math.max(0, Math.round(Number(r.len) || 0));
       const peak = Math.max(0, Math.round(Number(r.peak || r.len) || 0));
       const ms = Math.max(0, Math.round(Number(r.ms) || 0));
@@ -397,7 +409,6 @@
       streak: streak,
       bestStreak: bestStreak,
       avgRuns: played ? runs / played : 0,
-      avgLen: runs ? 0 : 0,
       days: keys,
     };
   }
@@ -771,7 +782,7 @@
     const days = daily && daily.days && typeof daily.days === "object" ? daily.days : {};
     return JSON.stringify({
       version: VERSION,
-      exportedAt: new Date(Number(when) || Date.now()).toISOString(),
+      exportedAt: new Date(safeWhenMs(when)).toISOString(),
       lifetime: {
         runs: Math.max(0, Number(lf.runs) || 0),
         best: Math.max(0, Number(lf.best) || 0),
@@ -793,7 +804,7 @@
     const src = Array.isArray(list) ? list : [];
     const lf = life && typeof life === "object" ? life : emptyLife();
     const x = insightsOf(src, lf);
-    const whenMs = Number(when) || Date.now();
+    const whenMs = safeWhenMs(when);
     const d = new Date(whenMs);
     const pad = function (n) { return (n < 10 ? "0" : "") + n; };
     const key = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
@@ -971,7 +982,8 @@
   // Daily totals kept by local date for the today card and the seven-day bars.
   // Fourteen days survive reloads; junk dates or entries are dropped, never fatal.
   function dayStamp(ts) {
-    const d = new Date(ts === undefined ? Date.now() : ts);
+    let d = new Date(ts === undefined ? Date.now() : ts);
+    if (!Number.isFinite(d.getTime())) d = new Date();
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
   function emptyDaily() {
@@ -988,11 +1000,15 @@
         if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
         const r = o.days[k];
         if (!r || typeof r !== "object") continue;
-        out.days[k] = {
+        const day = {
           runs: Math.max(0, Math.round(Number(r.runs) || 0)),
           best: Math.max(0, Math.round(Number(r.best) || 0)),
           ms: Math.max(0, Math.round(Number(r.ms) || 0)),
         };
+        if (r.last != null && Number.isFinite(Number(r.last))) {
+          day.last = Math.max(0, Math.round(Number(r.last)));
+        }
+        out.days[k] = day;
       }
       return out;
     } catch (e) {
@@ -1012,8 +1028,10 @@
     const d = readDaily();
     const k = dayStamp(when);
     const r = d.days[k] || { runs: 0, best: 0, ms: 0 };
+    const lastLen = Math.max(0, Math.round(Number(len) || 0));
     r.runs += 1;
-    r.best = Math.max(r.best, Math.max(0, Math.round(Number(len) || 0)));
+    r.best = Math.max(r.best, lastLen);
+    r.last = lastLen;
     r.ms += Math.max(0, Math.round(Number(ms) || 0));
     d.days[k] = r;
     S.daily = d;
@@ -4498,15 +4516,16 @@
     if (typeof recBars.replaceChildren === "function") recBars.replaceChildren();
     else recBars.innerHTML = "";
     let painted = 0;
-    for (let i = runs.length - 1; i >= 0 && painted < 10; i -= 1) {
+    for (let i = Math.min(runs.length, 10) - 1; i >= 0 && painted < 10; i -= 1) {
       const r = runs[i] || {};
       const len = Math.max(0, Math.round(Number(r.len) || 0));
       const col = node("div", "sob-rb");
       const bar = node("div", "sob-rb-fill");
       bar.style.height = Math.max(4, Math.round(clamp(len / Math.max(1, rec.last ? rec.last.len : len), 0, 1) * 100)) + "%";
       col.appendChild(bar);
-      col.title = "run " + (i + 1) + " \u00b7 " + commas(len) + (rec.runs.some((x) => x.index === i) ? " \u00b7 record" : "");
-      const isRec = rec.runs.some((x) => x.index === i);
+      const recIdx = runs.length - 1 - i;
+      const isRec = rec.runs.some((x) => x.index === recIdx);
+      col.title = "run " + (runs.length - i) + " \u00b7 " + commas(len) + (isRec ? " \u00b7 record" : "");
       if (isRec) col.className += " rec";
       recBars.appendChild(col);
       painted += 1;
@@ -5165,7 +5184,8 @@
 
   function paint() {
     const t = now();
-    const budget = 1 - clamp(boostUsedMs() / (CFG.boostWindowMs * CFG.boostDuty), 0, 1);
+    const boostCap = CFG.boostWindowMs * CFG.boostDuty;
+    const budget = boostCap > 0 ? 1 - clamp(boostUsedMs() / boostCap, 0, 1) : 0;
 
     let label = S.state;
     let kind = S.kind;

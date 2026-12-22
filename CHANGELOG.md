@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.43.0 - 2026-12-22
+
+- **Fix: daily stats never saved the last run.** `recordDaily` wrote `{runs, best, ms}` and `readDaily` dropped any other field, so `last` was always missing: the fourteen-day strip never marked a day as a win or loss and the summary always read `avg last —`. `recordDaily` now stores `last` (the newest run length of that day) and `readDaily` keeps it; old days without `last` stay `null` instead of reading as zero.
+- **Fix: records card highlighted the wrong run.** `recordsOf` indexes runs oldest first (it reverses the newest-first log), but `paintRecords` compared that index with the newest-first loop index, so with four or more runs the record highlight landed on another bar. The bars now map the index back (`runs.length - 1 - i`), are numbered oldest to newest (`run 1` is the oldest) and paint the newest ten when the log is longer.
+- **Fix: CSV and JSON exports threw on corrupt timestamps.** `runsCsv` and `statsJson` called `toISOString()` on any stored `at`/`when`, so a huge or infinite value raised `RangeError: Invalid time value` and broke the export. `readRuns` now clamps `at` to `0..now + 1 day`, `runsCsv` leaves an out-of-range time empty, `statsJson`/`statsLine` fall back to now, and `dayStamp` falls back to today.
+- **Cleanup:** removed the dead `avgLen` field from `weekRecap` and guarded the boost gauge division when `boostDuty` is 0 (config import allows 0).
+- Tests: `tests/features643.test.js` (9 checks: version pins and wiring, recordDaily -> readDaily -> lastDays with real data, legacy days without last, finishRun and the win/loss strip, record highlight and bar numbering, newest ten bars, corrupt timestamps in CSV/JSON/statsLine, readRuns clamp and dayStamp fallback, weekRecap field and boostDuty 0); 198 unit tests.
+- Version bumped to 6.43.0 everywhere; meta and SHA256SUMS.txt rebuilt.
+
 ## 6.42.0 - 2026-12-22
 
 - **Tilt guard: full auto stops after a streak of short runs.** New `tilt guard` row (on by default) and `tilt limit` slider (2-12, default 4) in Simple and Advanced, right under the loop cap. A short run is a wall or enemy death under `tiltMinLen` (1,000 length); a run at or above the floor resets the streak and a run the player ended by leaving to the menu is not a loss and resets it too. At the limit the loop stops through the same halt path as the daily budget: the loop line reads `fullauto: stopped: tilt guard · loop N`, the `run` diagnostic reads `halted`, and pressing start clears the halt and the streak. The session card gains a `tilt 2/4 short runs` line (`tilt off` when the guard is off, `tilt —` before the first short run) with `data-streak`, `data-max`, `data-on`. Pure helpers `tiltShort`, `tiltStep`, `tiltLabel`, `tiltLine` and `haltForTilt`; config keys `tiltGuard`, `tiltMax`, `tiltMinLen` are sanitized and carried by export/import.
