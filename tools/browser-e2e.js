@@ -77,6 +77,9 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%}
   window.playing = true;
   window.xm = 0; window.ym = 0;
   window.setAcceleration = function(){};
+  window.no_raf = false;
+  window.__oef = 0;
+  window.oef = function(){ window.__oef += 1; };
   window.__plays = 0;
   var selfPts = []; for (var i = 0; i < 30; i++) selfPts.push({ xx: 4000 - i*8, yy: 4000, r: 14 });
   window.slither = { xx: 4000, yy: 4000, sc: 1, sct: 120, wang: 0.55, pts: selfPts };
@@ -2035,6 +2038,150 @@ async function main() {
   assert.match(autoLoop.text, /^fullauto: (playing|menu|rejoin in \d\.\d s) \u00b7 loop 1$/, 'the loop line reads fullauto after the automatic start');
   assert.equal(await evaluate(`window.playing`), true, 'the fixture is live again after the automatic start');
 
+  // 10n. Pace vs best (6.46.0): the session line compares the open run with
+  // the best timeline at the same elapsed time, and the two new rows live in
+  // simple mode.
+  const paceUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S; const CFG = h.CFG;
+    const prev = { pace: S.pace, runOpen: S.runOpen, runStartAt: S.runStartAt, size: S.size };
+    const line = document.querySelector('.sob-pace');
+    const rows = [...document.querySelectorAll('.sob-row')].map((r) => ({
+      label: r.textContent.trim(),
+      display: getComputedStyle(r).display,
+      checked: r.querySelector('input') ? r.querySelector('input').checked : null,
+    }));
+    const bgRow = rows.find((r) => r.label === 'background play');
+    const netRow = rows.find((r) => r.label === 'net guard');
+    S.pace = { len: 2000, ms: 20000, pts: [[0, 100], [10000, 1100], [20000, 2000]] };
+    S.runOpen = true; S.runStartAt = performance.now() - 10000; S.size = 1500;
+    h.dbg.paint();
+    const up = { text: line ? line.textContent : '', cls: line ? line.className : '', delta: line ? line.getAttribute('data-delta') : '', best: line ? line.getAttribute('data-best') : '' };
+    S.size = 500;
+    h.dbg.paint();
+    const down = { text: line ? line.textContent : '', cls: line ? line.className : '' };
+    S.size = 1100;
+    h.dbg.paint();
+    const even = { text: line ? line.textContent : '' };
+    S.runOpen = false;
+    h.dbg.paint();
+    const idle = { text: line ? line.textContent : '' };
+    S.pace = prev.pace; S.runOpen = prev.runOpen; S.runStartAt = prev.runStartAt; S.size = prev.size;
+    h.dbg.paint();
+    return { hasLine: Boolean(line), rows: rows.filter((r) => /background play|net guard/.test(r.label)), up: up, down: down, even: even, idle: idle, defaults: { bgPlay: CFG.bgPlay, netGuard: CFG.netGuard } };
+  })()`);
+  assert.equal(paceUi.hasLine, true, 'the pace line lives in the session card');
+  assert.equal(paceUi.rows.length, 2, 'background play and net guard rows exist');
+  assert.equal(paceUi.rows[0].label, 'background play');
+  assert.notEqual(paceUi.rows[0].display, 'none', 'background play row shows in simple mode');
+  assert.equal(paceUi.rows[0].checked, true, 'background play is on by default');
+  assert.equal(paceUi.rows[1].label, 'net guard');
+  assert.notEqual(paceUi.rows[1].display, 'none', 'net guard row shows in simple mode');
+  assert.equal(paceUi.rows[1].checked, true, 'net guard is on by default');
+  assert.equal(paceUi.up.text, 'pace +400 vs best');
+  assert.match(paceUi.up.cls, /\bup\b/);
+  assert.equal(paceUi.up.delta, '400');
+  assert.equal(paceUi.up.best, '2000');
+  assert.equal(paceUi.down.text, 'pace -600 vs best');
+  assert.match(paceUi.down.cls, /\bdown\b/);
+  assert.equal(paceUi.even.text, 'pace even');
+  assert.equal(paceUi.idle.text, 'pace \u2014');
+
+  // 10o. Background play (6.46.0): a hidden tab pumps the game loop from the
+  // worker and ticks the bot; showing the tab stops the pump.
+  const bgPure = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const before = window.__oef;
+    const ok = h.dbg.bgPump(window);
+    return { supported: h.dbg.bgSupported(window), ok: ok, pumped: window.__oef - before, noRaf: window.no_raf };
+  })()`);
+  assert.equal(bgPure.supported, true, 'the replica exposes the oef loop');
+  assert.equal(bgPure.ok, true);
+  assert.equal(bgPure.pumped, 1, 'bgPump calls the game loop once');
+  assert.equal(bgPure.noRaf, false, 'no_raf is restored after the pump');
+  await evaluate(`(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  })()`);
+  await sleep(350);
+  const hiddenUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    return { oef: window.__oef, frames: h.S.bgFrames, at: h.S.bgAt };
+  })()`);
+  assert.ok(hiddenUi.oef >= 2, 'the hidden tab pumps the game loop: ' + hiddenUi.oef);
+  assert.ok(hiddenUi.frames > 0, 'the hidden tab counts pumped frames: ' + hiddenUi.frames);
+  assert.ok(hiddenUi.at > 0, 'the last pump time is recorded');
+  await evaluate(`(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  })()`);
+  await sleep(200);
+  const afterShow = await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; return h.S.bgFrames; })()`);
+  await sleep(200);
+  const afterShow2 = await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; return h.S.bgFrames; })()`);
+  assert.equal(afterShow2, afterShow, 'showing the tab stops the background pump');
+  const bgPill = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    h.dbg.paint();
+    const el = [...document.querySelectorAll('.sob-diag span')].find((s) => /^bg play/.test(s.textContent));
+    return el ? { display: el.style.display, text: el.textContent, cls: el.className } : null;
+  })()`);
+  assert.ok(bgPill, 'the bg play pill exists');
+  assert.notEqual(bgPill.display, 'none', 'the bg play pill shows right after a hidden stretch');
+  assert.match(bgPill.text, /^bg play \u00b7 \d+$/);
+
+  // 10p. Net guard (6.46.0): a quiet game socket grows the pad and shows the
+  // net guard pill; a fresh message clears it after the hold.
+  const netUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const selfPts = [];
+    for (let i = 0; i < 20; i += 1) selfPts.push({ xx: 4000 - i * 8, yy: 4000, r: 14 });
+    window.slither = { xx: 4000, yy: 4000, sc: 1, sct: 20, wang: 0, pts: selfPts };
+    window.slithers = [window.slither];
+    window.playing = true;
+    window.foods_c = window.foods ? window.foods.length : 0;
+    const listeners = {};
+    window.ws = {
+      addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+      removeEventListener(type, fn) { listeners[type] = (listeners[type] || []).filter((f) => f !== fn); },
+      emit(type) { (listeners[type] || []).slice().forEach((fn) => fn({ type: type })); },
+    };
+    h.dbg.tick();
+    const hooked = S.wsRef === window.ws && S.wsAt > 0;
+    S.wsAt = performance.now() - 1000;
+    S.alive = true; S.lastMove = performance.now(); S.runStartAt = performance.now();
+    S.lagging = false;
+    h.dbg.tick();
+    const lag = { on: S.netLag, until: S.netUntil };
+    const padLag = h.dbg.ownPad();
+    h.dbg.paint();
+    const pill = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'net guard');
+    const pillOn = pill ? { display: pill.style.display, cls: pill.className } : null;
+    S.netLag = false;
+    const padBase = h.dbg.ownPad();
+    S.netLag = true;
+    S.netUntil = performance.now() - 1;
+    window.ws.emit('message');
+    S.lastMove = performance.now();
+    h.dbg.tick();
+    const cleared = { on: S.netLag };
+    h.dbg.paint();
+    const pillOff = pill ? pill.style.display : 'missing';
+    window.ws = null;
+    S.wsRef = null; S.wsAt = 0; S.netLag = false; S.netUntil = 0;
+    return { hooked: hooked, lag: lag, padLag: padLag, padBase: padBase, pillOn: pillOn, cleared: cleared, pillOff: pillOff };
+  })()`);
+  assert.equal(netUi.hooked, true, 'the game socket is hooked for net guard');
+  assert.equal(netUi.lag.on, true, 'one second of socket silence arms the net guard');
+  assert.ok(netUi.lag.until > 0, 'the hold window is set');
+  assert.ok(netUi.padLag > netUi.padBase * 1.2 && netUi.padLag < netUi.padBase * 1.3, 'the net guard grows the pad about a quarter');
+  assert.ok(netUi.pillOn, 'the net guard pill exists');
+  assert.notEqual(netUi.pillOn.display, 'none');
+  assert.equal(netUi.pillOn.cls, 'warn');
+  assert.equal(netUi.cleared.on, false, 'a fresh socket message clears the guard after the hold');
+  assert.equal(netUi.pillOff, 'none');
+
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
   const clickRadar = `(() => {
@@ -2051,7 +2198,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

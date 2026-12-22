@@ -203,8 +203,8 @@ test('food cluster, spawn shield, hunt assist and value food are part of the pan
   assert.match(source, /function huntAssistDir\(\) \{/);
   assert.match(source, /function huntAssistScore\(dir\) \{/);
   assert.match(source, /function foodWeight\(fs\) \{/);
-  assert.match(source, /S\.cluster = CFG\.clusterFeed \? clusterDir\(\) : null;/);
-  assert.match(source, /S\.huntTip = huntAssistDir\(\);/);
+  assert.match(source, /S\.cluster = CFG\.clusterFeed && !S\.netLag \? clusterDir\(\) : null;/);
+  assert.match(source, /S\.huntTip = S\.netLag \? null : huntAssistDir\(\);/);
   assert.match(source, /clusterScore\(dir\) \* CFG\.clusterW \* aggro \+/);
   assert.match(source, /huntAssistScore\(dir\) \* aggro \+/);
   assert.match(source, /huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg/);

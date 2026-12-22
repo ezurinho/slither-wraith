@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.45.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.46.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.45.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.46.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -83,6 +83,14 @@ out the autopilot stops.
   `fullauto: stopped: tilt guard · loop N`, the session card shows
   `tilt 2/4 short runs` and pressing start clears the halt. A stopped
   autopilot (`stop` or `F10`) never auto joins or presses Play Again.
+- **Background play** (on by default, Simple and Advanced): the game and the
+  bot keep running when the tab is hidden or the window is minimized. A Web
+  Worker ticks every 30 ms (worker timers are not throttled in hidden tabs) and
+  calls the game loop (`oef`) with `no_raf` set, so the snake still steers,
+  boosts, eats and rejoins. Game socket messages drive the same tick as a
+  fallback when a Worker cannot start. If the page has no `oef` loop, nothing
+  is pumped and the old pause stays. The diagnostics row shows `bg play · 42`
+  for 30 s after the last pumped frame. The **background play** row turns it off.
 - **FPS pill and lag backoff** (Simple and Advanced): the session card shows the
   live frame rate (`fps 60 · ok`). A short dip reads `fps 18 · low 1.2 s`; when
   the rate stays under `lagMinFps` for 3 s the pill turns to `fps 14 · lag 4.0 s
@@ -94,7 +102,11 @@ out the autopilot stops.
   from the last saved runs) and the **kills per minute** line (`kills/min` and `kills/hh` from the session
   kills over the elapsed session time). A life is counted once when it ends, either back at
   the menu or after the snake stops moving for 2.5 s. **reset runs** clears the
-  four cells.
+  four cells. The **pace** line compares the open run with the best saved run at
+  the same time: the best run keeps a length sample every 2 s in `sl.pace`, and
+  the line reads `pace +240 vs best`, `pace -80 vs best`, `pace even` or
+  `pace —`. It turns green when ahead and red when behind; **reset lifetime**
+  clears the reference too.
 - **Lifetime** (`lifetime`): **best ever**, **total runs**, **played** time and
   **kills** saved across reloads; **reset lifetime** clears them. The **causes** line under
   the card counts every saved run by what ended it (`wall`, `enemy`, `menu`)
@@ -201,6 +213,11 @@ out the autopilot stops.
   the limit the boost stops and the safety pad used by the body and wall model
   grows by a quarter, so the snake keeps more room while samples are late. A
   `lag guard · N fps` pill shows the rate and the **lag guard** row turns it off.
+- **Net guard** (on by default): when the game socket goes quiet for more than
+  0.25 s the bot treats the data as stale. For the next 15 s the safety pad
+  grows by a quarter, boost stops and hunts, hot spots and food clusters are
+  skipped. A `net guard` pill shows while it is active and the **net guard**
+  row turns it off.
 - **Anti-stuck** (on by default, 1.2 s window, 1.8 s hold): when the head makes
   no net progress for 1.2 s the planner locks one escape heading toward open
   water, stops boosting and lets the planner breathe again after the hold. An
@@ -246,7 +263,7 @@ every config key.
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
 - **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap` / `loop cap`). With full auto on the same line leads with `fullauto:` (`playing`, `rejoin in 1.2 s`, `stopped: ...`) followed by the loop count. Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a missing Play Again button backs off 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s; a size cap, a loop cap or the daily budget stops the loop with that reason on the line.
-- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.45.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
+- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.46.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
   `peak` is the highest length reached this session (the open run plus every saved run), `loops` is how many times the
   bot rejoined in this page load; both are left out until they are above zero, so a fresh page still says `session —`.
   The card carries `data-peak` and `data-loops`.
@@ -254,6 +271,7 @@ every config key.
 - **6.42.0 fixes**: `autoJoinTick` and `autoRestartTick` return early when `CFG.enabled` is false, so `stop` / `F10` no longer presses Play Again; `syncPanel` refreshes `full auto`, `auto join`, `auto restart`, `minimap`, `spawn shield` and the tilt rows after reset defaults or config import; `sessionSummary` compares the newest two saved runs (the log is newest first) instead of the two oldest.
 - **6.43.0 fixes**: `recordDaily` stores the day's newest run as `last` and `readDaily` keeps it, so the fourteen-day strip marks wins and losses and the summary shows a real `avg last`; the records bars highlight the real record run and number runs oldest to newest; `runsCsv`, `statsJson`, `statsLine`, `readRuns` and `dayStamp` survive corrupt timestamps instead of throwing; `weekRecap` drops the dead `avgLen` field and the boost gauge no longer divides by a zero `boostDuty`.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
+- **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
 - **6.45.0 self update**: the script now updates itself with no clicks. It checks the latest GitHub release, downloads from raw at the tag (release asset URLs have no CORS header in browsers), verifies the SHA-256 against the GitHub asset digest and `SHA256SUMS.txt`, checks `@version`, and stages the verified code for the next load. A failed boot rolls back to the installed copy and blocks that hash. The old download path could not work in a browser because release asset URLs lack CORS; the manual link now uses raw at the tag too. The release meta fallback URL was fixed (`vlatest` was wrong).
 - **Loop cap slider** (Simple and Advanced): the optional stop at N runs per page load is a slider (`loop cap`, 0-50) under the full auto row instead of a hidden config key. `0` reads `no cap` and never stops the loop; `1` reads `1 loop`; `3 loops` stops full auto after the third run with `fullauto: stopped: loop cap · loop 3`. The cap is saved in `sl.ui` and carried by export/import.
 - **FPS line in the session card**: `.sob-fpsrow` (`data-code`, `data-fps`, `data-backoff`) next to the loop line, fed by the `requestAnimationFrame` sampler every second. Under `lagMinFps` for `lagHoldMs` (3 s) it arms the backoff and the think, perceive and steer intervals grow by `lagBackoffFactor` (2).
@@ -280,7 +298,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # writes the meta file and SHA256SUMS.txt
-npm run check   # syntax, version sync and 224 unit tests (self update included)
+npm run check   # syntax, version sync and 239 unit tests (self update included)
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```

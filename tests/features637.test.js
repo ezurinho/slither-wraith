@@ -38,10 +38,10 @@ const sum = build(['sessionSummary', 'sessionSummaryLine', 'runDeltaText']);
 const sessionSummary = sum.sessionSummary;
 const sessionSummaryLine = sum.sessionSummaryLine;
 
-test('the userscript carries 6.45.0 and wires the new summary fields', () => {
-  assert.ok(source.includes('// @version      6.45.0'));
-  assert.ok(source.includes('const VERSION = "6.45.0";'));
-  assert.ok(meta.includes('// @version      6.45.0'));
+test('the userscript carries 6.46.0 and wires the new summary fields', () => {
+  assert.ok(source.includes('// @version      6.46.0'));
+  assert.ok(source.includes('const VERSION = "6.46.0";'));
+  assert.ok(meta.includes('// @version      6.46.0'));
   assert.ok(source.includes('sessCard.setAttribute("data-peak", String(sv.peak));'));
   assert.ok(source.includes('sessCard.setAttribute("data-loops", String(sv.loops));'));
   assert.ok(source.includes('sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine,'));
