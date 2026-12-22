@@ -1,0 +1,69 @@
+  /* ---------------- boot ---------------- */
+
+  applyTheme();
+  syncPanel();
+  applyVisibility();
+  applyPanelPos();
+  if (document.hidden) startBg();
+  checkUpdate(false);
+  setInterval(function () { checkUpdate(false); }, 10 * 60 * 1000);
+  (function () {
+    const link = document.getElementById("sob-upd");
+    if (link) link.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      checkUpdate(true);
+    });
+    const get = document.getElementById("sob-upd-get");
+    if (get) get.addEventListener("click", function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      const url = get.href;
+      if (!url) return;
+      const tag = (link && link.dataset && link.dataset.tag) || "";
+      const box = document.getElementById("sob-upd-note");
+      // A staged update is verified and waiting: a reload runs it now.
+      if (link && link.dataset && link.dataset.ready === "1") {
+        try {
+          if (window.location && typeof window.location.reload === "function") { window.location.reload(); return; }
+        } catch (_) {}
+        try {
+          if (typeof location !== "undefined" && typeof location.reload === "function") { location.reload(); return; }
+        } catch (_) {}
+        return;
+      }
+      saveVerifiedUpdate(url, tag, box).then(function (ok) {
+        if (!ok && typeof window.open === "function") window.open(url, "_blank", "noopener");
+      }).catch(function () {
+        if (box) { box.textContent = "download failed - opening GitHub"; box.className = "sob-note on"; }
+        if (typeof window.open === "function") window.open(url, "_blank", "noopener");
+      });
+    });
+  })();
+  if (CFG.human.stealth) {
+    togglePanel(false);
+    chip.textContent = "\u00b7";
+  }
+
+  setInterval(paint, 250);
+  document[Symbol.for("f7a2")] = {
+    CFG: CFG,
+    S: S,
+    save: saveCfg,
+    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, netOutage: netOutage, netGuardStep: netGuardStep, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+  };
+
+  paint();
+  requestAnimationFrame(frame);
+  document[BOOT_OK] = VERSION;
+  } catch (err) {
+    try {
+      const box = document.createElement("div");
+      box.className = "sob sob-chip";
+      box.style.display = "flex";
+      box.style.maxWidth = "320px";
+      box.style.whiteSpace = "normal";
+      box.textContent = "slither wraith: " + (err && err.message ? err.message : String(err));
+      (document.body || document.documentElement).appendChild(box);
+    } catch (_) { /* nothing left to paint on */ }
+    if (window.console && console.error) console.error("[slither-wraith] boot failed", err);
+  }
+})();

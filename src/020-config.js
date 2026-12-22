@@ -1,0 +1,199 @@
+  /* ---------------- config ---------------- */
+
+  const KEY = "sl.ui";
+  const BUDGET_KEY = "sl.sess";
+  const RUNS_KEY = "sl.runs";
+  const LIFE_KEY = "sl.life";
+  const DAILY_KEY = "sl.daily";
+  const GOAL_KEY = "sl.goalhist";
+  const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
+  const PANEL_KEY = "sl.panel";
+  const PACE_KEY = "sl.pace";
+
+  const PRESETS = {
+    safe: { caution: 1.35, hunt: false, horizonMs: 560, turnW: 3.2, boostDuty: 0.2 },
+    normal: { caution: 1.0, hunt: false, horizonMs: 520, turnW: 2.2, boostDuty: 0.34 },
+    aggro: { caution: 0.82, hunt: true, horizonMs: 470, turnW: 1.5, boostDuty: 0.45 },
+  };
+
+  const HUMAN_DEFAULTS = {
+    // Off by default: a hidden panel looked like "the script does nothing".
+    // The option stays for streamers; the chip then shows a label, not a dot.
+    stealth: false,
+    fatigue: true,
+    turnRate: 6.2,
+    reactMs: [110, 260],
+    overshoot: 0.09,
+    settle: 0.22,
+    burstMin: 350,
+    burstMax: 1800,
+    burstPauseMin: 600,
+    burstPauseMax: 3200,
+    respawnMin: 400,
+    respawnMax: 1800,
+    sessionMin: 6,
+    sessionMax: 26,
+    breakMin: 45,
+    breakMax: 260,
+    dailyMin: 55,
+    dailyMax: 140,
+    scoreCap: 60000,
+    deathPerMin: 0.03,
+  };
+
+  const DEFAULTS = {
+    preset: "normal",
+    enabled: true,
+    theme: "carbon",
+    mode: "simple",
+    stats: true,
+    assist: false,
+    boost: true,
+    boostGuard: true,
+    boostSafe: 260,
+    farmBoost: false,
+    hunt: false,
+    huntAssist: false,
+    huntAssistW: 26,
+    valueFood: true,
+    breaks: true,
+    autoJoin: true,
+    autoRestart: true,
+    fullAuto: true,
+    fullAutoMaxLoops: 0,
+    bgPlay: true,
+    tiltGuard: true,
+    tiltMax: 4,
+    tiltMinLen: 1000,
+    joinBackoffMs: 500,
+    joinBackoffMaxMs: 15000,
+    radar: true,
+    minimap: true,
+    sound: false,
+    soundVol: 0.5,
+    warnAlert: true,
+    warnDist: 300,
+    goalRuns: 10,
+    goalBest: 8000,
+    goalMin: 20,
+    sessionGoal: true,
+    goalMode: "length",
+    goalLen: 5000,
+    goalTimeMin: 15,
+    edgeGuard: true,
+    lagGuard: true,
+    netGuard: true,
+    lagMinFps: 24,
+    lagHoldMs: 3000,
+    lagBackoffFactor: 2,
+    antiStuck: true,
+    stuckMs: 1200,
+    stuckHoldMs: 1800,
+    clusterFeed: true,
+    clusterW: 10,
+    spawnShield: true,
+    joinMinMs: 1400,
+    joinMaxMs: 3800,
+    caution: 1.0,
+
+    perceiveHz: 15,
+    thinkHz: 20,
+    steerHz: 60,
+    jitter: 0.008,
+
+    horizonMs: 1100,
+    steps: 0,
+    samplePx: 20,
+    turnStep: 0.26,
+    maxTurn: 0.25,
+
+    rewardW: 6,
+    dangerW: 58,
+    turnW: 2.2,
+    wallW: 120,
+    hysteresis: 1.6,
+
+    escW: 30,
+    escHoldMs: 900,
+    panicDanger: 0.5,
+    dangerReject: 0.85,
+
+    wallRadius: 21600,
+    wallSoft: 0.85,
+
+    padExtra: 26,
+    headReach: 420,
+    senseRadius: 1000,
+
+    boostMinSize: 320,
+    boostDuty: 0.34,
+    boostWindowMs: 20000,
+
+    reactionMs: [50, 160],
+    idleChance: 0.0005,
+    idleMs: [180, 480],
+    takeOverMs: 2000,
+
+    huntBonus: 48,
+    huntAssistW: 26,
+    roamW: 8,
+    loopW: 12,
+    hotW: 20,
+    killW: 16,
+    baitW: 10,
+    cutW: 22,
+    encircle: true,
+
+    human: Object.assign({}, HUMAN_DEFAULTS),
+  };
+
+  function loadCfg() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      const o = Object.assign({}, DEFAULTS, raw ? JSON.parse(raw) : {});
+      o.mode = normMode(o.mode);
+      o.human = Object.assign(
+        {},
+        HUMAN_DEFAULTS,
+        o.human && typeof o.human === "object" ? o.human : {}
+      );
+      return o;
+    } catch (e) {
+      return Object.assign({}, DEFAULTS, { human: Object.assign({}, HUMAN_DEFAULTS) });
+    }
+  }
+
+  const CFG = loadCfg();
+
+  function saveCfg() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(CFG));
+    } catch (e) {}
+  }
+
+  // Config export/import: the settings object as text, so a tuned setup moves
+  // between browsers or survives a profile wipe. Import merges over the
+  // defaults and runs the same sanitizer as a reload, so a hand-edited or
+  // partial file can never put a NaN or an unknown theme into the planner.
+  function exportCfg() {
+    return JSON.stringify(CFG, null, 2);
+  }
+  function importCfg(text) {
+    let o;
+    try {
+      o = JSON.parse(String(text == null ? "" : text));
+    } catch (e) {
+      return false;
+    }
+    if (!o || typeof o !== "object" || Array.isArray(o)) return false;
+    const next = Object.assign({}, DEFAULTS, o);
+    next.human = Object.assign(
+      {},
+      HUMAN_DEFAULTS,
+      o.human && typeof o.human === "object" ? o.human : {}
+    );
+    sanitizeCfg(next);
+    Object.assign(CFG, next);
+    saveCfg();
+    return true;
+  }

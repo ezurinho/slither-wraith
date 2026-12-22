@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.46.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.47.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.46.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.47.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -263,7 +263,7 @@ every config key.
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
 - **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap` / `loop cap`). With full auto on the same line leads with `fullauto:` (`playing`, `rejoin in 1.2 s`, `stopped: ...`) followed by the loop count. Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a missing Play Again button backs off 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s; a size cap, a loop cap or the daily budget stops the loop with that reason on the line.
-- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.46.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
+- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.47.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
   `peak` is the highest length reached this session (the open run plus every saved run), `loops` is how many times the
   bot rejoined in this page load; both are left out until they are above zero, so a fresh page still says `session —`.
   The card carries `data-peak` and `data-loops`.
@@ -272,6 +272,7 @@ every config key.
 - **6.43.0 fixes**: `recordDaily` stores the day's newest run as `last` and `readDaily` keeps it, so the fourteen-day strip marks wins and losses and the summary shows a real `avg last`; the records bars highlight the real record run and number runs oldest to newest; `runsCsv`, `statsJson`, `statsLine`, `readRuns` and `dayStamp` survive corrupt timestamps instead of throwing; `weekRecap` drops the dead `avgLen` field and the boost gauge no longer divides by a zero `boostDuty`.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
+- **6.47.0 source modules and browser CI**: the userscript is built from 29 numbered files in `src/`; `tools/build.js` joins them in name order and checks both version lines; CI runs the replica e2e and the real start-page domain check in headless Chrome; new build and real-storage integration tests.
 - **6.45.0 self update**: the script now updates itself with no clicks. It checks the latest GitHub release, downloads from raw at the tag (release asset URLs have no CORS header in browsers), verifies the SHA-256 against the GitHub asset digest and `SHA256SUMS.txt`, checks `@version`, and stages the verified code for the next load. A failed boot rolls back to the installed copy and blocks that hash. The old download path could not work in a browser because release asset URLs lack CORS; the manual link now uses raw at the tag too. The release meta fallback URL was fixed (`vlatest` was wrong).
 - **Loop cap slider** (Simple and Advanced): the optional stop at N runs per page load is a slider (`loop cap`, 0-50) under the full auto row instead of a hidden config key. `0` reads `no cap` and never stops the loop; `1` reads `1 loop`; `3 loops` stops full auto after the third run with `fullauto: stopped: loop cap · loop 3`. The cap is saved in `sl.ui` and carried by export/import.
 - **FPS line in the session card**: `.sob-fpsrow` (`data-code`, `data-fps`, `data-backoff`) next to the loop line, fed by the `requestAnimationFrame` sampler every second. Under `lagMinFps` for `lagHoldMs` (3 s) it arms the backoff and the think, perceive and steer intervals grow by `lagBackoffFactor` (2).
@@ -297,12 +298,53 @@ every config key.
 Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
-npm run build   # writes the meta file and SHA256SUMS.txt
-npm run check   # syntax, version sync and 239 unit tests (self update included)
+npm run build   # joins src/ into the userscript, then writes meta and SHA256SUMS.txt
+npm run check   # syntax, version sync and 249 unit tests
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```
 
-The userscript is the source of truth. `tools/build.js` reads its header, checks
-`@version` against `package.json`, then writes `slither-wraith.meta.js` and
-`SHA256SUMS.txt` with LF hashes for both the userscript and the meta file.
+The source lives in `src/` as numbered files. `tools/build.js` joins them in
+name order into `slither-wraith.user.js`, checks `@version` and `const VERSION`
+against `package.json`, then writes `slither-wraith.meta.js` and
+`SHA256SUMS.txt` with LF hashes for both the script and the meta file.
+`node tools/build.js --check` fails when any of the three files is stale.
+CI runs the unit tests and both headless Chrome suites on every push and pull
+request.
+
+## Source layout
+
+The files in `src/` are parts of one IIFE. They share one scope and are not
+loaded one by one. The build joins them in name order.
+
+| file | what it holds |
+|---|---|
+| `000-header.js` | metadata block, IIFE open, double-boot guard |
+| `010-update-keys.js` | version, repo, storage keys, staged boot call |
+| `020-config.js` | defaults, presets, load and save, export and import |
+| `030-utils.js` | formatting, runs, daily totals, CSV, JSON, records, insights |
+| `040-sound.js` | short synthesized cues |
+| `050-background.js` | hidden-tab worker pump and net guard |
+| `060-grid.js` | body and food grids |
+| `070-state.js` | session state, run log, lifetime totals |
+| `080-api.js` | game globals reader |
+| `090-perception.js` | own snake, enemies, food, kills, edge guard |
+| `100-map.js` | map memory |
+| `110-scoring.js` | danger, food, clusters, shield, hunt assist |
+| `120-planning.js` | candidate headings, steering plan, anti-stuck |
+| `130-boost.js` | boost budget and boost guard |
+| `140-output.js` | mouse and key output |
+| `150-human.js` | human-shaped input model |
+| `160-css.js` | panel and HUD styles, six skins |
+| `170-hud.js` | HUD, radar, minimap |
+| `180-panel.js` | panel, tabs, cards, controls |
+| `190-recap.js` | death recap |
+| `200-goal-alert.js` | session goal alert |
+| `210-stats-strip.js` | stats strip |
+| `220-paint.js` | paint loop for every card and gauge |
+| `230-auto-join.js` | auto join and auto restart |
+| `240-actions.js` | start, stop and reset actions |
+| `250-loop.js` | frame loop, tick, finish run |
+| `260-keys.js` | F6-F10 keys |
+| `270-update.js` | update check, verified download, stage, rollback |
+| `280-boot.js` | boot, debug hook, error chip, IIFE close |
