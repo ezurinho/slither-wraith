@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.41.0
+// @version      6.42.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.41.0";
+  const VERSION = "6.42.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -95,6 +95,9 @@
     autoRestart: true,
     fullAuto: true,
     fullAutoMaxLoops: 0,
+    tiltGuard: true,
+    tiltMax: 4,
+    tiltMinLen: 1000,
     joinBackoffMs: 500,
     joinBackoffMaxMs: 15000,
     radar: true,
@@ -1165,6 +1168,10 @@
     num("lagBackoffFactor", 1, 4);
     num("fullAutoMaxLoops", 0, 100000);
     c.fullAutoMaxLoops = Math.round(c.fullAutoMaxLoops);
+    num("tiltMax", 2, 12);
+    c.tiltMax = Math.round(c.tiltMax);
+    num("tiltMinLen", 500, 5000);
+    c.tiltMinLen = Math.round(c.tiltMinLen);
     num("joinBackoffMs", 100, 5000);
     num("joinBackoffMaxMs", 1000, 60000);
     if (c.joinBackoffMaxMs < c.joinBackoffMs) c.joinBackoffMaxMs = c.joinBackoffMs;
@@ -1227,6 +1234,7 @@
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;
     c.fullAuto = c.fullAuto !== false;
+    c.tiltGuard = c.tiltGuard !== false;
     c.antiStuck = c.antiStuck !== false;
     c.clusterFeed = c.clusterFeed !== false;
     c.spawnShield = c.spawnShield !== false;
@@ -1325,6 +1333,8 @@
     joinTries: 0,
     // How many times the endless loop pressed Play Again this page load.
     loops: 0,
+    // Short runs in a row: the tilt guard stops full auto at CFG.tiltMax.
+    tiltStreak: 0,
     // Runs are one life each: counted when the race ends, not when it starts.
     runs: 0,
     lastRun: 0,
@@ -3066,6 +3076,7 @@
 .sob-fpsrow.ok b{color:var(--on,var(--acc-2))}
 .sob-fpsrow.warn b{color:var(--warn,#e0a54a)}
 .sob-fpsrow.bad b{color:var(--bad,#e06a5a)}
+  .sob-tilt.bad b{color:var(--bad,#e06a5a)}
   .sob-boost.full b{color:var(--bad)}
   .sob-sesscard{margin:8px 0 2px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--raise);font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums;animation:sob-in 160ms ease-out}
   .sob-sesscard b{color:var(--acc-2);font-weight:600}
@@ -3421,6 +3432,10 @@
   rFull.title = "Play nonstop: start from the menu by itself, rejoin after every death with backoff, stop on the daily budget or loop cap";
   const sLoopCap = slider("loop cap", 0, 50, 1, () => CFG.fullAutoMaxLoops, (v) => (CFG.fullAutoMaxLoops = Math.round(v)), (v) => loopCapLabel(v));
   sLoopCap.title = "Stop full auto after this many runs in one page load; 0 means no cap";
+  const rTilt = checkRow("tilt guard", () => CFG.tiltGuard !== false, (v) => (CFG.tiltGuard = v));
+  rTilt.title = "Stop full auto after a streak of short runs (wall or enemy deaths under the short-run length); start clears it";
+  const sTiltMax = slider("tilt limit", 2, 12, 1, () => CFG.tiltMax, (v) => (CFG.tiltMax = Math.round(v)), (v) => tiltLabel(v));
+  sTiltMax.title = "How many short runs in a row stop full auto; a run at or above the short-run length resets the streak";
   const rJoin = checkRow("auto join", () => CFG.autoJoin, (v) => (CFG.autoJoin = v));
   rJoin.title = "After a death, press Play Again once after a short random wait";
   const rRadar = checkRow("radar", () => CFG.radar, (v) => (CFG.radar = v));
@@ -3487,6 +3502,10 @@
   runFps.title = "Live frame rate from requestAnimationFrame and the sustained-low lag guard";
   const runFpsVal = node("b", "sob-fpsrow-val", "fps \u2014 \u00b7 waiting");
   runFps.appendChild(runFpsVal);
+  const runTilt = node("div", "sob-kpm sob-tilt");
+  runTilt.title = "Tilt guard: short runs in a row against the limit; at the limit full auto stops";
+  const runTiltVal = node("b", "sob-tilt-val", "tilt \u2014");
+  runTilt.appendChild(runTiltVal);
   const sessCard = node("div", "sob-sesscard");
   sessCard.title = "Session summary: runs, best run, time on this page, kills, mean length, session peak length, loop count, average time per run and the change against the previous run";
   const sessCardVal = node("b", "sob-sesscard-val", "session \u2014");
@@ -3950,6 +3969,8 @@
   body.appendChild(rFull);
   body.appendChild(sLoopCap);
   body.appendChild(rJoin);
+  body.appendChild(rTilt);
+  body.appendChild(sTiltMax);
   body.appendChild(rRestart);
   body.appendChild(rRadar);
   body.appendChild(rMinimap);
@@ -3968,6 +3989,7 @@
   body.appendChild(runBoost);
   body.appendChild(runLoop);
   body.appendChild(runFps);
+  body.appendChild(runTilt);
   body.appendChild(sessCard);
   body.appendChild(lifeSec);
   body.appendChild(lifeBox);
@@ -4245,6 +4267,12 @@
 
   function syncPanel() {
     rBoost._box.checked = !!CFG.boost;
+    rFull._box.checked = CFG.fullAuto !== false;
+    rJoin._box.checked = !!CFG.autoJoin;
+    rRestart._box.checked = CFG.autoRestart !== false;
+    rMinimap._box.checked = CFG.minimap !== false;
+    rShield._box.checked = CFG.spawnShield !== false;
+    rTilt._box.checked = CFG.tiltGuard !== false;
     rBoostGuard._box.checked = !!CFG.boostGuard;
     rFarmBoost._box.checked = !!CFG.farmBoost;
     rHunt._box.checked = !!CFG.hunt;
@@ -4282,6 +4310,8 @@
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });
+    sTiltMax._input.value = String(sTiltMax._get());
+    sTiltMax._val.textContent = sTiltMax._fmt(sTiltMax._get());
     ["safe", "normal", "aggro"].forEach(function (n) {
       segBtns[n].className = CFG.preset === n ? "on" : "";
     });
@@ -4634,17 +4664,22 @@
     let sum = 0;
     let n = 0;
     let peak = Math.max(0, Number(src.peakLen) || 0);
-    // 6.41.0: the two newest saved runs with a numeric length, in save order.
+    // 6.42.0 fix: the saved log is newest first (finishRun unshifts), so the
+    // two newest runs are the first two valid entries, not the last two. The
+    // old loop overwrote last/prev on every entry and reported the two OLDEST
+    // runs in the "vs prev" delta.
     let last = 0;
     let prev = 0;
+    let gotLast = false;
+    let gotPrev = false;
     for (let i = 0; i < list.length; i += 1) {
       const r = list[i];
       if (r && isFinite(r.len)) {
         sum += Number(r.len);
         n += 1;
         peak = Math.max(peak, Number(r.peak) || Number(r.len) || 0);
-        prev = last;
-        last = Math.round(Number(r.len));
+        if (!gotLast) { last = Math.round(Number(r.len)); gotLast = true; }
+        else if (!gotPrev) { prev = Math.round(Number(r.len)); gotPrev = true; }
       }
     }
     const perMs = runs > 0 && ms > 0 ? Math.round(ms / runs) : 0;
@@ -5226,6 +5261,12 @@
     runFps.setAttribute("data-code", fpsUi.code);
     runFps.setAttribute("data-fps", String(fpsUi.fps));
     runFps.setAttribute("data-backoff", fpsUi.backoff ? "1" : "0");
+    const tiltOn = CFG.tiltGuard !== false;
+    runTiltVal.textContent = tiltOn ? tiltLine(S.tiltStreak, CFG.tiltMax) : "tilt off";
+    runTilt.className = "sob-kpm sob-tilt" + (tiltOn && Number(S.tiltStreak) >= Number(CFG.tiltMax) ? " bad" : "");
+    runTilt.setAttribute("data-streak", String(Math.max(0, Math.round(Number(S.tiltStreak) || 0))));
+    runTilt.setAttribute("data-max", String(Math.max(0, Math.round(Number(CFG.tiltMax) || 0))));
+    runTilt.setAttribute("data-on", tiltOn ? "1" : "0");
     const sv = sessionSummary(S.runsLog, S, Date.now());
     sessCardVal.textContent = sessionSummaryLine(sv);
     sessCard.setAttribute("data-runs", String(sv.runs));
@@ -5347,7 +5388,7 @@
     const full = !!(st && st.full);
     const tail = " \u00b7 loop " + loops;
     if (st && st.halted) {
-      const why = st.code === "DONE" ? "daily budget" : st.code === "CAP" ? "size cap" : st.code === "LOOPS" ? "loop cap" : "halted";
+      const why = st.code === "DONE" ? "daily budget" : st.code === "CAP" ? "size cap" : st.code === "LOOPS" ? "loop cap" : st.code === "TILT" ? "tilt guard" : "halted";
       const txt = full ? "fullauto: stopped: " + why + tail : "loop " + loops + " \u00b7 stopped: " + why;
       return { code: "halted", count: loops, text: txt, tone: "bad" };
     }
@@ -5440,6 +5481,43 @@
     if (c <= 0) return "no cap";
     return c === 1 ? "1 loop" : c + " loops";
   }
+  // Tilt guard (6.42.0): stop the loop after a streak of short runs. A short
+  // run is a wall or enemy death under the length floor; a run the player ended
+  // by leaving to the menu is not a loss and resets the streak, and so does any
+  // run that reaches the floor. Pure over its inputs so the unit test can pin
+  // the counting without a page.
+  function tiltShort(len, cause, minLen) {
+    const floor = Math.max(1, Math.round(Number(minLen) || 1000));
+    if (cause !== "wall" && cause !== "enemy") return false;
+    return Math.max(0, Math.round(Number(len) || 0)) < floor;
+  }
+  function tiltStep(streak, len, cause, guard, max, minLen) {
+    const cur = Math.max(0, Math.round(Number(streak) || 0));
+    if (guard === false) return { streak: 0, halted: false };
+    if (!tiltShort(len, cause, minLen)) return { streak: 0, halted: false };
+    const cap = Math.max(0, Math.round(Number(max) || 0));
+    const next = cur + 1;
+    return { streak: next, halted: cap > 0 && next >= cap };
+  }
+  function tiltLabel(max) {
+    const c = Math.max(0, Math.round(Number(max) || 0));
+    return c === 1 ? "1 short run" : c + " short runs";
+  }
+  function tiltLine(streak, max) {
+    const s = Math.max(0, Math.round(Number(streak) || 0));
+    const c = Math.max(0, Math.round(Number(max) || 0));
+    if (!(s > 0) || !(c > 0)) return "tilt \u2014";
+    return "tilt " + s + "/" + c + " short runs";
+  }
+  function haltForTilt() {
+    S.halted = true;
+    S.state = "TILT";
+    S.kind = "off";
+    S.joinAt = 0;
+    S.restartAt = 0;
+    S.backoffMs = 0;
+    if (typeof log === "function") log("tilt guard: " + S.tiltStreak + " short runs in a row, autopilot stopped");
+  }
   function loopCapHit() {
     return loopCapReached(S.loops, CFG.fullAutoMaxLoops);
   }
@@ -5461,6 +5539,12 @@
 
   function autoRestartTick(t) {
     if (window.playing !== false) {
+      S.restartAt = 0;
+      return false;
+    }
+    // Stop now / main stop turns the whole loop off: a stopped autopilot must
+    // never press Play Again on its own (6.42.0).
+    if (!CFG.enabled) {
       S.restartAt = 0;
       return false;
     }
@@ -5499,6 +5583,11 @@
       if (window.playing === true || window.slither) S.wasLive = true;
       S.joinAt = 0;
       S.backoffMs = 0;
+      return false;
+    }
+    // Stop now / main stop turns the whole loop off: no auto join while off.
+    if (!CFG.enabled) {
+      S.joinAt = 0;
       return false;
     }
     if (!CFG.autoJoin || S.halted) return false;
@@ -5549,6 +5638,7 @@
       } catch (e) {}
     }
     S.halted = false;
+    S.tiltStreak = 0;
     CFG.enabled = !CFG.enabled;
     if (!CFG.enabled) setBoost(false);
     saveCfg();
@@ -5597,6 +5687,9 @@
     if (S.runsLog.length > 10) S.runsLog.length = 10;
     writeRuns();
     recordDaily(len, ms, why, Date.now());
+    const tilt = tiltStep(S.tiltStreak, len, why, CFG.tiltGuard, CFG.tiltMax, CFG.tiltMinLen);
+    S.tiltStreak = tilt.streak;
+    if (tilt.halted) haltForTilt();
 
     S.life.runs += 1;
     S.life.ms += ms;
@@ -6310,7 +6403,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.41.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.42.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.41.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.42.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -67,6 +67,13 @@ out the autopilot stops.
   turns it off. A **loop cap** slider right under it (0-50 runs, default `no cap`)
   sets how many runs one page load may play; at the limit the loop stops with
   `fullauto: stopped: loop cap · loop N`.
+- **Tilt guard** (on by default, Simple and Advanced): full auto also stops
+  after a streak of short runs (`tilt limit` slider, 2-12, default 4). A short
+  run is a wall or enemy death under 1,000 length; a longer run, or leaving to
+  the menu, resets the streak. At the limit the loop line reads
+  `fullauto: stopped: tilt guard · loop N`, the session card shows
+  `tilt 2/4 short runs` and pressing start clears the halt. A stopped
+  autopilot (`stop` or `F10`) never auto joins or presses Play Again.
 - **FPS pill and lag backoff** (Simple and Advanced): the session card shows the
   live frame rate (`fps 60 · ok`). A short dip reads `fps 18 · low 1.2 s`; when
   the rate stays under `lagMinFps` for 3 s the pill turns to `fps 14 · lag 4.0 s
@@ -229,10 +236,12 @@ every config key.
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
 - **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap` / `loop cap`). With full auto on the same line leads with `fullauto:` (`playing`, `rejoin in 1.2 s`, `stopped: ...`) followed by the loop count. Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a missing Play Again button backs off 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s; a size cap, a loop cap or the daily budget stops the loop with that reason on the line.
-- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.41.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
+- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.42.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
   `peak` is the highest length reached this session (the open run plus every saved run), `loops` is how many times the
   bot rejoined in this page load; both are left out until they are above zero, so a fresh page still says `session —`.
   The card carries `data-peak` and `data-loops`.
+- **Tilt guard** (Simple and Advanced): `tilt guard` row and `tilt limit` slider (2-12 short runs under 1,000 length) under the loop cap; the session card shows `tilt 2/4 short runs` (`tilt off` when off) and the loop line names `tilt guard` as the stop reason. Full auto ranges (`tiltGuard`, `tiltMax`, `tiltMinLen`) are saved and carried by export/import.
+- **6.42.0 fixes**: `autoJoinTick` and `autoRestartTick` return early when `CFG.enabled` is false, so `stop` / `F10` no longer presses Play Again; `syncPanel` refreshes `full auto`, `auto join`, `auto restart`, `minimap`, `spawn shield` and the tilt rows after reset defaults or config import; `sessionSummary` compares the newest two saved runs (the log is newest first) instead of the two oldest.
 - **Loop cap slider** (Simple and Advanced): the optional stop at N runs per page load is a slider (`loop cap`, 0-50) under the full auto row instead of a hidden config key. `0` reads `no cap` and never stops the loop; `1` reads `1 loop`; `3 loops` stops full auto after the third run with `fullauto: stopped: loop cap · loop 3`. The cap is saved in `sl.ui` and carried by export/import.
 - **FPS line in the session card**: `.sob-fpsrow` (`data-code`, `data-fps`, `data-backoff`) next to the loop line, fed by the `requestAnimationFrame` sampler every second. Under `lagMinFps` for `lagHoldMs` (3 s) it arms the backoff and the think, perceive and steer intervals grow by `lagBackoffFactor` (2).
 - **Dark by default**: carbon surfaces with one accent green, five more skins in
@@ -258,7 +267,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # writes the meta file and SHA256SUMS.txt
-npm run check   # syntax, version sync and 180 unit tests (footer update pill included)
+npm run check   # syntax, version sync and 189 unit tests (footer update pill included)
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```

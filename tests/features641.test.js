@@ -36,7 +36,7 @@ const lib = build(['sessionSummary', 'sessionSummaryLine', 'runDeltaText']);
 const DOT = '\u00b7';
 
 test('the userscript carries ' + VERSION + ' and wires the delta', () => {
-  assert.equal(VERSION, '6.41.0');
+  assert.equal(VERSION, '6.42.0');
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));
@@ -62,14 +62,16 @@ test('runDeltaText stays silent without two comparable runs', () => {
 });
 
 test('sessionSummary reads the last two saved runs and the line ends with the delta', () => {
-  const two = lib.sessionSummary([{ len: 800, ms: 1000 }, { len: 1000, ms: 2000 }], { runs: 2, bestRun: 1000, sessionStart: 1000, killSession: 0 }, 61000);
+  // 6.42.0 fix: the stored log is newest first (finishRun unshifts), so the
+  // newest run is the first entry: [{1000}, {800}] reads last 1000 vs prev 800.
+  const two = lib.sessionSummary([{ len: 1000, ms: 2000 }, { len: 800, ms: 1000 }], { runs: 2, bestRun: 1000, sessionStart: 1000, killSession: 0 }, 61000);
   assert.equal(two.last, 1000);
   assert.equal(two.prev, 800);
   assert.ok(lib.sessionSummaryLine(two).endsWith(' ' + DOT + ' +200 vs prev'));
   const one = lib.sessionSummary([{ len: 800, ms: 1000 }], { runs: 1, bestRun: 800, sessionStart: 1000, killSession: 0 }, 61000);
   assert.equal(one.prev, 0);
   assert.ok(!lib.sessionSummaryLine(one).includes('vs prev'));
-  const junk = lib.sessionSummary([{ len: 800 }, { len: 'x' }, { len: 900 }], { runs: 3, bestRun: 900 }, 61000);
+  const junk = lib.sessionSummary([{ len: 900 }, { len: 'x' }, { len: 800 }], { runs: 3, bestRun: 900 }, 61000);
   assert.equal(junk.last, 900);
   assert.equal(junk.prev, 800);
   const empty = lib.sessionSummary([], { runs: 0 }, 61000);

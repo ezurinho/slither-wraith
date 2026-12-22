@@ -38,10 +38,10 @@ const sum = build(['sessionSummary', 'sessionSummaryLine', 'runDeltaText']);
 const sessionSummary = sum.sessionSummary;
 const sessionSummaryLine = sum.sessionSummaryLine;
 
-test('the userscript carries 6.41.0 and wires the new summary fields', () => {
-  assert.ok(source.includes('// @version      6.41.0'));
-  assert.ok(source.includes('const VERSION = "6.41.0";'));
-  assert.ok(meta.includes('// @version      6.41.0'));
+test('the userscript carries 6.42.0 and wires the new summary fields', () => {
+  assert.ok(source.includes('// @version      6.42.0'));
+  assert.ok(source.includes('const VERSION = "6.42.0";'));
+  assert.ok(meta.includes('// @version      6.42.0'));
   assert.ok(source.includes('sessCard.setAttribute("data-peak", String(sv.peak));'));
   assert.ok(source.includes('sessCard.setAttribute("data-loops", String(sv.loops));'));
   assert.ok(source.includes('sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine,'));
@@ -63,7 +63,7 @@ test('sessionSummary reads the session peak from the open run and the saved runs
   assert.equal(fromRuns.loops, 0);
 
   const fromOpen = sessionSummary(
-    [{ len: 800, ms: 1000 }, { len: 1200, ms: 2000 }],
+    [{ len: 1200, ms: 2000 }, { len: 800, ms: 1000 }],
     { runs: 2, bestRun: 1200, sessionStart: 1000, killSession: 0, peakLen: 5200, loops: 3 },
     61000
   );

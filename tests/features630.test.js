@@ -147,8 +147,8 @@ test('6.30 matches slither.com, www.slither.com and slither.io in the script and
       assert.ok(text.includes(`// @match        *://${host}/*`), `matches ${host}`);
     }
   }
-  assert.match(source, /\/\/ @version\s+6.41.0/);
-  assert.match(source, /const VERSION = "6.41.0";/);
+  assert.match(source, /\/\/ @version\s+6.42.0/);
+  assert.match(source, /const VERSION = "6.42.0";/);
 });
 
 test('the panel mounts on http://slither.com/io and labels the host', () => {
@@ -200,7 +200,7 @@ test('the session summary counts runs, best, time, kills and mean length', () =>
   const empty = dbg.sessionSummary([], { runs: 0, bestRun: 0, sessionStart: 0, killSession: 0 }, 5000);
   assert.equal(dbg.sessionSummaryLine(empty), 'session \u2014');
   const sum = dbg.sessionSummary(
-    [{ len: 800, ms: 1000 }, { len: 1200, ms: 2000 }, { len: 1000, ms: 3000 }],
+    [{ len: 1000, ms: 3000 }, { len: 1200, ms: 2000 }, { len: 800, ms: 1000 }],
     { runs: 3, bestRun: 1200, sessionStart: 1000, killSession: 2 },
     61000
   );
