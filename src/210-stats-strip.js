@@ -136,10 +136,12 @@
     rFull._box.checked = CFG.fullAuto !== false;
     rJoin._box.checked = !!CFG.autoJoin;
     rRestart._box.checked = CFG.autoRestart !== false;
+    rReconnect._box.checked = CFG.autoReconnect !== false;
     rMinimap._box.checked = CFG.minimap !== false;
     rShield._box.checked = CFG.spawnShield !== false;
     rTilt._box.checked = CFG.tiltGuard !== false;
     rBg._box.checked = CFG.bgPlay !== false;
+    rAwake._box.checked = CFG.keepAwake === true;
     rNet._box.checked = CFG.netGuard !== false;
     rBoostGuard._box.checked = !!CFG.boostGuard;
     rFarmBoost._box.checked = !!CFG.farmBoost;

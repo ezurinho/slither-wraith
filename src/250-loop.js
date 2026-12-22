@@ -89,6 +89,7 @@
     S.frames++;
     const t = now();
     hookSocket(t);
+    const reconnecting = reconnectTick(t);
     if (t - S.fpsAt >= 1000) {
       S.fps = S.frames;
       S.frames = 0;
@@ -120,8 +121,9 @@
 
     // Auto join owns the menu while it has a join scheduled (it waits for a
     // live race first); auto restart takes over when auto join does not.
-    const joinedNow = autoJoinTick(t);
-    if (!joinedNow && !S.joinAt) autoRestartTick(t);
+    // While a socket reconnect is pending, neither one runs.
+    const joinedNow = reconnecting ? false : autoJoinTick(t);
+    if (!reconnecting && !joinedNow && !S.joinAt) autoRestartTick(t);
 
     if (!CFG.enabled || (document.hidden && !bgReady())) {
       if (S.boosting) setBoost(false);
@@ -177,6 +179,7 @@
 
     if (!S.alive) {
       S.alive = true;
+      S.wasLive = true;
       S.runOpen = true;
       S.runStartAt = t;
       S.peak = 0;

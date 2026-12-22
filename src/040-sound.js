@@ -110,8 +110,9 @@
     } catch (e) {}
   }
 
-  // Daily totals kept by local date for the today card and the seven-day bars.
-  // Fourteen days survive reloads; junk dates or entries are dropped, never fatal.
+  // Daily totals kept by local date for the today card, the seven-day bars and
+  // the best streak. Sixty days survive reloads; junk dates or entries are
+  // dropped, never fatal.
   function dayStamp(ts) {
     let d = new Date(ts === undefined ? Date.now() : ts);
     if (!Number.isFinite(d.getTime())) d = new Date();
@@ -148,7 +149,7 @@
   }
   function writeDaily() {
     try {
-      const keys = Object.keys(S.daily.days).sort().slice(-14);
+      const keys = Object.keys(S.daily.days).sort().slice(-60);
       const days = {};
       keys.forEach(function (k) { days[k] = S.daily.days[k]; });
       S.daily = { days: days };
@@ -458,7 +459,16 @@
     c.lagGuard = c.lagGuard !== false;
     c.netGuard = c.netGuard !== false;
     c.fullAuto = c.fullAuto !== false;
+    c.autoJoin = c.autoJoin !== false;
+    c.autoRestart = c.autoRestart !== false;
+    c.autoReconnect = c.autoReconnect !== false;
+    c.minimap = c.minimap !== false;
     c.bgPlay = c.bgPlay !== false;
+    c.keepAwake = c.keepAwake === true;
+    num("joinMinMs", 100, 10000);
+    num("joinMaxMs", 100, 20000);
+    if (c.joinMaxMs < c.joinMinMs) c.joinMaxMs = c.joinMinMs;
+    num("idleChance", 0, 0.05);
     c.tiltGuard = c.tiltGuard !== false;
     c.antiStuck = c.antiStuck !== false;
     c.clusterFeed = c.clusterFeed !== false;

@@ -65,4 +65,5 @@
     } else {
       stopBg();
     }
+    syncWake();
   });

@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.47.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.48.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.47.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.48.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -91,22 +91,38 @@ out the autopilot stops.
   fallback when a Worker cannot start. If the page has no `oef` loop, nothing
   is pumped and the old pause stays. The diagnostics row shows `bg play · 42`
   for 30 s after the last pumped frame. The **background play** row turns it off.
+- **Auto reconnect** (on by default, Simple and Advanced): a network drop or a
+  server kick closes the game socket. The game then leaves the page frozen: the
+  menu stays hidden and the Play button stays disabled, so auto join cannot
+  click it. When the bot was live on that socket, it waits 1.5-3 s and calls
+  the game's own `connect()` again. It tries at most 3 times in 60 s. The
+  diagnostics row shows `reconnect in 1.2 s`, `reconnect try 1` or `reconnect
+  failed`. The **auto reconnect** row turns it off. It does not run when the
+  bot is stopped or halted, on the death menu (the Play button is enabled), or
+  while the game is already connecting.
+- **Keep awake** (off by default, Simple and Advanced): asks the browser for a
+  screen wake lock while the bot runs, so the screen does not dim or lock during
+  an AFK session. It needs HTTPS and a visible tab. A hidden tab releases the
+  lock, and the lock comes back when the tab is visible again. The diagnostics
+  row shows `awake` while the lock is held, or `awake denied` / `awake
+  unsupported` when the browser says no. The **keep awake** row turns it on.
 - **FPS pill and lag backoff** (Simple and Advanced): the session card shows the
   live frame rate (`fps 60 · ok`). A short dip reads `fps 18 · low 1.2 s`; when
   the rate stays under `lagMinFps` for 3 s the pill turns to `fps 14 · lag 4.0 s
   · backoff x2`, boost stops and the think, perceive and steer intervals double
   until the frame rate recovers.
 - **Run stats** in the panel (`session`): **runs**, **last**, **best** length and
-  **kills** of the session, plus the **score rate** of the last run (`rate` line:
-  `K/min` and `K/hh`, K per half hour, above 40K/min), the **survival** line (`best time` and `avg length`
-  from the last saved runs) and the **kills per minute** line (`kills/min` and `kills/hh` from the session
-  kills over the elapsed session time). A life is counted once when it ends, either back at
-  the menu or after the snake stops moving for 2.5 s. **reset runs** clears the
-  four cells. The **pace** line compares the open run with the best saved run at
-  the same time: the best run keeps a length sample every 2 s in `sl.pace`, and
-  the line reads `pace +240 vs best`, `pace -80 vs best`, `pace even` or
-  `pace —`. It turns green when ahead and red when behind; **reset lifetime**
-  clears the reference too.
+  **kills** of the session. The **score rate** line shows `K/min` and `K/hh`
+  (K per half hour) for the last run, and turns fast at 40K/min or more. The
+  **survival** line shows `best time` and `avg length` from the last saved runs.
+  The **kills per minute** line shows `kills/min` and `kills/hh` from the
+  session kills over the elapsed session time. A life is counted once when it
+  ends: back at the menu, or after the snake stops moving for 2.5 s. **reset
+  runs** clears the four cells. The **pace** line compares the open run with the
+  best saved run at the same time. The best run keeps a length sample every 2 s
+  in `sl.pace`. The line reads `pace +240 vs best`, `pace -80 vs best`, `pace
+  even` or `pace —`. It turns green when ahead and red when behind. **reset
+  lifetime** clears the reference too.
 - **Lifetime** (`lifetime`): **best ever**, **total runs**, **played** time and
   **kills** saved across reloads; **reset lifetime** clears them. The **causes** line under
   the card counts every saved run by what ended it (`wall`, `enemy`, `menu`)
@@ -136,27 +152,32 @@ out the autopilot stops.
   `focus menu · turn on auto join`). **export json** downloads
   `slither-stats-<yyyymmdd>.json` with `version`, `exportedAt`, `lifetime`,
   `daily` totals and `runs`.
-- **Steer trace** (`steer trace`): the card under health shows why the planner picked the last heading: reason (`escape`, `hunt`, `food`, `roam`, `hold`, `bait`, `shield`, `cluster`, `cruise`, `fallback`, `anti-stuck`), turn in degrees, `scored`/`rejected` counts, `margin`, `danger` and `reward`, plus a compact recent reason mix (`S.traceLog`, last 24 changes). **reset trace** clears the current trace and mix; junk values never invent a heading or score.
+- **Steer trace** (`steer trace`): the card under health shows why the planner
+  picked the last heading. It lists the reason (`escape`, `hunt`, `food`,
+  `roam`, `hold`, `bait`, `shield`, `cluster`, `cruise`, `fallback`,
+  `anti-stuck`), the turn in degrees, `scored`/`rejected` counts, `margin`,
+  `danger` and `reward`. It also shows a compact recent reason mix (`S.traceLog`,
+  last 24 changes). **reset trace** clears the current trace and mix. Junk
+  values never invent a heading or score.
 - **Today** (`today`): three daily goals saved in `sl.ui` and shown with flat
   bars: **runs** (`goalRuns`, 10), **best** length (`goalBest`, 8,000) and
   **play** minutes (`goalMin`, 20). A finished run adds its real length and
-  duration to the local day in `sl.daily` (last 14 days survive reloads; each
-  day keeps `runs`, `best`, `ms` and the newest run `last`), a
-  live run counts towards best and minutes, and **reset today** clears only the
+  duration to the local day in `sl.daily`. The last 60 days are kept; the strip
+  shows 14. Each day keeps `runs`, `best`, `ms` and the newest run `last`. A
+  live run counts towards best and minutes. **reset today** clears only the
   current day. Below the goals, seven day columns show the last week against
-  the runs goal; their tooltip names date, runs, best and played time.
+  the runs goal. Their tooltip names date, runs, best and played time.
 - **Session goal** (`session goal`): one length or time target for the page
   session, saved in `sl.ui` (`sessionGoal`, `goalMode`, `goalLen` 5,000,
-  `goalTimeMin` 15). Flat mode buttons and a number input edit it; a bar and
-  `current / target` track progress, and a measured **eta** line
-  (`.sob-sgoal-eta`) shows the remaining clock in time mode or the estimate from
-  the length growth rate once 14 s of samples back it up (`eta 1:24 · 50/s`,
-  else `eta —`). Reaching the target once shows a dismissible
-  `.sob-goal-alert` banner and a `goal done` diagnostics pill; **reset goal**
-  clears progress, re-arms the alert and never touches run history. A
-  `.sob-sgoal-hist` line (`done 2 · last length 2,000 · 14:05`) counts reached
-  goals across reloads in `sl.goalhist`; resetting re-arms the alert without
-  clearing that count.
+  `goalTimeMin` 15). Flat mode buttons and a number input edit it. A bar and
+  `current / target` track progress. A measured **eta** line (`.sob-sgoal-eta`)
+  shows the remaining clock in time mode, or the estimate from the length
+  growth rate once 14 s of samples back it up (`eta 1:24 · 50/s`, else `eta —`).
+  Reaching the target once shows a dismissible `.sob-goal-alert` banner and a
+  `goal done` diagnostics pill. **reset goal** clears progress, re-arms the
+  alert and never touches run history. A `.sob-sgoal-hist` line (`done 2 · last
+  length 2,000 · 14:05`) counts reached goals across reloads in `sl.goalhist`.
+  Resetting re-arms the alert without clearing that count.
 - **Run timeline**: above the run history rows, `.sob-runbars` draws the last
   ten saved runs oldest to newest as flat bars scaled to the longest run,
   coloured by cause and outlined for the best; hovering names length, cause,
@@ -246,7 +267,7 @@ every config key.
   the water is clear. Tuning adds **boost gap**, **boost duty**
   (`boostDuty`, 5-100%) and **boost min size** (`boostMinSize`, 0-2000).
 - **Boost budget line**: the session card shows the time spent boosting in the rolling window against the duty cap: `boost 3.5s / 20s · 34% cap · 3.3s left`, or `· held` in red when the cap is full (`boostBudget`, `boostBudgetLine`).
-- **Self update**: the footer checks `api.github.com/.../releases/latest` at open and every 10 minutes (CORS `*`), with raw `main` meta and the release meta URL as fallbacks. It stays silent unless a newer tag exists. When the API lists the script asset and its SHA-256 digest, the script downloads the file from raw GitHub at the tag (CORS `*`), checks the SHA-256 against the GitHub asset digest and the release `SHA256SUMS.txt`, checks the `@version` line, and saves the code in `localStorage` (`sl.upd.stage`). No clicks: the pill reads `update vX.Y.Z ready` with a `reload` link, and the next page load runs the saved copy first. If the saved copy throws or does not finish booting, the script drops it, remembers that hash as failed (`sl.upd.failed`) and boots the installed copy (rollback). A saved copy older than or equal to the installed version never runs. A missing checksum, a mismatch, a wrong version or full storage saves nothing (fail closed). The finished check is cached per release for six hours. The manual `download vX.Y.Z` link verifies and saves the file the same way; on any failure it opens the GitHub release instead. Tampermonkey's `@updateURL` and `@downloadURL` stay as a second update path.
+- **Self update**: the footer checks `api.github.com/.../releases/latest` at open and every 10 minutes (CORS `*`). Raw `main` meta and the release meta URL are fallbacks. It stays silent unless a newer tag exists. When the API lists the script asset and its SHA-256 digest, the script downloads the file from raw GitHub at the tag (CORS `*`). It checks the SHA-256 against the GitHub asset digest and the release `SHA256SUMS.txt`, checks the `@version` line, and saves the code in `localStorage` (`sl.upd.stage`). No clicks: the pill reads `update vX.Y.Z ready` with a `reload` link. The next page load runs the saved copy first. If the saved copy throws or does not finish booting, the script drops it, remembers that hash as failed (`sl.upd.failed`) and boots the installed copy (rollback). A saved copy older than or equal to the installed version never runs. A missing checksum, a mismatch, a wrong version or full storage saves nothing (fail closed). The finished check is cached per release for six hours. The manual `download vX.Y.Z` link verifies and saves the file the same way. On any failure it opens the GitHub release instead. Tampermonkey's `@updateURL` and `@downloadURL` stay as a second update path.
 - **Minimap and session summary**: a 140x140 minimap in the HUD (arena wall, you, enemies, food; `minimap` toggle) and a `.sob-sesscard` with runs, best, time, kills and mean length. **Auto restart** (on) presses Play Again after a 0.8-2.2 s wait on the menu.
 - **Stats strip**: a compact bar with fps, ping to the page origin, length, session peak and
   rank by length among the snakes loaded in the tab.
@@ -263,16 +284,14 @@ every config key.
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
 - **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap` / `loop cap`). With full auto on the same line leads with `fullauto:` (`playing`, `rejoin in 1.2 s`, `stopped: ...`) followed by the loop count. Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a missing Play Again button backs off 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s; a size cap, a loop cap or the daily budget stops the loop with that reason on the line.
-- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.47.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
-  `peak` is the highest length reached this session (the open run plus every saved run), `loops` is how many times the
-  bot rejoined in this page load; both are left out until they are above zero, so a fresh page still says `session —`.
-  The card carries `data-peak` and `data-loops`.
+- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01`. The `copy` button puts the same fields on the clipboard as one plain line (`slither 6.48.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`. `peak` is the highest length reached this session (the open run plus every saved run). `loops` is how many times the bot rejoined in this page load. Both are left out until they are above zero, so a fresh page still says `session —`. The card carries `data-peak` and `data-loops`.
 - **Tilt guard** (Simple and Advanced): `tilt guard` row and `tilt limit` slider (2-12 short runs under 1,000 length) under the loop cap; the session card shows `tilt 2/4 short runs` (`tilt off` when off) and the loop line names `tilt guard` as the stop reason. Full auto ranges (`tiltGuard`, `tiltMax`, `tiltMinLen`) are saved and carried by export/import.
 - **6.42.0 fixes**: `autoJoinTick` and `autoRestartTick` return early when `CFG.enabled` is false, so `stop` / `F10` no longer presses Play Again; `syncPanel` refreshes `full auto`, `auto join`, `auto restart`, `minimap`, `spawn shield` and the tilt rows after reset defaults or config import; `sessionSummary` compares the newest two saved runs (the log is newest first) instead of the two oldest.
-- **6.43.0 fixes**: `recordDaily` stores the day's newest run as `last` and `readDaily` keeps it, so the fourteen-day strip marks wins and losses and the summary shows a real `avg last`; the records bars highlight the real record run and number runs oldest to newest; `runsCsv`, `statsJson`, `statsLine`, `readRuns` and `dayStamp` survive corrupt timestamps instead of throwing; `weekRecap` drops the dead `avgLen` field and the boost gauge no longer divides by a zero `boostDuty`.
+- **6.43.0 fixes**: `recordDaily` stores the day's newest run as `last` and `readDaily` keeps it. The fourteen-day strip now marks wins and losses, and the summary shows a real `avg last`. The records bars highlight the real record run and number runs oldest to newest. `runsCsv`, `statsJson`, `statsLine`, `readRuns` and `dayStamp` survive corrupt timestamps instead of throwing. `weekRecap` drops the dead `avgLen` field, and the boost gauge no longer divides by a zero `boostDuty`.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
-- **6.47.0 source modules and browser CI**: the userscript is built from 29 numbered files in `src/`; `tools/build.js` joins them in name order and checks both version lines; CI runs the replica e2e and the real start-page domain check in headless Chrome; new build and real-storage integration tests.
+- **6.48.0 auto reconnect and keep awake**: a dropped live socket calls the game `connect()` again after a short wait (3 tries in 60 s, with a diagnostics pill). The optional **keep awake** row holds a screen wake lock while the bot runs. Fixes: start after a tilt guard or loop cap halt no longer wipes today's play budget. The main button reads `start` while halted and one click starts again (loop cap resets the loop count, tilt guard clears the streak). Daily history keeps 60 days so the best streak is not capped at 14. Join timings, idle chance and the auto join/restart/minimap toggles are sanitized on load. `sl.sess` junk is clamped. The debug `log()` calls now write into the F6 log.
+- **6.47.0 source modules and browser CI**: the userscript is built from 30 numbered files in `src/`. `tools/build.js` joins them in name order and checks both version lines. CI runs the replica e2e and the real start-page domain check in headless Chrome. New build and real-storage integration tests.
 - **6.45.0 self update**: the script now updates itself with no clicks. It checks the latest GitHub release, downloads from raw at the tag (release asset URLs have no CORS header in browsers), verifies the SHA-256 against the GitHub asset digest and `SHA256SUMS.txt`, checks `@version`, and stages the verified code for the next load. A failed boot rolls back to the installed copy and blocks that hash. The old download path could not work in a browser because release asset URLs lack CORS; the manual link now uses raw at the tag too. The release meta fallback URL was fixed (`vlatest` was wrong).
 - **Loop cap slider** (Simple and Advanced): the optional stop at N runs per page load is a slider (`loop cap`, 0-50) under the full auto row instead of a hidden config key. `0` reads `no cap` and never stops the loop; `1` reads `1 loop`; `3 loops` stops full auto after the third run with `fullauto: stopped: loop cap · loop 3`. The cap is saved in `sl.ui` and carried by export/import.
 - **FPS line in the session card**: `.sob-fpsrow` (`data-code`, `data-fps`, `data-backoff`) next to the loop line, fed by the `requestAnimationFrame` sampler every second. Under `lagMinFps` for `lagHoldMs` (3 s) it arms the backoff and the think, perceive and steer intervals grow by `lagBackoffFactor` (2).
@@ -287,9 +306,13 @@ every config key.
   browser that blocks `localStorage` is not supported.
 - It reads what the page exposes. A game update that renames the canvas or
   changes the minimap can break perception until offsets are updated.
-- The e2e suite runs on a local replica of the game page, and the domain check
-  runs the real start-page snapshot under both hostnames in headless Chrome;
-  neither plays a live game on the public servers.
+- Auto reconnect needs the game's own `window.connect()` function. If the game
+  renames it, reconnect stays off and the bot waits for the menu.
+- Keep awake needs HTTPS and a visible tab. On an old browser or a page that
+  blocks wake locks, the row shows `awake unsupported` or `awake denied`.
+- The e2e suite runs on a local replica of the game page. The domain check
+  runs the real start-page snapshot under both hostnames in headless Chrome.
+  Neither plays a live game on the public servers.
 - Automating an account can break the game's terms and put the account at risk.
   That risk is yours.
 
@@ -299,7 +322,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # joins src/ into the userscript, then writes meta and SHA256SUMS.txt
-npm run check   # syntax, version sync and 249 unit tests
+npm run check   # syntax, version sync and 265 unit tests
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```
@@ -324,7 +347,8 @@ loaded one by one. The build joins them in name order.
 | `020-config.js` | defaults, presets, load and save, export and import |
 | `030-utils.js` | formatting, runs, daily totals, CSV, JSON, records, insights |
 | `040-sound.js` | short synthesized cues |
-| `050-background.js` | hidden-tab worker pump and net guard |
+| `050-background.js` | hidden-tab worker pump, net guard and auto reconnect |
+| `055-wake.js` | keep awake screen wake lock |
 | `060-grid.js` | body and food grids |
 | `070-state.js` | session state, run log, lifetime totals |
 | `080-api.js` | game globals reader |

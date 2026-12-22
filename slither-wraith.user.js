@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.47.0
+// @version      6.48.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.47.0";
+  const VERSION = "6.48.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -110,9 +110,11 @@
     breaks: true,
     autoJoin: true,
     autoRestart: true,
+    autoReconnect: true,
     fullAuto: true,
     fullAutoMaxLoops: 0,
     bgPlay: true,
+    keepAwake: false,
     tiltGuard: true,
     tiltMax: 4,
     tiltMinLen: 1000,
@@ -278,6 +280,15 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const rand = (a, b) => a + Math.random() * (b - a);
   const hyp = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+
+  // Debug log: the F6 download carries these lines next to the telemetry
+  // samples, so auto join, lag guard and reconnect events are visible.
+  function log(msg) {
+    try {
+      S.log.push({ t: Math.round(now()), msg: String(msg) });
+      if (S.log.length > 480) S.log.shift();
+    } catch (e) {}
+  }
 
   function node(tag, cls, text) {
     const n = document.createElement(tag);
@@ -1011,8 +1022,9 @@
     } catch (e) {}
   }
 
-  // Daily totals kept by local date for the today card and the seven-day bars.
-  // Fourteen days survive reloads; junk dates or entries are dropped, never fatal.
+  // Daily totals kept by local date for the today card, the seven-day bars and
+  // the best streak. Sixty days survive reloads; junk dates or entries are
+  // dropped, never fatal.
   function dayStamp(ts) {
     let d = new Date(ts === undefined ? Date.now() : ts);
     if (!Number.isFinite(d.getTime())) d = new Date();
@@ -1049,7 +1061,7 @@
   }
   function writeDaily() {
     try {
-      const keys = Object.keys(S.daily.days).sort().slice(-14);
+      const keys = Object.keys(S.daily.days).sort().slice(-60);
       const days = {};
       keys.forEach(function (k) { days[k] = S.daily.days[k]; });
       S.daily = { days: days };
@@ -1359,7 +1371,16 @@
     c.lagGuard = c.lagGuard !== false;
     c.netGuard = c.netGuard !== false;
     c.fullAuto = c.fullAuto !== false;
+    c.autoJoin = c.autoJoin !== false;
+    c.autoRestart = c.autoRestart !== false;
+    c.autoReconnect = c.autoReconnect !== false;
+    c.minimap = c.minimap !== false;
     c.bgPlay = c.bgPlay !== false;
+    c.keepAwake = c.keepAwake === true;
+    num("joinMinMs", 100, 10000);
+    num("joinMaxMs", 100, 20000);
+    if (c.joinMaxMs < c.joinMinMs) c.joinMaxMs = c.joinMinMs;
+    num("idleChance", 0, 0.05);
     c.tiltGuard = c.tiltGuard !== false;
     c.antiStuck = c.antiStuck !== false;
     c.clusterFeed = c.clusterFeed !== false;
@@ -1457,14 +1478,144 @@
   function hookSocket(t) {
     const ws = window.ws;
     if (!ws || typeof ws.addEventListener !== "function") return;
-    if (ws === S.wsRef) return;
+    if (ws === S.wsRef) {
+      if (window.playing === true) {
+        S.wsLive = true;
+        S.wsClosed = false;
+      }
+      if (S.wsLive && ws.readyState === 3) {
+        S.wsLive = false;
+        S.wsClosed = true;
+      }
+      return;
+    }
+    if (S.wsRef && S.wsHandlers && typeof S.wsRef.removeEventListener === "function") {
+      try {
+        S.wsRef.removeEventListener("message", S.wsHandlers.msg);
+        S.wsRef.removeEventListener("close", S.wsHandlers.close);
+      } catch (e) {}
+    }
     S.wsRef = ws;
     S.wsAt = t;
+    S.wsLive = window.playing === true;
+    S.wsClosed = false;
+    const msg = function () {
+      S.wsAt = now();
+      if (window.playing === true) {
+        S.wsLive = true;
+        S.wasLive = true;
+      }
+    };
+    const close = function () {
+      if (S.wsLive) {
+        S.wsLive = false;
+        S.wsClosed = true;
+      }
+    };
+    S.wsHandlers = { msg: msg, close: close };
     try {
-      ws.addEventListener("message", function () {
-        S.wsAt = now();
-      });
+      ws.addEventListener("message", msg);
+      ws.addEventListener("close", close);
     } catch (e) {}
+  }
+
+  // Auto reconnect: the game closes its socket on a network drop or a server
+  // kick and leaves playing/connected false with the menu hidden and the Play
+  // button disabled. Auto join cannot click a disabled button, so the page
+  // sits frozen. When the bot was live on that socket, call the game's own
+  // connect() again after a short wait, at most three tries in a minute.
+  const RECONNECT_MIN_MS = 1500;
+  const RECONNECT_MAX_MS = 3000;
+  const RECONNECT_MAX_TRIES = 3;
+  const RECONNECT_WINDOW_MS = 60000;
+  const RECONNECT_PILL_MS = 10000;
+
+  function reconnectNeeded(win, st) {
+    if (!win || typeof win.connect !== "function") return false;
+    if (win.playing !== false) return false;
+    if (win.connected === true) return false;
+    if (win.connecting === true) return false;
+    if (win.dead_mtm !== -1) return false;
+    if (!st || !st.wasLive || !st.wsClosed) return false;
+    return true;
+  }
+
+  function reconnectState(st, t) {
+    if (!st || st.enabled === false || st.live === true) return { code: "idle", text: "", tone: "off" };
+    if (st.gaveUp) return { code: "failed", text: "reconnect failed", tone: "bad" };
+    const at = Number(st.at) || 0;
+    if (at > t) {
+      const left = Math.max(0, at - t) / 1000;
+      return { code: "wait", text: "reconnect in " + left.toFixed(1) + " s", tone: "warn" };
+    }
+    const doneAt = Number(st.doneAt) || 0;
+    const tries = Math.max(0, Math.round(Number(st.tries) || 0));
+    if (doneAt > 0 && t - doneAt < RECONNECT_PILL_MS && tries > 0) {
+      return { code: "try", text: "reconnect try " + tries, tone: "warn" };
+    }
+    return { code: "idle", text: "", tone: "off" };
+  }
+
+  function reconnectTick(t) {
+    const win = window;
+    if (!CFG.enabled || S.halted || CFG.autoReconnect === false) {
+      S.reconnectAt = 0;
+      return false;
+    }
+    if (win.playing === true) {
+      if (S.reconnectDoneAt && t - S.reconnectDoneAt < RECONNECT_PILL_MS && !S.reconnectBack) {
+        S.reconnectBack = true;
+        log("auto reconnect: back in game");
+      }
+      S.reconnectAt = 0;
+      S.reconnectTries = 0;
+      S.reconnectWindowAt = 0;
+      S.reconnectGaveUp = false;
+      S.wsClosed = false;
+      return false;
+    }
+    if (win.connecting === true) {
+      S.reconnectAt = 0;
+      return false;
+    }
+    if (!reconnectNeeded(win, S) || playButton()) {
+      S.reconnectAt = 0;
+      return false;
+    }
+    if (S.reconnectGaveUp) return false;
+    if (!S.reconnectAt) {
+      if (!S.reconnectWindowAt || t - S.reconnectWindowAt > RECONNECT_WINDOW_MS) {
+        S.reconnectWindowAt = t;
+        S.reconnectTries = 0;
+      }
+      if (S.reconnectTries >= RECONNECT_MAX_TRIES) {
+        S.reconnectGaveUp = true;
+        S.reconnectAt = 0;
+        log("auto reconnect: giving up after " + S.reconnectTries + " tries");
+        return false;
+      }
+      S.reconnectAt = t + rand(RECONNECT_MIN_MS, RECONNECT_MAX_MS);
+      S.joinAt = 0;
+      S.restartAt = 0;
+      S.backoffMs = 0;
+      log("auto reconnect: socket closed, reconnect in " + ((S.reconnectAt - t) / 1000).toFixed(1) + " s");
+      return true;
+    }
+    if (t < S.reconnectAt) return true;
+    S.reconnectAt = 0;
+    S.reconnectTries += 1;
+    S.reconnectCount = (S.reconnectCount || 0) + 1;
+    S.reconnectDoneAt = t;
+    S.reconnectBack = false;
+    S.wsClosed = false;
+    try {
+      win.connect();
+      log("auto reconnect: called connect (try " + S.reconnectTries + ")");
+    } catch (e) {
+      log("auto reconnect: connect failed");
+      S.reconnectAt = t + 5000;
+    }
+    return true;
   }
   let bgWorker = null;
   let bgTimer = 0;
@@ -1529,6 +1680,88 @@
     S.bgFrames += 1;
     S.bgAt = t;
     tick();
+    return true;
+  }
+
+  /* ---------------- keep awake ---------------- */
+
+  // Keep awake: ask the browser for a screen wake lock while the bot runs, so
+  // the screen does not dim or lock during an AFK session. Only a visible
+  // HTTPS page can hold it. A hidden tab releases it and the lock is requested
+  // again when the tab comes back.
+  let wakeSentinel = null;
+  let wakePending = false;
+  let wakeDenied = false;
+  let wakeToken = 0;
+
+  function wakeSupported() {
+    return typeof navigator !== "undefined" && !!navigator && !!navigator.wakeLock && typeof navigator.wakeLock.request === "function";
+  }
+  function wakeWanted() {
+    return CFG.keepAwake === true && CFG.enabled && !S.halted && !document.hidden;
+  }
+  function wakeHeld() {
+    return !!wakeSentinel;
+  }
+  function wakeState() {
+    if (!CFG.keepAwake) return { code: "off", text: "", tone: "off" };
+    if (!wakeSupported()) return { code: "unsupported", text: "awake unsupported", tone: "warn" };
+    if (wakeHeld()) return { code: "on", text: "awake", tone: "ok" };
+    if (wakeDenied && wakeWanted()) return { code: "denied", text: "awake denied", tone: "warn" };
+    return { code: "off", text: "", tone: "off" };
+  }
+  function releaseWake() {
+    const s = wakeSentinel;
+    wakeSentinel = null;
+    if (s && typeof s.release === "function") {
+      try { s.release(); } catch (e) {}
+    }
+  }
+  function syncWake() {
+    if (!wakeSupported()) return false;
+    if (!wakeWanted()) {
+      wakeToken += 1;
+      wakePending = false;
+      releaseWake();
+      return false;
+    }
+    if (wakeSentinel || wakePending) return true;
+    wakePending = true;
+    const token = ++wakeToken;
+    let p;
+    try {
+      p = navigator.wakeLock.request("screen");
+    } catch (e) {
+      wakePending = false;
+      wakeDenied = true;
+      return false;
+    }
+    Promise.resolve(p).then(function (sentinel) {
+      if (token !== wakeToken) {
+        if (sentinel && typeof sentinel.release === "function") {
+          try { sentinel.release(); } catch (e) {}
+        }
+        return;
+      }
+      wakePending = false;
+      if (!wakeWanted()) {
+        if (sentinel && typeof sentinel.release === "function") {
+          try { sentinel.release(); } catch (e) {}
+        }
+        return;
+      }
+      wakeSentinel = sentinel;
+      wakeDenied = false;
+      if (sentinel && typeof sentinel.addEventListener === "function") {
+        sentinel.addEventListener("release", function () {
+          if (wakeSentinel === sentinel) wakeSentinel = null;
+        });
+      }
+    }).catch(function () {
+      if (token !== wakeToken) return;
+      wakePending = false;
+      wakeDenied = true;
+    });
     return true;
   }
 
@@ -1609,6 +1842,15 @@
     netOut: false,
     wsRef: null,
     wsAt: 0,
+    wsLive: false,
+    wsClosed: false,
+    reconnectAt: 0,
+    reconnectTries: 0,
+    reconnectWindowAt: 0,
+    reconnectDoneAt: 0,
+    reconnectCount: 0,
+    reconnectGaveUp: false,
+    reconnectBack: false,
     bgFrames: 0,
     bgAt: 0,
     bgLast: 0,
@@ -3048,8 +3290,14 @@
   function readBudget() {
     try {
       const o = JSON.parse(localStorage.getItem(BUDGET_KEY) || "null");
-      if (!o || o.d !== dayKey() || typeof o.ms !== "number") return { d: dayKey(), ms: 0, cap: 0 };
-      return o;
+      if (!o || o.d !== dayKey()) return { d: dayKey(), ms: 0, cap: 0 };
+      const ms = Number(o.ms);
+      const cap = Number(o.cap);
+      return {
+        d: dayKey(),
+        ms: Number.isFinite(ms) ? Math.max(0, ms) : 0,
+        cap: Number.isFinite(cap) ? Math.max(0, cap) : 0,
+      };
     } catch (e) {
       return { d: dayKey(), ms: 0, cap: 0 };
     }
@@ -3896,6 +4144,14 @@
   dNet.style.display = "none";
   dNet.title = "Game data went quiet: keeping more distance, stopping boost and skipping hunts for 15 s";
   diag.appendChild(dNet);
+  const dReconnect = node("span", "", "reconnect");
+  dReconnect.style.display = "none";
+  dReconnect.title = "The game socket closed while live: calling the game connect() again";
+  diag.appendChild(dReconnect);
+  const dAwake = node("span", "", "awake");
+  dAwake.style.display = "none";
+  dAwake.title = "Keep awake: the browser holds a screen wake lock while the bot runs";
+  diag.appendChild(dAwake);
   const dShield = node("span", "", "spawn shield");
   dShield.style.display = "none";
   dShield.title = "First 1.8 s after a respawn: steer away from the nearest enemy head";
@@ -3963,12 +4219,27 @@
   rMinimap.title = "Arena minimap in the HUD: wall circle, you, enemies and food";
   const rRestart = checkRow("auto restart", () => CFG.autoRestart !== false, (v) => (CFG.autoRestart = v));
   rRestart.title = "After a run ends, press Play Again after a random 0.8-2.2 s wait";
+  const rReconnect = checkRow("auto reconnect", () => CFG.autoReconnect !== false, (v) => {
+    CFG.autoReconnect = v;
+    if (v) {
+      S.reconnectGaveUp = false;
+      S.reconnectTries = 0;
+      S.reconnectWindowAt = 0;
+    }
+  });
+  rReconnect.title = "When the game socket drops while live, call the game connect() again after a short wait";
   const rBg = checkRow("background play", () => CFG.bgPlay !== false, (v) => {
     CFG.bgPlay = v;
     if (!v) stopBg();
     else if (document.hidden) startBg();
   });
   rBg.title = "Keep the game and the bot running when the tab is hidden: a worker pumps the game loop";
+  const rAwake = checkRow("keep awake", () => CFG.keepAwake === true, (v) => {
+    CFG.keepAwake = v;
+    wakeDenied = false;
+    syncWake();
+  });
+  rAwake.title = "Ask the browser to keep the screen on while the bot runs (needs HTTPS)";
   const rWarn = checkRow("danger alert", () => CFG.warnAlert, (v) => (CFG.warnAlert = v));
   rWarn.title = "Show a HUD badge and radar ring when the nearest enemy head is inside the danger distance";
   const rSessGoal = checkRow("session goal", () => CFG.sessionGoal, (v) => { CFG.sessionGoal = v; resetGoalState(); });
@@ -4509,7 +4780,9 @@
   body.appendChild(rTilt);
   body.appendChild(sTiltMax);
   body.appendChild(rRestart);
+  body.appendChild(rReconnect);
   body.appendChild(rBg);
+  body.appendChild(rAwake);
   body.appendChild(subSafe);
   body.appendChild(rEdge);
   body.appendChild(rLag);
@@ -4832,10 +5105,12 @@
     rFull._box.checked = CFG.fullAuto !== false;
     rJoin._box.checked = !!CFG.autoJoin;
     rRestart._box.checked = CFG.autoRestart !== false;
+    rReconnect._box.checked = CFG.autoReconnect !== false;
     rMinimap._box.checked = CFG.minimap !== false;
     rShield._box.checked = CFG.spawnShield !== false;
     rTilt._box.checked = CFG.tiltGuard !== false;
     rBg._box.checked = CFG.bgPlay !== false;
+    rAwake._box.checked = CFG.keepAwake === true;
     rNet._box.checked = CFG.netGuard !== false;
     rBoostGuard._box.checked = !!CFG.boostGuard;
     rFarmBoost._box.checked = !!CFG.farmBoost;
@@ -5906,6 +6181,22 @@
     } else {
       dNet.style.display = "none";
     }
+    const rc = reconnectState({ enabled: CFG.enabled, live: window.playing !== false, at: S.reconnectAt, tries: S.reconnectTries, doneAt: S.reconnectDoneAt, gaveUp: S.reconnectGaveUp }, now());
+    if (rc.code !== "idle") {
+      dReconnect.textContent = rc.text;
+      dReconnect.style.display = "";
+      dReconnect.className = rc.tone;
+    } else {
+      dReconnect.style.display = "none";
+    }
+    const wk = wakeState();
+    if (wk.code !== "off") {
+      dAwake.textContent = wk.text;
+      dAwake.style.display = "";
+      dAwake.className = wk.tone;
+    } else {
+      dAwake.style.display = "none";
+    }
     if (CFG.antiStuck && S.stuck && now() < S.stuckUntil) {
       dStuck.style.display = "";
       dStuck.className = "warn";
@@ -5955,8 +6246,9 @@
       minimap.style.display = "none";
     }
 
-    mainBtn.textContent = CFG.enabled ? "stop" : "start";
-    mainBtn.className = "sob-btn" + (CFG.enabled ? " stop" : "");
+    const running = CFG.enabled && !S.halted;
+    mainBtn.textContent = running ? "stop" : "start";
+    mainBtn.className = "sob-btn" + (running ? " stop" : "");
 
     const sess = document.getElementById("sob-session");
     if (sess) sess.textContent = "session " + clock(Date.now() - S.startedAt);
@@ -5967,6 +6259,7 @@
       if (S.hist.length > 120) S.hist.shift();
       drawSpark();
     }
+    syncWake();
   }
 
   // Endless loop line: how many times the bot rejoined and what it is doing now.
@@ -6131,6 +6424,10 @@
       S.restartAt = 0;
       return false;
     }
+    if (window.connecting === true) {
+      S.restartAt = 0;
+      return false;
+    }
     // Stop now / main stop turns the whole loop off: a stopped autopilot must
     // never press Play Again on its own (6.42.0).
     if (!CFG.enabled) {
@@ -6172,6 +6469,10 @@
       if (window.playing === true || window.slither) S.wasLive = true;
       S.joinAt = 0;
       S.backoffMs = 0;
+      return false;
+    }
+    if (window.connecting === true) {
+      S.joinAt = 0;
       return false;
     }
     // Stop now / main stop turns the whole loop off: no auto join while off.
@@ -6216,26 +6517,43 @@
   /* ---------------- actions ---------------- */
 
   function toggleBot() {
-    // A halt (daily budget or size cap) used to survive START: the bot looked
-    // dead until the next day. START after a halt clears today's budget.
-    if (S.halted) {
-      const b = readBudget();
-      b.cap = 0;
-      b.ms = 0;
-      try {
-        localStorage.setItem(BUDGET_KEY, JSON.stringify(b));
-      } catch (e) {}
+    const running = CFG.enabled && !S.halted;
+    if (running) {
+      CFG.enabled = false;
+      setBoost(false);
+    } else {
+      // Start after a halt: only the daily budget halt clears today's budget.
+      // A tilt guard halt clears the streak and a loop cap halt clears the
+      // loop count; neither touches the play budget.
+      if (S.halted) {
+        if (S.state === "DONE") {
+          const b = readBudget();
+          b.cap = 0;
+          b.ms = 0;
+          try {
+            localStorage.setItem(BUDGET_KEY, JSON.stringify(b));
+          } catch (e) {}
+        }
+        if (S.state === "LOOPS") S.loops = 0;
+      }
+      S.halted = false;
+      S.tiltStreak = 0;
+      S.joinAt = 0;
+      S.restartAt = 0;
+      S.backoffMs = 0;
+      S.reconnectAt = 0;
+      S.reconnectTries = 0;
+      S.reconnectWindowAt = 0;
+      S.reconnectGaveUp = false;
+      CFG.enabled = true;
     }
-    S.halted = false;
-    S.tiltStreak = 0;
-    CFG.enabled = !CFG.enabled;
-    if (!CFG.enabled) setBoost(false);
     saveCfg();
     paint();
   }
 
   function panic() {
     CFG.enabled = false;
+    S.reconnectAt = 0;
     setBoost(false);
     S.suppressUntil = now() + 5000;
     saveCfg();
@@ -6346,6 +6664,7 @@
     S.frames++;
     const t = now();
     hookSocket(t);
+    const reconnecting = reconnectTick(t);
     if (t - S.fpsAt >= 1000) {
       S.fps = S.frames;
       S.frames = 0;
@@ -6377,8 +6696,9 @@
 
     // Auto join owns the menu while it has a join scheduled (it waits for a
     // live race first); auto restart takes over when auto join does not.
-    const joinedNow = autoJoinTick(t);
-    if (!joinedNow && !S.joinAt) autoRestartTick(t);
+    // While a socket reconnect is pending, neither one runs.
+    const joinedNow = reconnecting ? false : autoJoinTick(t);
+    if (!reconnecting && !joinedNow && !S.joinAt) autoRestartTick(t);
 
     if (!CFG.enabled || (document.hidden && !bgReady())) {
       if (S.boosting) setBoost(false);
@@ -6434,6 +6754,7 @@
 
     if (!S.alive) {
       S.alive = true;
+      S.wasLive = true;
       S.runOpen = true;
       S.runStartAt = t;
       S.peak = 0;
@@ -6664,6 +6985,7 @@
     } else {
       stopBg();
     }
+    syncWake();
   });
 
   /* ---------------- update ---------------- */
@@ -7308,7 +7630,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, netOutage: netOutage, netGuardStep: netGuardStep, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, wakeSupported: wakeSupported, wakeWanted: wakeWanted, wakeHeld: wakeHeld, wakeState: wakeState, syncWake: syncWake, releaseWake: releaseWake, toggleBot: toggleBot, netOutage: netOutage, netGuardStep: netGuardStep, reconnectNeeded: reconnectNeeded, reconnectState: reconnectState, reconnectTick: reconnectTick, readBudget: readBudget, flushBudget: flushBudget, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

@@ -54,8 +54,14 @@
   function readBudget() {
     try {
       const o = JSON.parse(localStorage.getItem(BUDGET_KEY) || "null");
-      if (!o || o.d !== dayKey() || typeof o.ms !== "number") return { d: dayKey(), ms: 0, cap: 0 };
-      return o;
+      if (!o || o.d !== dayKey()) return { d: dayKey(), ms: 0, cap: 0 };
+      const ms = Number(o.ms);
+      const cap = Number(o.cap);
+      return {
+        d: dayKey(),
+        ms: Number.isFinite(ms) ? Math.max(0, ms) : 0,
+        cap: Number.isFinite(cap) ? Math.max(0, cap) : 0,
+      };
     } catch (e) {
       return { d: dayKey(), ms: 0, cap: 0 };
     }

@@ -45,14 +45,144 @@
   function hookSocket(t) {
     const ws = window.ws;
     if (!ws || typeof ws.addEventListener !== "function") return;
-    if (ws === S.wsRef) return;
+    if (ws === S.wsRef) {
+      if (window.playing === true) {
+        S.wsLive = true;
+        S.wsClosed = false;
+      }
+      if (S.wsLive && ws.readyState === 3) {
+        S.wsLive = false;
+        S.wsClosed = true;
+      }
+      return;
+    }
+    if (S.wsRef && S.wsHandlers && typeof S.wsRef.removeEventListener === "function") {
+      try {
+        S.wsRef.removeEventListener("message", S.wsHandlers.msg);
+        S.wsRef.removeEventListener("close", S.wsHandlers.close);
+      } catch (e) {}
+    }
     S.wsRef = ws;
     S.wsAt = t;
+    S.wsLive = window.playing === true;
+    S.wsClosed = false;
+    const msg = function () {
+      S.wsAt = now();
+      if (window.playing === true) {
+        S.wsLive = true;
+        S.wasLive = true;
+      }
+    };
+    const close = function () {
+      if (S.wsLive) {
+        S.wsLive = false;
+        S.wsClosed = true;
+      }
+    };
+    S.wsHandlers = { msg: msg, close: close };
     try {
-      ws.addEventListener("message", function () {
-        S.wsAt = now();
-      });
+      ws.addEventListener("message", msg);
+      ws.addEventListener("close", close);
     } catch (e) {}
+  }
+
+  // Auto reconnect: the game closes its socket on a network drop or a server
+  // kick and leaves playing/connected false with the menu hidden and the Play
+  // button disabled. Auto join cannot click a disabled button, so the page
+  // sits frozen. When the bot was live on that socket, call the game's own
+  // connect() again after a short wait, at most three tries in a minute.
+  const RECONNECT_MIN_MS = 1500;
+  const RECONNECT_MAX_MS = 3000;
+  const RECONNECT_MAX_TRIES = 3;
+  const RECONNECT_WINDOW_MS = 60000;
+  const RECONNECT_PILL_MS = 10000;
+
+  function reconnectNeeded(win, st) {
+    if (!win || typeof win.connect !== "function") return false;
+    if (win.playing !== false) return false;
+    if (win.connected === true) return false;
+    if (win.connecting === true) return false;
+    if (win.dead_mtm !== -1) return false;
+    if (!st || !st.wasLive || !st.wsClosed) return false;
+    return true;
+  }
+
+  function reconnectState(st, t) {
+    if (!st || st.enabled === false || st.live === true) return { code: "idle", text: "", tone: "off" };
+    if (st.gaveUp) return { code: "failed", text: "reconnect failed", tone: "bad" };
+    const at = Number(st.at) || 0;
+    if (at > t) {
+      const left = Math.max(0, at - t) / 1000;
+      return { code: "wait", text: "reconnect in " + left.toFixed(1) + " s", tone: "warn" };
+    }
+    const doneAt = Number(st.doneAt) || 0;
+    const tries = Math.max(0, Math.round(Number(st.tries) || 0));
+    if (doneAt > 0 && t - doneAt < RECONNECT_PILL_MS && tries > 0) {
+      return { code: "try", text: "reconnect try " + tries, tone: "warn" };
+    }
+    return { code: "idle", text: "", tone: "off" };
+  }
+
+  function reconnectTick(t) {
+    const win = window;
+    if (!CFG.enabled || S.halted || CFG.autoReconnect === false) {
+      S.reconnectAt = 0;
+      return false;
+    }
+    if (win.playing === true) {
+      if (S.reconnectDoneAt && t - S.reconnectDoneAt < RECONNECT_PILL_MS && !S.reconnectBack) {
+        S.reconnectBack = true;
+        log("auto reconnect: back in game");
+      }
+      S.reconnectAt = 0;
+      S.reconnectTries = 0;
+      S.reconnectWindowAt = 0;
+      S.reconnectGaveUp = false;
+      S.wsClosed = false;
+      return false;
+    }
+    if (win.connecting === true) {
+      S.reconnectAt = 0;
+      return false;
+    }
+    if (!reconnectNeeded(win, S) || playButton()) {
+      S.reconnectAt = 0;
+      return false;
+    }
+    if (S.reconnectGaveUp) return false;
+    if (!S.reconnectAt) {
+      if (!S.reconnectWindowAt || t - S.reconnectWindowAt > RECONNECT_WINDOW_MS) {
+        S.reconnectWindowAt = t;
+        S.reconnectTries = 0;
+      }
+      if (S.reconnectTries >= RECONNECT_MAX_TRIES) {
+        S.reconnectGaveUp = true;
+        S.reconnectAt = 0;
+        log("auto reconnect: giving up after " + S.reconnectTries + " tries");
+        return false;
+      }
+      S.reconnectAt = t + rand(RECONNECT_MIN_MS, RECONNECT_MAX_MS);
+      S.joinAt = 0;
+      S.restartAt = 0;
+      S.backoffMs = 0;
+      log("auto reconnect: socket closed, reconnect in " + ((S.reconnectAt - t) / 1000).toFixed(1) + " s");
+      return true;
+    }
+    if (t < S.reconnectAt) return true;
+    S.reconnectAt = 0;
+    S.reconnectTries += 1;
+    S.reconnectCount = (S.reconnectCount || 0) + 1;
+    S.reconnectDoneAt = t;
+    S.reconnectBack = false;
+    S.wsClosed = false;
+    try {
+      win.connect();
+      log("auto reconnect: called connect (try " + S.reconnectTries + ")");
+    } catch (e) {
+      log("auto reconnect: connect failed");
+      S.reconnectAt = t + 5000;
+    }
+    return true;
   }
   let bgWorker = null;
   let bgTimer = 0;

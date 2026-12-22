@@ -1,26 +1,43 @@
   /* ---------------- actions ---------------- */
 
   function toggleBot() {
-    // A halt (daily budget or size cap) used to survive START: the bot looked
-    // dead until the next day. START after a halt clears today's budget.
-    if (S.halted) {
-      const b = readBudget();
-      b.cap = 0;
-      b.ms = 0;
-      try {
-        localStorage.setItem(BUDGET_KEY, JSON.stringify(b));
-      } catch (e) {}
+    const running = CFG.enabled && !S.halted;
+    if (running) {
+      CFG.enabled = false;
+      setBoost(false);
+    } else {
+      // Start after a halt: only the daily budget halt clears today's budget.
+      // A tilt guard halt clears the streak and a loop cap halt clears the
+      // loop count; neither touches the play budget.
+      if (S.halted) {
+        if (S.state === "DONE") {
+          const b = readBudget();
+          b.cap = 0;
+          b.ms = 0;
+          try {
+            localStorage.setItem(BUDGET_KEY, JSON.stringify(b));
+          } catch (e) {}
+        }
+        if (S.state === "LOOPS") S.loops = 0;
+      }
+      S.halted = false;
+      S.tiltStreak = 0;
+      S.joinAt = 0;
+      S.restartAt = 0;
+      S.backoffMs = 0;
+      S.reconnectAt = 0;
+      S.reconnectTries = 0;
+      S.reconnectWindowAt = 0;
+      S.reconnectGaveUp = false;
+      CFG.enabled = true;
     }
-    S.halted = false;
-    S.tiltStreak = 0;
-    CFG.enabled = !CFG.enabled;
-    if (!CFG.enabled) setBoost(false);
     saveCfg();
     paint();
   }
 
   function panic() {
     CFG.enabled = false;
+    S.reconnectAt = 0;
     setBoost(false);
     S.suppressUntil = now() + 5000;
     saveCfg();
