@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.45.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.46.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.45.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.46.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -176,6 +176,23 @@ out the autopilot stops.
   applies the JSON in the box, filling missing keys from the defaults, clamping
   out-of-range numbers and saving the result. Broken JSON shows `bad config` and
   leaves the current settings alone.
+- **Backup** (`backup`, config tab): **backup all** downloads one
+  `slither-backup-<yyyymmdd>.json` file with the settings, run history, lifetime
+  totals, daily totals, goal history and panel position (and copies it to the
+  box). **restore all** reads a backup or a stats export from the box, checks
+  every section, clamps every field and asks for a second click
+  (`confirm restore`) before replacing the saved data. A bad file shows
+  `bad backup` and changes nothing; missing sections in an old file leave the
+  current data alone.
+- **Hidden-tab pause**: a hidden tab gets no frames, so the bot cannot steer.
+  Auto join and auto restart wait while the tab is hidden, the header tag reads
+  `paused`, the HUD reads `PAUSED` and the loop line reads
+  `fullauto: paused · tab hidden · loop N`. When the tab comes back, hidden time
+  is not counted as play time in the session card, the time goal, the footer
+  clock or the open run.
+- **Live best line**: under the big size the HUD shows the saved best and how
+  close this run is (`best 1,200 · 51%`, `best 1,200 · 100%`,
+  `new best · +300`, or `best —` when there is no saved best yet).
 - **Wall warning**: when the snake is within half the arena radius the
   diagnostics row adds a `wall 1.5k` pill, amber near the edge and red when
   very close. The threat radar also draws the arena wall circle when it enters
@@ -246,7 +263,7 @@ every config key.
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
 - **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap` / `loop cap`). With full auto on the same line leads with `fullauto:` (`playing`, `rejoin in 1.2 s`, `stopped: ...`) followed by the loop count. Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a missing Play Again button backs off 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s; a size cap, a loop cap or the daily budget stops the loop with that reason on the line.
-- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.45.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
+- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.46.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
   `peak` is the highest length reached this session (the open run plus every saved run), `loops` is how many times the
   bot rejoined in this page load; both are left out until they are above zero, so a fresh page still says `session —`.
   The card carries `data-peak` and `data-loops`.
@@ -255,6 +272,7 @@ every config key.
 - **6.43.0 fixes**: `recordDaily` stores the day's newest run as `last` and `readDaily` keeps it, so the fourteen-day strip marks wins and losses and the summary shows a real `avg last`; the records bars highlight the real record run and number runs oldest to newest; `runsCsv`, `statsJson`, `statsLine`, `readRuns` and `dayStamp` survive corrupt timestamps instead of throwing; `weekRecap` drops the dead `avgLen` field and the boost gauge no longer divides by a zero `boostDuty`.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.45.0 self update**: the script now updates itself with no clicks. It checks the latest GitHub release, downloads from raw at the tag (release asset URLs have no CORS header in browsers), verifies the SHA-256 against the GitHub asset digest and `SHA256SUMS.txt`, checks `@version`, and stages the verified code for the next load. A failed boot rolls back to the installed copy and blocks that hash. The old download path could not work in a browser because release asset URLs lack CORS; the manual link now uses raw at the tag too. The release meta fallback URL was fixed (`vlatest` was wrong).
+- **6.46.0 backup, hidden pause and best line**: the config tab gains a `backup` card (`backup all` / `restore all`) that saves and restores every local value as one JSON file, with validation, clamping and a two-click restore. A hidden tab pauses the loop instead of pressing Play Again, and hidden time is not counted as play time. The HUD shows the saved best and the live progress toward it.
 - **Loop cap slider** (Simple and Advanced): the optional stop at N runs per page load is a slider (`loop cap`, 0-50) under the full auto row instead of a hidden config key. `0` reads `no cap` and never stops the loop; `1` reads `1 loop`; `3 loops` stops full auto after the third run with `fullauto: stopped: loop cap · loop 3`. The cap is saved in `sl.ui` and carried by export/import.
 - **FPS line in the session card**: `.sob-fpsrow` (`data-code`, `data-fps`, `data-backoff`) next to the loop line, fed by the `requestAnimationFrame` sampler every second. Under `lagMinFps` for `lagHoldMs` (3 s) it arms the backoff and the think, perceive and steer intervals grow by `lagBackoffFactor` (2).
 - **Dark by default**: carbon surfaces with one accent green, five more skins in
@@ -280,7 +298,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # writes the meta file and SHA256SUMS.txt
-npm run check   # syntax, version sync and 224 unit tests (self update included)
+npm run check   # syntax, version sync and 236 unit tests (self update included)
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```

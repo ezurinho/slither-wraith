@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.45.0
+// @version      6.46.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.45.0";
+  const VERSION = "6.46.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -306,21 +306,26 @@
     if (!Number.isFinite(n) || n <= 0 || n > MAX_DATE_MS) return "";
     return new Date(n).toISOString();
   }
+  // Normalize a saved run list: drop entries without a length, clamp fields
+  // and keep the newest ten. Shared by storage reads and backup restore.
+  function cleanRuns(a, nowMs) {
+    if (!Array.isArray(a)) return [];
+    const base = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    const maxAt = base + 86400000;
+    return a
+      .filter((r) => r && typeof r === "object" && Number.isFinite(Number(r.len)))
+      .slice(0, 10)
+      .map((r) => ({
+        len: Math.max(0, Math.round(Number(r.len) || 0)),
+        peak: Math.max(0, Math.round(Number(r.peak || r.len) || 0)),
+        ms: Math.max(0, Math.round(Number(r.ms) || 0)),
+        cause: CAUSES.indexOf(r.cause) >= 0 ? r.cause : "enemy",
+        at: Math.min(maxAt, Math.max(0, Math.round(Number(r.at) || 0))),
+      }));
+  }
   function readRuns() {
     try {
-      const a = JSON.parse(localStorage.getItem(RUNS_KEY) || "[]");
-      if (!Array.isArray(a)) return [];
-      const maxAt = Date.now() + 86400000;
-      return a
-        .filter((r) => r && typeof r === "object" && Number.isFinite(Number(r.len)))
-        .slice(0, 10)
-        .map((r) => ({
-          len: Math.max(0, Math.round(Number(r.len) || 0)),
-          peak: Math.max(0, Math.round(Number(r.peak || r.len) || 0)),
-          ms: Math.max(0, Math.round(Number(r.ms) || 0)),
-          cause: CAUSES.indexOf(r.cause) >= 0 ? r.cause : "enemy",
-          at: Math.min(maxAt, Math.max(0, Math.round(Number(r.at) || 0))),
-        }));
+      return cleanRuns(JSON.parse(localStorage.getItem(RUNS_KEY) || "[]"));
     } catch (e) {
       return [];
     }
@@ -949,22 +954,26 @@
   function emptyLife() {
     return { runs: 0, best: 0, ms: 0, kills: 0, causes: { wall: 0, enemy: 0, menu: 0 } };
   }
+  // Normalize a lifetime totals object. Missing or junk fields read as zero;
+  // shared by storage reads and backup restore.
+  function cleanLife(o) {
+    if (!o || typeof o !== "object") return emptyLife();
+    const raw = o.causes && typeof o.causes === "object" ? o.causes : {};
+    const causes = {};
+    CAUSES.forEach(function (c) {
+      causes[c] = Math.max(0, Math.round(Number(raw[c]) || 0));
+    });
+    return {
+      runs: Math.max(0, Math.round(Number(o.runs) || 0)),
+      best: Math.max(0, Math.round(Number(o.best) || 0)),
+      ms: Math.max(0, Math.round(Number(o.ms) || 0)),
+      kills: Math.max(0, Math.round(Number(o.kills) || 0)),
+      causes: causes,
+    };
+  }
   function readLife() {
     try {
-      const o = JSON.parse(localStorage.getItem(LIFE_KEY) || "null");
-      if (!o || typeof o !== "object") return emptyLife();
-      const raw = o.causes && typeof o.causes === "object" ? o.causes : {};
-      const causes = {};
-      CAUSES.forEach(function (c) {
-        causes[c] = Math.max(0, Math.round(Number(raw[c]) || 0));
-      });
-      return {
-        runs: Math.max(0, Math.round(Number(o.runs) || 0)),
-        best: Math.max(0, Math.round(Number(o.best) || 0)),
-        ms: Math.max(0, Math.round(Number(o.ms) || 0)),
-        kills: Math.max(0, Math.round(Number(o.kills) || 0)),
-        causes: causes,
-      };
+      return cleanLife(JSON.parse(localStorage.getItem(LIFE_KEY) || "null"));
     } catch (e) {
       return emptyLife();
     }
@@ -977,14 +986,16 @@
 
   // Panel position survives reloads. Junk or a missing pair falls back to the
   // default right/top dock; the clamp keeps the header reachable on resize.
+  function cleanPanelPos(o) {
+    if (!o || typeof o !== "object") return null;
+    const left = Number(o.left);
+    const top = Number(o.top);
+    if (!Number.isFinite(left) || !Number.isFinite(top)) return null;
+    return { left: left, top: top };
+  }
   function readPanelPos() {
     try {
-      const o = JSON.parse(localStorage.getItem(PANEL_KEY) || "null");
-      if (!o || typeof o !== "object") return null;
-      const left = Number(o.left);
-      const top = Number(o.top);
-      if (!Number.isFinite(left) || !Number.isFinite(top)) return null;
-      return { left: left, top: top };
+      return cleanPanelPos(JSON.parse(localStorage.getItem(PANEL_KEY) || "null"));
     } catch (e) {
       return null;
     }
@@ -1005,28 +1016,32 @@
   function emptyDaily() {
     return { days: {} };
   }
+  // Normalize a daily totals object. Junk dates or entries are dropped, never
+  // fatal; shared by storage reads and backup restore. Takes `{ days: ... }`.
+  function cleanDaily(o) {
+    const out = emptyDaily();
+    if (!o || typeof o !== "object" || Array.isArray(o) || !o.days || typeof o.days !== "object" || Array.isArray(o.days)) return out;
+    const keys = Object.keys(o.days);
+    for (let i = 0; i < keys.length; i += 1) {
+      const k = keys[i];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+      const r = o.days[k];
+      if (!r || typeof r !== "object") continue;
+      const day = {
+        runs: Math.max(0, Math.round(Number(r.runs) || 0)),
+        best: Math.max(0, Math.round(Number(r.best) || 0)),
+        ms: Math.max(0, Math.round(Number(r.ms) || 0)),
+      };
+      if (r.last != null && Number.isFinite(Number(r.last))) {
+        day.last = Math.max(0, Math.round(Number(r.last)));
+      }
+      out.days[k] = day;
+    }
+    return out;
+  }
   function readDaily() {
     try {
-      const o = JSON.parse(localStorage.getItem(DAILY_KEY) || "null");
-      const out = emptyDaily();
-      if (!o || typeof o !== "object" || !o.days || typeof o.days !== "object") return out;
-      const keys = Object.keys(o.days);
-      for (let i = 0; i < keys.length; i += 1) {
-        const k = keys[i];
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
-        const r = o.days[k];
-        if (!r || typeof r !== "object") continue;
-        const day = {
-          runs: Math.max(0, Math.round(Number(r.runs) || 0)),
-          best: Math.max(0, Math.round(Number(r.best) || 0)),
-          ms: Math.max(0, Math.round(Number(r.ms) || 0)),
-        };
-        if (r.last != null && Number.isFinite(Number(r.last))) {
-          day.last = Math.max(0, Math.round(Number(r.last)));
-        }
-        out.days[k] = day;
-      }
-      return out;
+      return cleanDaily(JSON.parse(localStorage.getItem(DAILY_KEY) || "null"));
     } catch (e) {
       return emptyDaily();
     }
@@ -1065,19 +1080,21 @@
 
   // Reached session goals kept across reloads: a small bounded object, with
   // bad JSON or junk fields reading as zero instead of crashing the panel.
+  function cleanGoalHist(o) {
+    if (!o || typeof o !== "object") return { count: 0, lastAt: 0, lastMode: "", lastTarget: 0 };
+    const mode = o.lastMode === "time" ? "time" : o.lastMode === "length" ? "length" : "";
+    return {
+      count: Math.max(0, Math.round(Number(o.count) || 0)),
+      lastAt: Math.max(0, Math.round(Number(o.lastAt) || 0)),
+      lastMode: mode,
+      lastTarget: Math.max(0, Math.round(Number(o.lastTarget) || 0)),
+    };
+  }
   function readGoalHist() {
     try {
-      const o = JSON.parse(localStorage.getItem(GOAL_KEY) || "null");
-      if (!o || typeof o !== "object") return { count: 0, lastAt: 0, lastMode: "", lastTarget: 0 };
-      const mode = o.lastMode === "time" ? "time" : o.lastMode === "length" ? "length" : "";
-      return {
-        count: Math.max(0, Math.round(Number(o.count) || 0)),
-        lastAt: Math.max(0, Math.round(Number(o.lastAt) || 0)),
-        lastMode: mode,
-        lastTarget: Math.max(0, Math.round(Number(o.lastTarget) || 0)),
-      };
+      return cleanGoalHist(JSON.parse(localStorage.getItem(GOAL_KEY) || "null"));
     } catch (e) {
-      return { count: 0, lastAt: 0, lastMode: "", lastTarget: 0 };
+      return cleanGoalHist(null);
     }
   }
   function writeGoalHist(h) {
@@ -1106,6 +1123,131 @@
     const mode = g.lastMode === "time" ? "time" : "length";
     const tgt = g.lastMode === "time" ? Math.max(1, Math.round(Number(g.lastTarget) / 60000)) + " min" : commas(g.lastTarget);
     return "done " + n + " \u00b7 last " + mode + " " + tgt + " \u00b7 " + stamp;
+  }
+
+  /* ---------------- backup ---------------- */
+
+  // Full backup of the saved data: settings, run history, lifetime totals,
+  // daily totals, goal history and panel position. One JSON file so clearing
+  // site data or moving to another browser does not lose the stats. Update
+  // cache and staged update keys are left out on purpose.
+  function backupData() {
+    const life = S.life && typeof S.life === "object" ? S.life : emptyLife();
+    const days = S.daily && S.daily.days && typeof S.daily.days === "object" ? S.daily.days : {};
+    const daily = {};
+    Object.keys(days).forEach(function (k) {
+      const d = days[k] || {};
+      const day = {
+        runs: Math.max(0, Math.round(Number(d.runs) || 0)),
+        best: Math.max(0, Math.round(Number(d.best) || 0)),
+        ms: Math.max(0, Math.round(Number(d.ms) || 0)),
+      };
+      if (d.last != null && Number.isFinite(Number(d.last))) day.last = Math.max(0, Math.round(Number(d.last)));
+      daily[k] = day;
+    });
+    return {
+      app: "slither-wraith",
+      version: VERSION,
+      exportedAt: new Date().toISOString(),
+      config: JSON.parse(JSON.stringify(CFG)),
+      runs: cleanRuns(S.runsLog),
+      life: cleanLife(life),
+      daily: { days: daily },
+      goalhist: readGoalHist(),
+      panel: readPanelPos(),
+    };
+  }
+  function backupJson() {
+    return JSON.stringify(backupData(), null, 2) + "\n";
+  }
+  function backupFileName(when) {
+    return "slither-backup-" + dayStamp(when === undefined ? Date.now() : when).replace(/-/g, "") + ".json";
+  }
+  // Read a backup or a stats export without trusting it. Returns null when the
+  // text is not ours or a section has the wrong shape; missing sections are
+  // left out so an old file never wipes newer data. Every field is clamped by
+  // the same cleaners the storage reads use.
+  function parseBackup(text) {
+    let o;
+    try {
+      o = JSON.parse(String(text == null ? "" : text));
+    } catch (e) {
+      return null;
+    }
+    if (!o || typeof o !== "object" || Array.isArray(o)) return null;
+    const ours = o.app === "slither-wraith";
+    const stats = !ours && typeof o.version === "string" && (o.lifetime !== undefined || o.daily !== undefined || o.runs !== undefined);
+    if (!ours && !stats) return null;
+    const out = { sections: [] };
+    if (ours && o.config !== undefined) {
+      if (!o.config || typeof o.config !== "object" || Array.isArray(o.config)) return null;
+      const next = Object.assign({}, DEFAULTS, o.config);
+      next.human = Object.assign({}, HUMAN_DEFAULTS, o.config.human && typeof o.config.human === "object" ? o.config.human : {});
+      sanitizeCfg(next);
+      out.config = next;
+      out.sections.push("config");
+    }
+    if (o.runs !== undefined) {
+      if (!Array.isArray(o.runs)) return null;
+      out.runs = cleanRuns(o.runs);
+      out.sections.push("runs");
+    }
+    const rawLife = ours ? o.life : o.lifetime;
+    if (rawLife !== undefined) {
+      if (!rawLife || typeof rawLife !== "object" || Array.isArray(rawLife)) return null;
+      out.life = cleanLife(rawLife);
+      out.sections.push("life");
+    }
+    if (o.daily !== undefined) {
+      if (!o.daily || typeof o.daily !== "object" || Array.isArray(o.daily)) return null;
+      const wrapped = o.daily.days && typeof o.daily.days === "object" && !Array.isArray(o.daily.days) ? o.daily : { days: o.daily };
+      out.daily = cleanDaily(wrapped);
+      out.sections.push("daily");
+    }
+    if (ours && o.goalhist !== undefined) {
+      if (!o.goalhist || typeof o.goalhist !== "object" || Array.isArray(o.goalhist)) return null;
+      out.goalhist = cleanGoalHist(o.goalhist);
+      out.sections.push("goalhist");
+    }
+    if (ours && o.panel !== undefined && o.panel !== null) {
+      if (typeof o.panel !== "object" || Array.isArray(o.panel)) return null;
+      const p = cleanPanelPos(o.panel);
+      if (p) {
+        out.panel = p;
+        out.sections.push("panel");
+      }
+    }
+    if (!out.sections.length) return null;
+    return out;
+  }
+  // Apply a parsed backup. Everything is validated before the first write, so
+  // a bad file changes nothing. Sections missing from the file stay as they are.
+  function restoreBackup(text) {
+    const b = parseBackup(text);
+    if (!b) return { ok: false, reason: "bad backup", sections: [] };
+    if (b.config) {
+      Object.assign(CFG, b.config);
+      saveCfg();
+    }
+    if (b.runs) {
+      S.runsLog = b.runs;
+      writeRuns();
+    }
+    if (b.life) {
+      S.life = b.life;
+      writeLife();
+    }
+    if (b.daily) {
+      S.daily = b.daily;
+      writeDaily();
+    }
+    if (b.goalhist) writeGoalHist(b.goalhist);
+    if (b.panel) {
+      panelPos = b.panel;
+      writePanelPos(b.panel.left, b.panel.top);
+      applyPanelPos();
+    }
+    return { ok: true, reason: "", sections: b.sections.slice() };
   }
 
   // Session goal: one length or time target for this page load. The mode and
@@ -1478,6 +1620,8 @@
     nextAssist: 0,
 
     startedAt: Date.now(),
+    // Wall time when the tab became hidden, so away time is not counted as play.
+    hiddenAt: 0,
     goalMax: 0,
     goalBase: 0,
     goalStartAt: Date.now(),
@@ -2959,6 +3103,8 @@
   .sob-big em{font-style:normal;font-size:10px;font-weight:400;color:var(--dim);letter-spacing:.04em}
   .sob-delta{font-size:10px;color:var(--acc);margin-left:auto}
   .sob-delta.neg{color:var(--bad)}
+  .sob-best{font-size:10px;color:var(--dim);margin:1px 0 0;font-variant-numeric:tabular-nums}
+  .sob-best.new{color:var(--acc);font-weight:600}
   .sob-spark{display:block;width:100%;height:30px;margin:6px 0 7px}
   .sob-radar{display:block;width:100%;height:104px;margin:2px 0 7px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
   .sob-minimap{display:block;width:140px;height:140px;margin:0 auto 7px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
@@ -3472,6 +3618,9 @@
   hBig.appendChild(node("em", "", "size"));
   hBig.appendChild(hDelta);
 
+  const hBest = node("div", "sob-best", "best \u2014");
+  hBest.title = "Saved best length and how close this run is";
+
   const spark = document.createElement("canvas");
   spark.className = "sob-spark";
   const radar = document.createElement("canvas");
@@ -3501,6 +3650,7 @@
 
   hud.appendChild(hRow);
   hud.appendChild(hBig);
+  hud.appendChild(hBest);
   hud.appendChild(spark);
   hud.appendChild(radar);
   hud.appendChild(minimap);
@@ -4220,6 +4370,71 @@
     }
   });
 
+  // Backup card: one JSON file with every saved value (settings, runs,
+  // lifetime, daily, goals, panel). Restore asks for a second click because it
+  // replaces the saved data.
+  const bakSec = node("div", "sob-sec", "backup");
+  const bakExport = node("button", "sob-mini", "backup all");
+  bakExport.type = "button";
+  bakExport.title = "Download all saved data as one JSON file and copy it";
+  const bakImport = node("button", "sob-mini", "restore all");
+  bakImport.type = "button";
+  bakImport.title = "Load the backup JSON in the box and replace the saved data";
+  bakSec.appendChild(bakExport);
+  bakSec.appendChild(bakImport);
+  const bakIo = document.createElement("textarea");
+  bakIo.className = "sob-io";
+  bakIo.rows = 3;
+  bakIo.spellcheck = false;
+  bakIo.placeholder = "backup json";
+  bakIo.setAttribute("aria-label", "Backup JSON");
+  let bakArmed = false;
+  let bakArmAt = 0;
+  let bakArmTimer = 0;
+  function disarmBackup() {
+    bakArmed = false;
+    bakArmAt = 0;
+    clearTimeout(bakArmTimer);
+    bakArmTimer = 0;
+    bakImport.textContent = "restore all";
+  }
+  bakExport.addEventListener("click", function () {
+    disarmBackup();
+    const text = backupJson();
+    bakIo.value = text;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(function () {});
+      }
+    } catch (e) {}
+    const ok = downloadText(backupFileName(Date.now()), text, "application/json");
+    flashSaved(ok ? "backup saved" : "backup ready");
+  });
+  bakImport.addEventListener("click", function () {
+    const t = now();
+    if (!bakArmed || t - bakArmAt > 5000) {
+      bakArmed = true;
+      bakArmAt = t;
+      bakImport.textContent = "confirm restore";
+      clearTimeout(bakArmTimer);
+      bakArmTimer = setTimeout(disarmBackup, 5000);
+      flashSaved("click again to replace data");
+      return;
+    }
+    disarmBackup();
+    const res = restoreBackup(bakIo.value);
+    if (res.ok) {
+      pickOpen = false;
+      syncPanel();
+      applyTheme();
+      applyVisibility();
+      paint();
+      flashSaved("backup restored");
+    } else {
+      flashSaved("bad backup");
+    }
+  });
+
   const saved = node("div", "sob-saved", "");
   saved.setAttribute("role", "status");
   saved.setAttribute("aria-live", "polite");
@@ -4332,6 +4547,8 @@
   body.appendChild(traceMixLine);
   body.appendChild(cfgSec);
   body.appendChild(cfgIo);
+  body.appendChild(bakSec);
+  body.appendChild(bakIo);
   body.appendChild(resetBtn);
   body.appendChild(saved);
   body.appendChild(foot);
@@ -4342,7 +4559,7 @@
     play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, subSafe, rEdge, rLag, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rRadar, rMinimap, rStats, rSound, rBreaks],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, sessCard, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
-    config: [cfgSec, cfgIo, resetBtn],
+    config: [cfgSec, cfgIo, bakSec, bakIo, resetBtn],
   };
   Object.keys(TAB_OF).forEach(function (id) {
     TAB_OF[id].forEach(function (el) {
@@ -4353,7 +4570,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, resetBtn].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, bakSec, bakIo, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 
@@ -5030,6 +5247,19 @@
       + (v.loops > 0 ? " | loops " + v.loops : "")
       + (v.perMs > 0 ? " | per run " + clock(v.perMs) : "");
   }
+  // Live progress toward the saved best length for the HUD. Uses only the
+  // current size and the saved best; zero best reads as no record yet and
+  // never invents a percentage.
+  function bestProgress(size, best) {
+    const s = Math.max(0, Math.round(Number(size) || 0));
+    const b = Math.max(0, Math.round(Number(best) || 0));
+    if (b <= 0) return { text: "best \u2014", pct: 0, isNew: false, best: 0, left: 0 };
+    if (s > b) return { text: "new best \u00b7 +" + commas(s - b), pct: 100, isNew: true, best: b, left: 0 };
+    if (s >= b) return { text: "best " + commas(b) + " \u00b7 100%", pct: 100, isNew: false, best: b, left: 0 };
+    const pct = s > 0 ? Math.min(99, Math.floor((s / b) * 100)) : 0;
+    if (s <= 0) return { text: "best " + commas(b), pct: 0, isNew: false, best: b, left: b };
+    return { text: "best " + commas(b) + " \u00b7 " + pct + "%", pct: pct, isNew: false, best: b, left: b - s };
+  }
   // 6.32.0: per-day best and last run for the last fourteen days. A day with
   // no saved run reads null, so the strip never invents a zero bar.
   function lastDays(daily, todayKey, n) {
@@ -5486,9 +5716,10 @@
     hDot.className = "sob-dot " + kind;
     pDot.className = "sob-dot " + kind;
     const liveNow = window.playing !== false;
-    const stateTag = !CFG.enabled ? "off" : S.halted ? "halted" : liveNow ? "live" : "menu";
+    const hiddenNow = typeof document !== "undefined" && !!document.hidden;
+    const stateTag = !CFG.enabled ? "off" : S.halted ? "halted" : hiddenNow ? "paused" : liveNow ? "live" : "menu";
     pState.textContent = stateTag;
-    pState.className = "sob-state-tag" + (stateTag === "live" ? " ok" : stateTag === "halted" ? " bad" : stateTag === "menu" ? " warn" : "");
+    pState.className = "sob-state-tag" + (stateTag === "live" ? " ok" : stateTag === "halted" ? " bad" : stateTag === "menu" || stateTag === "paused" ? " warn" : "");
     updateStats();
     pingTick();
     paintDaily();
@@ -5521,6 +5752,12 @@
     }
 
     hSize.textContent = commas(S.size);
+    const bp = bestProgress(S.size, S.life.best);
+    hBest.textContent = bp.text;
+    hBest.className = "sob-best" + (bp.isNew ? " new" : "");
+    hBest.setAttribute("data-best", String(bp.best));
+    hBest.setAttribute("data-pct", String(bp.pct));
+    hBest.setAttribute("data-new", bp.isNew ? "1" : "0");
     gThreat.textContent = gauge(S.threat);
     gBoost.textContent = gauge(budget);
     gSess.textContent =
@@ -5559,7 +5796,7 @@
     runBoost.setAttribute("data-cap", String(bb.capMs));
     runBoost.setAttribute("data-left", String(bb.leftMs));
     runBoost.className = "sob-kpm sob-boost" + (bb.full ? " full" : "");
-    const lp = loopState({ loops: S.loops, enabled: CFG.enabled, live: window.playing !== false, halted: S.halted, code: S.state, joinAt: S.joinAt, restartAt: S.restartAt, full: CFG.fullAuto, maxLoops: CFG.fullAutoMaxLoops, backoffMs: S.backoffMs }, now());
+    const lp = loopState({ loops: S.loops, enabled: CFG.enabled, live: window.playing !== false, halted: S.halted, code: S.state, joinAt: S.joinAt, restartAt: S.restartAt, full: CFG.fullAuto, maxLoops: CFG.fullAutoMaxLoops, backoffMs: S.backoffMs, hidden: hiddenNow }, now());
     runLoopVal.textContent = lp.text;
     runLoop.className = "sob-kpm sob-loop " + lp.tone;
     runLoop.setAttribute("data-code", lp.code);
@@ -5706,6 +5943,10 @@
     if (!st || !st.enabled) {
       return { code: "off", count: loops, text: full ? "fullauto: off" + tail : "loop " + loops + " \u00b7 off", tone: "off" };
     }
+    if (st.hidden) {
+      const txt = full ? "fullauto: paused \u00b7 tab hidden" + tail : "loop " + loops + " \u00b7 paused \u00b7 tab hidden";
+      return { code: "paused", count: loops, text: txt, tone: "warn" };
+    }
     if (st.live) {
       return { code: "live", count: loops, text: full ? "fullauto: playing" + tail : "loop " + loops + " \u00b7 live", tone: "ok" };
     }
@@ -5849,6 +6090,8 @@
   }
 
   function autoRestartTick(t) {
+    // A hidden tab cannot steer: never press Play Again while it is hidden.
+    if (typeof document !== "undefined" && document.hidden) return false;
     if (window.playing !== false) {
       S.restartAt = 0;
       return false;
@@ -5890,6 +6133,8 @@
   }
 
   function autoJoinTick(t) {
+    // A hidden tab cannot steer: never press Play Again while it is hidden.
+    if (typeof document !== "undefined" && document.hidden) return false;
     if (window.playing !== false) {
       if (window.playing === true || window.slither) S.wasLive = true;
       S.joinAt = 0;
@@ -6087,11 +6332,20 @@
     const joinedNow = autoJoinTick(t);
     if (!joinedNow && !S.joinAt) autoRestartTick(t);
 
-    if (!CFG.enabled || document.hidden) {
+    if (!CFG.enabled) {
       if (S.boosting) setBoost(false);
       if (CFG.assist && !document.hidden) assistTick(t);
       S.state = "OFF";
       S.kind = "off";
+      return;
+    }
+
+    // A hidden tab gets no frames from the browser, so the bot cannot steer.
+    // Mark the pause clearly instead of looking like a stopped autopilot.
+    if (document.hidden) {
+      if (S.boosting) setBoost(false);
+      S.state = "PAUSED";
+      S.kind = "warn";
       return;
     }
 
@@ -6338,8 +6592,24 @@
     true
   );
 
+  // Hidden tab: pause boost and remember when it went away. On return, shift
+  // the wall clocks forward by the away time so hidden time is not counted as
+  // play time in the session card, run time or session goal.
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden && S.boosting) setBoost(false);
+    if (document.hidden) {
+      S.hiddenAt = Date.now();
+      if (S.boosting) setBoost(false);
+      return;
+    }
+    if (!S.hiddenAt) return;
+    const away = Math.max(0, Date.now() - S.hiddenAt);
+    S.hiddenAt = 0;
+    if (away <= 0) return;
+    if (S.sessionStart > 0) S.sessionStart += away;
+    if (S.sessionEnd > 0) S.sessionEnd += away;
+    if (S.goalStartAt > 0) S.goalStartAt += away;
+    if (S.startedAt > 0) S.startedAt += away;
+    if (S.runOpen && S.runStartAt > 0) S.runStartAt += away;
   });
 
   /* ---------------- update ---------------- */
@@ -6983,7 +7253,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, bestProgress: bestProgress, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, backupData: backupData, backupJson: backupJson, backupFileName: backupFileName, parseBackup: parseBackup, restoreBackup: restoreBackup, cleanRuns: cleanRuns, cleanLife: cleanLife, cleanDaily: cleanDaily, cleanGoalHist: cleanGoalHist, cleanPanelPos: cleanPanelPos, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

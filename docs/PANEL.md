@@ -12,7 +12,7 @@ dot pulse stops too, including on pseudo-elements).
 | root | class | where | what |
 |---|---|---|---|
 | stats strip | `.sob-stats` | top left | fps, ping, len, session peak, rank, hide `x` |
-| hud | `.sob-hud` | bottom left | state, size, sparkline, threat radar, minimap `.sob-minimap` (140 px, arena wall + enemies + food, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges |
+| hud | `.sob-hud` | bottom left | state, size, best line `.sob-best` (`best 1,200 · 51%`, `best 1,200 · 100%`, `new best · +300`, `best —`; `data-best`, `data-pct`, `data-new`), sparkline, threat radar, minimap `.sob-minimap` (140 px, arena wall + enemies + food, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges |
 | panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | state tag, theme button, mode button, command bar, workspace tabs, stats cards, tuning |
 | death recap | `.sob-recap` | bottom centre, 6 s after a life ends | length, peak, kills, time, cause, `new best` badge, click to dismiss |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
@@ -32,7 +32,8 @@ dot pulse stops too, including on pseudo-elements).
 1. **header**: status dot (pulses while running), `autopilot`, theme button
    (shows the current skin; opens the picker), mode button (`.sob-mode`:
    `simple` / `advanced`), close button (`.sob-x`, `aria-label="Close the panel"`),
-   and the state tag (`.sob-state-tag`: `live` / `menu` / `off` / `halted`).
+   and the state tag (`.sob-state-tag`: `live` / `menu` / `off` / `halted` /
+   `paused` while the tab is hidden).
    Simple is the default and hides every node marked `data-adv` (the tab bar,
    play toggles, lifetime, run history, insights, session goal, health, steer
    trace, tuning, kill, config, reset). Advanced shows all of them in four
@@ -54,7 +55,8 @@ dot pulse stops too, including on pseudo-elements).
    - `stats`: session, today, run history, insights, weekly recap, records,
      last 14 days, lifetime, session goal.
    - `tune`: tuning sliders, kill, health, steer trace.
-   - `config`: config export/import box and reset defaults.
+   - `config`: config export/import box, backup box (`backup all` /
+     `restore all`) and reset defaults.
 4. **presets**: `safe`, `normal`, `aggro` (caution, look-ahead, turn weight, boost duty).
 5. **assist**: `assist off` / `assist on`; only moves the cursor toward the escape
    heading while the autopilot is off, never presses a button or boosts.
@@ -72,7 +74,7 @@ dot pulse stops too, including on pseudo-elements).
    `food cluster`, `spawn shield`. The play header carries the **test sound**
    button (`.sob-mini`), which plays the goal cue once even while the toggle is
    off and confirms `cue played` or `no audio` in the footer.
-8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more), the survival line `.sob-survive` (`best time` and `avg length` from the saved runs; `data-best-ms`, `data-avg-len`, `data-runs`), the kills-per-minute line `.sob-kpm` (`kills/min` and `kills/hh` from the session kills and elapsed time; `data-kpm`, `data-khh`, `data-kills`), the boost budget line `.sob-boost` (`boost 3.5s / 20s · 34% cap · 3.3s left` or `· held`, class `full`; `data-used`, `data-cap`, `data-left` from the logged bursts against `boostDuty`/`boostWindowMs`), the loop line `.sob-loop` (rejoin count and phase; `data-code`, `data-loops`, `data-full`, `data-backoff`), the FPS pill `.sob-fpsrow` (`fps 60 · ok`, `low N.N s`, `lag N.N s · backoff x2`; `data-code`, `data-fps`, `data-backoff`), the session summary card `.sob-sesscard` (runs, best, time, kills, avg, session peak, loops and average time per run; `data-runs`, `data-best`, `data-ms`, `data-kills`, `data-avg-len`, `data-peak`, `data-loops`, `data-per-run`, `data-delta`), the tilt guard line `.sob-tilt` (`tilt 2/4 short runs`, `tilt off` when disabled, `tilt —` before the first short run; `data-streak`, `data-max`, `data-on`, class `bad` at the limit), the run-to-run change (`· +120 vs prev` / `· -80 vs prev` from `runDeltaText`, newest two saved runs) and `reset runs`.
+8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more), the survival line `.sob-survive` (`best time` and `avg length` from the saved runs; `data-best-ms`, `data-avg-len`, `data-runs`), the kills-per-minute line `.sob-kpm` (`kills/min` and `kills/hh` from the session kills and elapsed time; `data-kpm`, `data-khh`, `data-kills`), the boost budget line `.sob-boost` (`boost 3.5s / 20s · 34% cap · 3.3s left` or `· held`, class `full`; `data-used`, `data-cap`, `data-left` from the logged bursts against `boostDuty`/`boostWindowMs`), the loop line `.sob-loop` (rejoin count and phase, `fullauto: paused · tab hidden · loop N` with `data-code="paused"` while the tab is hidden; `data-code`, `data-loops`, `data-full`, `data-backoff`), the FPS pill `.sob-fpsrow` (`fps 60 · ok`, `low N.N s`, `lag N.N s · backoff x2`; `data-code`, `data-fps`, `data-backoff`), the session summary card `.sob-sesscard` (runs, best, time, kills, avg, session peak, loops and average time per run; `data-runs`, `data-best`, `data-ms`, `data-kills`, `data-avg-len`, `data-peak`, `data-loops`, `data-per-run`, `data-delta`), the tilt guard line `.sob-tilt` (`tilt 2/4 short runs`, `tilt off` when disabled, `tilt —` before the first short run; `data-streak`, `data-max`, `data-on`, class `bad` at the limit), the run-to-run change (`· +120 vs prev` / `· -80 vs prev` from `runDeltaText`, newest two saved runs) and `reset runs`.
 9. **lifetime**: `best ever`, `total runs`, `played`, `kills` (persisted in `sl.life`) and
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
    `enemy` and `menu`.
@@ -133,6 +135,17 @@ dot pulse stops too, including on pseudo-elements).
     the textarea (and tries the clipboard); `import` loads the JSON in the box
     over the defaults, sanitizes, saves and repaints. Broken JSON shows
     `bad config` and changes nothing.
+17b. **backup** (`.sob-sec` `backup`, `.sob-io` with placeholder `backup json`):
+    `backup all` fills the box, tries the clipboard and downloads
+    `slither-backup-<yyyymmdd>.json` with `app: "slither-wraith"`, `version`,
+    `exportedAt`, `config`, `runs`, `life`, `daily`, `goalhist` and `panel`
+    (footer `backup saved` or `backup ready`). `restore all` reads a backup or
+    a stats export from the box; the first click arms it (`confirm restore`,
+    footer `click again to replace data`, 5 s window) and the second click
+    validates every section, clamps every field with the storage cleaners,
+    writes the stores and repaints (footer `backup restored`). A bad file
+    shows `bad backup` and changes nothing; missing sections in an old file
+    leave the current data alone.
 18. **reset defaults** and the footer: key help, `session m:ss`, version link and the
     **update pill** (`#sob-upd.sob-upd-pill`, `data-state="idle|checking|ok|new|err"`,
     visible outside every card and never inside a menu): `check update` -> `checking` ->
@@ -194,11 +207,15 @@ dot pulse stops too, including on pseudo-elements).
 | `sl.panel` | `{ left, top }` saved panel drop position; restored clamped, junk falls back to the default dock |
 | `sl.upd.at` | timestamp of the last release check (6 h cache) |
 
+The backup card saves `sl.ui`, `sl.runs`, `sl.life`, `sl.daily`, `sl.goalhist`
+and `sl.panel` in one JSON file. `sl.sess` (the daily play budget) and the
+`sl.upd.*` update keys are left out on purpose.
+
 ## tests
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 204 unit tests
+npm run check          # syntax, version sync, 236 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -208,8 +225,9 @@ tabs, rows, diagnostics, danger alert, today goals, session goal alert and
 reset, the session card copy button, goal completion history, sound cues row +
 test sound button + goal eta, run timeline strip, insights card + cause
 filters, steer trace card + reset, health card, boost controls, death, auto
-join and stats clear buttons, the kill counter, the death recap and the saved
-panel position.
+join and stats clear buttons, the kill counter, the death recap, the backup
+card, the HUD best line, the paused state on a hidden tab and the saved panel
+position.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, steer trace frames, weekly recap frames, panel
 cards, tuning section, light skin, death recap and RGB frames to `docs/renders`.

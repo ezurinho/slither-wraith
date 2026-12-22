@@ -206,8 +206,8 @@ function headerOf(version, extra) {
 
 function newerSource(version) {
   return source
-    .replace(/\/\/ @version\s+6\.45\.0/, '// @version      ' + version)
-    .replace('const VERSION = "6.45.0";', 'const VERSION = "' + version + '";');
+    .replace(/\/\/ @version\s+6\.46\.0/, '// @version      ' + version)
+    .replace('const VERSION = "6.46.0";', 'const VERSION = "' + version + '";');
 }
 
 function stageRecord(code, version) {
@@ -226,9 +226,9 @@ function releaseJson(body, opts) {
 }
 
 test('6.45 source contract: version pins, bootstrap order and update helpers', () => {
-  assert.match(source, /\/\/ @version\s+6\.45\.0/);
-  assert.match(source, /const VERSION = "6\.45\.0";/);
-  assert.equal(VERSION, '6.45.0');
+  assert.match(source, /\/\/ @version\s+6\.46\.0/);
+  assert.match(source, /const VERSION = "6\.46\.0";/);
+  assert.equal(VERSION, '6.46.0');
   assert.match(source, /const UPDATE_STAGE_KEY = "sl\.upd\.stage";/);
   assert.match(source, /const UPDATE_FAIL_KEY = "sl\.upd\.failed";/);
   assert.match(source, /const UPDATE_LAST_KEY = "sl\.upd\.last";/);

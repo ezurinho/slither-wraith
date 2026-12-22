@@ -25,9 +25,9 @@ function grabTick(name) {
 const build = new Function(grab('loopState') + '\n' + grab('loopLine') + '\nreturn { loopState: loopState, loopLine: loopLine };')();
 const loopState = build.loopState;
 
-test('the userscript carries 6.45.0 and exposes the loop helpers', () => {
-  assert.match(source, /\/\/ @version\s+6.45.0/);
-  assert.match(source, /const VERSION = "6.45.0";/);
+test('the userscript carries 6.46.0 and exposes the loop helpers', () => {
+  assert.match(source, /\/\/ @version\s+6\.46\.0/);
+  assert.match(source, /const VERSION = "6\.46\.0";/);
   assert.match(source, /loopState: loopState, loopLine: loopLine/);
   assert.match(source, /const runLoop = node\("div", "sob-kpm sob-loop"\)/);
   assert.match(source, /const runLoopVal = node\("b", "sob-loop-val", "loop 0 \\u00b7 off"\)/);
@@ -77,7 +77,7 @@ test('auto restart and auto join count each click in S.loops', () => {
 
 test('the paint pass writes the loop line with tone class and data attributes', () => {
   const paint = source.slice(source.indexOf('function paint()'), source.indexOf('function paint()') + 60000);
-  assert.match(paint, /const lp = loopState\(\{ loops: S\.loops, enabled: CFG\.enabled, live: window\.playing !== false, halted: S\.halted, code: S\.state, joinAt: S\.joinAt, restartAt: S\.restartAt, full: CFG\.fullAuto, maxLoops: CFG\.fullAutoMaxLoops, backoffMs: S\.backoffMs \}, now\(\)\);/);
+  assert.match(paint, /const lp = loopState\(\{ loops: S\.loops, enabled: CFG\.enabled, live: window\.playing !== false, halted: S\.halted, code: S\.state, joinAt: S\.joinAt, restartAt: S\.restartAt, full: CFG\.fullAuto, maxLoops: CFG\.fullAutoMaxLoops, backoffMs: S\.backoffMs, hidden: hiddenNow \}, now\(\)\);/);
   assert.match(paint, /runLoopVal\.textContent = lp\.text;/);
   assert.match(paint, /runLoop\.className = "sob-kpm sob-loop " \+ lp\.tone;/);
   assert.match(paint, /runLoop\.setAttribute\("data-code", lp\.code\);/);

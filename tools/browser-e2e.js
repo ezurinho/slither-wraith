@@ -676,6 +676,69 @@ async function main() {
   assert.equal(cfgRestored.theme, 'carbon', 'the carbon skin is back on after the config checks');
   assert.equal(cfgRestored.edgeGuard, true, 'the edge guard is back on after the config checks');
 
+  // 5c-quater. Backup card (6.46.0): backup all fills the box with one JSON
+  // file, restore asks for a second click and puts the saved data back, junk
+  // is refused. The HUD best line tracks the saved best. A hidden tab pauses
+  // the loop without pressing Play Again.
+  const backupUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S; const CFG = h.CFG;
+    const sec = [...document.querySelectorAll('.sob-sec')].find((s) => /^backup/.test(s.textContent));
+    const io = [...document.querySelectorAll('.sob-io')].find((x) => x.placeholder === 'backup json');
+    const saved = document.querySelector('.sob-saved');
+    const exp = sec && [...sec.querySelectorAll('button')].find((b) => b.textContent === 'backup all');
+    const imp = sec && [...sec.querySelectorAll('button')].find((b) => b.textContent === 'restore all');
+    if (!sec || !io || !exp || !imp) return { ok: false };
+    const prev = { life: S.life.best, theme: CFG.theme, size: S.size };
+    const backupLife = S.life.best;
+    exp.click();
+    const exported = { saved: saved.textContent, app: JSON.parse(io.value).app, life: JSON.parse(io.value).life.best, theme: JSON.parse(io.value).config.theme };
+    S.life.best = 1;
+    CFG.theme = 'tide';
+    imp.click();
+    const armed = { label: imp.textContent, saved: saved.textContent, life: S.life.best, theme: CFG.theme };
+    imp.click();
+    const restored = { label: imp.textContent, saved: saved.textContent, life: S.life.best, theme: CFG.theme };
+    io.value = '{oops';
+    imp.click(); imp.click();
+    const bad = { saved: saved.textContent, life: S.life.best };
+    S.life.best = 2000; S.size = 1200; h.dbg.paint();
+    const bestEl = document.querySelector('.sob-best');
+    const bestMid = { text: bestEl.textContent, pct: bestEl.getAttribute('data-pct') };
+    S.size = 2500; h.dbg.paint();
+    const bestOver = { text: bestEl.textContent, cls: bestEl.className };
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    h.dbg.paint();
+    const hiddenTag = document.querySelector('.sob-state-tag').textContent;
+    const hiddenLoop = document.querySelector('.sob-loop').getAttribute('data-code');
+    window.playing = false;
+    const joinHidden = h.dbg.autoJoin(performance.now());
+    delete document.hidden;
+    window.playing = true;
+    S.life.best = prev.life; S.size = prev.size; CFG.theme = prev.theme;
+    h.dbg.paint();
+    return { ok: true, exported, armed, restored, bad, bestMid, bestOver, hiddenTag, hiddenLoop, joinHidden, backupLife };
+  })()`);
+  assert.equal(backupUi.ok, true, 'the backup section, box and buttons exist');
+  assert.equal(backupUi.exported.saved, 'backup saved');
+  assert.equal(backupUi.exported.app, 'slither-wraith');
+  assert.equal(backupUi.armed.label, 'confirm restore');
+  assert.equal(backupUi.armed.life, 1, 'the first restore click changes nothing');
+  assert.equal(backupUi.armed.theme, 'tide', 'the first restore click keeps the settings');
+  assert.equal(backupUi.restored.label, 'restore all');
+  assert.equal(backupUi.restored.saved, 'backup restored');
+  assert.equal(backupUi.restored.life, backupUi.backupLife, 'restore puts the lifetime best back');
+  assert.equal(backupUi.restored.theme, 'carbon', 'restore puts the theme back');
+  assert.equal(backupUi.bad.saved, 'bad backup');
+  assert.equal(backupUi.bad.life, backupUi.backupLife, 'a bad backup changes nothing');
+  assert.equal(backupUi.bestMid.text, 'best 2,000 \u00b7 60%');
+  assert.equal(backupUi.bestMid.pct, '60');
+  assert.equal(backupUi.bestOver.text, 'new best \u00b7 +500');
+  assert.equal(backupUi.bestOver.cls, 'sob-best new');
+  assert.equal(backupUi.hiddenTag, 'paused');
+  assert.equal(backupUi.hiddenLoop, 'paused');
+  assert.equal(backupUi.joinHidden, false, 'no auto join while the tab is hidden');
+
   // 5c-bis. Clearance slider: dragging it moves padExtra in the live config and
   // saves it, then goes back so the shots keep the default pad.
   const clearSlide = await evaluate(`(() => {
@@ -2051,7 +2114,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, backup card + best line + hidden pause, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

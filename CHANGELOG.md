@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.46.0 - 2026-12-22
+
+- **Backup and restore all saved data.** New `backup` card in the config tab: `backup all` downloads one `slither-backup-<yyyymmdd>.json` file with settings, run history, lifetime totals, daily totals, goal history and panel position (and copies it to the box). `restore all` reads a backup or a stats export from the box, checks every section, clamps every field with the same cleaners the storage reads use, and asks for a second click (`confirm restore`) before replacing the saved data. A bad file flashes `bad backup` and changes nothing; missing sections in an old file leave the current data alone.
+- **Hidden-tab guard.** A hidden tab gets no frames, so the bot cannot steer. Auto join and auto restart now return early while the tab is hidden, the header tag reads `paused`, the HUD reads `PAUSED` and the loop line reads `fullauto: paused · tab hidden · loop N`. When the tab comes back, the session clock, break clock, time goal, footer clock and open run clock shift forward by the away time, so hidden time is not counted as play time.
+- **Live best line in the HUD.** Under the big size the HUD shows the saved best and how close this run is: `best 1,200 · 51%`, `best 1,200 · 100%`, `new best · +300` or `best —` when there is no saved best yet. It uses only the live size and the saved lifetime best.
+- Research note `docs/research/round-6.46.0.md` lists the sources (MDN Page Visibility and requestAnimationFrame, Chrome timer throttling, JSON export/import for localStorage apps) and the gaps in the mod landscape.
+- Tests: `tests/features646.test.js` (12 checks: source contract, bestProgress wording, HUD best line, paused loop state and paint, hidden auto join/restart, frame pause, hidden time clocks, backup shape, parseBackup junk and clamps, restore round trip and bad file, partial backup and stats export, backup card two-click flow); 236 unit tests. `tools/browser-e2e.js` adds the backup card, best line and hidden pause checks.
+- Version bumped to 6.46.0 everywhere; meta and SHA256SUMS.txt rebuilt.
+
 ## 6.45.0 - 2026-12-22
 
 - **Self update with no clicks.** The script checks the latest GitHub release, downloads the new file from raw GitHub at the tag, verifies the SHA-256 against the GitHub asset digest and the release `SHA256SUMS.txt`, checks the `@version` line, and saves the verified code in `localStorage` (`sl.upd.stage`). The next page load runs the saved copy first. The footer pill reads `update vX.Y.Z ready` with a `reload` link.
