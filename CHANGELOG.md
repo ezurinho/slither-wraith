@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.44.0 - 2026-12-22
+
+- **Panel UI pass: four tabs in advanced mode.** The long settings list is now split into `play`, `stats`, `tune` and `config` tabs under a sticky tab bar. The command bar (start/stop, presets, assist, diagnostics) and the footer stay visible on every tab. Simple mode hides the tab bar and keeps the same basics. Every control stays a direct child of the panel body with a `data-tab` tag, so the old DOM contract still holds.
+- **Header state tag and pulse.** The header dot now sits next to a text tag (`live`, `menu`, `off`, `halted`). State is not colour only. The running dot pulses with a ring on transform and opacity. Reduced motion stops it, including on pseudo-elements.
+- **Bigger text and better contrast.** Base text is 12.5 px, labels 10-11.5 px, values 13.5 px, with tabular numbers. Carbon, light, ember, moss and tide each get a `--dim` colour at 4.5:1 or better on both surfaces. The light accent is now `#0b7a4c`, the light warn is `#8a5f0c`, and the light start button uses white text. Diagnostics pills get a small dot via `::before`. Play toggles are split by `boost`, `hunting`, `loop`, `safety` and `hud and sound` sub-headers.
+- **Theme picker swatches and real buttons.** Each skin chip shows its accent dot. The six chips sit in two rows of three. The close control and the closed-panel chip are `<button>` elements with `aria-label`. The saved flash is a `role="status"` live region. Focus rings are 2 px.
+- **Fixes:** the closed-panel chip no longer cuts off the word `wraith` in a 34 px box. Range input rules are scoped to `.sob input[type=range]`, so sliders on the game page are not changed. The sticky footer spans the panel width and no longer cuts off the last rows.
+- Research note `docs/research/round-6.44.0.md` lists the sources (NN/g tabs and progressive disclosure, GameDesign.gg HUD rules, Xbox contrast guide, Vercel Web Interface Guidelines) and the common slither.io mod menu look (Orbitron, neon glow, gradients) that this panel does not use.
+- Tests: `tests/features644.test.js` (6 checks: version pins and source checks, header state tag, tab switching and coverage, simple-mode basics, palette contrast math, picker swatches and button labels); 204 unit tests. `tools/browser-e2e.js` adds tab, state-tag, pulse, swatch and reduced-motion checks and refreshes the renders.
+- Version bumped to 6.44.0 everywhere; meta and SHA256SUMS.txt rebuilt.
+
 ## 6.43.0 - 2026-12-22
 
 - **Fix: daily stats never saved the last run.** `recordDaily` wrote `{runs, best, ms}` and `readDaily` dropped any other field, so `last` was always missing: the fourteen-day strip never marked a day as a win or loss and the summary always read `avg last —`. `recordDaily` now stores `last` (the newest run length of that day) and `readDaily` keeps it; old days without `last` stay `null` instead of reading as zero.

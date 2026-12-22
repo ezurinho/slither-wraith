@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.43.0
+// @version      6.44.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -37,7 +37,7 @@
   const LIFE_KEY = "sl.life";
   const DAILY_KEY = "sl.daily";
   const GOAL_KEY = "sl.goalhist";
-  const VERSION = "6.43.0";
+  const VERSION = "6.44.0";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
@@ -2888,11 +2888,11 @@
   } catch (_) { /* already registered, or an engine without @property */ }
 
   const CSS = `
-  .sob{--bg:#0f1512;--raise:#151d18;--head:#131b17;--line:#223029;--line-2:#2e4037;
-    --ink:#dcebe2;--ink-2:#a9cfba;--mut:#7fa992;--dim:#567264;
-    --acc:#3ddc8f;--acc-2:#8fe3b8;--acc-bg:#153a25;--acc-line:#24503a;--acc-hover:#1a472c;
+  .sob{--bg:#0c120f;--raise:#131b16;--head:#101712;--line:#213129;--line-2:#30463b;
+    --ink:#e8f3ec;--ink-2:#b9d8c8;--mut:#93b6a4;--dim:#75937f;
+    --acc:#3ddc8f;--acc-2:#9be9c2;--acc-bg:#123522;--acc-line:#245038;--acc-hover:#18452c;
     --stop-bg:#3a1a14;--stop-ink:#f0b4a4;--stop-line:#5a2a20;--stop-hover:#471f18;
-    --hover:#131e19;--on:#3ddc8f;--warn:#e2b13c;--bad:#e2573c;--shadow:0 12px 32px rgba(0,0,0,.45);
+    --hover:#18231d;--on:#3ddc8f;--warn:#e8b84a;--bad:#f06a4d;--shadow:0 12px 32px rgba(0,0,0,.45);
     position:fixed;z-index:2147483000;box-sizing:border-box;
     font:12px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
     color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;
@@ -2903,20 +2903,20 @@
   .sob-diag .warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
   .sob-diag .bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
   .sob[data-theme="light"]{--bg:#f7f8f4;--raise:#ffffff;--head:#eff2eb;--line:#d6dcd1;--line-2:#bfc9bd;
-    --ink:#18231c;--ink-2:#2f4438;--mut:#4c6355;--dim:#6b7f73;
-    --acc:#0d8a56;--acc-2:#0a5c3a;--acc-bg:#e2f2e8;--acc-line:#a6d8be;--acc-hover:#d3ecdc;
+    --ink:#18231c;--ink-2:#2f4438;--mut:#4c6355;--dim:#5d7165;
+    --acc:#0b7a4c;--acc-2:#0a5c3a;--acc-bg:#e2f2e8;--acc-line:#a6d8be;--acc-hover:#d3ecdc;
     --stop-bg:#fbe9e4;--stop-ink:#9a2f1c;--stop-line:#e3b3a8;--stop-hover:#f6dcd5;
-    --hover:#e8ece4;--on:#0d8a56;--warn:#a67312;--bad:#c2412a;--shadow:0 12px 32px rgba(20,30,24,.14)}
+    --hover:#e8ece4;--on:#0b7a4c;--warn:#8a5f0c;--bad:#c2412a;--shadow:0 12px 32px rgba(20,30,24,.14)}
   .sob[data-theme="ember"]{--bg:#17110e;--raise:#1f1612;--head:#1b1410;--line:#38271f;--line-2:#4d382d;
-    --ink:#f2e6dd;--ink-2:#e0bfa9;--mut:#b28f7a;--dim:#806455;
+    --ink:#f2e6dd;--ink-2:#e0bfa9;--mut:#b28f7a;--dim:#9a7d6c;
     --acc:#ff8a4c;--acc-2:#ffb78a;--acc-bg:#3a2015;--acc-line:#5c3320;--acc-hover:#47261a;
     --hover:#241812;--on:#ff8a4c;--warn:#e2b13c;--bad:#e2573c}
   .sob[data-theme="moss"]{--bg:#10130d;--raise:#161b12;--head:#131810;--line:#283021;--line-2:#3a4630;
-    --ink:#e8efdc;--ink-2:#c4d3aa;--mut:#93a87c;--dim:#68795a;
+    --ink:#e8efdc;--ink-2:#c4d3aa;--mut:#93a87c;--dim:#82966f;
     --acc:#a8d95b;--acc-2:#cbe894;--acc-bg:#253218;--acc-line:#3c5126;--acc-hover:#2e3f1d;
     --hover:#1a2014;--on:#a8d95b;--warn:#e2b13c;--bad:#e2573c}
   .sob[data-theme="tide"]{--bg:#0c1317;--raise:#111b21;--head:#0e171d;--line:#1f313a;--line-2:#2e4753;
-    --ink:#dfeef2;--ink-2:#a9ced8;--mut:#7ea5b0;--dim:#587681;
+    --ink:#dfeef2;--ink-2:#a9ced8;--mut:#7ea5b0;--dim:#6f919d;
     --acc:#49c6e5;--acc-2:#8fe2f5;--acc-bg:#103442;--acc-line:#1d4c5f;--acc-hover:#164453;
     --hover:#132128;--on:#49c6e5;--warn:#e2b13c;--bad:#e2573c}
   @keyframes sl-rgb-hue{to{--sl-hue:360}}
@@ -3026,12 +3026,12 @@
   .sob-slider .top{display:flex;align-items:baseline;margin-bottom:4px}
   .sob-slider .name{font-size:11px;color:var(--mut)}
   .sob-slider .val{margin-left:auto;font-size:11px;color:var(--ink)}
-  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;cursor:pointer}
-  input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:var(--line)}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;
+  .sob input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;cursor:pointer}
+  .sob input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:var(--line)}
+  .sob input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;
     border-radius:50%;background:var(--acc);border:none;box-shadow:0 0 0 3px var(--acc-bg)}
-  input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:var(--line)}
-  input[type=range]::-moz-range-thumb{width:12px;height:12px;border:none;border-radius:50%;background:var(--acc)}
+  .sob input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:var(--line)}
+  .sob input[type=range]::-moz-range-thumb{width:12px;height:12px;border:none;border-radius:50%;background:var(--acc)}
   .sob-foot{margin-top:12px;padding-top:9px;border-top:1px solid var(--line);font-size:10px;color:var(--dim);line-height:1.8;
     position:sticky;bottom:-12px;background:var(--bg);z-index:1}
   .sob-foot b{color:var(--mut);font-weight:600;font-family:ui-monospace,Consolas,monospace}
@@ -3239,7 +3239,199 @@
     .sob-body{max-height:calc(100vh - 290px)}
     .sob-health,.sob-trace{grid-template-columns:repeat(2,1fr)}
   }
+  /* 6.44 panel pass: state tag, four tabs in advanced mode, bigger text,
+     stronger contrast and a compact HUD. Flat surfaces, one accent per skin,
+     motion on transform and opacity only. */
+  .sob{font:12.5px/1.45 "Bahnschrift","DIN Alternate","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+    border-radius:14px;letter-spacing:.005em}
+  .sob-body{scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+  .sob-body::-webkit-scrollbar{width:8px}
+  .sob-body::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:8px;border:2px solid var(--bg)}
+  .sob-body::-webkit-scrollbar-track{background:transparent}
+  .sob button,.sob a,.sob input,.sob textarea{font-family:inherit}
+  .sob button:focus-visible,.sob a:focus-visible,.sob input:focus-visible,.sob textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+  .sob-head{padding:11px 14px;gap:8px;min-height:46px}
+  .sob-head .sob-dot{order:0;width:8px;height:8px}
+  .sob-dot{position:relative}
+  .sob-dot.on::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:1px solid var(--on);opacity:0;animation:sob-ping 2.4s ease-out infinite}
+  @keyframes sob-ping{0%{transform:scale(.6);opacity:.7}70%{transform:scale(1.7);opacity:0}100%{transform:scale(1.7);opacity:0}}
+  .sob-title{order:1;font-size:12.5px;font-weight:700;letter-spacing:.01em;color:var(--acc-2)}
+  .sob-state-tag{order:2;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:10px;font-weight:600;letter-spacing:.02em;color:var(--mut);background:var(--raise)}
+  .sob-state-tag.ok{color:var(--acc-2);border-color:var(--acc-line);background:var(--acc-bg)}
+  .sob-state-tag.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
+  .sob-state-tag.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+  .sob-theme{order:3;margin-left:auto;font-size:10.5px;padding:3px 9px;border-radius:7px;color:var(--mut);background:var(--raise)}
+  .sob-mode{order:4;font-size:10.5px;padding:3px 9px;border-radius:7px;color:var(--mut);background:var(--raise)}
+  .sob-theme:hover,.sob-mode:hover{color:var(--ink);border-color:var(--line-2);background:var(--hover)}
+  .sob-x{order:5;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:7px;background:transparent;color:var(--mut);font:inherit;font-size:16px;line-height:1;cursor:pointer}
+  .sob-x:hover{color:var(--ink);background:var(--hover)}
+
+  .sob-body{padding:14px 16px 16px;max-height:calc(100vh - 76px)}
+  .sob-btn{padding:10px 14px;font-size:13px;font-weight:700;border-radius:10px;letter-spacing:.01em}
+  .sob-btn:not(.stop):not(.ghost):not(.armed){background:var(--acc);color:#06140d;border-color:var(--acc)}
+  .sob-btn:not(.stop):not(.ghost):not(.armed):hover{background:var(--acc-2);border-color:var(--acc-2)}
+  .sob[data-theme="light"] .sob-btn:not(.stop):not(.ghost):not(.armed){color:#fff}
+  .sob[data-theme="light"] .sob-btn:not(.stop):not(.ghost):not(.armed):hover{background:var(--acc-2);border-color:var(--acc-2);color:#fff}
+  .sob-btn.stop{background:var(--stop-bg);color:var(--stop-ink);border-color:var(--stop-line)}
+  .sob-btn.stop:hover{background:var(--stop-hover);border-color:var(--bad)}
+  .sob-btn.ghost,.sob-btn.armed{padding:7px 12px;font-size:11.5px;border-radius:9px}
+  .sob-btn.ghost{font-weight:600;color:var(--mut)}
+  .sob-btn.armed{font-weight:700}
+  .sob-seg{gap:4px;margin:10px 0 2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--raise)}
+  .sob-seg button{padding:6px 8px;font-size:11.5px;font-weight:600;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--mut)}
+  .sob-seg button:hover{color:var(--ink);background:var(--hover);border-color:transparent;transform:none}
+  .sob-seg button:active{transform:scale(.98)}
+  .sob-seg button.on{background:var(--acc-bg);color:var(--acc-2);border-color:var(--acc-line)}
+
+  .sob-diag{gap:5px;margin:10px 0 2px;font-size:10.5px;font-weight:600;letter-spacing:.01em}
+  .sob-diag span{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 7px;border-radius:999px;background:var(--raise);color:var(--mut);border:1px solid var(--line)}
+  .sob-diag span::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+  .sob-diag .ok{color:var(--acc-2);border-color:var(--acc-line);background:var(--acc-bg)}
+  .sob-diag .ok::before{background:var(--acc)}
+  .sob-diag .warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,var(--line));background:color-mix(in srgb,var(--warn) 10%,var(--bg))}
+  .sob-diag .warn::before{background:var(--warn)}
+  .sob-diag .bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line));background:color-mix(in srgb,var(--bad) 12%,var(--bg))}
+  .sob-diag .bad::before{background:var(--bad)}
+
+  .sob-tabs{display:flex;gap:4px;margin:12px -16px 0;padding:8px 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--head);position:sticky;top:0;z-index:3}
+  .sob-tab{flex:1;padding:6px 4px;font:inherit;font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--mut);background:transparent;border:1px solid transparent;border-radius:7px;cursor:pointer;transition:transform 140ms ease,opacity 140ms ease}
+  .sob-tab:hover{color:var(--ink);background:var(--hover)}
+  .sob-tab:active{transform:scale(.97)}
+  .sob-tab.on{color:var(--acc-2);background:var(--acc-bg);border-color:var(--acc-line)}
+  .sob-panel[data-mode="advanced"] .sob-body[data-tab="play"] > [data-tab]:not([data-tab="play"]){display:none}
+  .sob-panel[data-mode="advanced"] .sob-body[data-tab="stats"] > [data-tab]:not([data-tab="stats"]){display:none}
+  .sob-panel[data-mode="advanced"] .sob-body[data-tab="tune"] > [data-tab]:not([data-tab="tune"]){display:none}
+  .sob-panel[data-mode="advanced"] .sob-body[data-tab="config"] > [data-tab]:not([data-tab="config"]){display:none}
+  .sob-panel[data-mode="advanced"] .sob-body > [data-tab]{animation:sob-tab-in 160ms ease-out}
+  @keyframes sob-tab-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+  .sob-sec{margin:16px 0 8px;padding-top:12px;border-top:1px solid var(--line);font-size:10.5px;letter-spacing:.06em;color:var(--mut);font-weight:700;gap:6px}
+  .sob-tabs + .sob-sec{border-top:0;padding-top:0;margin-top:12px}
+  .sob-sub{margin:10px 0 2px;font-size:10px;font-weight:600;letter-spacing:.05em;color:var(--dim)}
+  .sob-mini{font-size:10.5px;padding:2px 8px;border-radius:6px;color:var(--mut);letter-spacing:.02em}
+  .sob-mini:hover{color:var(--ink);border-color:var(--line-2);background:var(--hover);transform:none}
+  .sob-row{margin:1px -8px;padding:5px 8px;border-radius:8px;gap:10px;min-height:30px}
+  .sob-row:hover{background:var(--hover)}
+  .sob-lab{font-size:12px;color:var(--ink-2);flex:1}
+  .sob-row:has(.sob-check:checked) .sob-lab{color:var(--ink)}
+  .sob-check{width:16px;height:16px;accent-color:var(--acc)}
+  .sob-slider{margin:10px 0 6px}
+  .sob-slider .top{margin-bottom:2px}
+  .sob-slider .name{font-size:11.5px;color:var(--mut)}
+  .sob-slider .val{font-size:11.5px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+  .sob input[type=range]{height:22px}
+  .sob input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:var(--line)}
+  .sob input[type=range]::-webkit-slider-thumb{width:14px;height:14px;margin-top:-5px;box-shadow:0 0 0 3px var(--acc-bg)}
+  .sob input[type=range]::-moz-range-track{height:4px;border-radius:999px;background:var(--line)}
+  .sob input[type=range]::-moz-range-thumb{width:14px;height:14px}
+
+  .sob-runs span,.sob-life span,.sob-health span,.sob-insight span,.sob-week span,.sob-records span,.sob-trace span{padding:7px 9px;border-radius:9px;background:var(--raise);border-color:var(--line)}
+  .sob-runs i,.sob-life i,.sob-health i,.sob-insight i,.sob-week i,.sob-records i,.sob-trace i{font-size:10px;letter-spacing:.04em;color:var(--dim)}
+  .sob-runs b,.sob-life b,.sob-health b,.sob-insight b,.sob-week b,.sob-records b,.sob-trace b{font-size:13.5px;font-weight:700;color:var(--ink)}
+  .sob-rate,.sob-survive,.sob-kpm{margin:0 0 3px;font-size:11px;line-height:1.45;color:var(--mut)}
+  .sob-rate b,.sob-survive b,.sob-kpm b{color:var(--ink-2);font-weight:600}
+  .sob-rate.fast b{color:var(--acc)}
+  .sob-loop.ok b,.sob-fpsrow.ok b{color:var(--acc-2)}
+  .sob-loop.warn b,.sob-fpsrow.warn b{color:var(--warn)}
+  .sob-loop.bad b,.sob-fpsrow.bad b,.sob-tilt.bad b,.sob-boost.full b{color:var(--bad)}
+  .sob-sesscard{margin:8px 0 2px;padding:8px 10px;border-radius:9px;font-size:10.5px;line-height:1.5;gap:4px 0}
+  .sob-hist{border-radius:9px}
+  .sob-hist .row{padding:6px 9px;font-size:11.5px;gap:8px}
+  .sob-hist .row b{min-width:46px;font-weight:700}
+  .sob-hist .empty{padding:8px 9px;font-size:10.5px}
+  .sob-goal{grid-template-columns:42px 1fr 78px;gap:8px;font-size:11px}
+  .sob-goal i{font-size:10px;color:var(--mut)}
+  .sob-goal b{font-size:11px}
+  .sob-track{height:7px}
+  .sob-sgoal{gap:7px}
+  .sob-sgoal-mode{font-size:10.5px;padding:4px 10px;border-radius:7px}
+  .sob-sgoal-input{font-size:11px;padding:4px 7px;width:68px;border-radius:7px}
+  .sob-sgoal-val{font-size:11.5px}
+  .sob-sgoal-note,.sob-sgoal-eta,.sob-sgoal-hist{font-size:10.5px}
+  .sob-runbars{height:40px;padding:7px 9px 0;border-radius:9px;gap:4px}
+  .sob-runline{font-size:10px;margin:0 0 5px}
+  .sob-bars{height:46px;gap:6px}
+  .sob-bday{font-size:9.5px}
+  .sob-lastbars{height:38px;gap:3px}
+  .sob-filters{gap:4px}
+  .sob-filter{font-size:10.5px;padding:5px 0;border-radius:7px}
+  .sob-trace-why,.sob-trace-mix,.sob-hstatus,.sob-focus,.sob-causes{font-size:10.5px;line-height:1.5}
+  .sob-io{font:10.5px/1.5 ui-monospace,Consolas,monospace;padding:8px 9px;border-radius:9px;min-height:56px}
+
+  .sob-foot{margin:14px -16px -16px;padding:9px 16px 10px;background:var(--head);border-top:1px solid var(--line);font-size:10.5px;line-height:1.75;bottom:-16px}
+  .sob-foot b{display:inline-block;padding:0 4px;border:1px solid var(--line);border-radius:4px;background:var(--raise);font-size:9.5px;line-height:1.5;color:var(--ink-2);font-weight:600}
+  .sob-foot a{font-size:10px;padding:2px 9px}
+  .sob-note{font-size:10px}
+  .sob-saved{margin:8px 0 0;font-size:10.5px;color:var(--acc-2);min-height:14px}
+  .sob-pick{gap:5px;padding:8px;border-radius:10px}
+  .sob-pick button{flex:1 1 28%;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5px 6px;font-size:10.5px;border-radius:7px}
+  .sob-pick button::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+  .sob-pick button[data-theme-option="carbon"]::before{background:#3ddc8f}
+  .sob-pick button[data-theme-option="ember"]::before{background:#ff8a4c}
+  .sob-pick button[data-theme-option="moss"]::before{background:#a8d95b}
+  .sob-pick button[data-theme-option="tide"]::before{background:#49c6e5}
+  .sob-pick button[data-theme-option="light"]::before{background:#f7f8f4;box-shadow:inset 0 0 0 1px #bfc9bd}
+  .sob-pick button[data-theme-option="rgb"]::before{background:#3ddc8f;box-shadow:3px 0 0 #49c6e5,-3px 0 0 #ff8a4c}
+
+  .sob-hud{width:244px;padding:12px 14px 13px;border-radius:14px}
+  .sob-hrow{margin-bottom:4px;gap:8px}
+  .sob-state{font-size:11px;letter-spacing:.05em;font-weight:700}
+  .sob-fps{font-size:10.5px}
+  .sob-big{font-size:32px;font-weight:700;letter-spacing:-.01em}
+  .sob-big em{font-size:10.5px}
+  .sob-delta{font-size:11px;font-weight:600}
+  .sob-spark{height:28px;margin:4px 0 6px}
+  .sob-radar{height:104px;margin:2px 0 6px;border-radius:10px}
+  .sob-minimap{margin:0 auto 6px;border-radius:12px}
+  .sob-alert{padding:6px 9px;border-radius:9px;font-size:11px;margin:2px 0 5px}
+  .sob-alert.warn{background:color-mix(in srgb,var(--warn) 12%,var(--bg))}
+  .sob-alert.bad{background:color-mix(in srgb,var(--bad) 14%,var(--bg))}
+  .sob-hline{font-size:10.5px;margin-top:4px;gap:8px}
+  .sob-hline b{min-width:38px;color:var(--mut)}
+  .sob-gauge{font-size:11px;letter-spacing:.14em}
+
+  .sob-stats{padding:8px 12px;gap:12px;font-size:11.5px;border-radius:12px}
+  .sob-stat{padding:2px 6px;gap:5px}
+  .sob-stat i{font-size:10.5px;color:var(--dim)}
+  .sob-stat b{font-size:12px;font-weight:700}
+  .sob-stats-x{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px}
+  .sob-stats-x:hover{background:var(--hover)}
+
+  .sob-recap{width:300px;margin-left:-150px;padding:12px 14px;border-radius:14px}
+  .sob-recap-head{font-size:11.5px;margin-bottom:8px;letter-spacing:.03em}
+  .sob-recap-best{font-size:10px;padding:2px 8px}
+  .sob-recap-grid{gap:6px}
+  .sob-recap-grid span{padding:7px 8px;border-radius:9px}
+  .sob-recap-grid i{font-size:10px}
+  .sob-recap-grid b{font-size:13px;font-weight:700}
+  .sob-recap-hint{font-size:10px;margin-top:8px}
+  .sob-goal-alert{width:320px;margin-left:-160px;padding:12px 14px;border-radius:14px}
+  .sob-goal-alert b{font-size:12px}
+  .sob-goal-alert span{font-size:12px}
+  .sob-goal-alert i{font-size:10px}
+  .sob-chip{width:auto;min-width:34px;height:32px;padding:0 12px;border-radius:999px;font-size:11px;letter-spacing:.03em}
+
+  @media (max-width:560px){
+    .sob-stats{left:10px;right:10px;gap:8px;padding:6px 8px;font-size:10.5px;overflow:hidden}
+    .sob-stat{padding:1px 2px;gap:3px;white-space:nowrap}
+    .sob-stat i{font-size:9.5px}
+    .sob-stat b{font-size:10.5px}
+    .sob-panel{top:52px;left:10px;right:10px;width:auto}
+    .sob-body{max-height:calc(100vh - 108px);padding:12px 14px 14px}
+    .sob-tabs{margin:10px -14px 0;padding:7px 14px}
+    .sob-foot{margin:12px -14px -14px;padding:8px 14px 9px}
+    .sob-hud{left:10px;bottom:10px;width:calc(100vw - 20px)}
+    .sob-recap{left:10px;right:10px;width:auto;margin-left:0}
+    .sob-goal-alert{left:10px;right:10px;width:auto;margin-left:0}
+  }
+  @media (max-width:380px){
+    .sob-stats{gap:5px;padding:5px 6px}
+    .sob-stat i{font-size:9px}
+    .sob-stat b{font-size:10px}
+  }
   @media (prefers-reduced-motion:reduce){.sob,.sob *{transition:none!important;animation:none!important}.sob[data-theme="rgb"]{--sl-hue:190}}
+  @media (prefers-reduced-motion:reduce){.sob *::before,.sob *::after{animation:none!important;transition:none!important}}
   `;
 
   const styleEl = document.createElement("style");
@@ -3317,12 +3509,17 @@
   pMode.type = "button";
   pMode.title = "Panel mode: simple (click for advanced)";
   pMode.setAttribute("aria-pressed", "false");
-  const pClose = node("span", "sob-x", "\u00d7");
+  const pClose = node("button", "sob-x", "\u00d7");
+  pClose.type = "button";
+  pClose.setAttribute("aria-label", "Close the panel");
+  pClose.title = "Close the panel (F7 opens it)";
+  const pState = node("span", "sob-state-tag", "starting");
   head.appendChild(pDot);
   head.appendChild(pTitle);
   head.appendChild(pTheme);
   head.appendChild(pMode);
   head.appendChild(pClose);
+  head.appendChild(pState);
 
   const body = node("div", "sob-body");
   const mainBtn = node("button", "sob-btn", "stop");
@@ -3372,6 +3569,54 @@
     paint();
     flashSaved();
   });
+
+  // Advanced tabs: four short tabs split the long settings list. Every
+  // control stays a direct child of the body. CSS hides nodes whose data-tab
+  // is not the active tab.
+  const TABS = [
+    { id: "play", label: "play", title: "What the bot does: boost, hunting, loop and safety" },
+    { id: "stats", label: "stats", title: "Session, today, week, history and records" },
+    { id: "tune", label: "tune", title: "Steering, boost, health and trace" },
+    { id: "config", label: "config", title: "Export, import and reset settings" },
+  ];
+  let panelTab = "play";
+  const tabs = node("div", "sob-tabs");
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Panel tabs");
+  const tabBtns = {};
+  TABS.forEach(function (t) {
+    const b = node("button", "sob-tab", t.label);
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.setAttribute("data-tab-option", t.id);
+    b.title = t.title;
+    b.addEventListener("click", function () {
+      setTab(t.id);
+    });
+    tabBtns[t.id] = b;
+    tabs.appendChild(b);
+  });
+  function setTab(id) {
+    panelTab = tabBtns[id] ? id : "play";
+    body.dataset.tab = panelTab;
+    TABS.forEach(function (t) {
+      const on = t.id === panelTab;
+      tabBtns[t.id].className = "sob-tab" + (on ? " on" : "");
+      tabBtns[t.id].setAttribute("aria-selected", String(on));
+    });
+    if (body.scrollTop) body.scrollTop = 0;
+  }
+  function subHead(text) {
+    const el = node("div", "sob-sub", text);
+    el.setAttribute("data-adv", "1");
+    el.setAttribute("data-tab", "play");
+    return el;
+  }
+  const subBoost = subHead("boost");
+  const subHunt = subHead("hunting");
+  const subLoop = subHead("loop");
+  const subSafe = subHead("safety");
+  const subHud = subHead("hud and sound");
 
   // Diagnostics: the first thing to look at when the bot "does nothing".
   // game says whether the page is in the menu or in a race, inject says the
@@ -3960,6 +4205,8 @@
   });
 
   const saved = node("div", "sob-saved", "");
+  saved.setAttribute("role", "status");
+  saved.setAttribute("aria-live", "polite");
   const foot = node("div", "sob-foot");
   foot.innerHTML =
     "<b>f6</b> log &nbsp; <b>f7</b> panel &nbsp; <b>f8</b> start/stop<br>" +
@@ -3969,36 +4216,43 @@
     '<a id="sob-upd-get" class="sob-upd-get" target="_blank" rel="noopener noreferrer" hidden></a>' +
     '<div class="sob-note" id="sob-upd-note"></div>';
 
+  const killSec = node("div", "sob-sec", "kill");
   body.appendChild(mainBtn);
   body.appendChild(pick);
   body.appendChild(seg);
   body.appendChild(assistBtn);
   body.appendChild(diag);
+  body.appendChild(tabs);
   body.appendChild(playSec);
+  body.appendChild(subBoost);
   body.appendChild(rBoost);
   body.appendChild(rBoostGuard);
   body.appendChild(rFarmBoost);
+  body.appendChild(subHunt);
   body.appendChild(rHunt);
   body.appendChild(rHuntAssist);
   body.appendChild(rValue);
-  body.appendChild(rSound);
-  body.appendChild(rBreaks);
-  body.appendChild(rStats);
+  body.appendChild(subLoop);
   body.appendChild(rFull);
   body.appendChild(sLoopCap);
   body.appendChild(rJoin);
   body.appendChild(rTilt);
   body.appendChild(sTiltMax);
   body.appendChild(rRestart);
-  body.appendChild(rRadar);
-  body.appendChild(rMinimap);
-  body.appendChild(rWarn);
-  body.appendChild(rSessGoal);
+  body.appendChild(subSafe);
   body.appendChild(rEdge);
   body.appendChild(rLag);
   body.appendChild(rStuck);
   body.appendChild(rCluster);
   body.appendChild(rShield);
+  body.appendChild(rWarn);
+  body.appendChild(rSessGoal);
+  body.appendChild(subHud);
+  body.appendChild(rRadar);
+  body.appendChild(rMinimap);
+  body.appendChild(rStats);
+  body.appendChild(rSound);
+  body.appendChild(rBreaks);
   body.appendChild(runSec);
   body.appendChild(runBox);
   body.appendChild(runRate);
@@ -4009,14 +4263,9 @@
   body.appendChild(runFps);
   body.appendChild(runTilt);
   body.appendChild(sessCard);
-  body.appendChild(lifeSec);
-  body.appendChild(lifeBox);
-  body.appendChild(lifeCauses);
   body.appendChild(daySec);
   body.appendChild(goalsBox);
   body.appendChild(dayBars);
-  body.appendChild(sessGoalSec);
-  body.appendChild(sessGoalBox);
   body.appendChild(histSec);
   body.appendChild(histBars);
   body.appendChild(histLine);
@@ -4035,14 +4284,11 @@
   body.appendChild(recBars);
   body.appendChild(last14Strip);
   body.appendChild(last14Line);
-  body.appendChild(healthSec);
-  body.appendChild(healthReset);
-  body.appendChild(healthBox);
-  body.appendChild(healthLine);
-  body.appendChild(traceSec);
-  body.appendChild(traceBox);
-  body.appendChild(traceWhy);
-  body.appendChild(traceMixLine);
+  body.appendChild(lifeSec);
+  body.appendChild(lifeBox);
+  body.appendChild(lifeCauses);
+  body.appendChild(sessGoalSec);
+  body.appendChild(sessGoalBox);
   body.appendChild(tuneSec);
   body.appendChild(sCaution);
   body.appendChild(sLook);
@@ -4056,21 +4302,42 @@
   body.appendChild(sGoalRuns);
   body.appendChild(sGoalBest);
   body.appendChild(sGoalMin);
-  const killSec = node("div", "sob-sec", "kill");
   body.appendChild(killSec);
   body.appendChild(rCircle);
   body.appendChild(sKill);
   body.appendChild(sHot);
+  body.appendChild(healthSec);
+  body.appendChild(healthReset);
+  body.appendChild(healthBox);
+  body.appendChild(healthLine);
+  body.appendChild(traceSec);
+  body.appendChild(traceBox);
+  body.appendChild(traceWhy);
+  body.appendChild(traceMixLine);
   body.appendChild(cfgSec);
   body.appendChild(cfgIo);
   body.appendChild(resetBtn);
   body.appendChild(saved);
   body.appendChild(foot);
 
+  // Tab tags: CSS hides nodes from other tabs. The command bar and footer
+  // have no tag, so they stay on every tab.
+  const TAB_OF = {
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, subSafe, rEdge, rLag, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rRadar, rMinimap, rStats, rSound, rBreaks],
+    stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, sessCard, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
+    tune: [tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
+    config: [cfgSec, cfgIo, resetBtn],
+  };
+  Object.keys(TAB_OF).forEach(function (id) {
+    TAB_OF[id].forEach(function (el) {
+      if (el && typeof el.setAttribute === "function") el.setAttribute("data-tab", id);
+    });
+  });
+
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [assistBtn, playSec, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, resetBtn].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 
@@ -4078,7 +4345,10 @@
   panel.appendChild(body);
   (document.body || document.documentElement).appendChild(panel);
 
-  const chip = node("div", "sob sob-chip", "A");
+  const chip = node("button", "sob sob-chip", "A");
+  chip.type = "button";
+  chip.setAttribute("aria-label", "Open the panel");
+  chip.title = "Open the panel (F7)";
   (document.body || document.documentElement).appendChild(chip);
 
   /* ---------------- death recap ---------------- */
@@ -4213,6 +4483,7 @@
     pMode.textContent = mode;
     pMode.title = "Panel mode: " + mode + " (click for " + (mode === "simple" ? "advanced" : "simple") + ")";
     pMode.setAttribute("aria-pressed", String(mode === "advanced"));
+    setTab(panelTab);
   }
 
   function checkRow(label, get, set) {
@@ -5198,6 +5469,10 @@
     hFps.textContent = "fps " + S.fps;
     hDot.className = "sob-dot " + kind;
     pDot.className = "sob-dot " + kind;
+    const liveNow = window.playing !== false;
+    const stateTag = !CFG.enabled ? "off" : S.halted ? "halted" : liveNow ? "live" : "menu";
+    pState.textContent = stateTag;
+    pState.className = "sob-state-tag" + (stateTag === "live" ? " ok" : stateTag === "halted" ? " bad" : stateTag === "menu" ? " warn" : "");
     updateStats();
     pingTick();
     paintDaily();

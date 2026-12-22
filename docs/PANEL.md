@@ -1,10 +1,11 @@
 # Slither Wraith panel map
 
-One userscript (`slither-wraith.user.js`, 4.2k lines) mounts three roots plus a chip and a death recap
+One userscript (`slither-wraith.user.js`) mounts three roots plus a chip and a death recap
 on `slither.io` and `slither.com/io` (both hostnames plus `www.` are in `@match`;
 each root exposes `data-host`). Everything is lowercase on purpose and nothing has gradients or
 glows. Motion is 140-180 ms on transform and opacity only, and every transition
-stops under `prefers-reduced-motion` (the rgb hue holds at teal).
+stops under `prefers-reduced-motion` (the rgb hue holds at teal; the running
+dot pulse stops too, including on pseudo-elements).
 
 ## roots
 
@@ -12,7 +13,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 |---|---|---|---|
 | stats strip | `.sob-stats` | top left | fps, ping, len, session peak, rank, hide `x` |
 | hud | `.sob-hud` | bottom left | state, size, sparkline, threat radar, minimap `.sob-minimap` (140 px, arena wall + enemies + food, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges |
-| panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | theme button, controls, stats cards, tuning |
+| panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | state tag, theme button, mode button, command bar, workspace tabs, stats cards, tuning |
 | death recap | `.sob-recap` | bottom centre, 6 s after a life ends | length, peak, kills, time, cause, `new best` badge, click to dismiss |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
 
@@ -28,15 +29,32 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 
 ## panel sections
 
-1. **header**: status dot, `autopilot`, theme button (shows the current skin; opens
-   the picker), mode button (`.sob-mode`: `simple` / `advanced`), close `x`.
-   Simple is the default and hides every node marked `data-adv` (play toggles,
-   lifetime, run history, insights, session goal, health, steer trace, tuning,
-   kill, config, reset). Advanced shows all of them. The mode is saved in
-   `sl.ui` (`mode`), carried by export/import and reset to simple by reset defaults.
+1. **header**: status dot (pulses while running), `autopilot`, theme button
+   (shows the current skin; opens the picker), mode button (`.sob-mode`:
+   `simple` / `advanced`), close button (`.sob-x`, `aria-label="Close the panel"`),
+   and the state tag (`.sob-state-tag`: `live` / `menu` / `off` / `halted`).
+   Simple is the default and hides every node marked `data-adv` (the tab bar,
+   play toggles, lifetime, run history, insights, session goal, health, steer
+   trace, tuning, kill, config, reset). Advanced shows all of them in four
+   tabs. The mode is saved in `sl.ui` (`mode`), carried by export/import and
+   reset to simple by reset defaults.
 2. **main button**: `stop` / `start`.
 3. **theme picker** (`.sob-pick`): `carbon` (default), `ember`, `moss`, `tide`,
-   `light`, `rgb`. The picker is flat; the choice is saved in `sl.ui`.
+   `light`, `rgb`, each chip with its accent dot. The picker is flat; the
+   choice is saved in `sl.ui`.
+3b. **tabs** (`.sob-tabs`, advanced only, sticky under the header):
+   `play`, `stats`, `tune`, `config`. Every tab node is a direct child of the
+   panel body with `data-tab="<id>"`. CSS hides nodes whose `data-tab` is not
+   the active tab while `data-mode="advanced"`. The command bar (main button,
+   picker, presets, assist, diagnostics) and the footer have no `data-tab` and
+   stay visible on every tab. The active tab lives in memory (`panelTab`,
+   default `play`) and is copied to `body.dataset.tab`.
+   - `play`: `play` section with `test sound`, then sub-headers `boost`,
+     `hunting`, `loop`, `safety`, `hud and sound` over the behaviour toggles.
+   - `stats`: session, today, run history, insights, weekly recap, records,
+     last 14 days, lifetime, session goal.
+   - `tune`: tuning sliders, kill, health, steer trace.
+   - `config`: config export/import box and reset defaults.
 4. **presets**: `safe`, `normal`, `aggro` (caution, look-ahead, turn weight, boost duty).
 5. **assist**: `assist off` / `assist on`; only moves the cursor toward the escape
    heading while the autopilot is off, never presses a button or boosts.
@@ -180,15 +198,18 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 198 unit tests
+npm run check          # syntax, version sync, 204 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
 The browser harness runs headless only with a temporary profile. It drives the
-real picker, rows, diagnostics, danger alert, today goals, session goal alert
-and reset, the session card copy button, goal completion history, sound cues row + test sound button + goal eta, run timeline strip, insights card +
-cause filters, steer trace card + reset, health card, boost controls, death,
-auto join and stats clear buttons, the kill counter, the death recap and the
-saved panel position.
-`--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the steer
-trace frames, weekly recap frames, panel cards, tuning section, death recap and RGB frames to `docs/renders`.
+real picker (with colour dots), the header state tag and dot pulse, the four
+tabs, rows, diagnostics, danger alert, today goals, session goal alert and
+reset, the session card copy button, goal completion history, sound cues row +
+test sound button + goal eta, run timeline strip, insights card + cause
+filters, steer trace card + reset, health card, boost controls, death, auto
+join and stats clear buttons, the kill counter, the death recap and the saved
+panel position.
+`--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
+stats, tune and config tabs, steer trace frames, weekly recap frames, panel
+cards, tuning section, light skin, death recap and RGB frames to `docs/renders`.

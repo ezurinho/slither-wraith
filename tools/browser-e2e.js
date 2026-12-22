@@ -172,18 +172,34 @@ async function main() {
   const boot = await evaluate(`(() => {
     const q = (s) => document.querySelector(s);
     const roots = ['.sob-panel', '.sob-hud', '.sob-stats'];
+    const tag = q('.sob-state-tag');
+    const close = q('.sob-x');
+    const chip = q('.sob-chip');
     return {
       roots: roots.map((s) => q(s) && q(s).dataset.theme),
       toggle: q('.sob-theme') && q('.sob-theme').textContent,
       panels: document.querySelectorAll('.sob-panel').length,
       hud: !!q('.sob-hud'),
       stats: !!q('.sob-stats'),
+      state: tag ? { text: tag.textContent, cls: tag.className } : null,
+      close: close ? { tag: close.tagName, label: close.getAttribute('aria-label') } : null,
+      chip: chip ? { tag: chip.tagName, label: chip.getAttribute('aria-label') } : null,
     };
   })()`);
   assert.equal(boot.panels, 1, 'one panel mounts');
   assert.ok(boot.hud && boot.stats, 'HUD and stats strip mount');
   assert.deepEqual(boot.roots, ['carbon', 'carbon', 'carbon'], 'fresh install starts carbon');
   assert.equal(boot.toggle, 'carbon');
+  assert.deepEqual(boot.state, { text: 'live', cls: 'sob-state-tag ok' }, 'the header names the live state');
+  assert.deepEqual(boot.close, { tag: 'BUTTON', label: 'Close the panel' }, 'the close control is a labelled button');
+  assert.deepEqual(boot.chip, { tag: 'BUTTON', label: 'Open the panel' }, 'the chip is a labelled button');
+  let pulse = null;
+  for (let i = 0; i < 25; i += 1) {
+    pulse = await evaluate(`(() => { const dot = document.querySelector('.sob-head .sob-dot'); return dot ? { cls: dot.className, anim: getComputedStyle(dot, '::after').animationName } : null; })()`);
+    if (pulse && pulse.cls.includes('on') && /sob-ping/.test(pulse.anim)) break;
+    await sleep(100);
+  }
+  assert.match(pulse && pulse.anim, /sob-ping/, 'the running dot pulses');
 
   // 2. Update pill and short changelog note.
   await sleep(150);
@@ -465,10 +481,13 @@ async function main() {
   await sleep(120);
   const picker = await evaluate(`(() => {
     const p = document.querySelector('.sob-pick');
-    return { display: getComputedStyle(p).display, items: [...p.querySelectorAll('button')].map((b) => b.textContent) };
+    const swatches = [...p.querySelectorAll('button')].map((b) => getComputedStyle(b, '::before').backgroundColor);
+    return { display: getComputedStyle(p).display, items: [...p.querySelectorAll('button')].map((b) => b.textContent), swatches };
   })()`);
   assert.equal(picker.display, 'flex', 'the header button opens the picker');
   assert.deepEqual(picker.items, ['carbon', 'ember', 'moss', 'tide', 'light', 'rgb']);
+  assert.equal(picker.swatches.length, 6, 'every skin chip carries a swatch');
+  assert.ok(picker.swatches.every((c) => c && c !== 'rgba(0, 0, 0, 0)'), 'the swatches paint a colour: ' + picker.swatches.join(' | '));
   await evaluate(`[...document.querySelectorAll('.sob-pick button')].find((b) => b.textContent === 'ember').click()`);
   await sleep(160);
   const ember = await evaluate(`(() => {
@@ -534,7 +553,8 @@ async function main() {
   const red0 = await evaluate(`(() => {
     const p = document.querySelector('.sob-panel');
     const hud = document.querySelector('.sob-hud');
-    return { anim: getComputedStyle(p).animationName, hue: parseFloat(getComputedStyle(hud).getPropertyValue('--sl-hue')) };
+    const dot = document.querySelector('.sob-head .sob-dot');
+    return { anim: getComputedStyle(p).animationName, hue: parseFloat(getComputedStyle(hud).getPropertyValue('--sl-hue')), pulse: dot ? getComputedStyle(dot, '::after').animationName : null };
   })()`);
   await sleep(900);
   const red1 = await evaluate(`(() => {
@@ -544,6 +564,7 @@ async function main() {
   })()`);
   assert.equal(red0.anim, 'none', 'reduced motion stops the RGB animation');
   assert.equal(red0.hue, 190, 'reduced motion pins the teal hue');
+  assert.equal(red0.pulse, 'none', 'reduced motion stops the dot pulse');
   assert.equal(red1.hue, red0.hue);
   await send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
@@ -904,28 +925,56 @@ async function main() {
   })()`);
   await sleep(300);
 
-  // 5b. Simple/Advanced mode: fresh panel starts simple, the header toggle
-  // flips it, hides or shows the advanced sections and saves the choice.
+  // 5b. Simple/Advanced mode: a fresh panel starts simple. The header toggle
+  // flips it, hides or shows the advanced sections and saves the choice. In
+  // advanced mode four tabs split the long list. Each tab shows its own nodes
+  // and hides the rest. The command bar and footer stay visible.
   const modeUi = await evaluate(`(() => {
     const panel = document.querySelector('.sob-panel');
     const btn = document.querySelector('.sob-mode');
+    const body = document.querySelector('.sob-body');
+    const tabs = document.querySelector('.sob-tabs');
     const advShown = () => [...document.querySelectorAll('.sob-panel [data-adv]')].filter((el) => getComputedStyle(el).display !== 'none').length;
-    const before = { mode: panel.dataset.mode, label: btn && btn.textContent, adv: advShown(), stored: JSON.parse(localStorage.getItem('sl.ui') || '{}').mode };
+    const tabShown = (id) => [...document.querySelectorAll('.sob-panel [data-tab]')].filter((el) => el.getAttribute('data-tab') === id && getComputedStyle(el).display !== 'none').length;
+    const before = { mode: panel.dataset.mode, label: btn && btn.textContent, adv: advShown(), tabs: tabs ? getComputedStyle(tabs).display : null, stored: JSON.parse(localStorage.getItem('sl.ui') || '{}').mode };
     btn.click();
-    const after = { mode: panel.dataset.mode, label: btn.textContent, adv: advShown(), stored: JSON.parse(localStorage.getItem('sl.ui') || '{}').mode };
+    const after = { mode: panel.dataset.mode, label: btn.textContent, adv: advShown(), tabs: tabs ? getComputedStyle(tabs).display : null, tab: body.dataset.tab, stored: JSON.parse(localStorage.getItem('sl.ui') || '{}').mode };
+    const labels = [...document.querySelectorAll('.sob-tab')].map((b) => b.textContent);
+    const counts = {};
+    let total = 0;
+    for (const b of [...document.querySelectorAll('.sob-tab')]) {
+      b.click();
+      counts[b.textContent] = tabShown(b.textContent);
+      total += counts[b.textContent];
+    }
+    const active = [...document.querySelectorAll('.sob-tab')].filter((b) => b.getAttribute('aria-selected') === 'true').map((b) => b.textContent);
+    const tab = body.dataset.tab;
+    const hidden = [...document.querySelectorAll('.sob-panel [data-tab]')].filter((el) => el.getAttribute('data-tab') !== tab && getComputedStyle(el).display !== 'none').length;
+    const cmd = document.querySelector('.sob-btn');
+    const cmdShown = cmd ? getComputedStyle(cmd).display : null;
     btn.click();
-    const back = { mode: panel.dataset.mode, adv: advShown() };
-    return { before, after, back };
+    const back = { mode: panel.dataset.mode, adv: advShown(), tabs: tabs ? getComputedStyle(tabs).display : null };
+    return { before, after, labels, counts, total, active, hidden, cmdShown, back };
   })()`);
   assert.equal(modeUi.before.mode, 'simple', 'a fresh panel starts in simple mode');
   assert.equal(modeUi.before.label, 'simple');
   assert.equal(modeUi.before.adv, 0, 'simple mode hides every advanced section');
+  assert.equal(modeUi.before.tabs, 'none', 'the tab bar stays hidden in simple mode');
   assert.equal(modeUi.after.mode, 'advanced');
   assert.equal(modeUi.after.label, 'advanced');
-  assert.ok(modeUi.after.adv >= 40, 'advanced mode shows the advanced sections: ' + modeUi.after.adv);
+  assert.equal(modeUi.after.tabs, 'flex', 'advanced mode shows the workspace tabs');
+  assert.equal(modeUi.after.tab, 'play', 'advanced mode opens on the play tab');
+  assert.ok(modeUi.after.adv >= 20, 'the play tab shows its advanced controls: ' + modeUi.after.adv);
   assert.equal(modeUi.after.stored, 'advanced', 'the mode is saved in sl.ui');
+  assert.deepEqual(modeUi.labels, ['play', 'stats', 'tune', 'config'], 'four short workspace tabs');
+  assert.ok(modeUi.total >= 40, 'the four tabs hold every advanced node: ' + modeUi.total);
+  for (const id of ['play', 'stats', 'tune', 'config']) assert.ok(modeUi.counts[id] > 0, `the ${id} tab shows its own nodes`);
+  assert.equal(modeUi.active.length, 1, 'one tab is selected at a time');
+  assert.equal(modeUi.hidden, 0, 'the active tab hides every node from the other tabs');
+  assert.notEqual(modeUi.cmdShown, 'none', 'the start/stop command stays visible on every tab');
   assert.equal(modeUi.back.mode, 'simple');
   assert.equal(modeUi.back.adv, 0);
+  assert.equal(modeUi.back.tabs, 'none');
 
   // 6. Shots: 1920 carbon, 1366 carbon, picker open, RGB two moments.
   if (SHOTS) {
@@ -934,6 +983,14 @@ async function main() {
       const { data } = await send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(RENDERS, file), Buffer.from(data, 'base64'));
       return path.join(RENDERS, file);
+    };
+    const openTab = async (id) => {
+      await evaluate(`(() => { const b = [...document.querySelectorAll('.sob-tab')].find((x) => x.textContent === '${id}'); if (b) b.click(); })()`);
+      await sleep(240);
+    };
+    const scrollToSec = async (re) => {
+      await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => ${re}.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
+      await sleep(200);
     };
     // Dark default, panel closed is not wanted: reload fresh with theme dark.
     await evaluate(`localStorage.removeItem('sl.ui'); localStorage.removeItem('sl.upd.at'); location.reload()`);
@@ -946,12 +1003,18 @@ async function main() {
     await evaluate(`document.querySelector('.sob-mode').click()`);
     await sleep(260);
     await shot('panel-advanced-1920x1080-carbon.png');
-    await sleep(120);
-    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (h) { h.dbg.plan(); h.dbg.paint(); } const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^steer trace/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
-    await sleep(200);
+    await openTab('stats');
+    await shot('panel-stats-1920x1080-carbon.png');
+    await openTab('tune');
+    await shot('panel-tune-1920x1080-carbon.png');
+    await openTab('config');
+    await shot('panel-config-1920x1080-carbon.png');
+    await openTab('tune');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (h) { h.dbg.plan(); h.dbg.paint(); } })()`);
+    await scrollToSec('/^steer trace/');
     await shot('panel-trace-1920x1080-carbon.png');
-    await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^weekly recap/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
-    await sleep(200);
+    await openTab('stats');
+    await scrollToSec('/^weekly recap/');
     // 6.25: seed a deterministic week plus an earlier week so the delta chip
     // renders and asserts its time and best parts at all three sizes.
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (!h) return;
@@ -977,6 +1040,7 @@ async function main() {
     await sleep(150);
     await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
     await sleep(200);
+    await openTab('play');
     await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);
     await sleep(150);
     await shot('page-1920x1080-carbon.png');
@@ -993,8 +1057,8 @@ async function main() {
     assert.ok(fit1440.bottom <= fit1440.innerH + 1, 'the panel stays inside the viewport at 1440x900');
     assert.equal(fit1440.overflow, false, 'the page does not scroll horizontally at 1440');
     assert.equal(fit1440.bodyOverflowX, false, 'the panel body does not overflow horizontally at 1440');
-    await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^steer trace/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
-    await sleep(200);
+    await openTab('tune');
+    await scrollToSec('/^steer trace/');
     await shot('panel-trace-1440x900-carbon.png');
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (!h) return;
       const st = (n) => { const d = new Date(); d.setDate(d.getDate() - n);
@@ -1005,24 +1069,27 @@ async function main() {
       h.S.daily.days[st(8)] = { runs: 2, best: 900, ms: 120000 };
       h.dbg.paintWeek(); })()`);
     await sleep(250);
-    await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^weekly recap/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
-    await sleep(200);
+    await openTab('stats');
+    await scrollToSec('/^weekly recap/');
     await shot('panel-week-1440x900-carbon.png');
 
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
     await sleep(450);
+    await openTab('play');
     await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);
     await sleep(150);
     await shot('page-1366x768-carbon.png');
     await evaluate(`document.querySelector('.sob-body').scrollTop = document.querySelector('.sob-body').scrollHeight`);
     await sleep(250);
     await shot('panel-bottom-1366x768-carbon.png');
+    await openTab('stats');
     await evaluate(`(() => { const b = document.querySelector('.sob-body'); const g = document.querySelector('.sob-goals'); b.scrollTop = Math.max(0, g.offsetTop - b.offsetTop - 8); })()`);
     await sleep(250);
     await shot('panel-cards-1366x768-carbon.png');
-    await evaluate(`(() => { const b = document.querySelector('.sob-body'); const t = document.querySelector('.sob-sec'); const secs = [...document.querySelectorAll('.sob-sec')].find((s) => /^tuning/.test(s.textContent)); b.scrollTop = Math.max(0, secs.offsetTop - b.offsetTop - 8); })()`);
-    await sleep(250);
+    await openTab('tune');
+    await scrollToSec('/^tuning/');
     await shot('panel-tuning-1366x768-carbon.png');
+    await openTab('play');
     await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);
     await sleep(150);
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -1068,8 +1135,8 @@ async function main() {
     assert.ok(fit390.bottom <= fit390.innerH + 1, 'the panel stays inside the viewport at 390x844');
     assert.equal(fit390.overflow, false, 'the page does not scroll horizontally at 390');
     assert.equal(fit390.bodyOverflowX, false, 'the panel body does not overflow horizontally at 390');
-    await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^steer trace/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
-    await sleep(200);
+    await openTab('tune');
+    await scrollToSec('/^steer trace/');
     await shot('panel-trace-390x844-carbon.png');
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (!h) return;
       const st = (n) => { const d = new Date(); d.setDate(d.getDate() - n);
@@ -1080,11 +1147,12 @@ async function main() {
       h.S.daily.days[st(8)] = { runs: 2, best: 900, ms: 120000 };
       h.dbg.paintWeek(); })()`);
     await sleep(250);
-    await evaluate(`(() => { const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sec')].find((x) => /^weekly recap/.test(x.textContent.trim())); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
-    await sleep(200);
+    await openTab('stats');
+    await scrollToSec('/^weekly recap/');
     await shot('panel-week-390x844-carbon.png');
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
     await sleep(200);
+    await openTab('play');
     await evaluate(`document.querySelector('.sob-body').scrollTop = 0`);
     await sleep(150);
 
@@ -1101,6 +1169,17 @@ async function main() {
     await shot('picker-1366x768-carbon.png');
     await evaluate(`document.querySelector('.sob-theme').click()`);
     await sleep(120);
+
+    // Light skin at 1366: same layout, light palette.
+    await evaluate(`document.querySelector('.sob-theme').click()`);
+    await sleep(120);
+    await evaluate(`[...document.querySelectorAll('.sob-pick button')].find((b) => b.textContent === 'light').click()`);
+    await sleep(300);
+    await shot('panel-advanced-1366x768-light.png');
+    await evaluate(`document.querySelector('.sob-theme').click()`);
+    await sleep(120);
+    await evaluate(`[...document.querySelectorAll('.sob-pick button')].find((b) => b.textContent === 'carbon').click()`);
+    await sleep(200);
 
     // RGB proof at 1366: same panel two moments apart.
     await evaluate(`document.querySelector('.sob-theme').click()`);
