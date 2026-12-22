@@ -171,7 +171,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 | `sl.sess` | `{ d: yyyymmdd, ms, cap }` daily play budget |
 | `sl.runs` | array of up to 10 `{ len, peak, ms, cause, at }`; cause is `wall`, `enemy` or `menu` |
 | `sl.life` | `{ runs, best, ms, kills, causes: { wall, enemy, menu } }` totals across page loads |
-| `sl.daily` | `{ days: { "YYYY-MM-DD": { runs, best, ms } } }` last 14 local days for the today card |
+| `sl.daily` | `{ days: { "YYYY-MM-DD": { runs, best, ms, last } } }` last 14 local days for the today card and the fourteen-day strip; `last` is the newest run of that day (absent on old days) |
 | `sl.goalhist` | `{ count, lastAt, lastMode, lastTarget }` reached session goals across reloads; junk reads as zero |
 | `sl.panel` | `{ left, top }` saved panel drop position; restored clamped, junk falls back to the default dock |
 | `sl.upd.at` | timestamp of the last release check (6 h cache) |
@@ -180,7 +180,7 @@ stops under `prefers-reduced-motion` (the rgb hue holds at teal).
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 177 unit tests
+npm run check          # syntax, version sync, 198 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
