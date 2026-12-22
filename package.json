@@ -9,6 +9,9 @@
     "type": "git",
     "url": "git+https://github.com/ezurinho/slither-wraith.git"
   },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "node tools/build.js",
     "check": "node --check slither-wraith.user.js && node tools/build.js --check && node --test tests/*.test.js",

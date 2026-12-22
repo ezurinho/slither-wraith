@@ -254,6 +254,8 @@ every config key.
 
 ## Build
 
+Node.js 22 or newer is required (`engines` in `package.json`).
+
 ```sh
 npm run build   # writes the meta file and SHA256SUMS.txt
 npm run check   # syntax, version sync and 180 unit tests (footer update pill included)
