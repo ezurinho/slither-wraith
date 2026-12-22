@@ -152,6 +152,14 @@
   dNet.style.display = "none";
   dNet.title = "Game data went quiet: keeping more distance, stopping boost and skipping hunts for 15 s";
   diag.appendChild(dNet);
+  const dReconnect = node("span", "", "reconnect");
+  dReconnect.style.display = "none";
+  dReconnect.title = "The game socket closed while live: calling the game connect() again";
+  diag.appendChild(dReconnect);
+  const dAwake = node("span", "", "awake");
+  dAwake.style.display = "none";
+  dAwake.title = "Keep awake: the browser holds a screen wake lock while the bot runs";
+  diag.appendChild(dAwake);
   const dShield = node("span", "", "spawn shield");
   dShield.style.display = "none";
   dShield.title = "First 1.8 s after a respawn: steer away from the nearest enemy head";
@@ -219,12 +227,27 @@
   rMinimap.title = "Arena minimap in the HUD: wall circle, you, enemies and food";
   const rRestart = checkRow("auto restart", () => CFG.autoRestart !== false, (v) => (CFG.autoRestart = v));
   rRestart.title = "After a run ends, press Play Again after a random 0.8-2.2 s wait";
+  const rReconnect = checkRow("auto reconnect", () => CFG.autoReconnect !== false, (v) => {
+    CFG.autoReconnect = v;
+    if (v) {
+      S.reconnectGaveUp = false;
+      S.reconnectTries = 0;
+      S.reconnectWindowAt = 0;
+    }
+  });
+  rReconnect.title = "When the game socket drops while live, call the game connect() again after a short wait";
   const rBg = checkRow("background play", () => CFG.bgPlay !== false, (v) => {
     CFG.bgPlay = v;
     if (!v) stopBg();
     else if (document.hidden) startBg();
   });
   rBg.title = "Keep the game and the bot running when the tab is hidden: a worker pumps the game loop";
+  const rAwake = checkRow("keep awake", () => CFG.keepAwake === true, (v) => {
+    CFG.keepAwake = v;
+    wakeDenied = false;
+    syncWake();
+  });
+  rAwake.title = "Ask the browser to keep the screen on while the bot runs (needs HTTPS)";
   const rWarn = checkRow("danger alert", () => CFG.warnAlert, (v) => (CFG.warnAlert = v));
   rWarn.title = "Show a HUD badge and radar ring when the nearest enemy head is inside the danger distance";
   const rSessGoal = checkRow("session goal", () => CFG.sessionGoal, (v) => { CFG.sessionGoal = v; resetGoalState(); });
@@ -765,7 +788,9 @@
   body.appendChild(rTilt);
   body.appendChild(sTiltMax);
   body.appendChild(rRestart);
+  body.appendChild(rReconnect);
   body.appendChild(rBg);
+  body.appendChild(rAwake);
   body.appendChild(subSafe);
   body.appendChild(rEdge);
   body.appendChild(rLag);

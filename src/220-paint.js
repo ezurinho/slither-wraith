@@ -938,6 +938,22 @@
     } else {
       dNet.style.display = "none";
     }
+    const rc = reconnectState({ enabled: CFG.enabled, live: window.playing !== false, at: S.reconnectAt, tries: S.reconnectTries, doneAt: S.reconnectDoneAt, gaveUp: S.reconnectGaveUp }, now());
+    if (rc.code !== "idle") {
+      dReconnect.textContent = rc.text;
+      dReconnect.style.display = "";
+      dReconnect.className = rc.tone;
+    } else {
+      dReconnect.style.display = "none";
+    }
+    const wk = wakeState();
+    if (wk.code !== "off") {
+      dAwake.textContent = wk.text;
+      dAwake.style.display = "";
+      dAwake.className = wk.tone;
+    } else {
+      dAwake.style.display = "none";
+    }
     if (CFG.antiStuck && S.stuck && now() < S.stuckUntil) {
       dStuck.style.display = "";
       dStuck.className = "warn";
@@ -987,8 +1003,9 @@
       minimap.style.display = "none";
     }
 
-    mainBtn.textContent = CFG.enabled ? "stop" : "start";
-    mainBtn.className = "sob-btn" + (CFG.enabled ? " stop" : "");
+    const running = CFG.enabled && !S.halted;
+    mainBtn.textContent = running ? "stop" : "start";
+    mainBtn.className = "sob-btn" + (running ? " stop" : "");
 
     const sess = document.getElementById("sob-session");
     if (sess) sess.textContent = "session " + clock(Date.now() - S.startedAt);
@@ -999,6 +1016,7 @@
       if (S.hist.length > 120) S.hist.shift();
       drawSpark();
     }
+    syncWake();
   }
 
   // Endless loop line: how many times the bot rejoined and what it is doing now.

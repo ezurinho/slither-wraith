@@ -96,6 +96,10 @@
       S.restartAt = 0;
       return false;
     }
+    if (window.connecting === true) {
+      S.restartAt = 0;
+      return false;
+    }
     // Stop now / main stop turns the whole loop off: a stopped autopilot must
     // never press Play Again on its own (6.42.0).
     if (!CFG.enabled) {
@@ -137,6 +141,10 @@
       if (window.playing === true || window.slither) S.wasLive = true;
       S.joinAt = 0;
       S.backoffMs = 0;
+      return false;
+    }
+    if (window.connecting === true) {
+      S.joinAt = 0;
       return false;
     }
     // Stop now / main stop turns the whole loop off: no auto join while off.

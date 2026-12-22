@@ -2182,6 +2182,132 @@ async function main() {
   assert.equal(netUi.cleared.on, false, 'a fresh socket message clears the guard after the hold');
   assert.equal(netUi.pillOff, 'none');
 
+  // 10q. Auto reconnect (6.48.0): a socket close while live schedules the
+  // game connect() again, the pill shows the wait and the try, and a live
+  // game clears the state.
+  const recUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S; const CFG = h.CFG;
+    const prev = {
+      ws: window.ws, connect: window.connect, playing: window.playing, connected: window.connected,
+      connecting: window.connecting, dead_mtm: window.dead_mtm, wsRef: S.wsRef, wsLive: S.wsLive,
+      wsClosed: S.wsClosed, reconnectAt: S.reconnectAt, reconnectTries: S.reconnectTries,
+      reconnectWindowAt: S.reconnectWindowAt, reconnectDoneAt: S.reconnectDoneAt,
+      reconnectGaveUp: S.reconnectGaveUp, reconnectBack: S.reconnectBack, autoReconnect: CFG.autoReconnect,
+      enabled: CFG.enabled, halted: S.halted, wasLive: S.wasLive,
+    };
+    const listeners = {};
+    const ws = {
+      readyState: 1,
+      addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+      removeEventListener(type, fn) { listeners[type] = (listeners[type] || []).filter((f) => f !== fn); },
+      emit(type) { (listeners[type] || []).slice().forEach((fn) => fn({ type: type })); },
+    };
+    const playBtn = document.getElementById('btn-play');
+    const prevDisabled = playBtn ? playBtn.disabled : null;
+    if (playBtn) playBtn.disabled = true;
+    window.ws = ws;
+    window.playing = true; window.connected = true; window.connecting = false; window.dead_mtm = -1;
+    window.__connects = 0;
+    window.connect = function () { window.__connects += 1; window.connecting = true; };
+    S.wasLive = true; S.wsRef = null; S.wsLive = false; S.wsClosed = false;
+    S.reconnectAt = 0; S.reconnectTries = 0; S.reconnectWindowAt = 0; S.reconnectDoneAt = 0;
+    S.reconnectGaveUp = false; S.reconnectBack = false;
+    CFG.enabled = true; CFG.autoReconnect = true; CFG.fullAuto = true; S.halted = false;
+    h.dbg.tick();
+    const hooked = S.wsRef === ws && S.wsLive === true;
+    window.playing = false; window.connected = false; window.connecting = false; window.dead_mtm = -1; ws.readyState = 3;
+    ws.emit('close');
+    h.dbg.tick();
+    const scheduled = { at: S.reconnectAt, closed: S.wsClosed, tries: S.reconnectTries, connects: window.__connects };
+    h.dbg.paint();
+    const pill = [...document.querySelectorAll('.sob-diag span')].find((s) => /^reconnect/.test(s.textContent));
+    const pillWait = pill ? { display: pill.style.display, text: pill.textContent, cls: pill.className } : null;
+    S.reconnectAt = performance.now() - 1;
+    h.dbg.tick();
+    const called = { connects: window.__connects, tries: S.reconnectTries, doneAt: S.reconnectDoneAt, closed: S.wsClosed };
+    h.dbg.paint();
+    const pillTry = pill ? { display: pill.style.display, text: pill.textContent, cls: pill.className } : null;
+    const ws2 = { readyState: 1, addEventListener() {}, removeEventListener() {} };
+    window.ws = ws2; window.playing = true; window.connected = true; window.connecting = false;
+    h.dbg.tick();
+    const back = { tries: S.reconnectTries, gaveUp: S.reconnectGaveUp, closed: S.wsClosed, live: S.wsLive };
+    h.dbg.paint();
+    const pillOff = pill ? pill.style.display : 'missing';
+    window.ws = prev.ws; window.connect = prev.connect; window.playing = prev.playing;
+    window.connected = prev.connected; window.connecting = prev.connecting; window.dead_mtm = prev.dead_mtm;
+    S.wsRef = prev.wsRef; S.wsLive = prev.wsLive; S.wsClosed = prev.wsClosed;
+    S.reconnectAt = prev.reconnectAt; S.reconnectTries = prev.reconnectTries;
+    S.reconnectWindowAt = prev.reconnectWindowAt; S.reconnectDoneAt = prev.reconnectDoneAt;
+    S.reconnectGaveUp = prev.reconnectGaveUp; S.reconnectBack = prev.reconnectBack;
+    CFG.autoReconnect = prev.autoReconnect; CFG.enabled = prev.enabled; S.halted = prev.halted; S.wasLive = prev.wasLive;
+    if (playBtn) playBtn.disabled = prevDisabled;
+    return { hooked, scheduled, pillWait, called, pillTry, back, pillOff };
+  })()`);
+  assert.equal(recUi.hooked, true, 'the live socket is hooked');
+  assert.equal(recUi.scheduled.closed, true, 'the close event marks the socket closed');
+  assert.ok(recUi.scheduled.at > 0, 'a reconnect wait is armed');
+  assert.equal(recUi.scheduled.connects, 0, 'connect is not called at once');
+  assert.ok(recUi.pillWait, 'the reconnect pill exists');
+  assert.notEqual(recUi.pillWait.display, 'none');
+  assert.match(recUi.pillWait.text, /^reconnect in \d\.\d s$/);
+  assert.equal(recUi.pillWait.cls, 'warn');
+  assert.equal(recUi.called.connects, 1, 'connect() is called when the wait ends');
+  assert.equal(recUi.called.tries, 1);
+  assert.equal(recUi.pillTry.text, 'reconnect try 1');
+  assert.equal(recUi.back.tries, 0, 'a live game resets the try count');
+  assert.equal(recUi.back.gaveUp, false);
+  assert.equal(recUi.back.live, true);
+  assert.equal(recUi.pillOff, 'none', 'the pill hides once the game is live');
+
+  // 10r. Keep awake (6.48.0): the row requests a screen wake lock while the
+  // bot runs, shows the awake pill and releases it when turned off.
+  const wakeUi = await evaluate(`(async () => {
+    const h = document[Symbol.for('f7a2')];
+    const CFG = h.CFG; const S = h.S;
+    const prev = { keepAwake: CFG.keepAwake, enabled: CFG.enabled, halted: S.halted };
+    let requests = 0; let releases = 0; let lastType = '';
+    const sentinel = {
+      released: false,
+      release() { this.released = true; releases += 1; },
+      addEventListener() {},
+    };
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: { request: function (type) { requests += 1; lastType = type; return Promise.resolve(sentinel); } },
+    });
+    CFG.enabled = true; S.halted = false; CFG.keepAwake = true;
+    h.dbg.paint();
+    await Promise.resolve(); await Promise.resolve();
+    h.dbg.paint();
+    const pill = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'awake');
+    const on = {
+      requests, type: lastType, held: h.dbg.wakeHeld(), state: h.dbg.wakeState().code,
+      pill: pill ? { display: pill.style.display, cls: pill.className } : null,
+    };
+    CFG.keepAwake = false;
+    h.dbg.paint();
+    const off = {
+      releases, held: h.dbg.wakeHeld(), state: h.dbg.wakeState().code,
+      pill: pill ? pill.style.display : 'missing',
+    };
+    delete navigator.wakeLock;
+    CFG.keepAwake = prev.keepAwake; CFG.enabled = prev.enabled; S.halted = prev.halted;
+    h.dbg.paint();
+    return { on, off };
+  })()`);
+  assert.equal(wakeUi.on.requests, 1, 'one screen wake lock request');
+  assert.equal(wakeUi.on.type, 'screen');
+  assert.equal(wakeUi.on.held, true, 'the wake lock is held');
+  assert.equal(wakeUi.on.state, 'on');
+  assert.ok(wakeUi.on.pill, 'the awake pill exists');
+  assert.notEqual(wakeUi.on.pill.display, 'none');
+  assert.equal(wakeUi.on.pill.cls, 'ok');
+  assert.equal(wakeUi.off.releases, 1, 'turning keep awake off releases the lock');
+  assert.equal(wakeUi.off.held, false);
+  assert.equal(wakeUi.off.state, 'off');
+  assert.equal(wakeUi.off.pill, 'none');
+
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
   const clickRadar = `(() => {
@@ -2198,7 +2324,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

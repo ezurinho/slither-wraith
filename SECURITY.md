@@ -3,9 +3,8 @@
 ## Supported versions
 
 Only the newest userscript build is supported. Tampermonkey updates it from
-`@updateURL`, and the script also checks GitHub itself, verifies the SHA-256
-and stages the new copy for the next load. An older copy does not receive
-fixes.
+`@updateURL`. The script also checks GitHub itself, verifies the SHA-256 and
+stages the new copy for the next load. An older copy does not get fixes.
 
 ## Reporting a vulnerability
 
@@ -21,10 +20,13 @@ Do not open a public issue for a vulnerability.
 ## What the script touches
 
 - It reads the page canvas, the game globals the page already exposes and its
-  own `localStorage` keys (`sl.ui`, `sl.sess`, `sl.upd.at`, `sl.upd.stage`,
+  own `localStorage` keys (`sl.ui`, `sl.sess`, `sl.runs`, `sl.life`,
+  `sl.daily`, `sl.goalhist`, `sl.panel`, `sl.pace`, `sl.upd.at`, `sl.upd.stage`,
   `sl.upd.failed`, `sl.upd.last`).
 - It installs key listeners for `F6` to `F10` and a pointerdown listener that
   only pauses takeover after a real mouse press.
+- It asks for a screen wake lock only when the **keep awake** row is on. The
+  lock is released when the tab is hidden, the bot stops or the row is off.
 - The only network reads are the public GitHub release lookup (once per six
   hours) and, when a newer release exists, the script and `SHA256SUMS.txt` from
   raw GitHub at the tag. The download must match the GitHub asset digest and

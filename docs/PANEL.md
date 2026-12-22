@@ -64,11 +64,14 @@ dot pulse stops too, including on pseudo-elements).
    `boost guard` while the guard holds a boost back, `last <len> · <time> ·
    <cause>` for the newest finished run, `danger <dist>` when the nearest enemy
    head is inside `warnDist`, `goal done` while the session goal is reached,
-   and `bg play · N` for 30 s after the last game frame pumped in a hidden tab.
+   `bg play · N` for 30 s after the last game frame pumped in a hidden tab,
+   `reconnect in N.Ns` / `reconnect try N` / `reconnect failed` for auto
+   reconnect, and `awake` / `awake denied` / `awake unsupported` for keep awake.
 7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
    `hunt small snakes`, `hunt assist` (off), `value food` (on), `sound cues`
    (off), `break timer`, `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
-   `auto join`, `auto restart`, `background play` (on), `radar`, `minimap`,
+   `auto join`, `auto restart`, `auto reconnect` (on), `background play` (on),
+   `keep awake` (off), `radar`, `minimap`,
    `danger alert` (on), `session goal` (on), `edge guard`, `lag guard`,
    `net guard` (on), `anti-stuck`, `food cluster`, `spawn shield`. The play
    header carries the **test sound**
@@ -174,6 +177,8 @@ dot pulse stops too, including on pseudo-elements).
 | `lagGuard` / `lagMinFps` | `true` / `24` | low fps stops boost and grows the safety pad by 25% |
 | `netGuard` | `true` | game socket quiet for more than 250 ms: pad grows 25%, boost stops, hunts and clusters are skipped for 15 s |
 | `bgPlay` | `true` | hidden tab keeps playing: a worker (or game socket) pumps `oef` with `no_raf` and ticks the bot |
+| `autoReconnect` | `true` | when the game socket drops while live, call the game `connect()` again after 1.5-3 s, at most 3 tries in 60 s |
+| `keepAwake` | `false` | hold a screen wake lock while the bot runs (needs HTTPS and a visible tab) |
 | `antiStuck` / `stuckMs` / `stuckHoldMs` | `true` / `1200` / `1800` | no net progress past `stuckMs` locks one escape heading for `stuckHoldMs` and stops boost |
 | `radar`, `stats`, `autoJoin`, `boost`, `hunt`, `breaks`, `assist`, `encircle` | on except `Hunt` and `assist` | behaviour toggles |
 | `sound` / `soundVol` | `false` / `0.5` | sound cues for death, goal and closing danger; volume 0-1 (slider 0-100%) |
@@ -193,7 +198,7 @@ dot pulse stops too, including on pseudo-elements).
 | `sl.sess` | `{ d: yyyymmdd, ms, cap }` daily play budget |
 | `sl.runs` | array of up to 10 `{ len, peak, ms, cause, at }`; cause is `wall`, `enemy` or `menu` |
 | `sl.life` | `{ runs, best, ms, kills, causes: { wall, enemy, menu } }` totals across page loads |
-| `sl.daily` | `{ days: { "YYYY-MM-DD": { runs, best, ms, last } } }` last 14 local days for the today card and the fourteen-day strip; `last` is the newest run of that day (absent on old days) |
+| `sl.daily` | `{ days: { "YYYY-MM-DD": { runs, best, ms, last } } }` last 60 local days kept (the strip shows 14) for the today card, the fourteen-day strip and the best streak; `last` is the newest run of that day (absent on old days) |
 | `sl.goalhist` | `{ count, lastAt, lastMode, lastTarget }` reached session goals across reloads; junk reads as zero |
 | `sl.panel` | `{ left, top }` saved panel drop position; restored clamped, junk falls back to the default dock |
 | `sl.upd.at` | timestamp of the last release check (6 h cache) |
@@ -203,7 +208,7 @@ dot pulse stops too, including on pseudo-elements).
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 239 unit tests
+npm run check          # syntax, version sync, 265 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -214,8 +219,8 @@ reset, the session card copy button, goal completion history, sound cues row +
 test sound button + goal eta, run timeline strip, insights card + cause
 filters, steer trace card + reset, health card, boost controls, death, auto
 join and stats clear buttons, the kill counter, the death recap, background
-play in a hidden tab, the net guard pill and the pace line, and the saved
-panel position.
+play in a hidden tab, the net guard pill, the pace line, auto reconnect, keep
+awake, and the saved panel position.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, steer trace frames, weekly recap frames, panel
 cards, tuning section, light skin, death recap and RGB frames to `docs/renders`.

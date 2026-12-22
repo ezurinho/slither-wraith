@@ -28,6 +28,15 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const hyp = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 
+  // Debug log: the F6 download carries these lines next to the telemetry
+  // samples, so auto join, lag guard and reconnect events are visible.
+  function log(msg) {
+    try {
+      S.log.push({ t: Math.round(now()), msg: String(msg) });
+      if (S.log.length > 480) S.log.shift();
+    } catch (e) {}
+  }
+
   function node(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;

@@ -183,7 +183,7 @@ test('6.13 source contract: today goals, danger alert and health card exist', ()
   assert.match(source, /const ok = downloadText\("slither-runs-"/);
 });
 
-test('daily totals record real finished runs per local day and keep fourteen days', () => {
+test('daily totals record real finished runs per local day and keep sixty days', () => {
   const app = boot();
   const { S, CFG } = app.hook;
   S.daily = { days: {} };
@@ -206,14 +206,16 @@ test('daily totals record real finished runs per local day and keep fourteen day
   assert.equal(again.days[todayKey].best, 3500);
   assert.equal(again.days[todayKey].ms, 90000);
 
-  // Twenty different days collapse to the newest fourteen.
+  // Seventy different days collapse to the newest sixty.
   const base = Date.UTC(2026, 10, 1, 12, 0, 0);
   app.hook.dbg.recordDaily(100, 1000, 'enemy', base);
-  for (let i = 1; i <= 20; i += 1) app.hook.dbg.recordDaily(100 + i, 1000, 'enemy', base + i * 86400000);
+  for (let i = 1; i <= 70; i += 1) app.hook.dbg.recordDaily(100 + i, 1000, 'enemy', base + i * 86400000);
   const kept = JSON.parse(app.store.get('sl.daily')).days;
-  assert.equal(Object.keys(kept).length, 14, 'only the last fourteen days stay');
+  assert.equal(Object.keys(kept).length, 60, 'only the last sixty days stay');
   assert.ok(!kept['2026-11-01'], 'the oldest day is dropped');
-  assert.ok(kept['2026-11-21'], 'the newest day is kept');
+  assert.ok(!kept['2026-11-11'], 'the day before the sixty-day window is dropped');
+  assert.ok(kept['2026-11-12'], 'the first kept day is inside the window');
+  assert.ok(kept['2027-01-10'], 'the newest day is kept');
 
   // Junk survives as an empty store, never a throw.
   const junk = boot({ 'sl.daily': '{oops' });
