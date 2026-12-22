@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.43.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.44.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.43.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.44.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -35,15 +35,24 @@ play time, breaks, the daily budget and deaths per minute; when the budget runs
 out the autopilot stops.
 
 - **Simple / Advanced mode**: the header `simple` button flips the panel to
-  `advanced` and back. Simple (default) keeps the essentials: start/stop,
+  `advanced` and back. Simple (default) keeps the basics: start/stop,
   presets, diagnostics, session, today goals, weekly recap and the footer.
-  Advanced shows every card, slider and the config box. The choice is saved in
-  `sl.ui` and reset defaults returns to simple.
+  Advanced mode shows four tabs under a sticky tab bar:
+  `play` (boost, hunting, loop, safety, hud and sound toggles), `stats`
+  (session, today, history, insights, weekly recap, records, last 14 days,
+  lifetime and session goal), `tune` (sliders, kill, health and steer trace)
+  and `config` (export, import and reset defaults). The command bar and the
+  footer stay visible on every tab. The choice is saved in `sl.ui` and reset
+  defaults returns to simple.
+- **Header state tag**: the dot next to `autopilot` has a text tag
+  (`live`, `menu`, `off`, `halted`), so state is not colour only.
+  The running dot pulses with a ring; reduced motion stops the pulse.
 - **Theme picker**: the header button shows the current skin and opens a flat
   picker with six: `carbon` (default), `ember`, `moss`, `tide`, `light` and
-  `rgb`. Every dark skin is flat with one accent colour; `rgb` animates its hue
-  across border, title, buttons and dots, and under reduced motion it holds teal.
-  The choice is saved and comes back after a reload.
+  `rgb`, each with its accent swatch. Every dark skin is flat with one accent
+  colour; `rgb` animates its hue across border, title, buttons and dots, and
+  under reduced motion it holds teal. The choice is saved and comes back after
+  a reload.
 - `assist off` / `assist on` arms the safe steering assist. While armed and
   the autopilot is off, it only moves the cursor toward the escape heading
   when a body is close. It never presses the mouse, never boosts and never
@@ -237,19 +246,20 @@ every config key.
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
 - **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap` / `loop cap`). With full auto on the same line leads with `fullauto:` (`playing`, `rejoin in 1.2 s`, `stopped: ...`) followed by the loop count. Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a missing Play Again button backs off 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s; a size cap, a loop cap or the daily budget stops the loop with that reason on the line.
-- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.43.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
+- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01` and has a `copy` button that puts the same fields on the clipboard as one plain line (`slither 6.44.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`.
   `peak` is the highest length reached this session (the open run plus every saved run), `loops` is how many times the
   bot rejoined in this page load; both are left out until they are above zero, so a fresh page still says `session —`.
   The card carries `data-peak` and `data-loops`.
 - **Tilt guard** (Simple and Advanced): `tilt guard` row and `tilt limit` slider (2-12 short runs under 1,000 length) under the loop cap; the session card shows `tilt 2/4 short runs` (`tilt off` when off) and the loop line names `tilt guard` as the stop reason. Full auto ranges (`tiltGuard`, `tiltMax`, `tiltMinLen`) are saved and carried by export/import.
 - **6.42.0 fixes**: `autoJoinTick` and `autoRestartTick` return early when `CFG.enabled` is false, so `stop` / `F10` no longer presses Play Again; `syncPanel` refreshes `full auto`, `auto join`, `auto restart`, `minimap`, `spawn shield` and the tilt rows after reset defaults or config import; `sessionSummary` compares the newest two saved runs (the log is newest first) instead of the two oldest.
 - **6.43.0 fixes**: `recordDaily` stores the day's newest run as `last` and `readDaily` keeps it, so the fourteen-day strip marks wins and losses and the summary shows a real `avg last`; the records bars highlight the real record run and number runs oldest to newest; `runsCsv`, `statsJson`, `statsLine`, `readRuns` and `dayStamp` survive corrupt timestamps instead of throwing; `weekRecap` drops the dead `avgLen` field and the boost gauge no longer divides by a zero `boostDuty`.
+- **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **Loop cap slider** (Simple and Advanced): the optional stop at N runs per page load is a slider (`loop cap`, 0-50) under the full auto row instead of a hidden config key. `0` reads `no cap` and never stops the loop; `1` reads `1 loop`; `3 loops` stops full auto after the third run with `fullauto: stopped: loop cap · loop 3`. The cap is saved in `sl.ui` and carried by export/import.
 - **FPS line in the session card**: `.sob-fpsrow` (`data-code`, `data-fps`, `data-backoff`) next to the loop line, fed by the `requestAnimationFrame` sampler every second. Under `lagMinFps` for `lagHoldMs` (3 s) it arms the backoff and the think, perceive and steer intervals grow by `lagBackoffFactor` (2).
 - **Dark by default**: carbon surfaces with one accent green, five more skins in
   the picker, lowercase labels and 140-180 ms transform/opacity motion that stops
   under `prefers-reduced-motion`.
-- **Flat panel**: text labels and one accent colour, readable at 360 px.
+- **Flat panel**: text labels and one accent colour, readable at 360 px, with a 10-13.5 px type floor and 4.5:1 contrast on every skin.
 
 ## Limits
 
