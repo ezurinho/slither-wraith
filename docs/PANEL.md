@@ -59,20 +59,22 @@ dot pulse stops too, including on pseudo-elements).
 5. **assist**: `assist off` / `assist on`; only moves the cursor toward the escape
    heading while the autopilot is off, never presses a button or boosts.
 6. **diagnostics** (`.sob-diag`): `game menu/live/waiting`, `inject ok`, `run ok` or
-   `halted`, `wall <dist>`, `edge guard`, `lag guard · N fps`, `anti-stuck`,
-   `spawn shield`, `hunt assist`, `boost guard` while the guard holds a boost
-   back, `last <len> · <time> · <cause>` for the newest finished run, and
-   `danger <dist>` when the nearest enemy head is inside `warnDist`, and
-   `goal done` while the session goal is reached.
+   `halted`, `wall <dist>`, `edge guard`, `lag guard · N fps`, `net guard`
+   while game data is quiet, `anti-stuck`, `spawn shield`, `hunt assist`,
+   `boost guard` while the guard holds a boost back, `last <len> · <time> ·
+   <cause>` for the newest finished run, `danger <dist>` when the nearest enemy
+   head is inside `warnDist`, `goal done` while the session goal is reached,
+   and `bg play · N` for 30 s after the last game frame pumped in a hidden tab.
 7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
    `hunt small snakes`, `hunt assist` (off), `value food` (on), `sound cues`
    (off), `break timer`, `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
-   `auto join`, `auto restart`, `radar`, `minimap`, `danger alert`
-   (on), `session goal` (on), `edge guard`, `lag guard`, `anti-stuck`,
-   `food cluster`, `spawn shield`. The play header carries the **test sound**
+   `auto join`, `auto restart`, `background play` (on), `radar`, `minimap`,
+   `danger alert` (on), `session goal` (on), `edge guard`, `lag guard`,
+   `net guard` (on), `anti-stuck`, `food cluster`, `spawn shield`. The play
+   header carries the **test sound**
    button (`.sob-mini`), which plays the goal cue once even while the toggle is
    off and confirms `cue played` or `no audio` in the footer.
-8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more), the survival line `.sob-survive` (`best time` and `avg length` from the saved runs; `data-best-ms`, `data-avg-len`, `data-runs`), the kills-per-minute line `.sob-kpm` (`kills/min` and `kills/hh` from the session kills and elapsed time; `data-kpm`, `data-khh`, `data-kills`), the boost budget line `.sob-boost` (`boost 3.5s / 20s · 34% cap · 3.3s left` or `· held`, class `full`; `data-used`, `data-cap`, `data-left` from the logged bursts against `boostDuty`/`boostWindowMs`), the loop line `.sob-loop` (rejoin count and phase; `data-code`, `data-loops`, `data-full`, `data-backoff`), the FPS pill `.sob-fpsrow` (`fps 60 · ok`, `low N.N s`, `lag N.N s · backoff x2`; `data-code`, `data-fps`, `data-backoff`), the session summary card `.sob-sesscard` (runs, best, time, kills, avg, session peak, loops and average time per run; `data-runs`, `data-best`, `data-ms`, `data-kills`, `data-avg-len`, `data-peak`, `data-loops`, `data-per-run`, `data-delta`), the tilt guard line `.sob-tilt` (`tilt 2/4 short runs`, `tilt off` when disabled, `tilt —` before the first short run; `data-streak`, `data-max`, `data-on`, class `bad` at the limit), the run-to-run change (`· +120 vs prev` / `· -80 vs prev` from `runDeltaText`, newest two saved runs) and `reset runs`.
+8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more), the survival line `.sob-survive` (`best time` and `avg length` from the saved runs; `data-best-ms`, `data-avg-len`, `data-runs`), the kills-per-minute line `.sob-kpm` (`kills/min` and `kills/hh` from the session kills and elapsed time; `data-kpm`, `data-khh`, `data-kills`), the boost budget line `.sob-boost` (`boost 3.5s / 20s · 34% cap · 3.3s left` or `· held`, class `full`; `data-used`, `data-cap`, `data-left` from the logged bursts against `boostDuty`/`boostWindowMs`), the loop line `.sob-loop` (rejoin count and phase; `data-code`, `data-loops`, `data-full`, `data-backoff`), the FPS pill `.sob-fpsrow` (`fps 60 · ok`, `low N.N s`, `lag N.N s · backoff x2`; `data-code`, `data-fps`, `data-backoff`), the session summary card `.sob-sesscard` (runs, best, time, kills, avg, session peak, loops and average time per run; `data-runs`, `data-best`, `data-ms`, `data-kills`, `data-avg-len`, `data-peak`, `data-loops`, `data-per-run`, `data-delta`), the tilt guard line `.sob-tilt` (`tilt 2/4 short runs`, `tilt off` when disabled, `tilt —` before the first short run; `data-streak`, `data-max`, `data-on`, class `bad` at the limit), the pace line `.sob-pace` (`pace +240 vs best`, `pace -80 vs best`, `pace even`, `pace —`; `data-delta`, `data-best`, classes `up`/`down`), the run-to-run change (`· +120 vs prev` / `· -80 vs prev` from `runDeltaText`, newest two saved runs) and `reset runs`.
 9. **lifetime**: `best ever`, `total runs`, `played`, `kills` (persisted in `sl.life`) and
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
    `enemy` and `menu`.
@@ -170,6 +172,8 @@ dot pulse stops too, including on pseudo-elements).
 | `spawnShield` | `true` | 1.8 s of open water after a respawn |
 | `edgeGuard` | `true` | last 6% of the arena radius turns inward, no boost |
 | `lagGuard` / `lagMinFps` | `true` / `24` | low fps stops boost and grows the safety pad by 25% |
+| `netGuard` | `true` | game socket quiet for more than 250 ms: pad grows 25%, boost stops, hunts and clusters are skipped for 15 s |
+| `bgPlay` | `true` | hidden tab keeps playing: a worker (or game socket) pumps `oef` with `no_raf` and ticks the bot |
 | `antiStuck` / `stuckMs` / `stuckHoldMs` | `true` / `1200` / `1800` | no net progress past `stuckMs` locks one escape heading for `stuckHoldMs` and stops boost |
 | `radar`, `stats`, `autoJoin`, `boost`, `hunt`, `breaks`, `assist`, `encircle` | on except `Hunt` and `assist` | behaviour toggles |
 | `sound` / `soundVol` | `false` / `0.5` | sound cues for death, goal and closing danger; volume 0-1 (slider 0-100%) |
@@ -193,12 +197,13 @@ dot pulse stops too, including on pseudo-elements).
 | `sl.goalhist` | `{ count, lastAt, lastMode, lastTarget }` reached session goals across reloads; junk reads as zero |
 | `sl.panel` | `{ left, top }` saved panel drop position; restored clamped, junk falls back to the default dock |
 | `sl.upd.at` | timestamp of the last release check (6 h cache) |
+| `sl.pace` | `{ len, ms, pts: [[elapsedMs, len], ...] }` timeline of the best saved run, one sample every 2 s; cleared by reset lifetime |
 
 ## tests
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 204 unit tests
+npm run check          # syntax, version sync, 239 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -208,7 +213,8 @@ tabs, rows, diagnostics, danger alert, today goals, session goal alert and
 reset, the session card copy button, goal completion history, sound cues row +
 test sound button + goal eta, run timeline strip, insights card + cause
 filters, steer trace card + reset, health card, boost controls, death, auto
-join and stats clear buttons, the kill counter, the death recap and the saved
+join and stats clear buttons, the kill counter, the death recap, background
+play in a hidden tab, the net guard pill and the pace line, and the saved
 panel position.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, steer trace frames, weekly recap frames, panel

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.45.0
+// @version      6.46.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.45.0";
+  const VERSION = "6.46.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -59,6 +59,7 @@
   const GOAL_KEY = "sl.goalhist";
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const PANEL_KEY = "sl.panel";
+  const PACE_KEY = "sl.pace";
 
   const PRESETS = {
     safe: { caution: 1.35, hunt: false, horizonMs: 560, turnW: 3.2, boostDuty: 0.2 },
@@ -111,6 +112,7 @@
     autoRestart: true,
     fullAuto: true,
     fullAutoMaxLoops: 0,
+    bgPlay: true,
     tiltGuard: true,
     tiltMax: 4,
     tiltMinLen: 1000,
@@ -131,6 +133,7 @@
     goalTimeMin: 15,
     edgeGuard: true,
     lagGuard: true,
+    netGuard: true,
     lagMinFps: 24,
     lagHoldMs: 3000,
     lagBackoffFactor: 2,
@@ -252,6 +255,19 @@
   // Seconds after a respawn where the snake keeps open water from enemy heads.
   const SHIELD_MS = 1800;
   const SHIELD_W = 34;
+  // Background play: worker tick rate while the tab is hidden, the dedupe
+  // window between worker and socket ticks, and how long the diagnostics pill
+  // stays after the last pumped frame.
+  const BG_MS = 30;
+  const BG_MIN_MS = 8;
+  const BG_PILL_MS = 30000;
+  // Net guard: game data silence that counts as a stall and how long the
+  // extra margin and the skipped hunts stay on after it.
+  const NET_LIMIT_MS = 250;
+  const NET_HOLD_MS = 15000;
+  // Pace vs best: one length sample every 2 s, capped so storage stays small.
+  const PACE_STEP_MS = 2000;
+  const PACE_MAX_PTS = 600;
   const now = () => performance.now();
   const wrap = (a) => ((a % TAU) + TAU) % TAU;
   const angDiff = (a, b) => {
@@ -1054,6 +1070,80 @@
     writeDaily();
     return r;
   }
+  // Pace vs best: the best saved run keeps a short length timeline (one
+  // sample every 2 s). A live run compares its length with that timeline at
+  // the same elapsed time, like a ghost delta in a racing game.
+  function readPace() {
+    try {
+      const o = JSON.parse(localStorage.getItem(PACE_KEY) || "null");
+      if (!o || typeof o !== "object") return null;
+      const len = Math.max(0, Math.round(Number(o.len) || 0));
+      const ms = Math.max(0, Math.round(Number(o.ms) || 0));
+      const pts = [];
+      if (Array.isArray(o.pts)) {
+        for (let i = 0; i < o.pts.length && pts.length < PACE_MAX_PTS; i += 1) {
+          const p = o.pts[i];
+          if (!Array.isArray(p) || p.length < 2) continue;
+          const t = Number(p[0]);
+          const v = Number(p[1]);
+          if (!Number.isFinite(t) || !Number.isFinite(v) || t < 0 || v < 0) continue;
+          pts.push([Math.round(t), Math.round(v)]);
+        }
+      }
+      if (!(len > 0) || pts.length < 2) return null;
+      pts.sort(function (a, b) { return a[0] - b[0]; });
+      const clean = [];
+      for (let i = 0; i < pts.length; i += 1) {
+        if (clean.length && clean[clean.length - 1][0] === pts[i][0]) clean[clean.length - 1] = pts[i];
+        else clean.push(pts[i]);
+      }
+      if (clean.length < 2) return null;
+      return { len: len, ms: ms, pts: clean };
+    } catch (e) {
+      return null;
+    }
+  }
+  function writePace(rec) {
+    try {
+      if (!rec) localStorage.removeItem(PACE_KEY);
+      else localStorage.setItem(PACE_KEY, JSON.stringify(rec));
+    } catch (e) {}
+  }
+  function paceAt(pts, ms) {
+    const arr = Array.isArray(pts) ? pts : [];
+    if (!arr.length) return null;
+    const t = Math.max(0, Number(ms) || 0);
+    let prev = null;
+    for (let i = 0; i < arr.length; i += 1) {
+      const p = arr[i];
+      if (!p || !Number.isFinite(Number(p[0])) || !Number.isFinite(Number(p[1]))) continue;
+      const pt = Number(p[0]);
+      const pv = Number(p[1]);
+      if (!prev) {
+        if (t <= pt) return pv;
+        prev = [pt, pv];
+        continue;
+      }
+      if (t <= pt) {
+        if (pt <= prev[0]) return pv;
+        return Math.round(prev[1] + ((pv - prev[1]) * (t - prev[0])) / (pt - prev[0]));
+      }
+      prev = [pt, pv];
+    }
+    return prev ? prev[1] : null;
+  }
+  function paceDelta(curLen, elapsedMs, best) {
+    if (!best || !Array.isArray(best.pts) || best.pts.length < 2) return null;
+    const at = paceAt(best.pts, elapsedMs);
+    if (at == null) return null;
+    return Math.round((Number(curLen) || 0) - at);
+  }
+  function paceLine(delta) {
+    if (delta == null || !Number.isFinite(Number(delta))) return "pace \u2014";
+    const d = Math.round(Number(delta));
+    if (d === 0) return "pace even";
+    return "pace " + (d > 0 ? "+" : "-") + commas(Math.abs(d)) + " vs best";
+  }
   function recentDays(n) {
     const out = [];
     const base = new Date();
@@ -1267,7 +1357,9 @@
     c.warnAlert = c.warnAlert !== false;
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;
+    c.netGuard = c.netGuard !== false;
     c.fullAuto = c.fullAuto !== false;
+    c.bgPlay = c.bgPlay !== false;
     c.tiltGuard = c.tiltGuard !== false;
     c.antiStuck = c.antiStuck !== false;
     c.clusterFeed = c.clusterFeed !== false;
@@ -1317,6 +1409,128 @@
   }
 
   sanitizeCfg(CFG);
+
+  /* ---------------- background play ---------------- */
+
+  // Chrome pauses requestAnimationFrame and clamps timers in hidden tabs. The
+  // game moves, steers and sends input only inside its own loop (oef), so a
+  // hidden tab needs two things: a tick source that is not throttled (a Web
+  // Worker timer, with WebSocket messages as a fallback) and a manual call to
+  // the game loop with no_raf set so it does not schedule a second rAF chain.
+  function bgSupported(win) {
+    return !!(win && typeof win.oef === "function" && typeof win.no_raf === "boolean");
+  }
+  function bgPump(win) {
+    if (!bgSupported(win)) return false;
+    const prev = win.no_raf;
+    win.no_raf = true;
+    try {
+      win.oef();
+      return true;
+    } catch (e) {
+      return false;
+    } finally {
+      win.no_raf = prev;
+    }
+  }
+  function bgReady() {
+    return CFG.bgPlay !== false && bgSupported(window);
+  }
+  // Net guard: the game socket sends updates many times a second. A silence
+  // over the limit means the data on screen is stale, so the planner keeps
+  // more distance and skips hunts for the hold window.
+  function netOutage(nowMs, lastMsgAt, limitMs) {
+    const t = Number(nowMs);
+    const last = Number(lastMsgAt);
+    const lim = Math.max(50, Number(limitMs) || NET_LIMIT_MS);
+    if (!Number.isFinite(t) || !Number.isFinite(last) || last <= 0) return false;
+    return t - last > lim;
+  }
+  function netGuardStep(nowMs, lastMsgAt, until, limitMs, holdMs) {
+    const t = Number(nowMs) || 0;
+    const cur = Number(until) || 0;
+    const hold = Math.max(1000, Number(holdMs) || NET_HOLD_MS);
+    const outage = netOutage(t, lastMsgAt, limitMs);
+    const next = outage ? Math.max(cur, t + hold) : cur;
+    return { outage: outage, until: next, active: next > t };
+  }
+  function hookSocket(t) {
+    const ws = window.ws;
+    if (!ws || typeof ws.addEventListener !== "function") return;
+    if (ws === S.wsRef) return;
+    S.wsRef = ws;
+    S.wsAt = t;
+    try {
+      ws.addEventListener("message", function () {
+        S.wsAt = now();
+      });
+    } catch (e) {}
+  }
+  let bgWorker = null;
+  let bgTimer = 0;
+  let bgWs = null;
+  let bgNoWorker = false;
+  function hookBgSocket() {
+    const ws = window.ws;
+    if (!ws || typeof ws.addEventListener !== "function" || ws === bgWs) return;
+    bgWs = ws;
+    try {
+      ws.addEventListener("message", bgKick);
+    } catch (e) {}
+  }
+  function startBg() {
+    if (!bgReady()) return;
+    hookBgSocket();
+    if (bgWorker || bgTimer) return;
+    try {
+      if (!bgNoWorker && typeof Worker === "function" && typeof Blob === "function" && typeof URL !== "undefined" && URL && typeof URL.createObjectURL === "function") {
+        const url = URL.createObjectURL(new Blob(["setInterval(function(){postMessage(0)}," + BG_MS + ")"], { type: "text/javascript" }));
+        bgWorker = new Worker(url);
+        try { if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url); } catch (e2) {}
+        bgWorker.onmessage = bgKick;
+        bgWorker.onerror = function () {
+          bgNoWorker = true;
+          stopBg();
+          if (document.hidden) startBg();
+        };
+        return;
+      }
+    } catch (e) {
+      bgWorker = null;
+    }
+    try {
+      bgTimer = setInterval(bgKick, BG_MS);
+    } catch (e) {
+      bgTimer = 0;
+    }
+  }
+  function stopBg() {
+    if (bgWorker) {
+      try { bgWorker.terminate(); } catch (e) {}
+      bgWorker = null;
+    }
+    if (bgTimer) {
+      clearInterval(bgTimer);
+      bgTimer = 0;
+    }
+    if (bgWs) {
+      try { bgWs.removeEventListener("message", bgKick); } catch (e) {}
+      bgWs = null;
+    }
+  }
+  function bgKick() {
+    if (!document.hidden) return false;
+    if (!CFG.enabled || S.halted || !bgReady()) return false;
+    const t = now();
+    if (t - S.bgLast < BG_MIN_MS) return false;
+    S.bgLast = t;
+    hookBgSocket();
+    if (!bgPump(window)) return false;
+    S.bgFrames += 1;
+    S.bgAt = t;
+    tick();
+    return true;
+  }
 
   /* ---------------- grid ---------------- */
 
@@ -1390,6 +1604,14 @@
     stuckTries: 0,
     lagging: false,
     lagBackoff: false,
+    netLag: false,
+    netUntil: 0,
+    netOut: false,
+    wsRef: null,
+    wsAt: 0,
+    bgFrames: 0,
+    bgAt: 0,
+    bgLast: 0,
     lowFpsSince: 0,
     lowFpsMs: 0,
     backoffMs: 0,
@@ -1401,6 +1623,8 @@
     runsLog: readRuns(),
     life: readLife(),
     daily: readDaily(),
+    pace: readPace(),
+    pacePts: [],
     headsAt: 0,
     cueAt: {},
     nearCue: false,
@@ -1721,9 +1945,10 @@
     // that distance before the turn even begins.
     const react = Math.max(0.05, S.speed) * ((CFG.human.reactMs[0] + CFG.human.reactMs[1]) / 2);
     const base = Math.max(S.rad * 2 + CFG.padExtra, S.rad + turnR * 1.5 + react);
-    // Lag guard: a low frame rate delays every sample and every reaction, so the
-    // margin grows by a quarter instead of letting the snake fly on stale data.
-    return S.lagging ? base * 1.25 : base;
+    // Lag guard and net guard: a low frame rate or a quiet socket delays every
+    // sample and every reaction, so the margin grows by a quarter instead of
+    // letting the snake fly on stale data.
+    return S.lagging || S.netLag ? base * 1.25 : base;
   }
 
   // Edge guard: inside the last 6% of the arena radius the wall is close enough
@@ -2297,12 +2522,12 @@
     }
 
     S.bait = baitCheck();
-    S.cluster = CFG.clusterFeed ? clusterDir() : null;
-    S.huntTip = huntAssistDir();
+    S.cluster = CFG.clusterFeed && !S.netLag ? clusterDir() : null;
+    S.huntTip = S.netLag ? null : huntAssistDir();
     const shield = shieldDir(t);
     S.shield = !!shield;
 
-    let cand = pickPrey();
+    let cand = S.netLag ? null : pickPrey();
     if (S.prey && t - S.preyAt < 6000) {
       const keep = S.heads.find((h) => h.s === S.prey.s);
       if (keep && (!cand || keep.d < cand.d * 1.35)) cand = keep;
@@ -2323,7 +2548,7 @@
       S.ghost = null;
     }
 
-    const pp = S.prey || S.ghost;
+    const pp = S.netLag ? null : S.prey || S.ghost;
     S.preyPath = [];
     if (pp) {
       const pStep = CFG.horizonMs / steps;
@@ -2366,7 +2591,7 @@
     // scoring it instead of rediscovering it every frame
     if (S.escDir !== null && t - S.escAt < CFG.escHoldMs) cands.push(S.escDir);
 
-    S.hunt = huntTargets();
+    S.hunt = S.netLag ? [] : huntTargets();
     for (let i = 0; i < S.hunt.length; i++) {
       cands.push(Math.atan2(S.hunt[i].y - S.y, S.hunt[i].x - S.x));
     }
@@ -2410,7 +2635,7 @@
         Math.abs(angDiff(dir, base)) * CFG.turnW +
         huntScore(dir) * ad.hunt * aggro +
         roamScore(dir) * aggro +
-        hotspotScore(dir) * ad.hot * aggro -
+        hotspotScore(dir) * ad.hot * aggro * (S.netLag ? 0 : 1) -
         loopPenalty(dir, spd) +
         killScore(dir) * ad.hunt * aggro +
         r.cut * CFG.cutW * ad.hunt * aggro +
@@ -2651,6 +2876,10 @@
       return;
     }
     if (CFG.lagGuard && S.lagging) {
+      if (S.boosting) setBoost(false);
+      return;
+    }
+    if (CFG.netGuard && S.netLag) {
       if (S.boosting) setBoost(false);
       return;
     }
@@ -3111,6 +3340,8 @@
 .sob-fpsrow.warn b{color:var(--warn,#e0a54a)}
 .sob-fpsrow.bad b{color:var(--bad,#e06a5a)}
   .sob-tilt.bad b{color:var(--bad,#e06a5a)}
+  .sob-pace.up b{color:var(--on,var(--acc-2))}
+  .sob-pace.down b{color:var(--bad,#e06a5a)}
   .sob-boost.full b{color:var(--bad)}
   .sob-sesscard{margin:8px 0 2px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--raise);font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums;animation:sob-in 160ms ease-out}
   .sob-sesscard b{color:var(--acc-2);font-weight:600}
@@ -3350,7 +3581,8 @@
   .sob-rate.fast b{color:var(--acc)}
   .sob-loop.ok b,.sob-fpsrow.ok b{color:var(--acc-2)}
   .sob-loop.warn b,.sob-fpsrow.warn b{color:var(--warn)}
-  .sob-loop.bad b,.sob-fpsrow.bad b,.sob-tilt.bad b,.sob-boost.full b{color:var(--bad)}
+  .sob-loop.bad b,.sob-fpsrow.bad b,.sob-tilt.bad b,.sob-pace.down b,.sob-boost.full b{color:var(--bad)}
+  .sob-pace.up b{color:var(--acc-2)}
   .sob-sesscard{margin:8px 0 2px;padding:8px 10px;border-radius:9px;font-size:10.5px;line-height:1.5;gap:4px 0}
   .sob-hist{border-radius:9px}
   .sob-hist .row{padding:6px 9px;font-size:11.5px;gap:8px}
@@ -3660,6 +3892,10 @@
   dLag.style.display = "none";
   dLag.title = "Frame rate below the limit: boost stops and the safety margin grows";
   diag.appendChild(dLag);
+  const dNet = node("span", "", "net guard");
+  dNet.style.display = "none";
+  dNet.title = "Game data went quiet: keeping more distance, stopping boost and skipping hunts for 15 s";
+  diag.appendChild(dNet);
   const dShield = node("span", "", "spawn shield");
   dShield.style.display = "none";
   dShield.title = "First 1.8 s after a respawn: steer away from the nearest enemy head";
@@ -3684,6 +3920,10 @@
   dBoostHold.style.display = "none";
   dBoostHold.title = "Boost held back while the nearest enemy head is inside the boost gap";
   diag.appendChild(dBoostHold);
+  const dBg = node("span", "", "bg play");
+  dBg.style.display = "none";
+  dBg.title = "Background play: game frames pumped while the tab was hidden";
+  diag.appendChild(dBg);
 
   const playSec = node("div", "sob-sec", "play");
   const soundTest = node("button", "sob-mini", "test sound");
@@ -3723,6 +3963,12 @@
   rMinimap.title = "Arena minimap in the HUD: wall circle, you, enemies and food";
   const rRestart = checkRow("auto restart", () => CFG.autoRestart !== false, (v) => (CFG.autoRestart = v));
   rRestart.title = "After a run ends, press Play Again after a random 0.8-2.2 s wait";
+  const rBg = checkRow("background play", () => CFG.bgPlay !== false, (v) => {
+    CFG.bgPlay = v;
+    if (!v) stopBg();
+    else if (document.hidden) startBg();
+  });
+  rBg.title = "Keep the game and the bot running when the tab is hidden: a worker pumps the game loop";
   const rWarn = checkRow("danger alert", () => CFG.warnAlert, (v) => (CFG.warnAlert = v));
   rWarn.title = "Show a HUD badge and radar ring when the nearest enemy head is inside the danger distance";
   const rSessGoal = checkRow("session goal", () => CFG.sessionGoal, (v) => { CFG.sessionGoal = v; resetGoalState(); });
@@ -3731,6 +3977,8 @@
   rEdge.title = "Near the arena wall the autopilot turns straight inward and stops boosting";
   const rLag = checkRow("lag guard", () => CFG.lagGuard, (v) => (CFG.lagGuard = v));
   rLag.title = "When the frame rate drops below " + CFG.lagMinFps + " fps, boost stops and the safety margin grows; after " + (CFG.lagHoldMs / 1000).toFixed(1) + " s the input rate backs off x" + CFG.lagBackoffFactor;
+  const rNet = checkRow("net guard", () => CFG.netGuard !== false, (v) => (CFG.netGuard = v));
+  rNet.title = "When game data stops arriving for 0.25 s, keep more distance, stop boost and skip hunts for 15 s";
   const rStuck = checkRow("anti-stuck", () => CFG.antiStuck, (v) => (CFG.antiStuck = v));
   rStuck.title = "No net progress for " + (CFG.stuckMs / 1000).toFixed(1) + " s: hold an escape heading for " + (CFG.stuckHoldMs / 1000).toFixed(1) + " s and stop boosting";
   const rCluster = checkRow("food cluster", () => CFG.clusterFeed, (v) => (CFG.clusterFeed = v));
@@ -3785,6 +4033,10 @@
   runTilt.title = "Tilt guard: short runs in a row against the limit; at the limit full auto stops";
   const runTiltVal = node("b", "sob-tilt-val", "tilt \u2014");
   runTilt.appendChild(runTiltVal);
+  const runPace = node("div", "sob-kpm sob-pace");
+  runPace.title = "Current run length against the best saved run at the same time";
+  const runPaceVal = node("b", "sob-pace-val", "pace \u2014");
+  runPace.appendChild(runPaceVal);
   const sessCard = node("div", "sob-sesscard");
   sessCard.title = "Session summary: runs, best run, time on this page, kills, mean length, session peak length, loop count, average time per run and the change against the previous run";
   const sessCardVal = node("b", "sob-sesscard-val", "session \u2014");
@@ -3835,6 +4087,8 @@
   lifeClear.addEventListener("click", function () {
     S.life = emptyLife();
     writeLife();
+    S.pace = null;
+    writePace(null);
     paint();
     flashSaved();
   });
@@ -4255,9 +4509,11 @@
   body.appendChild(rTilt);
   body.appendChild(sTiltMax);
   body.appendChild(rRestart);
+  body.appendChild(rBg);
   body.appendChild(subSafe);
   body.appendChild(rEdge);
   body.appendChild(rLag);
+  body.appendChild(rNet);
   body.appendChild(rStuck);
   body.appendChild(rCluster);
   body.appendChild(rShield);
@@ -4278,6 +4534,7 @@
   body.appendChild(runLoop);
   body.appendChild(runFps);
   body.appendChild(runTilt);
+  body.appendChild(runPace);
   body.appendChild(sessCard);
   body.appendChild(daySec);
   body.appendChild(goalsBox);
@@ -4339,8 +4596,8 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, subSafe, rEdge, rLag, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rRadar, rMinimap, rStats, rSound, rBreaks],
-    stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, sessCard, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rBg, subSafe, rEdge, rLag, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rRadar, rMinimap, rStats, rSound, rBreaks],
+    stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, resetBtn],
   };
@@ -4578,6 +4835,8 @@
     rMinimap._box.checked = CFG.minimap !== false;
     rShield._box.checked = CFG.spawnShield !== false;
     rTilt._box.checked = CFG.tiltGuard !== false;
+    rBg._box.checked = CFG.bgPlay !== false;
+    rNet._box.checked = CFG.netGuard !== false;
     rBoostGuard._box.checked = !!CFG.boostGuard;
     rFarmBoost._box.checked = !!CFG.farmBoost;
     rHunt._box.checked = !!CFG.hunt;
@@ -5578,6 +5837,12 @@
     runTilt.setAttribute("data-streak", String(Math.max(0, Math.round(Number(S.tiltStreak) || 0))));
     runTilt.setAttribute("data-max", String(Math.max(0, Math.round(Number(CFG.tiltMax) || 0))));
     runTilt.setAttribute("data-on", tiltOn ? "1" : "0");
+    const paceBest = S.pace && Array.isArray(S.pace.pts) && S.pace.pts.length >= 2 ? S.pace : null;
+    const paceD = S.runOpen && paceBest ? paceDelta(S.size, Math.max(0, now() - S.runStartAt), paceBest) : null;
+    runPaceVal.textContent = paceD == null ? "pace \u2014" : paceLine(paceD);
+    runPace.className = "sob-kpm sob-pace" + (paceD != null && paceD > 0 ? " up" : paceD != null && paceD < 0 ? " down" : "");
+    runPace.setAttribute("data-delta", paceD == null ? "" : String(paceD));
+    runPace.setAttribute("data-best", paceBest ? String(paceBest.len) : "");
     const sv = sessionSummary(S.runsLog, S, Date.now());
     sessCardVal.textContent = sessionSummaryLine(sv);
     sessCard.setAttribute("data-runs", String(sv.runs));
@@ -5635,6 +5900,12 @@
     } else {
       dLag.style.display = "none";
     }
+    if (CFG.netGuard && S.netLag) {
+      dNet.style.display = "";
+      dNet.className = "warn";
+    } else {
+      dNet.style.display = "none";
+    }
     if (CFG.antiStuck && S.stuck && now() < S.stuckUntil) {
       dStuck.style.display = "";
       dStuck.className = "warn";
@@ -5652,6 +5923,13 @@
       dBoostHold.className = "warn";
     } else {
       dBoostHold.style.display = "none";
+    }
+    if (S.bgFrames > 0 && now() - S.bgAt < BG_PILL_MS) {
+      dBg.textContent = "bg play \u00b7 " + S.bgFrames;
+      dBg.style.display = "";
+      dBg.className = "ok";
+    } else {
+      dBg.style.display = "none";
     }
 
     if (CFG.sessionGoal !== false && S.goalHit) {
@@ -5994,6 +6272,17 @@
     const len = Math.round(S.lastRun);
     const ms = Math.round(S.lastRunMs);
     const newBest = len > 0 && len > S.life.best;
+    if (newBest && S.pacePts.length >= 2) {
+      const pts = S.pacePts.slice(0, PACE_MAX_PTS);
+      const tail = pts[pts.length - 1];
+      if (tail && ms >= tail[0]) {
+        if (ms === tail[0]) tail[1] = len;
+        else pts.push([ms, len]);
+      }
+      if (pts.length > PACE_MAX_PTS) pts.length = PACE_MAX_PTS;
+      S.pace = { len: len, ms: ms, pts: pts };
+      writePace(S.pace);
+    }
     S.runsLog.unshift({ len: len, peak: len, ms: ms, cause: why, at: Date.now() });
     if (S.runsLog.length > 10) S.runsLog.length = 10;
     writeRuns();
@@ -6050,9 +6339,13 @@
 
   function frame() {
     requestAnimationFrame(frame);
+    tick();
+  }
 
+  function tick() {
     S.frames++;
     const t = now();
+    hookSocket(t);
     if (t - S.fpsAt >= 1000) {
       S.fps = S.frames;
       S.frames = 0;
@@ -6087,7 +6380,7 @@
     const joinedNow = autoJoinTick(t);
     if (!joinedNow && !S.joinAt) autoRestartTick(t);
 
-    if (!CFG.enabled || document.hidden) {
+    if (!CFG.enabled || (document.hidden && !bgReady())) {
       if (S.boosting) setBoost(false);
       if (CFG.assist && !document.hidden) assistTick(t);
       S.state = "OFF";
@@ -6147,6 +6440,11 @@
       S.kills = 0;
       S.hist = [];
       S.boostLog = [];
+      S.pacePts = [];
+      S.netUntil = 0;
+      S.netLag = false;
+      S.netOut = false;
+      S.wsAt = t;
       S.shieldUntil = t + SHIELD_MS;
       S.speed = 0.32;
       S.speedBase = 0.32;
@@ -6173,6 +6471,20 @@
       S.startedAt = Date.now();
       S.peakLen = 0;
       S.wakeAt = t + rand(CFG.human.respawnMin, CFG.human.respawnMax);
+    }
+
+    if (CFG.netGuard && S.wsRef && S.wsAt > 0) {
+      const ng = netGuardStep(t, S.wsAt, S.netUntil, NET_LIMIT_MS, NET_HOLD_MS);
+      S.netUntil = ng.until;
+      S.netLag = ng.active;
+      if (ng.outage && !S.netOut) {
+        S.netOut = true;
+        if (typeof log === "function") log("net guard: game data quiet for " + Math.round(t - S.wsAt) + " ms, keeping distance for " + Math.round(NET_HOLD_MS / 1000) + " s");
+      } else if (!ng.active) {
+        S.netOut = false;
+      }
+    } else {
+      S.netLag = false;
     }
 
     // no blind window: the snake is already moving on spawn, so perception and
@@ -6216,6 +6528,13 @@
       // kills, but scanning every snake's trail at 30Hz all the time is wasted
       const phz = S.threat > 0.45 ? Math.max(CFG.perceiveHz, 30) : CFG.perceiveHz;
       S.nextPerceive = t + inputInterval(phz, S.lagBackoff, CFG.lagBackoffFactor);
+    }
+    if (S.runOpen && S.size > 0) {
+      const el = Math.max(0, Math.round(t - S.runStartAt));
+      const lastPt = S.pacePts.length ? S.pacePts[S.pacePts.length - 1] : null;
+      if (!lastPt || el - lastPt[0] >= PACE_STEP_MS) {
+        if (S.pacePts.length < PACE_MAX_PTS) S.pacePts.push([el, Math.round(S.size)]);
+      }
     }
 
     if (t >= S.nextThink) {
@@ -6339,7 +6658,12 @@
   );
 
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden && S.boosting) setBoost(false);
+    if (document.hidden) {
+      if (S.boosting && !bgReady()) setBoost(false);
+      startBg();
+    } else {
+      stopBg();
+    }
   });
 
   /* ---------------- update ---------------- */
@@ -6940,6 +7264,7 @@
   syncPanel();
   applyVisibility();
   applyPanelPos();
+  if (document.hidden) startBg();
   checkUpdate(false);
   setInterval(function () { checkUpdate(false); }, 10 * 60 * 1000);
   (function () {
@@ -6983,7 +7308,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, netOutage: netOutage, netGuardStep: netGuardStep, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();
