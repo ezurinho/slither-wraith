@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.47.0 - 2026-12-22
+
+- **Source split into modules.** The 7,329-line userscript now lives in `src/` as 29 numbered files (`000-header.js` to `280-boot.js`), one per section: update keys, config, utils, sound, background play, grid, state, api, perception, map, scoring, planning, boost, output, human model, css, hud, panel, recap, goal alert, stats strip, paint, auto join, actions, loop, keys, update and boot. `tools/build.js` joins them in name order into `slither-wraith.user.js`, then writes `slither-wraith.meta.js` and `SHA256SUMS.txt`. The joined script is byte-identical to 6.46.0 except the version strings.
+- **Build checks both version lines.** `tools/build.js` checks `@version` in the header and `const VERSION` in the script against `package.json`. `--check` now fails when the userscript, meta file or checksum list is stale.
+- **Browser tests in CI.** The new `browser` job in `check.yml` runs `npm run test:e2e` and `npm run test:domains` in headless Chrome on `ubuntu-latest` (Chrome is preinstalled). Both jobs pin `actions/checkout` and `actions/setup-node` to full commit SHAs, set timeouts, and cancel old runs on the same ref.
+- **Chrome finder and profile name.** `tools/chrome.js` also looks for Chrome in `PATH` and names its temp profile `slither-wraith-chrome-` (it still said `chess-wraith-chrome-`).
+- **Real-storage tests.** `tests/integration.test.js` boots the real script and drives `finishRun` -> `sl.runs` / `sl.daily` / `sl.life` -> `readDaily` / `lastDays` / `weekRecap` / `insightsOf` / `runsCsv` / `statsJson` / `statsLine` -> `paint`, with no synthetic daily or run fixtures. `tests/build.test.js` checks the source order, the joined script, the version checks, the meta file and the checksums.
+- Research note `docs/research/round-6.47.0.md` lists the sources (Violentmonkey and userscript bundler layouts, Tampermonkey metadata, GitHub runner images, GitHub Actions SHA pinning, Node test runner).
+- Tests: 249 unit tests (6 build + 4 integration + 239 existing). Version bumped to 6.47.0 everywhere; script, meta and SHA256SUMS.txt rebuilt.
+
 ## 6.46.0 - 2026-12-22
 
 - **Background play: the bot keeps playing in a hidden tab.** When the tab is hidden or the window is minimized, a 30 ms Web Worker timer pumps the game loop (`window.oef()` with `window.no_raf` set, then restored) and runs one bot tick per frame. Worker timers are not throttled in hidden tabs, and the game sends steering and boost packets inside `oef` -> `redraw()`, so the snake still steers, boosts, eats and rejoins. Game socket messages drive the same tick as a fallback when a Worker cannot start or errors; a main-thread 30 ms interval is the last fallback. The pump stays off when the bot is stopped, halted, or the page has no `oef` loop plus a boolean `no_raf`; those pages keep the old pause. Showing the tab stops the worker and removes the socket listener. The diagnostics row shows `bg play · N` for 30 s after the last pumped frame. New `background play` row (on by default, saved in `sl.ui`).

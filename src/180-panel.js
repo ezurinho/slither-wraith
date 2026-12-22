@@ -1,0 +1,881 @@
+  /* ---------------- panel ---------------- */
+
+  const panel = node("div", "sob sob-panel");
+  const head = node("div", "sob-head");
+  const pDot = node("span", "sob-dot");
+  const pTitle = node("span", "sob-title", "autopilot");
+  const pTheme = node("button", "sob-theme", "carbon");
+  pTheme.type = "button";
+  pTheme.title = "Pick a theme";
+  pTheme.setAttribute("aria-haspopup", "true");
+  pTheme.setAttribute("aria-expanded", "false");
+  const pMode = node("button", "sob-mode", "simple");
+  pMode.type = "button";
+  pMode.title = "Panel mode: simple (click for advanced)";
+  pMode.setAttribute("aria-pressed", "false");
+  const pClose = node("button", "sob-x", "\u00d7");
+  pClose.type = "button";
+  pClose.setAttribute("aria-label", "Close the panel");
+  pClose.title = "Close the panel (F7 opens it)";
+  const pState = node("span", "sob-state-tag", "starting");
+  head.appendChild(pDot);
+  head.appendChild(pTitle);
+  head.appendChild(pTheme);
+  head.appendChild(pMode);
+  head.appendChild(pClose);
+  head.appendChild(pState);
+
+  const body = node("div", "sob-body");
+  const mainBtn = node("button", "sob-btn", "stop");
+  mainBtn.type = "button";
+
+  // Flat theme picker: one chip per skin, opened from the header button.
+  const pick = node("div", "sob-pick");
+  pick.setAttribute("role", "group");
+  pick.setAttribute("aria-label", "Theme picker");
+  const pickBtns = {};
+  THEMES.forEach(function (name) {
+    const b = node("button", "", name);
+    b.type = "button";
+    b.setAttribute("data-theme-option", name);
+    b.addEventListener("click", function () {
+      CFG.theme = normTheme(name);
+      saveCfg();
+      pickOpen = false;
+      applyTheme();
+      paint();
+      flashSaved();
+    });
+    pickBtns[name] = b;
+    pick.appendChild(b);
+  });
+  let pickOpen = false;
+
+  const seg = node("div", "sob-seg");
+  const segBtns = {};
+  ["safe", "normal", "aggro"].forEach(function (name) {
+    const b = node("button", "", name);
+    b.type = "button";
+    b.addEventListener("click", function () {
+      applyPreset(name);
+    });
+    segBtns[name] = b;
+    seg.appendChild(b);
+  });
+
+  const assistBtn = node("button", "sob-btn ghost", "assist off");
+  assistBtn.type = "button";
+  assistBtn.title = "Moves the cursor toward the escape heading only while armed and the autopilot is off. No boost, no start.";
+  assistBtn.addEventListener("click", function () {
+    CFG.assist = !CFG.assist;
+    saveCfg();
+    syncPanel();
+    paint();
+    flashSaved();
+  });
+
+  // Advanced tabs: four short tabs split the long settings list. Every
+  // control stays a direct child of the body. CSS hides nodes whose data-tab
+  // is not the active tab.
+  const TABS = [
+    { id: "play", label: "play", title: "What the bot does: boost, hunting, loop and safety" },
+    { id: "stats", label: "stats", title: "Session, today, week, history and records" },
+    { id: "tune", label: "tune", title: "Steering, boost, health and trace" },
+    { id: "config", label: "config", title: "Export, import and reset settings" },
+  ];
+  let panelTab = "play";
+  const tabs = node("div", "sob-tabs");
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Panel tabs");
+  const tabBtns = {};
+  TABS.forEach(function (t) {
+    const b = node("button", "sob-tab", t.label);
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.setAttribute("data-tab-option", t.id);
+    b.title = t.title;
+    b.addEventListener("click", function () {
+      setTab(t.id);
+    });
+    tabBtns[t.id] = b;
+    tabs.appendChild(b);
+  });
+  function setTab(id) {
+    panelTab = tabBtns[id] ? id : "play";
+    body.dataset.tab = panelTab;
+    TABS.forEach(function (t) {
+      const on = t.id === panelTab;
+      tabBtns[t.id].className = "sob-tab" + (on ? " on" : "");
+      tabBtns[t.id].setAttribute("aria-selected", String(on));
+    });
+    if (body.scrollTop) body.scrollTop = 0;
+  }
+  function subHead(text) {
+    const el = node("div", "sob-sub", text);
+    el.setAttribute("data-adv", "1");
+    el.setAttribute("data-tab", "play");
+    return el;
+  }
+  const subBoost = subHead("boost");
+  const subHunt = subHead("hunting");
+  const subLoop = subHead("loop");
+  const subSafe = subHead("safety");
+  const subHud = subHead("hud and sound");
+
+  // Diagnostics: the first thing to look at when the bot "does nothing".
+  // game says whether the page is in the menu or in a race, inject says the
+  // script booted, run says whether the budget or the size cap halted it.
+  const diag = node("div", "sob-diag");
+  const dGame = node("span", "", "game —");
+  const dInj = node("span", "ok", "inject ok");
+  const dRun = node("span", "ok", "run ok");
+  const dWall = node("span", "", "wall \u2014");
+  dWall.style.display = "none";
+  dWall.title = "Distance to the arena wall; it kills on contact";
+  diag.appendChild(dGame);
+  diag.appendChild(dInj);
+  diag.appendChild(dRun);
+  diag.appendChild(dWall);
+  const dEdge = node("span", "", "edge guard");
+  dEdge.style.display = "none";
+  dEdge.title = "Within 6% of the arena radius: steering is forced inward and boost stops";
+  diag.appendChild(dEdge);
+  const dStuck = node("span", "", "anti-stuck");
+  dStuck.style.display = "none";
+  dStuck.title = "No net progress detected: holding an escape heading with boost off";
+  diag.appendChild(dStuck);
+  const dLag = node("span", "", "lag guard");
+  dLag.style.display = "none";
+  dLag.title = "Frame rate below the limit: boost stops and the safety margin grows";
+  diag.appendChild(dLag);
+  const dNet = node("span", "", "net guard");
+  dNet.style.display = "none";
+  dNet.title = "Game data went quiet: keeping more distance, stopping boost and skipping hunts for 15 s";
+  diag.appendChild(dNet);
+  const dShield = node("span", "", "spawn shield");
+  dShield.style.display = "none";
+  dShield.title = "First 1.8 s after a respawn: steer away from the nearest enemy head";
+  diag.appendChild(dShield);
+  const dHunt = node("span", "", "hunt assist");
+  dHunt.style.display = "none";
+  dHunt.title = "Hunt assist has a smaller enemy head in range and is leading it";
+  diag.appendChild(dHunt);
+  const dLast = node("span", "", "last run");
+  dLast.style.display = "none";
+  dLast.title = "Most recent finished run: length, duration and what ended it";
+  diag.appendChild(dLast);
+  const dWarn = node("span", "", "danger");
+  dWarn.style.display = "none";
+  dWarn.title = "Nearest enemy head is inside the danger distance";
+  diag.appendChild(dWarn);
+  const dGoal = node("span", "", "goal done");
+  dGoal.style.display = "none";
+  dGoal.title = "Session goal reached; reset goal to arm it again";
+  diag.appendChild(dGoal);
+  const dBoostHold = node("span", "", "boost guard");
+  dBoostHold.style.display = "none";
+  dBoostHold.title = "Boost held back while the nearest enemy head is inside the boost gap";
+  diag.appendChild(dBoostHold);
+  const dBg = node("span", "", "bg play");
+  dBg.style.display = "none";
+  dBg.title = "Background play: game frames pumped while the tab was hidden";
+  diag.appendChild(dBg);
+
+  const playSec = node("div", "sob-sec", "play");
+  const soundTest = node("button", "sob-mini", "test sound");
+  soundTest.type = "button";
+  soundTest.title = "Play the goal cue once at the current volume";
+  soundTest.addEventListener("click", function () {
+    flashSaved(playCue("goal", true) ? "cue played" : "no audio");
+  });
+  playSec.appendChild(soundTest);
+  const rBoost = checkRow("boost", () => CFG.boost, (v) => (CFG.boost = v));
+  const rBoostGuard = checkRow("boost guard", () => CFG.boostGuard, (v) => (CFG.boostGuard = v));
+  rBoostGuard.title = "Hold boost back while the nearest enemy head is inside the boost gap; an escape boost still runs";
+  const rFarmBoost = checkRow("farm boost", () => CFG.farmBoost, (v) => (CFG.farmBoost = v));
+  rFarmBoost.title = "Use boost bursts on a dense food cluster while the water is clear";
+  const rHunt = checkRow("hunt small snakes", () => CFG.hunt, (v) => (CFG.hunt = v));
+  const rHuntAssist = checkRow("hunt assist", () => CFG.huntAssist, (v) => (CFG.huntAssist = v));
+  rHuntAssist.title = "Opt-in intercept heading toward a smaller enemy head; silent near the wall or under the lag guard";
+  const rValue = checkRow("value food", () => CFG.valueFood, (v) => (CFG.valueFood = v));
+  rValue.title = "Weight larger food orbs above single pellets in food, cluster and top-food scores";
+  const rSound = checkRow("sound cues", () => CFG.sound, (v) => (CFG.sound = v));
+  rSound.title = "Short synthesized tones when a run ends, the session goal is reached, or an enemy closes in";
+  const rBreaks = checkRow("break timer", () => CFG.breaks, (v) => (CFG.breaks = v));
+  const rStats = checkRow("stats strip", () => CFG.stats, (v) => (CFG.stats = v));
+  const rFull = checkRow("full auto", () => CFG.fullAuto, (v) => (CFG.fullAuto = v));
+  rFull.title = "Play nonstop: start from the menu by itself, rejoin after every death with backoff, stop on the daily budget or loop cap";
+  const sLoopCap = slider("loop cap", 0, 50, 1, () => CFG.fullAutoMaxLoops, (v) => (CFG.fullAutoMaxLoops = Math.round(v)), (v) => loopCapLabel(v));
+  sLoopCap.title = "Stop full auto after this many runs in one page load; 0 means no cap";
+  const rTilt = checkRow("tilt guard", () => CFG.tiltGuard !== false, (v) => (CFG.tiltGuard = v));
+  rTilt.title = "Stop full auto after a streak of short runs (wall or enemy deaths under the short-run length); start clears it";
+  const sTiltMax = slider("tilt limit", 2, 12, 1, () => CFG.tiltMax, (v) => (CFG.tiltMax = Math.round(v)), (v) => tiltLabel(v));
+  sTiltMax.title = "How many short runs in a row stop full auto; a run at or above the short-run length resets the streak";
+  const rJoin = checkRow("auto join", () => CFG.autoJoin, (v) => (CFG.autoJoin = v));
+  rJoin.title = "After a death, press Play Again once after a short random wait";
+  const rRadar = checkRow("radar", () => CFG.radar, (v) => (CFG.radar = v));
+  rRadar.title = "Threat radar in the HUD: you in the centre, enemies and food around you";
+  const rMinimap = checkRow("minimap", () => CFG.minimap !== false, (v) => (CFG.minimap = v));
+  rMinimap.title = "Arena minimap in the HUD: wall circle, you, enemies and food";
+  const rRestart = checkRow("auto restart", () => CFG.autoRestart !== false, (v) => (CFG.autoRestart = v));
+  rRestart.title = "After a run ends, press Play Again after a random 0.8-2.2 s wait";
+  const rBg = checkRow("background play", () => CFG.bgPlay !== false, (v) => {
+    CFG.bgPlay = v;
+    if (!v) stopBg();
+    else if (document.hidden) startBg();
+  });
+  rBg.title = "Keep the game and the bot running when the tab is hidden: a worker pumps the game loop";
+  const rWarn = checkRow("danger alert", () => CFG.warnAlert, (v) => (CFG.warnAlert = v));
+  rWarn.title = "Show a HUD badge and radar ring when the nearest enemy head is inside the danger distance";
+  const rSessGoal = checkRow("session goal", () => CFG.sessionGoal, (v) => { CFG.sessionGoal = v; resetGoalState(); });
+  rSessGoal.title = "Alert once when this session reaches the length or time goal";
+  const rEdge = checkRow("edge guard", () => CFG.edgeGuard, (v) => (CFG.edgeGuard = v));
+  rEdge.title = "Near the arena wall the autopilot turns straight inward and stops boosting";
+  const rLag = checkRow("lag guard", () => CFG.lagGuard, (v) => (CFG.lagGuard = v));
+  rLag.title = "When the frame rate drops below " + CFG.lagMinFps + " fps, boost stops and the safety margin grows; after " + (CFG.lagHoldMs / 1000).toFixed(1) + " s the input rate backs off x" + CFG.lagBackoffFactor;
+  const rNet = checkRow("net guard", () => CFG.netGuard !== false, (v) => (CFG.netGuard = v));
+  rNet.title = "When game data stops arriving for 0.25 s, keep more distance, stop boost and skip hunts for 15 s";
+  const rStuck = checkRow("anti-stuck", () => CFG.antiStuck, (v) => (CFG.antiStuck = v));
+  rStuck.title = "No net progress for " + (CFG.stuckMs / 1000).toFixed(1) + " s: hold an escape heading for " + (CFG.stuckHoldMs / 1000).toFixed(1) + " s and stop boosting";
+  const rCluster = checkRow("food cluster", () => CFG.clusterFeed, (v) => (CFG.clusterFeed = v));
+  rCluster.title = "Steer toward the side with the densest food instead of single dots";
+  const rShield = checkRow("spawn shield", () => CFG.spawnShield, (v) => (CFG.spawnShield = v));
+  rShield.title = "For the first 1.8 s after a respawn, keep open water from the nearest enemy head";
+
+  const runSec = node("div", "sob-sec", "session");
+  const runClear = node("button", "sob-mini", "reset runs");
+  runClear.type = "button";
+  runClear.title = "Clear the run count, the last run and the best run";
+  runSec.appendChild(runClear);
+  const runBox = node("div", "sob-runs");
+  function runCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "\u2014");
+    cell.appendChild(b);
+    runBox.appendChild(cell);
+    return b;
+  }
+  const runCount = runCell("runs");
+  const runLast = runCell("last");
+  const runBest = runCell("best");
+  const runKills = runCell("kills");
+  runKills.parentNode.title = "Enemies that crashed into your body this page load";
+  const runRate = node("div", "sob-rate");
+  runRate.title = "Score rate of the last run: length over time. K/hh is K per half hour";
+  const runRateVal = node("b", "sob-rate-val", "rate \u2014");
+  runRate.appendChild(runRateVal);
+  const runSurvive = node("div", "sob-survive");
+  runSurvive.title = "Longest run time and mean run length from the last saved runs";
+  const runSurviveVal = node("b", "sob-survive-val", "best time \u2014 \u00b7 avg length \u2014");
+  runSurvive.appendChild(runSurviveVal);
+  const runKpm = node("div", "sob-kpm");
+  runKpm.title = "Kills per minute this session: kills over the elapsed session time";
+  const runKpmVal = node("b", "sob-kpm-val", "kills \u2014");
+  runKpm.appendChild(runKpmVal);
+  const runBoost = node("div", "sob-kpm sob-boost");
+  runBoost.title = "Boost budget: time spent boosting in the rolling window against the duty cap";
+  const runBoostVal = node("b", "sob-boost-val", "boost \u2014");
+  runBoost.appendChild(runBoostVal);
+  const runLoop = node("div", "sob-kpm sob-loop");
+  runLoop.title = "Endless loop: rejoin count and what the bot is doing now";
+  const runLoopVal = node("b", "sob-loop-val", "loop 0 \u00b7 off");
+  runLoop.appendChild(runLoopVal);
+  const runFps = node("div", "sob-kpm sob-fpsrow");
+  runFps.title = "Live frame rate from requestAnimationFrame and the sustained-low lag guard";
+  const runFpsVal = node("b", "sob-fpsrow-val", "fps \u2014 \u00b7 waiting");
+  runFps.appendChild(runFpsVal);
+  const runTilt = node("div", "sob-kpm sob-tilt");
+  runTilt.title = "Tilt guard: short runs in a row against the limit; at the limit full auto stops";
+  const runTiltVal = node("b", "sob-tilt-val", "tilt \u2014");
+  runTilt.appendChild(runTiltVal);
+  const runPace = node("div", "sob-kpm sob-pace");
+  runPace.title = "Current run length against the best saved run at the same time";
+  const runPaceVal = node("b", "sob-pace-val", "pace \u2014");
+  runPace.appendChild(runPaceVal);
+  const sessCard = node("div", "sob-sesscard");
+  sessCard.title = "Session summary: runs, best run, time on this page, kills, mean length, session peak length, loop count, average time per run and the change against the previous run";
+  const sessCardVal = node("b", "sob-sesscard-val", "session \u2014");
+  sessCard.appendChild(sessCardVal);
+  const sessCopy = node("button", "sob-mini sob-sesscopy", "copy");
+  sessCopy.type = "button";
+  sessCopy.title = "Copy this session summary as one line for the clipboard";
+  sessCard.appendChild(sessCopy);
+  sessCopy.addEventListener("click", function () {
+    const line = sessionClipText(sessionSummary(S.runsLog, S, Date.now()));
+    if (!line) {
+      flashSaved("no session to copy");
+      return;
+    }
+    copySummary(line);
+  });
+  runClear.addEventListener("click", function () {
+    S.runs = 0;
+    S.lastRun = 0;
+    S.bestRun = 0;
+    S.lastRunMs = 0;
+    S.killSession = 0;
+    paint();
+    flashSaved();
+  });
+
+  // Lifetime totals and the last ten runs survive reloads; the session cells
+  // above stay per page load, these two cards are the long memory.
+  const lifeSec = node("div", "sob-sec", "lifetime");
+  const lifeClear = node("button", "sob-mini", "reset lifetime");
+  lifeClear.type = "button";
+  lifeClear.title = "Clear the lifetime best, total runs and total play time";
+  lifeSec.appendChild(lifeClear);
+  const lifeBox = node("div", "sob-life");
+  function lifeCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "\u2014");
+    cell.appendChild(b);
+    lifeBox.appendChild(cell);
+    return b;
+  }
+  const lifeBest = lifeCell("best ever");
+  const lifeRuns = lifeCell("total runs");
+  const lifeTime = lifeCell("played");
+  const lifeKills = lifeCell("kills");
+  lifeKills.parentNode.title = "Enemies that crashed into your body across page loads";
+  lifeClear.addEventListener("click", function () {
+    S.life = emptyLife();
+    writeLife();
+    S.pace = null;
+    writePace(null);
+    paint();
+    flashSaved();
+  });
+
+  const histSec = node("div", "sob-sec", "run history");
+  const histClear = node("button", "sob-mini", "clear history");
+  histClear.type = "button";
+  histClear.title = "Clear the last runs kept across reloads";
+  histSec.appendChild(histClear);
+  const histCsv = node("button", "sob-mini", "export csv");
+  histCsv.type = "button";
+  histCsv.title = "Download the saved runs as CSV: cause, time, length, peak, duration";
+  histSec.appendChild(histCsv);
+  histCsv.addEventListener("click", function () {
+    const ok = downloadText("slither-runs-" + dayKey() + ".csv", runsCsv(S.runsLog), "text/csv");
+    flashSaved(ok ? "exported" : "no export");
+  });
+  const histBars = node("div", "sob-runbars");
+  const histLine = node("div", "sob-runline", "last \u2014");
+  const histBox = node("div", "sob-hist");
+  const histFilters = node("div", "sob-filters");
+  const histFilterDefs = ["all", "wall", "enemy", "menu"];
+  let histFilter = "all";
+  const histFilterBtns = [];
+  histFilterDefs.forEach(function (name) {
+    const b = node("button", "sob-filter" + (name === "all" ? " on" : ""), name);
+    b.type = "button";
+    b.setAttribute("data-filter", name);
+    b.setAttribute("aria-pressed", name === "all" ? "true" : "false");
+    b.title = name === "all" ? "Show every saved run" : "Show only runs ended by " + name;
+    b.addEventListener("click", function () {
+      histFilter = name;
+      paintHist();
+    });
+    histFilters.appendChild(b);
+    histFilterBtns.push({ name: name, btn: b });
+  });
+
+  // Insights card: aggregate of the saved runs and an export of the same data.
+  const insSec = node("div", "sob-sec", "insights");
+  const insJson = node("button", "sob-mini", "export json");
+  insJson.type = "button";
+  insJson.title = "Download the saved lifetime, daily totals and runs as JSON";
+  insSec.appendChild(insJson);
+  const insCopy = node("button", "sob-mini", "copy summary");
+  insCopy.type = "button";
+  insCopy.title = "Copy a one-line summary of your saved stats";
+  insSec.appendChild(insCopy);
+  insCopy.addEventListener("click", function () {
+    copySummary(statsLine(S.runsLog, S.life, S.daily, Date.now()));
+  });
+  const insBox = node("div", "sob-insight");
+  function insCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "—");
+    cell.appendChild(b);
+    insBox.appendChild(cell);
+    return b;
+  }
+  const insAvgLen = insCell("avg length");
+  const insAvgTime = insCell("avg time");
+  const insTrend = insCell("trend");
+  const insFocus = node("div", "sob-focus", "focus —");
+  insFocus.title = "What ends most of your saved runs, with the setting to adjust";
+  // Weekly recap card: the saved daily totals of the last seven local days.
+  const weekSec = node("div", "sob-sec", "weekly recap");
+  const weekCopy = node("button", "sob-mini", "copy recap");
+  weekCopy.type = "button";
+  weekCopy.title = "Copy a one-line recap of the last seven days";
+  weekSec.appendChild(weekCopy);
+  const weekBox = node("div", "sob-week");
+  function weekCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "\u2014");
+    cell.appendChild(b);
+    weekBox.appendChild(cell);
+    return b;
+  }
+  const weekPlayed = weekCell("days");
+  const weekRuns = weekCell("runs");
+  const weekBest = weekCell("best day");
+  const weekStreak = weekCell("streak");
+  const weekLine = node("div", "sob-focus sob-week-line", "week \u2014");
+  weekLine.title = "Last seven local days from the saved daily totals";
+  const weekDeltaChip = node("span", "sob-week-delta flat");
+  weekDeltaChip.title = "Runs, time and best length this week against the seven local days before";
+  const weekDeltaArrow = node("span", "sob-delta-arrow", "\u2192");
+  weekDeltaChip.appendChild(weekDeltaArrow);
+  const weekDeltaText = node("span", "sob-delta-text", "vs last week \u2014 no earlier week yet");
+  weekDeltaChip.appendChild(weekDeltaText);
+  weekCopy.addEventListener("click", function () {
+    copySummary(weekRecapLine(weekRecap(S.daily, dayStamp(Date.now()))));
+  });
+  insJson.addEventListener("click", function () {
+    const ok = downloadText("slither-stats-" + dayKey() + ".json", statsJson(S.runsLog, S.life, S.daily, Date.now()), "application/json");
+    flashSaved(ok ? "exported" : "no export");
+  });
+
+  // 6.31.0: records card over the saved runs: how many times a run beat every
+  // run saved before it, the last record's length and jump over the average,
+  // how many runs came since and the longest gap between two records.
+  const recSec = node("div", "sob-sec", "records");
+  const recBox = node("div", "sob-records");
+  function recCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "\u2014");
+    cell.appendChild(b);
+    recBox.appendChild(cell);
+    return b;
+  }
+  const recCount = recCell("records");
+  const recLast = recCell("last best");
+  const recSince = recCell("since");
+  const recGap = recCell("longest gap");
+  const recLine = node("div", "sob-focus sob-records-line", "records \u2014 no new best yet");
+  recLine.title = "Runs that beat every saved run before them (last ten saved runs)";
+  const recBars = node("div", "sob-runbars sob-recbars");
+  const last14Strip = node("div", "sob-lastbars");
+  const last14Line = node("div", "sob-focus sob-last14-line", "last 14 days \u2014 no runs");
+  last14Line.title = "Best run per day over the last fourteen days (bars: best, hover for day and runs)";
+
+  // Health card: measured frame rate and local probe latency, no invented numbers.
+  const healthSec = node("div", "sob-sec", "health");
+  const healthReset = node("button", "sob-mini", "reset health");
+  healthReset.type = "button";
+  healthReset.title = "Clear the rolling frame-rate and ping samples";
+  healthSec.appendChild(healthReset);
+  const healthBox = node("div", "sob-health");
+  function healthCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "\u2014");
+    cell.appendChild(b);
+    healthBox.appendChild(cell);
+    return b;
+  }
+  // Steer trace card: why the last plan picked its heading, how many candidates
+  // were scored or rejected, and the recent reason mix. All local and honest.
+  const traceSec = node("div", "sob-sec", "steer trace");
+  const traceReset = node("button", "sob-mini", "reset trace");
+  traceReset.type = "button";
+  traceReset.title = "Clear the recent steering decision mix";
+  traceSec.appendChild(traceReset);
+  const traceBox = node("div", "sob-trace");
+  const traceWhy = node("div", "sob-trace-why", "why \u2014");
+  const traceMixLine = node("div", "sob-trace-mix", "recent \u2014");
+  function traceCell(label) {
+    const cell = node("span", "");
+    cell.appendChild(node("i", "", label));
+    const b = node("b", "", "\u2014");
+    cell.appendChild(b);
+    traceBox.appendChild(cell);
+    return b;
+  }
+  const trMargin = traceCell("margin");
+  const trDanger = traceCell("danger");
+  const trScored = traceCell("scored");
+  const trReward = traceCell("reward");
+  traceReset.addEventListener("click", function () {
+    resetTrace();
+    paintTrace();
+    flashSaved();
+  });
+  const hFpsAvg = healthCell("fps avg");
+  const hFpsMin = healthCell("fps min");
+  const hPingAvg = healthCell("ping avg");
+  const hPingMax = healthCell("ping max");
+  const healthLine = node("div", "sob-hstatus", "health waiting");
+  healthReset.addEventListener("click", function () {
+    S.fpsLog = [];
+    S.pingLog = [];
+    S.pingMiss = 0;
+    S.pingTries = 0;
+    paintHealth();
+    flashSaved();
+  });
+  histClear.addEventListener("click", function () {
+    S.runsLog = [];
+    histFilter = "all";
+    writeRuns();
+    paint();
+    flashSaved();
+  });
+  // Death causes across every saved run: which wall, enemy or menu ends the
+  // most lives. Lifetime totals keep the numbers; this line explains them.
+  const lifeCauses = node("div", "sob-causes", "causes \u2014");
+  lifeCauses.title = "Lifetime runs by what ended them: wall, enemy or menu";
+
+  // Today card: three saved goals with flat bars and seven real daily columns.
+  const daySec = node("div", "sob-sec", "today");
+  const dayReset = node("button", "sob-mini", "reset today");
+  dayReset.type = "button";
+  dayReset.title = "Clear today's runs, best and play time from the daily card";
+  daySec.appendChild(dayReset);
+  const goalsBox = node("div", "sob-goals");
+  function goalRow(name) {
+    const el = node("div", "sob-goal");
+    el.setAttribute("data-goal", name);
+    const label = node("i", "", name);
+    const value = node("b", "", "0");
+    const track = node("span", "sob-track");
+    const fill = node("em", "");
+    track.appendChild(fill);
+    el.appendChild(label);
+    el.appendChild(track);
+    el.appendChild(value);
+    goalsBox.appendChild(el);
+    return { el: el, value: value, fill: fill };
+  }
+  const goalRunsRow = goalRow("runs");
+  const goalBestRow = goalRow("best");
+  const goalMinRow = goalRow("play");
+  const dayBars = node("div", "sob-bars");
+  dayBars.title = "Last seven days by local date: bar height is runs against the daily runs goal";
+  const dayCols = [];
+  for (let i = 0; i < 7; i += 1) {
+    const col = node("span", "sob-bday");
+    const bar = node("em", "");
+    const lab = node("u", "", "");
+    col.appendChild(bar);
+    col.appendChild(lab);
+    dayBars.appendChild(col);
+    dayCols.push({ col: col, bar: bar, lab: lab });
+  }
+  dayReset.addEventListener("click", function () {
+    const d = readDaily();
+    delete d.days[dayStamp(Date.now())];
+    S.daily = d;
+    writeDaily();
+    paintDaily();
+    paint();
+    flashSaved();
+  });
+
+  // Session goal card: time or length target with editable number input.
+  const sessGoalSec = node("div", "sob-sec", "session goal");
+  const sessGoalReset = node("button", "sob-mini", "reset goal");
+  sessGoalReset.type = "button";
+  sessGoalReset.title = "Clear progress and arm the session goal again";
+  sessGoalSec.appendChild(sessGoalReset);
+  const sessGoalBox = node("div", "sob-sgoal");
+  sessGoalBox.setAttribute("data-mode", CFG.goalMode === "time" ? "time" : "length");
+  sessGoalBox.setAttribute("data-current", "0");
+  sessGoalBox.setAttribute("data-target", "5000");
+  sessGoalBox.setAttribute("data-progress", "0");
+  sessGoalBox.setAttribute("data-reached", "false");
+  const sessGoalTop = node("div", "sob-sgoal-top");
+  const sessGoalModes = node("div", "sob-sgoal-modes");
+  const sessGoalModeBtns = {};
+  ["length", "time"].forEach(function (mode) {
+    const b = node("button", "sob-sgoal-mode", mode);
+    b.type = "button";
+    b.setAttribute("data-mode", mode);
+    b.setAttribute("aria-pressed", "false");
+    b.title = mode === "time" ? "Session goal measured in minutes" : "Session goal measured in peak length";
+    b.addEventListener("click", function () {
+      if (CFG.goalMode === mode) return;
+      CFG.goalMode = mode;
+      CFG.preset = "custom";
+      saveCfg();
+      resetGoalState();
+      syncPanel();
+      flashSaved();
+      paint();
+    });
+    sessGoalModes.appendChild(b);
+    sessGoalModeBtns[mode] = b;
+  });
+  sessGoalTop.appendChild(sessGoalModes);
+  const sessGoalEdit = node("label", "sob-sgoal-edit");
+  const sessGoalInput = document.createElement("input");
+  sessGoalInput.type = "number";
+  sessGoalInput.className = "sob-sgoal-input";
+  sessGoalInput.setAttribute("aria-label", "Session goal target");
+  sessGoalInput.value = String(CFG.goalMode === "time" ? CFG.goalTimeMin : CFG.goalLen);
+  sessGoalInput.addEventListener("change", function () {
+    const raw = parseFloat(sessGoalInput.value);
+    if (CFG.goalMode === "time") {
+      CFG.goalTimeMin = clamp(Number.isFinite(raw) ? Math.round(raw) : DEFAULTS.goalTimeMin, 1, 240);
+    } else {
+      CFG.goalLen = Math.round(clamp(Number.isFinite(raw) ? raw : DEFAULTS.goalLen, 500, 100000) / 100) * 100;
+    }
+    CFG.preset = "custom";
+    saveCfg();
+    resetGoalState();
+    syncPanel();
+    flashSaved();
+    paint();
+  });
+  const sessGoalUnit = node("span", "sob-sgoal-unit", "length");
+  sessGoalEdit.appendChild(sessGoalInput);
+  sessGoalEdit.appendChild(sessGoalUnit);
+  sessGoalTop.appendChild(sessGoalEdit);
+  const sessGoalRowEl = node("div", "sob-sgoal-row");
+  const sessGoalTrack = node("span", "sob-track");
+  const sessGoalFill = node("em", "");
+  sessGoalTrack.appendChild(sessGoalFill);
+  const sessGoalVal = node("b", "sob-sgoal-val", "0 / 5,000");
+  sessGoalRowEl.appendChild(sessGoalTrack);
+  sessGoalRowEl.appendChild(sessGoalVal);
+  const sessGoalNote = node("div", "sob-sgoal-note", "one alert per goal \u00b7 resets on reload");
+  const sessGoalEta = node("div", "sob-sgoal-eta", "eta \u2014");
+  const sessGoalHist = node("div", "sob-sgoal-hist", "done 0");
+  sessGoalBox.appendChild(sessGoalTop);
+  sessGoalBox.appendChild(sessGoalRowEl);
+  sessGoalBox.appendChild(sessGoalEta);
+  sessGoalBox.appendChild(sessGoalHist);
+  sessGoalBox.appendChild(sessGoalNote);
+  sessGoalReset.addEventListener("click", function () {
+    resetGoalState();
+    syncPanel();
+    flashSaved();
+    paint();
+  });
+
+  const tuneSec = node("div", "sob-sec", "tuning");
+  const sCaution = slider("careful", 0.6, 1.7, 0.05, () => CFG.caution, (v) => (CFG.caution = v), (v) => v.toFixed(2));
+  const sLook = slider("look ahead", 300, 800, 20, () => CFG.horizonMs, (v) => (CFG.horizonMs = v), (v) => v + " ms");
+  const sTurn = slider("turn cost", 0.5, 6, 0.1, () => CFG.turnW, (v) => (CFG.turnW = v), (v) => v.toFixed(1));
+  const sClear = slider("clearance", 0, 240, 1, () => CFG.padExtra, (v) => (CFG.padExtra = v), (v) => "+" + Math.round(v) + " px");
+  sClear.title = "Extra pad around the head in the body and wall model; the turn radius still wins when it is larger";
+  const sBoostGap = slider("boost gap", 100, 600, 10, () => CFG.boostSafe, (v) => (CFG.boostSafe = v), (v) => Math.round(v) + " px");
+  sBoostGap.title = "Nearest enemy head distance below which boost guard holds a boost back";
+  const sBoostDuty = slider("boost duty", 5, 100, 1, () => CFG.boostDuty * 100, (v) => (CFG.boostDuty = v / 100), (v) => Math.round(v) + "%");
+  sBoostDuty.title = "Share of the boost window the boost may run";
+  const sBoostMin = slider("boost min size", 0, 2000, 10, () => CFG.boostMinSize, (v) => (CFG.boostMinSize = v), (v) => commas(Math.round(v)));
+  sBoostMin.title = "Smallest length that may boost";
+  const sSoundVol = slider("cue volume", 0, 100, 5, () => CFG.soundVol * 100, (v) => (CFG.soundVol = v / 100), (v) => Math.round(v) + "%");
+  sSoundVol.title = "Volume of the sound cues";
+  const sWarn = slider("danger distance", 100, 600, 10, () => CFG.warnDist, (v) => (CFG.warnDist = v), (v) => Math.round(v) + " px");
+  sWarn.title = "Nearest enemy head distance that turns on the danger badge, radar ring and diagnostics pill";
+  const sGoalRuns = slider("daily runs", 1, 50, 1, () => CFG.goalRuns, (v) => (CFG.goalRuns = v), (v) => String(Math.round(v)));
+  const sGoalBest = slider("daily best", 1000, 100000, 1000, () => CFG.goalBest, (v) => (CFG.goalBest = v), (v) => commas(v));
+  const sGoalMin = slider("daily minutes", 5, 240, 5, () => CFG.goalMin, (v) => (CFG.goalMin = v), (v) => Math.round(v) + "m");
+
+  const rCircle = checkRow("circle prey", () => CFG.encircle, (v) => (CFG.encircle = v));
+  const sKill = slider("kill weight", 0, 40, 1, () => CFG.killW, (v) => (CFG.killW = v), (v) => String(Math.round(v)));
+  const sHot = slider("hotspot", 0, 50, 1, () => CFG.hotW, (v) => (CFG.hotW = v), (v) => String(Math.round(v)));
+
+  const resetBtn = node("button", "sob-btn ghost", "reset defaults");
+  resetBtn.type = "button";
+  resetBtn.style.marginTop = "10px";
+
+  // Config card: export writes the settings JSON into the box (and tries the
+  // clipboard), import applies whatever JSON sits in the box.
+  const cfgSec = node("div", "sob-sec", "config");
+  const cfgExport = node("button", "sob-mini", "export");
+  cfgExport.type = "button";
+  cfgExport.title = "Show the current settings as JSON and try to copy them";
+  const cfgImport = node("button", "sob-mini", "import");
+  cfgImport.type = "button";
+  cfgImport.title = "Load the settings JSON in the box";
+  cfgSec.appendChild(cfgExport);
+  cfgSec.appendChild(cfgImport);
+  const cfgIo = document.createElement("textarea");
+  cfgIo.className = "sob-io";
+  cfgIo.rows = 3;
+  cfgIo.spellcheck = false;
+  cfgIo.placeholder = "config json";
+  cfgIo.setAttribute("aria-label", "Config JSON");
+  cfgExport.addEventListener("click", function () {
+    cfgIo.value = exportCfg();
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(cfgIo.value).catch(function () {});
+      }
+    } catch (e) {}
+    flashSaved("copied");
+  });
+  cfgImport.addEventListener("click", function () {
+    if (importCfg(cfgIo.value)) {
+      pickOpen = false;
+      syncPanel();
+      applyTheme();
+      applyVisibility();
+      paint();
+      flashSaved("saved");
+    } else {
+      flashSaved("bad config");
+    }
+  });
+
+  const saved = node("div", "sob-saved", "");
+  saved.setAttribute("role", "status");
+  saved.setAttribute("aria-live", "polite");
+  const foot = node("div", "sob-foot");
+  foot.innerHTML =
+    "<b>f6</b> log &nbsp; <b>f7</b> panel &nbsp; <b>f8</b> start/stop<br>" +
+    "<b>f9</b> boost &nbsp; <b>f10</b> stop now<br>" +
+    '<span id="sob-session">session 0:00</span> &nbsp; ' +
+    '<a id="sob-upd" class="sob-upd-pill" data-state="idle" style="display:none" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener noreferrer" aria-label="Check for updates on GitHub" title="Check GitHub for a newer version"><span class="sob-upd-dot" aria-hidden="true"></span><span id="sob-upd-label">check update</span></a> ' +
+    '<a id="sob-upd-get" class="sob-upd-get" target="_blank" rel="noopener noreferrer" hidden></a>' +
+    '<div class="sob-note" id="sob-upd-note"></div>';
+
+  const killSec = node("div", "sob-sec", "kill");
+  body.appendChild(mainBtn);
+  body.appendChild(pick);
+  body.appendChild(seg);
+  body.appendChild(assistBtn);
+  body.appendChild(diag);
+  body.appendChild(tabs);
+  body.appendChild(playSec);
+  body.appendChild(subBoost);
+  body.appendChild(rBoost);
+  body.appendChild(rBoostGuard);
+  body.appendChild(rFarmBoost);
+  body.appendChild(subHunt);
+  body.appendChild(rHunt);
+  body.appendChild(rHuntAssist);
+  body.appendChild(rValue);
+  body.appendChild(subLoop);
+  body.appendChild(rFull);
+  body.appendChild(sLoopCap);
+  body.appendChild(rJoin);
+  body.appendChild(rTilt);
+  body.appendChild(sTiltMax);
+  body.appendChild(rRestart);
+  body.appendChild(rBg);
+  body.appendChild(subSafe);
+  body.appendChild(rEdge);
+  body.appendChild(rLag);
+  body.appendChild(rNet);
+  body.appendChild(rStuck);
+  body.appendChild(rCluster);
+  body.appendChild(rShield);
+  body.appendChild(rWarn);
+  body.appendChild(rSessGoal);
+  body.appendChild(subHud);
+  body.appendChild(rRadar);
+  body.appendChild(rMinimap);
+  body.appendChild(rStats);
+  body.appendChild(rSound);
+  body.appendChild(rBreaks);
+  body.appendChild(runSec);
+  body.appendChild(runBox);
+  body.appendChild(runRate);
+  body.appendChild(runSurvive);
+  body.appendChild(runKpm);
+  body.appendChild(runBoost);
+  body.appendChild(runLoop);
+  body.appendChild(runFps);
+  body.appendChild(runTilt);
+  body.appendChild(runPace);
+  body.appendChild(sessCard);
+  body.appendChild(daySec);
+  body.appendChild(goalsBox);
+  body.appendChild(dayBars);
+  body.appendChild(histSec);
+  body.appendChild(histBars);
+  body.appendChild(histLine);
+  body.appendChild(histFilters);
+  body.appendChild(histBox);
+  body.appendChild(insSec);
+  body.appendChild(insBox);
+  body.appendChild(insFocus);
+  body.appendChild(weekSec);
+  body.appendChild(weekBox);
+  body.appendChild(weekLine);
+  body.appendChild(weekDeltaChip);
+  body.appendChild(recSec);
+  body.appendChild(recBox);
+  body.appendChild(recLine);
+  body.appendChild(recBars);
+  body.appendChild(last14Strip);
+  body.appendChild(last14Line);
+  body.appendChild(lifeSec);
+  body.appendChild(lifeBox);
+  body.appendChild(lifeCauses);
+  body.appendChild(sessGoalSec);
+  body.appendChild(sessGoalBox);
+  body.appendChild(tuneSec);
+  body.appendChild(sCaution);
+  body.appendChild(sLook);
+  body.appendChild(sTurn);
+  body.appendChild(sClear);
+  body.appendChild(sBoostGap);
+  body.appendChild(sBoostDuty);
+  body.appendChild(sBoostMin);
+  body.appendChild(sSoundVol);
+  body.appendChild(sWarn);
+  body.appendChild(sGoalRuns);
+  body.appendChild(sGoalBest);
+  body.appendChild(sGoalMin);
+  body.appendChild(killSec);
+  body.appendChild(rCircle);
+  body.appendChild(sKill);
+  body.appendChild(sHot);
+  body.appendChild(healthSec);
+  body.appendChild(healthReset);
+  body.appendChild(healthBox);
+  body.appendChild(healthLine);
+  body.appendChild(traceSec);
+  body.appendChild(traceBox);
+  body.appendChild(traceWhy);
+  body.appendChild(traceMixLine);
+  body.appendChild(cfgSec);
+  body.appendChild(cfgIo);
+  body.appendChild(resetBtn);
+  body.appendChild(saved);
+  body.appendChild(foot);
+
+  // Tab tags: CSS hides nodes from other tabs. The command bar and footer
+  // have no tag, so they stay on every tab.
+  const TAB_OF = {
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rBg, subSafe, rEdge, rLag, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rRadar, rMinimap, rStats, rSound, rBreaks],
+    stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
+    tune: [tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
+    config: [cfgSec, cfgIo, resetBtn],
+  };
+  Object.keys(TAB_OF).forEach(function (id) {
+    TAB_OF[id].forEach(function (el) {
+      if (el && typeof el.setAttribute === "function") el.setAttribute("data-tab", id);
+    });
+  });
+
+  // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
+  // today goals, weekly recap and the footer). Everything else is marked
+  // data-adv and hidden by CSS while the panel is in simple mode.
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, resetBtn].forEach(function (el) {
+    if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
+  });
+
+  panel.appendChild(head);
+  panel.appendChild(body);
+  (document.body || document.documentElement).appendChild(panel);
+
+  const chip = node("button", "sob sob-chip", "A");
+  chip.type = "button";
+  chip.setAttribute("aria-label", "Open the panel");
+  chip.title = "Open the panel (F7)";
+  (document.body || document.documentElement).appendChild(chip);

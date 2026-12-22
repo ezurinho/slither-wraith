@@ -1,0 +1,271 @@
+  /* ---------------- stats strip ---------------- */
+
+  const stats = node("div", "sob sob-stats");
+  function statCell(label, cls) {
+    const cell = node("span", "sob-stat" + (cls ? " " + cls : ""));
+    cell.appendChild(node("i", "", label));
+    const value = node("b", "", "\u2014");
+    cell.appendChild(value);
+    stats.appendChild(cell);
+    return value;
+  }
+  const stFps = statCell("fps");
+  const stPing = statCell("ping");
+  const stLen = statCell("len", "len");
+  stLen.parentNode.title = "Current length";
+  const stPeak = statCell("peak", "peak");
+  stPeak.parentNode.title = "Longest length of this session";
+  const stRank = statCell("rank");
+  const stHide = node("button", "sob-stats-x", "\u00d7");
+  stHide.type = "button";
+  stHide.setAttribute("aria-label", "Hide the stats strip");
+  stHide.title = "Hide the stats strip";
+  stHide.addEventListener("click", function () {
+    CFG.stats = false;
+    saveCfg();
+    syncPanel();
+    applyVisibility();
+  });
+  stats.appendChild(stHide);
+  (document.body || document.documentElement).appendChild(stats);
+
+  // Dark first: a fresh install and any saved value that is not known
+  // starts in carbon. The header button opens the flat picker.
+  function applyTheme() {
+    const theme = normTheme(CFG.theme);
+    [hud, panel, chip, stats].forEach(function (el) {
+      el.dataset.theme = theme;
+      el.dataset.host = HOST;
+    });
+    recap.dataset.theme = theme;
+    recap.dataset.host = HOST;
+    if (goalToast) {
+      goalToast.dataset.theme = theme;
+      goalToast.dataset.host = HOST;
+    }
+    pTheme.textContent = theme;
+    pTheme.title = "Pick a theme (current: " + theme + ")";
+    pTheme.setAttribute("aria-expanded", String(!!pickOpen));
+    THEMES.forEach(function (name) {
+      pickBtns[name].className = name === theme ? "on" : "";
+      pickBtns[name].setAttribute("aria-pressed", String(name === theme));
+    });
+    pick.style.display = pickOpen ? "flex" : "none";
+    applyMode();
+  }
+
+  function applyMode() {
+    const mode = normMode(CFG.mode);
+    panel.dataset.mode = mode;
+    pMode.textContent = mode;
+    pMode.title = "Panel mode: " + mode + " (click for " + (mode === "simple" ? "advanced" : "simple") + ")";
+    pMode.setAttribute("aria-pressed", String(mode === "advanced"));
+    setTab(panelTab);
+  }
+
+  function checkRow(label, get, set) {
+    const row = node("label", "sob-row");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.className = "sob-check";
+    box.checked = !!get();
+    box.addEventListener("change", function () {
+      set(box.checked);
+      CFG.preset = "custom";
+      saveCfg();
+      syncPanel();
+      applyVisibility();
+      flashSaved();
+    });
+    row.appendChild(box);
+    row.appendChild(node("span", "sob-lab", label));
+    row._box = box;
+    return row;
+  }
+
+  function slider(label, min, max, step, get, set, fmt) {
+    const wrap = node("div", "sob-slider");
+    const top = node("div", "top");
+    const val = node("span", "val", fmt(get()));
+    top.appendChild(node("span", "name", label));
+    top.appendChild(val);
+    const inp = document.createElement("input");
+    inp.type = "range";
+    inp.min = String(min);
+    inp.max = String(max);
+    inp.step = String(step);
+    inp.value = String(get());
+    inp.addEventListener("input", function () {
+      set(parseFloat(inp.value));
+      val.textContent = fmt(get());
+      CFG.preset = "custom";
+      saveCfg();
+      syncPanel();
+      flashSaved();
+    });
+    wrap.appendChild(top);
+    wrap.appendChild(inp);
+    wrap._input = inp;
+    wrap._val = val;
+    wrap._fmt = fmt;
+    wrap._get = get;
+    return wrap;
+  }
+
+  let savedTimer = 0;
+  function flashSaved(msg) {
+    saved.textContent = msg || "saved";
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(function () {
+      saved.textContent = "";
+    }, 900);
+  }
+
+  function applyPreset(name) {
+    const p = PRESETS[name];
+    if (!p) return;
+    Object.assign(CFG, p);
+    CFG.preset = name;
+    saveCfg();
+    syncPanel();
+    flashSaved();
+  }
+
+  function syncPanel() {
+    rBoost._box.checked = !!CFG.boost;
+    rFull._box.checked = CFG.fullAuto !== false;
+    rJoin._box.checked = !!CFG.autoJoin;
+    rRestart._box.checked = CFG.autoRestart !== false;
+    rMinimap._box.checked = CFG.minimap !== false;
+    rShield._box.checked = CFG.spawnShield !== false;
+    rTilt._box.checked = CFG.tiltGuard !== false;
+    rBg._box.checked = CFG.bgPlay !== false;
+    rNet._box.checked = CFG.netGuard !== false;
+    rBoostGuard._box.checked = !!CFG.boostGuard;
+    rFarmBoost._box.checked = !!CFG.farmBoost;
+    rHunt._box.checked = !!CFG.hunt;
+    rHuntAssist._box.checked = !!CFG.huntAssist;
+    rValue._box.checked = !!CFG.valueFood;
+    rSound._box.checked = !!CFG.sound;
+    rBreaks._box.checked = !!CFG.breaks;
+    rStats._box.checked = !!CFG.stats;
+    rRadar._box.checked = !!CFG.radar;
+    rWarn._box.checked = !!CFG.warnAlert;
+    rSessGoal._box.checked = CFG.sessionGoal !== false;
+    const goalModeNow = CFG.goalMode === "time" ? "time" : "length";
+    ["length", "time"].forEach(function (mode) {
+      sessGoalModeBtns[mode].className = "sob-sgoal-mode" + (mode === goalModeNow ? " on" : "");
+      sessGoalModeBtns[mode].setAttribute("aria-pressed", String(mode === goalModeNow));
+    });
+    sessGoalInput.min = goalModeNow === "time" ? "1" : "500";
+    sessGoalInput.max = goalModeNow === "time" ? "240" : "100000";
+    sessGoalInput.step = goalModeNow === "time" ? "1" : "100";
+    sessGoalInput.value = String(goalModeNow === "time" ? CFG.goalTimeMin : CFG.goalLen);
+    sessGoalUnit.textContent = goalModeNow === "time" ? "min" : "length";
+    rEdge._box.checked = !!CFG.edgeGuard;
+    rLag._box.checked = !!CFG.lagGuard;
+    rStuck._box.checked = !!CFG.antiStuck;
+    rCircle._box.checked = !!CFG.encircle;
+    [sCaution, sLook, sTurn, sClear, sKill, sHot].forEach(function (s) {
+      s._input.value = String(s._get());
+      s._val.textContent = s._fmt(s._get());
+    });
+    [sWarn, sGoalRuns, sGoalBest, sGoalMin].forEach(function (s) {
+      s._input.value = String(s._get());
+      s._val.textContent = s._fmt(s._get());
+    });
+    [sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sLoopCap].forEach(function (s) {
+      s._input.value = String(s._get());
+      s._val.textContent = s._fmt(s._get());
+    });
+    sTiltMax._input.value = String(sTiltMax._get());
+    sTiltMax._val.textContent = sTiltMax._fmt(sTiltMax._get());
+    ["safe", "normal", "aggro"].forEach(function (n) {
+      segBtns[n].className = CFG.preset === n ? "on" : "";
+    });
+    assistBtn.textContent = CFG.assist ? "assist on" : "assist off";
+    assistBtn.className = "sob-btn " + (CFG.assist ? "armed" : "ghost");
+    assistBtn.setAttribute("aria-pressed", String(!!CFG.assist));
+  }
+
+  function applyVisibility() {
+    const show = panel.style.display !== "none";
+    panel.style.display = show ? "block" : "none";
+    // The HUD and the stats strip are their own switch: closing the panel must
+    // not hide the live numbers, and the chip is the way back in.
+    hud.style.display = CFG.stats ? "block" : "none";
+    radar.style.display = CFG.radar ? "block" : "none";
+    stats.style.display = CFG.stats ? "flex" : "none";
+    chip.style.display = show ? "none" : "flex";
+    chip.textContent = "wraith";
+  }
+
+  function togglePanel(force) {
+    const show = force !== undefined ? force : panel.style.display === "none";
+    panel.style.display = show ? "block" : "none";
+    applyVisibility();
+  }
+
+  pTheme.addEventListener("click", function () {
+    pickOpen = !pickOpen;
+    applyTheme();
+  });
+  pMode.addEventListener("click", function () {
+    CFG.mode = normMode(CFG.mode) === "advanced" ? "simple" : "advanced";
+    saveCfg();
+    applyMode();
+    flashSaved();
+  });
+  pClose.addEventListener("click", function () {
+    togglePanel(false);
+  });
+  chip.addEventListener("click", function () {
+    togglePanel(true);
+  });
+
+  // Saved panel position: restored at boot, clamped so the header never leaves
+  // the viewport, written back when a drag drops the panel.
+  let panelPos = readPanelPos();
+  function applyPanelPos() {
+    if (!panelPos) return;
+    const vw = typeof window.innerWidth === "number" ? window.innerWidth : 1280;
+    const vh = typeof window.innerHeight === "number" ? window.innerHeight : 800;
+    const w = Math.min(panel.offsetWidth || 302, vw);
+    const left = clamp(panelPos.left, 0, Math.max(0, vw - w));
+    const top = clamp(panelPos.top, 0, Math.max(0, vh - 48));
+    panel.style.left = left + "px";
+    panel.style.top = top + "px";
+    panel.style.right = "auto";
+  }
+
+  let drag = null;
+  head.addEventListener("pointerdown", function (e) {
+    if (e.target === pClose || e.target === pTheme) return;
+    const r = panel.getBoundingClientRect();
+    drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
+    try { if (head.setPointerCapture) head.setPointerCapture(e.pointerId); } catch (e2) {}
+  });
+  head.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (dx || dy) drag.moved = true;
+    panel.style.left = drag.left + dx + "px";
+    panel.style.top = drag.top + dy + "px";
+    panel.style.right = "auto";
+  });
+  head.addEventListener("pointerup", function () {
+    if (drag && drag.moved) {
+      const left = parseFloat(panel.style.left);
+      const top = parseFloat(panel.style.top);
+      if (Number.isFinite(left) && Number.isFinite(top)) {
+        panelPos = { left: left, top: top };
+        writePanelPos(left, top);
+      }
+    }
+    drag = null;
+  });
+  head.addEventListener("pointercancel", function () {
+    drag = null;
+  });
+  window.addEventListener("resize", applyPanelPos);

@@ -162,8 +162,8 @@ function walk(rootEl, cls, out) {
 }
 
 test('6.26 source contract: simple/advanced mode and hidden update pill', () => {
-  assert.match(source, /\/\/ @version\s+6.46.0/);
-  assert.match(source, /const VERSION = "6.46.0";/);
+  assert.match(source, /\/\/ @version\s+6.47.0/);
+  assert.match(source, /const VERSION = "6.47.0";/);
   assert.match(source, /function normMode\(v\) \{\n    return v === "advanced" \? "advanced" : "simple";\n  \}/);
   assert.match(source, /mode: "simple",/);
   assert.match(source, /const pMode = node\("button", "sob-mode", "simple"\);/);

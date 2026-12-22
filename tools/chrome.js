@@ -13,6 +13,18 @@ const READY_MS = 20000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function pathBrowsers() {
+  const names = process.platform === 'win32'
+    ? ['chrome.exe', 'chromium.exe']
+    : ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
+  const dirs = String(process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  const found = [];
+  for (const name of names) {
+    for (const dir of dirs) found.push(path.join(dir, name));
+  }
+  return found;
+}
+
 function findBrowser() {
   const candidates = [];
   for (const key of ['CHROME_PATH', 'CHROME_BIN']) {
@@ -36,7 +48,7 @@ function findBrowser() {
     );
   }
 
-  return candidates.find((candidate) => candidate && fs.existsSync(candidate)) || null;
+  return candidates.concat(pathBrowsers()).find((candidate) => candidate && fs.existsSync(candidate)) || null;
 }
 
 function buildArgs(profile, extraArgs) {
@@ -110,7 +122,7 @@ async function launch(options) {
   const binary = findBrowser();
   if (!binary) return { missing: true };
 
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'chess-wraith-chrome-'));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'slither-wraith-chrome-'));
   const child = spawn(binary, buildArgs(profile, opts.extraArgs), { stdio: 'ignore', detached: true });
   const portFile = path.join(profile, 'DevToolsActivePort');
   const until = Date.now() + READY_MS;
