@@ -486,3 +486,79 @@
     const name = Array.isArray(arr) && arr[v] ? String(arr[v]) : "";
     return "cosmetic " + (name || v);
   }
+
+  // Arena geometry: the game keeps the arena center at (grd, grd) and the
+  // current border radius in flux_grd. flux_grd starts at grd * 0.98 and
+  // shrinks when the server sends a new border. Pages without these values
+  // fall back to a circle of wallRadius around the origin.
+  function arenaInfo(win) {
+    const w = win || window;
+    const g = Number(w && w.grd);
+    const hasGrid = Number.isFinite(g) && g > 0 && g < 2147483647;
+    if (hasGrid) {
+      const f = Number(w && w.flux_grd);
+      const r = Number(w && w.real_flux_grd);
+      const radius = Number.isFinite(f) && f > 0 ? f : g * 0.98;
+      const real = Number.isFinite(r) && r > 0 ? r : radius;
+      return { cx: g, cy: g, r: radius, grd: g, real: real, shrinking: real < radius - 1, source: "game" };
+    }
+    const fallback = Math.max(1, Number(CFG.wallRadius) || 21600);
+    return { cx: 0, cy: 0, r: fallback, grd: 0, real: fallback, shrinking: false, source: "fallback" };
+  }
+
+  // Border pill: shows while the dynamic border is smaller than its start
+  // radius (grd * 0.98) or while it is still shrinking toward the target.
+  function borderState(win) {
+    const a = arenaInfo(win);
+    if (a.source !== "game") return { code: "off", text: "", tone: "off" };
+    const start = a.grd * 0.98;
+    if (a.r >= start - 50 && !a.shrinking) return { code: "off", text: "", tone: "off" };
+    const text = "border " + distText(Math.max(0, a.r)) + (a.shrinking ? " \u00b7 shrink" : "");
+    const tone = a.r < a.grd * 0.7 ? "bad" : "warn";
+    return { code: "on", text: text, tone: tone };
+  }
+
+  // Rank: the game's leaderboard packet keeps the real rank and the total
+  // player count in window.rank and window.slither_count. The local snake
+  // list only holds nearby snakes, so it is only a fallback.
+  function rankInfo(win, self, list) {
+    const w = win || window;
+    const r = Number(w && w.rank);
+    const n = Number(w && w.slither_count);
+    const hasRank = w && w.playing === true && Number.isFinite(r) && r > 0;
+    const total = Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+    if (hasRank) return { rank: Math.round(r), total: total, source: "game" };
+    if (self && Array.isArray(list) && typeof self.sct === "number") {
+      const mine = self.sct;
+      let ahead = 0;
+      for (let i = 0; i < list.length; i += 1) {
+        const s = list[i];
+        if (s && s !== self && !s.dead && typeof s.sct === "number" && s.sct > mine) ahead += 1;
+      }
+      return { rank: ahead + 1, total: 0, source: "local" };
+    }
+    return { rank: null, total: 0, source: "none" };
+  }
+
+  function rankText(info) {
+    if (!info || info.rank == null) return "\u2014";
+    return "#" + info.rank + (info.total > 0 ? " / " + info.total : "");
+  }
+
+  // Background: a flat color replaces the game background pattern while the
+  // option is on. The game rebuilds bgp2 on every connect, so the saved
+  // pattern is restored when the option goes back to "game".
+  function applyBackground() {
+    const want = bgColorValue(CFG.bg);
+    try {
+      const cur = window.bgp2;
+      if (want) {
+        if (cur != null && typeof cur !== "string") S.bgOrig = cur;
+        if (cur !== want) window.bgp2 = want;
+      } else if (typeof cur === "string") {
+        window.bgp2 = S.bgOrig || null;
+        S.bgOrig = null;
+      }
+    } catch (e) {}
+    return want;
+  }

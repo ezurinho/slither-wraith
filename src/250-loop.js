@@ -43,7 +43,9 @@
     if (isFinite(S.x) && isFinite(S.y)) S.deathSpot = { x: S.x, y: S.y };
     showRecap({ len: len, peak: Math.round(S.peak), kills: S.kills, ms: ms, cause: why, best: newBest });
     playCue("death");
-    if (CFG.autoShot && why !== "menu" && len > 0) {
+    const shotDeath = CFG.autoShot && why !== "menu" && len > 0;
+    const shotBest = CFG.autoShotBest && newBest && why !== "menu" && len > 0;
+    if (shotDeath || shotBest) {
       if (!takeScreenshot()) flashSaved("no screenshot");
     }
     return true;
@@ -100,6 +102,7 @@
     S.frames++;
     const t = now();
     applyZoom();
+    applyBackground();
     if (window.playing === true || S.alive) S.skinRolled = false;
     else if (CFG.skinRandom && !S.skinRolled) {
       S.skinRolled = true;
@@ -178,7 +181,7 @@
         S.deadZones.push({ x: S.x, y: S.y, until: Date.now() + 300000 });
         if (S.deadZones.length > 8) S.deadZones.shift();
       }
-      finishRun(t, window.playing === false ? "menu" : S.wallDist < CFG.wallRadius * 0.08 ? "wall" : "enemy");
+      finishRun(t, window.playing === false ? "menu" : S.wallDist < wallR() * 0.08 ? "wall" : "enemy");
       S.heads = [];
       S.headsAt = 0;
       S.nearPrev = null;
@@ -264,7 +267,7 @@
 
     if (t - S.lastMove > 2500) {
       if (S.boosting) setBoost(false);
-      finishRun(t, S.wallDist < CFG.wallRadius * 0.08 ? "wall" : "enemy");
+      finishRun(t, S.wallDist < wallR() * 0.08 ? "wall" : "enemy");
       S.alive = false;
       S.heads = [];
       S.headsAt = 0;

@@ -52,8 +52,17 @@
     const self = w.self;
     S.x = self.xx;
     S.y = self.yy;
-    // The arena is a circle of wallRadius around the origin; touching the wall kills.
-    S.wallDist = CFG.wallRadius - Math.hypot(S.x, S.y);
+    // The game keeps the arena center at (grd, grd) and the current border
+    // radius in flux_grd. Old pages without these values fall back to a
+    // circle of wallRadius around the origin.
+    const arena = arenaInfo(window);
+    S.arenaCx = arena.cx;
+    S.arenaCy = arena.cy;
+    S.arenaR = arena.r;
+    S.arenaGrd = arena.grd;
+    S.arenaReal = arena.real;
+    S.arenaShrink = arena.shrinking;
+    S.wallDist = S.arenaR - Math.hypot(S.x - S.arenaCx, S.y - S.arenaCy);
 
     const pts = self.pts || [];
     const count = typeof self.sct === "number" ? self.sct : pts.length;
@@ -185,11 +194,15 @@
     return S.lagging || S.netLag ? base * 1.25 : base;
   }
 
+  function wallR() {
+    return S.arenaR > 0 ? S.arenaR : CFG.wallRadius;
+  }
+
   // Edge guard: inside the last 6% of the arena radius the wall is close enough
   // that food and prey no longer matter. The plan turns straight inward and the
   // boost stops until the head is back in open water.
   function atEdge() {
-    return CFG.edgeGuard && isFinite(S.wallDist) && S.wallDist < CFG.wallRadius * 0.06;
+    return CFG.edgeGuard && isFinite(S.wallDist) && S.wallDist < wallR() * 0.06;
   }
 
   function edgeSteer(t, dir) {
@@ -198,7 +211,7 @@
       return dir;
     }
     S.edge = true;
-    const inward = Math.atan2(-S.y, -S.x);
+    const inward = Math.atan2((S.arenaCy || 0) - S.y, (S.arenaCx || 0) - S.x);
     S.escDir = inward;
     S.escAt = t;
     return inward;

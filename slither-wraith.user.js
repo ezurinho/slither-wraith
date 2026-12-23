@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.55.0
+// @version      6.56.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.55.0";
+  const VERSION = "6.56.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -243,6 +243,8 @@
     wheelZoom: true,
     autoShot: false,
     autoShotKill: false,
+    autoShotBest: false,
+    bg: "game",
     skinRandom: false,
     lowGraphics: false,
     tiltGuard: true,
@@ -478,6 +480,24 @@
   // every card, slider and the config box. Unknown values fall back to simple.
   function normMode(v) {
     return v === "advanced" ? "advanced" : "simple";
+  }
+
+  // Background: "game" keeps the game's own background image. The other
+  // choices paint one flat color over the game view through window.bgp2.
+  const BG_COLORS = { black: "#000000", slate: "#101820", navy: "#0b1a33", moss: "#0f1f16" };
+  function normBg(v) {
+    const k = String(v == null ? "" : v).trim().toLowerCase();
+    if (BG_COLORS[k]) return k;
+    if (/^#[0-9a-f]{6}$/.test(k)) return k;
+    return "game";
+  }
+  function bgColorValue(v) {
+    const k = normBg(v);
+    if (k === "game") return "";
+    return BG_COLORS[k] || k;
+  }
+  function bgLabel(v) {
+    return "background " + normBg(v);
   }
 
   // Run history and lifetime totals live in localStorage and survive reloads.
@@ -1533,6 +1553,8 @@
     c.wheelZoom = c.wheelZoom !== false;
     c.autoShot = c.autoShot === true;
     c.autoShotKill = c.autoShotKill === true;
+    c.autoShotBest = c.autoShotBest === true;
+    c.bg = normBg(c.bg);
     c.skinRandom = c.skinRandom === true;
     c.lowGraphics = c.lowGraphics === true;
     c.warnAlert = c.warnAlert !== false;
@@ -2040,6 +2062,14 @@
     killSession: 0,
     deathSpot: null,
     wallDist: Infinity,
+    arenaCx: 0,
+    arenaCy: 0,
+    arenaR: 0,
+    arenaGrd: 0,
+    arenaReal: 0,
+    arenaShrink: false,
+    bgOrig: null,
+    rankTotal: 0,
     edge: false,
     trackX: 0,
     trackY: 0,
@@ -2700,6 +2730,82 @@
     return "cosmetic " + (name || v);
   }
 
+  // Arena geometry: the game keeps the arena center at (grd, grd) and the
+  // current border radius in flux_grd. flux_grd starts at grd * 0.98 and
+  // shrinks when the server sends a new border. Pages without these values
+  // fall back to a circle of wallRadius around the origin.
+  function arenaInfo(win) {
+    const w = win || window;
+    const g = Number(w && w.grd);
+    const hasGrid = Number.isFinite(g) && g > 0 && g < 2147483647;
+    if (hasGrid) {
+      const f = Number(w && w.flux_grd);
+      const r = Number(w && w.real_flux_grd);
+      const radius = Number.isFinite(f) && f > 0 ? f : g * 0.98;
+      const real = Number.isFinite(r) && r > 0 ? r : radius;
+      return { cx: g, cy: g, r: radius, grd: g, real: real, shrinking: real < radius - 1, source: "game" };
+    }
+    const fallback = Math.max(1, Number(CFG.wallRadius) || 21600);
+    return { cx: 0, cy: 0, r: fallback, grd: 0, real: fallback, shrinking: false, source: "fallback" };
+  }
+
+  // Border pill: shows while the dynamic border is smaller than its start
+  // radius (grd * 0.98) or while it is still shrinking toward the target.
+  function borderState(win) {
+    const a = arenaInfo(win);
+    if (a.source !== "game") return { code: "off", text: "", tone: "off" };
+    const start = a.grd * 0.98;
+    if (a.r >= start - 50 && !a.shrinking) return { code: "off", text: "", tone: "off" };
+    const text = "border " + distText(Math.max(0, a.r)) + (a.shrinking ? " \u00b7 shrink" : "");
+    const tone = a.r < a.grd * 0.7 ? "bad" : "warn";
+    return { code: "on", text: text, tone: tone };
+  }
+
+  // Rank: the game's leaderboard packet keeps the real rank and the total
+  // player count in window.rank and window.slither_count. The local snake
+  // list only holds nearby snakes, so it is only a fallback.
+  function rankInfo(win, self, list) {
+    const w = win || window;
+    const r = Number(w && w.rank);
+    const n = Number(w && w.slither_count);
+    const hasRank = w && w.playing === true && Number.isFinite(r) && r > 0;
+    const total = Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+    if (hasRank) return { rank: Math.round(r), total: total, source: "game" };
+    if (self && Array.isArray(list) && typeof self.sct === "number") {
+      const mine = self.sct;
+      let ahead = 0;
+      for (let i = 0; i < list.length; i += 1) {
+        const s = list[i];
+        if (s && s !== self && !s.dead && typeof s.sct === "number" && s.sct > mine) ahead += 1;
+      }
+      return { rank: ahead + 1, total: 0, source: "local" };
+    }
+    return { rank: null, total: 0, source: "none" };
+  }
+
+  function rankText(info) {
+    if (!info || info.rank == null) return "\u2014";
+    return "#" + info.rank + (info.total > 0 ? " / " + info.total : "");
+  }
+
+  // Background: a flat color replaces the game background pattern while the
+  // option is on. The game rebuilds bgp2 on every connect, so the saved
+  // pattern is restored when the option goes back to "game".
+  function applyBackground() {
+    const want = bgColorValue(CFG.bg);
+    try {
+      const cur = window.bgp2;
+      if (want) {
+        if (cur != null && typeof cur !== "string") S.bgOrig = cur;
+        if (cur !== want) window.bgp2 = want;
+      } else if (typeof cur === "string") {
+        window.bgp2 = S.bgOrig || null;
+        S.bgOrig = null;
+      }
+    } catch (e) {}
+    return want;
+  }
+
   /* ---------------- perception ---------------- */
 
   function updateSpeed(x, y) {
@@ -2754,8 +2860,17 @@
     const self = w.self;
     S.x = self.xx;
     S.y = self.yy;
-    // The arena is a circle of wallRadius around the origin; touching the wall kills.
-    S.wallDist = CFG.wallRadius - Math.hypot(S.x, S.y);
+    // The game keeps the arena center at (grd, grd) and the current border
+    // radius in flux_grd. Old pages without these values fall back to a
+    // circle of wallRadius around the origin.
+    const arena = arenaInfo(window);
+    S.arenaCx = arena.cx;
+    S.arenaCy = arena.cy;
+    S.arenaR = arena.r;
+    S.arenaGrd = arena.grd;
+    S.arenaReal = arena.real;
+    S.arenaShrink = arena.shrinking;
+    S.wallDist = S.arenaR - Math.hypot(S.x - S.arenaCx, S.y - S.arenaCy);
 
     const pts = self.pts || [];
     const count = typeof self.sct === "number" ? self.sct : pts.length;
@@ -2887,11 +3002,15 @@
     return S.lagging || S.netLag ? base * 1.25 : base;
   }
 
+  function wallR() {
+    return S.arenaR > 0 ? S.arenaR : CFG.wallRadius;
+  }
+
   // Edge guard: inside the last 6% of the arena radius the wall is close enough
   // that food and prey no longer matter. The plan turns straight inward and the
   // boost stops until the head is back in open water.
   function atEdge() {
-    return CFG.edgeGuard && isFinite(S.wallDist) && S.wallDist < CFG.wallRadius * 0.06;
+    return CFG.edgeGuard && isFinite(S.wallDist) && S.wallDist < wallR() * 0.06;
   }
 
   function edgeSteer(t, dir) {
@@ -2900,7 +3019,7 @@
       return dir;
     }
     S.edge = true;
-    const inward = Math.atan2(-S.y, -S.x);
+    const inward = Math.atan2((S.arenaCy || 0) - S.y, (S.arenaCx || 0) - S.x);
     S.escDir = inward;
     S.escAt = t;
     return inward;
@@ -3028,15 +3147,23 @@
   function pickRoam(t) {
     S.deadZones = S.deadZones.filter((d) => d.until > t);
 
-    const lim = CFG.wallRadius * CFG.wallSoft * 0.92;
+    const cx = S.arenaCx || 0;
+    const cy = S.arenaCy || 0;
+    const lim = wallR() * CFG.wallSoft * 0.92;
     let best = null;
 
     for (let i = 0; i < 26; i++) {
       const a = rand(0, TAU);
       const d = rand(1100, 4200);
-      const x = clamp(S.x + Math.cos(a) * d, -lim, lim);
-      const y = clamp(S.y + Math.sin(a) * d, -lim, lim);
-      if (Math.hypot(x, y) > lim) continue;
+      let x = S.x + Math.cos(a) * d;
+      let y = S.y + Math.sin(a) * d;
+      const ox = x - cx;
+      const oy = y - cy;
+      const od = Math.hypot(ox, oy);
+      if (od > lim) {
+        x = cx + (ox / od) * lim;
+        y = cy + (oy / od) * lim;
+      }
 
       const z = S.zones.get(zoneKey(x, y));
       const fresh = z ? clamp((t - z.at) / 60000, 0, 1) : 1;
@@ -3057,7 +3184,9 @@
   }
 
   function routeTo(tx, ty, t) {
-    const lim = CFG.wallRadius * CFG.wallSoft * 0.95;
+    const cx = S.arenaCx || 0;
+    const cy = S.arenaCy || 0;
+    const lim = wallR() * CFG.wallSoft * 0.95;
     let x = S.x;
     let y = S.y;
     let hop = null;
@@ -3068,7 +3197,7 @@
         const a = (k / 8) * TAU;
         const nx = x + Math.cos(a) * 1000;
         const ny = y + Math.sin(a) * 1000;
-        if (Math.hypot(nx, ny) > lim) continue;
+        if (Math.hypot(nx - cx, ny - cy) > lim) continue;
 
         const z = S.zones.get(zoneKey(nx, ny));
         const fresh = z ? clamp((t - z.at) / 60000, 0, 1) : 1;
@@ -3311,7 +3440,7 @@
     if (!CFG.huntAssist) return null;
     if (atEdge()) return null;
     if (CFG.lagGuard && S.lagging) return null;
-    if (Math.hypot(S.x, S.y) > CFG.wallRadius * CFG.wallSoft * 0.88) return null;
+    if (Math.hypot(S.x - (S.arenaCx || 0), S.y - (S.arenaCy || 0)) > wallR() * CFG.wallSoft * 0.88) return null;
     if (S.ptsLen < 12) return null;
     let best = null;
     for (let i = 0; i < S.heads.length && i < 8; i++) {
@@ -3395,7 +3524,9 @@
 
     const lag = clamp(now() - S.percAt, 0, 140);
     const pad = ownPad() + S.speed * lag;
-    const lim = CFG.wallRadius * CFG.wallSoft;
+    const cx = S.arenaCx || 0;
+    const cy = S.arenaCy || 0;
+    const lim = wallR() * CFG.wallSoft;
     const steps = simSteps(speed);
     const stepMs = CFG.horizonMs / steps;
     const maxTurn = simTurnCap(stepMs);
@@ -3419,9 +3550,9 @@
       const dh = headDangerAt(x, y, tMs, headReach) * near;
       if (dh > danger) danger = dh;
 
-      const rr = Math.hypot(x, y);
+      const rr = Math.hypot(x - cx, y - cy);
       if (rr > lim) {
-        const w = (rr - lim) / (CFG.wallRadius - lim);
+        const w = (rr - lim) / (wallR() - lim);
         if (w > wall) wall = w;
       }
 
@@ -3543,9 +3674,9 @@
       for (let i = 0; i < od.length; i++) cands.push(od[i]);
     }
 
-    const rr = Math.hypot(S.x, S.y);
-    if (rr > CFG.wallRadius * CFG.wallSoft * 0.8) {
-      const inward = Math.atan2(-S.y, -S.x);
+    const rr = Math.hypot(S.x - (S.arenaCx || 0), S.y - (S.arenaCy || 0));
+    if (rr > wallR() * CFG.wallSoft * 0.8) {
+      const inward = Math.atan2((S.arenaCy || 0) - S.y, (S.arenaCx || 0) - S.x);
       cands.push(wrap(inward + 0.55));
       cands.push(wrap(inward - 0.55));
     }
@@ -3736,8 +3867,10 @@
         const esc = escapeDir();
         let dir = esc;
         if (dir === null) {
-          const d = Math.hypot(x, y);
-          dir = d > 40 ? wrap(Math.atan2(-y, -x)) : wrap(S.cursor + Math.PI * 0.5);
+          const cx = S.arenaCx || 0;
+          const cy = S.arenaCy || 0;
+          const d = Math.hypot(x - cx, y - cy);
+          dir = d > 40 ? wrap(Math.atan2(cy - y, cx - x)) : wrap(S.cursor + Math.PI * 0.5);
         }
         S.stuck = true;
         S.stuckUntil = t + CFG.stuckHoldMs;
@@ -3829,7 +3962,7 @@
     const H = CFG.human;
     const budgetOk = boostUsedMs() / CFG.boostWindowMs < CFG.boostDuty;
     const bigEnough = S.size > CFG.boostMinSize;
-    const walled = Math.hypot(S.x, S.y) > CFG.wallRadius * (CFG.wallSoft + 0.03) || atEdge();
+    const walled = Math.hypot(S.x - (S.arenaCx || 0), S.y - (S.arenaCy || 0)) > wallR() * (CFG.wallSoft + 0.03) || atEdge();
     // Boost guard: an enemy head inside the gap means tight water. A live
     // boost is dropped when the head closes inside 60% of the gap; an escape
     // boost is always allowed because it is the way out.
@@ -4337,6 +4470,7 @@
   .sob-mini:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}
   .sob-mini:active{transform:translateY(0) scale(.98)}
   .sob-mini:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+  .sob-mini.on{color:var(--acc-2);border-color:var(--acc-line);background:var(--acc-bg)}
   .sob-pick{display:none;flex-wrap:wrap;gap:6px;margin:2px 0 10px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--raise)}
   .sob-pick button{cursor:pointer;font:inherit;font-size:10px;letter-spacing:.03em;padding:4px 9px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--mut)}
   .sob-pick button:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}
@@ -4928,6 +5062,9 @@
   const dWall = node("span", "", "wall \u2014");
   dWall.style.display = "none";
   dWall.title = "Distance to the arena wall; it kills on contact";
+  const dBorder = node("span", "", "border");
+  dBorder.style.display = "none";
+  dBorder.title = "The dynamic arena border has shrunk; the wall is closer than the start radius";
   const dZoom = node("span", "", "zoom");
   dZoom.style.display = "none";
   dZoom.title = "View zoom is not 1.00x; z / x / c or the mouse wheel changes it";
@@ -4939,6 +5076,7 @@
   diag.appendChild(dRun);
   diag.appendChild(dServer);
   diag.appendChild(dWall);
+  diag.appendChild(dBorder);
   diag.appendChild(dZoom);
   diag.appendChild(dLow);
   const dEdge = node("span", "", "edge guard");
@@ -5031,6 +5169,8 @@
   rShot.title = "Save a PNG of the game canvas when a run ends (not on the menu or an empty run)";
   const rShotKill = checkRow("shot on kill", () => CFG.autoShotKill === true, (v) => (CFG.autoShotKill = v));
   rShotKill.title = "Save a PNG of the game canvas when a kill is recorded";
+  const rShotBest = checkRow("shot on best", () => CFG.autoShotBest === true, (v) => (CFG.autoShotBest = v));
+  rShotBest.title = "Save a PNG of the game canvas when a run beats your saved best";
   const serverNow = node("div", "sob-srv-now sob-server-now", "server auto");
   serverNow.title = "Current server, a forced server for the next join, or auto";
   const serverBox = node("div", "sob-srv-box");
@@ -5240,6 +5380,27 @@
   cosmeticBtns.appendChild(cosmeticPrevBtn);
   cosmeticBtns.appendChild(cosmeticNextBtn);
   cosmeticBtns.appendChild(cosmeticNoneBtn);
+  const subBg = node("div", "sob-sub", "background");
+  const bgNow = node("div", "sob-skin-now", "background game");
+  bgNow.title = "Current game background";
+  const bgBtns = node("div", "sob-srv-row");
+  const bgChoices = ["game", "black", "slate", "navy", "moss"];
+  const bgBtnMap = {};
+  bgChoices.forEach(function (name) {
+    const b = node("button", "sob-mini", name);
+    b.type = "button";
+    b.title = name === "game" ? "Use the game background image" : "Paint the game background " + name;
+    b.addEventListener("click", function () {
+      CFG.bg = name;
+      saveCfg();
+      applyBackground();
+      syncPanel();
+      flashSaved(bgLabel(CFG.bg));
+      paint();
+    });
+    bgBtnMap[name] = b;
+    bgBtns.appendChild(b);
+  });
   let srvAt = 0;
   let srvSig = "";
   function refreshServerList(force) {
@@ -6007,6 +6168,7 @@
   body.appendChild(rBreaks);
   body.appendChild(rShot);
   body.appendChild(rShotKill);
+  body.appendChild(rShotBest);
   body.appendChild(subServer);
   body.appendChild(serverNow);
   body.appendChild(serverBox);
@@ -6022,6 +6184,9 @@
   body.appendChild(subCosmetic);
   body.appendChild(cosmeticNow);
   body.appendChild(cosmeticBtns);
+  body.appendChild(subBg);
+  body.appendChild(bgNow);
+  body.appendChild(bgBtns);
   refreshSavedServers();
   body.appendChild(runSec);
   body.appendChild(runBox);
@@ -6104,7 +6269,7 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, subBg, bgNow, bgBtns],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, lbSec, lbBox, lbLine, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, nameSec, nameRow, keysSec, keysBox, keysLine, resetBtn],
@@ -6118,7 +6283,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rShotKill, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverSavedRow, serverSavedBox, rBestJoin, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, subBg, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rShotKill, rShotBest, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverSavedRow, serverSavedBox, rBestJoin, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, bgNow, bgBtns, bgBtnMap.game, bgBtnMap.black, bgBtnMap.slate, bgBtnMap.navy, bgBtnMap.moss, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 
@@ -6356,6 +6521,13 @@
     rBreaks._box.checked = !!CFG.breaks;
     rShot._box.checked = CFG.autoShot === true;
     rShotKill._box.checked = CFG.autoShotKill === true;
+    rShotBest._box.checked = CFG.autoShotBest === true;
+    bgNow.textContent = bgLabel(CFG.bg);
+    bgChoices.forEach(function (name) {
+      const on = normBg(CFG.bg) === name;
+      bgBtnMap[name].className = "sob-mini" + (on ? " on" : "");
+      bgBtnMap[name].setAttribute("aria-pressed", String(on));
+    });
     rSkin._box.checked = CFG.skinRandom === true;
     rStats._box.checked = !!CFG.stats;
     rHud._box.checked = CFG.hud !== false;
@@ -6875,7 +7047,7 @@
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
-    const view = minimapView(CFG.wallRadius, size);
+    const view = minimapView(wallR(), size);
     let acc = "#3ddc8f";
     try {
       if (typeof window.getComputedStyle === "function") {
@@ -6890,9 +7062,9 @@
     ctx.strokeStyle = acc;
     ctx.globalAlpha = 0.45;
     ctx.lineWidth = 1;
-    const wall = minimapPoint(0, 0, S.x, S.y, view);
+    const wall = minimapPoint(S.arenaCx || 0, S.arenaCy || 0, S.x, S.y, view);
     ctx.beginPath();
-    ctx.arc(wall.x, wall.y, Math.max(2, CFG.wallRadius * view.scale), 0, Math.PI * 2);
+    ctx.arc(wall.x, wall.y, Math.max(2, wallR() * view.scale), 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
     const foods = S.radarFoods || [];
@@ -6968,15 +7140,15 @@
     ctx.stroke();
     ctx.globalAlpha = 1;
 
-    // Arena wall: a circle of wallRadius around world origin. It is drawn only
-    // when the wall is inside or close to the radar window, in red when close.
+    // Arena wall: a circle around the arena center. It is drawn only when the
+    // wall is inside or close to the radar window, in red when close.
     if (isFinite(S.wallDist) && Math.abs(S.wallDist) < span * 1.6) {
-      const wx = -S.x * scale;
-      const wy = -S.y * scale;
-      const wr = CFG.wallRadius * scale;
+      const wx = ((S.arenaCx || 0) - S.x) * scale;
+      const wy = ((S.arenaCy || 0) - S.y) * scale;
+      const wr = wallR() * scale;
       if (wr > 0 && wr < 6000) {
         ctx.save();
-        ctx.strokeStyle = S.wallDist < CFG.wallRadius * 0.2 ? "#e2573c" : "#e2b13c";
+        ctx.strokeStyle = S.wallDist < wallR() * 0.2 ? "#e2573c" : "#e2b13c";
         ctx.lineWidth = 2;
         ctx.globalAlpha = 0.9;
         ctx.beginPath();
@@ -7073,18 +7245,15 @@
     if (length > S.peakLen) S.peakLen = length;
     stPeak.textContent = S.peakLen > 0 ? commas(S.peakLen) : "\u2014";
     stPing.textContent = S.ping == null ? "\u2014" : S.ping + " ms";
-    let rank = null;
-    if (self && Array.isArray(list) && typeof self.sct === "number") {
-      const mine = self.sct;
-      let ahead = 0;
-      for (let i = 0; i < list.length; i += 1) {
-        const s = list[i];
-        if (s && s !== self && !s.dead && typeof s.sct === "number" && s.sct > mine) ahead += 1;
-      }
-      rank = ahead + 1;
-    }
-    S.rank = rank;
-    stRank.textContent = rank == null ? "\u2014" : "#" + rank;
+    const info = rankInfo(window, self, list);
+    S.rank = info.rank;
+    S.rankTotal = info.total;
+    stRank.textContent = rankText(info);
+    stRank.parentNode.title = info.rank == null
+      ? "Rank"
+      : info.source === "game"
+        ? "Rank " + info.rank + (info.total > 0 ? " of " + info.total + " players" : "")
+        : "Rank " + info.rank + " (nearby snakes only)";
   }
 
   // Round trip to the page origin, once every 15 s. It is a probe, not the
@@ -7433,12 +7602,20 @@
     } else {
       dHunt.style.display = "none";
     }
-    if (isFinite(S.wallDist) && S.wallDist < CFG.wallRadius * 0.5) {
+    if (isFinite(S.wallDist) && S.wallDist < wallR() * 0.5) {
       dWall.textContent = "wall " + distText(Math.max(0, S.wallDist));
-      dWall.className = S.wallDist < CFG.wallRadius * 0.2 ? "bad" : "warn";
+      dWall.className = S.wallDist < wallR() * 0.2 ? "bad" : "warn";
       dWall.style.display = "";
     } else {
       dWall.style.display = "none";
+    }
+    const bs = borderState(window);
+    if (bs.code !== "off") {
+      dBorder.textContent = bs.text;
+      dBorder.className = bs.tone;
+      dBorder.style.display = "";
+    } else {
+      dBorder.style.display = "none";
     }
     if (atEdge()) {
       dEdge.style.display = "";
@@ -7945,7 +8122,9 @@
     if (isFinite(S.x) && isFinite(S.y)) S.deathSpot = { x: S.x, y: S.y };
     showRecap({ len: len, peak: Math.round(S.peak), kills: S.kills, ms: ms, cause: why, best: newBest });
     playCue("death");
-    if (CFG.autoShot && why !== "menu" && len > 0) {
+    const shotDeath = CFG.autoShot && why !== "menu" && len > 0;
+    const shotBest = CFG.autoShotBest && newBest && why !== "menu" && len > 0;
+    if (shotDeath || shotBest) {
       if (!takeScreenshot()) flashSaved("no screenshot");
     }
     return true;
@@ -8002,6 +8181,7 @@
     S.frames++;
     const t = now();
     applyZoom();
+    applyBackground();
     if (window.playing === true || S.alive) S.skinRolled = false;
     else if (CFG.skinRandom && !S.skinRolled) {
       S.skinRolled = true;
@@ -8080,7 +8260,7 @@
         S.deadZones.push({ x: S.x, y: S.y, until: Date.now() + 300000 });
         if (S.deadZones.length > 8) S.deadZones.shift();
       }
-      finishRun(t, window.playing === false ? "menu" : S.wallDist < CFG.wallRadius * 0.08 ? "wall" : "enemy");
+      finishRun(t, window.playing === false ? "menu" : S.wallDist < wallR() * 0.08 ? "wall" : "enemy");
       S.heads = [];
       S.headsAt = 0;
       S.nearPrev = null;
@@ -8166,7 +8346,7 @@
 
     if (t - S.lastMove > 2500) {
       if (S.boosting) setBoost(false);
-      finishRun(t, S.wallDist < CFG.wallRadius * 0.08 ? "wall" : "enemy");
+      finishRun(t, S.wallDist < wallR() * 0.08 ? "wall" : "enemy");
       S.alive = false;
       S.heads = [];
       S.headsAt = 0;
@@ -9033,7 +9213,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, simTurnCap: simTurnCap, applyZoom: applyZoom, safeTick: safeTick, noteError: noteError, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, wakeSupported: wakeSupported, wakeWanted: wakeWanted, wakeHeld: wakeHeld, wakeState: wakeState, syncWake: syncWake, releaseWake: releaseWake, toggleBot: toggleBot, netOutage: netOutage, netGuardStep: netGuardStep, reconnectNeeded: reconnectNeeded, reconnectState: reconnectState, reconnectTick: reconnectTick, readBudget: readBudget, flushBudget: flushBudget, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, syncPanel: syncPanel, refreshServerList: refreshServerList, refreshSavedServers: refreshSavedServers, readSavedServers: readSavedServers, writeSavedServers: writeSavedServers, saveServer: saveServer, removeSavedServer: removeSavedServer, clearSavedServers: clearSavedServers, skinPrev: skinPrev, skinSet: skinSet, applyLowGraphics: applyLowGraphics, bestServer: bestServer, applyBestServer: applyBestServer, leaderboardRows: leaderboardRows, leaderboardLine: leaderboardLine, serverAddr: serverAddr, readName: readName, writeName: writeName, applyName: applyName, clearName: clearName, cosmeticMax: cosmeticMax, cosmeticUnlocked: cosmeticUnlocked, cosmeticCurrent: cosmeticCurrent, cosmeticApply: cosmeticApply, cosmeticNext: cosmeticNext, cosmeticPrev: cosmeticPrev, cosmeticClear: cosmeticClear, cosmeticLabel: cosmeticLabel, keyAction: keyAction, keyFor: keyFor, setKey: setKey, resetKeys: resetKeys, normKey: normKey, keyLabel: keyLabel, keysLineText: keysLineText, keyHelpHtml: keyHelpHtml, startRebind: startRebind, cancelRebind: cancelRebind, finishRebind: finishRebind, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; }, onKeyDown: onKeyDown, onWheel: onWheel, zoomStep: zoomStep, resetZoom: resetZoom, setZoom: setZoom, zoomValue: zoomValue, takeScreenshot: takeScreenshot, serverLabel: serverLabel, serverList: serverList, parseServer: parseServer, setServer: setServer, joinServer: joinServer, clearServer: clearServer, serverNowText: serverNowText, skinNext: skinNext, skinRandom: skinRandom, skinLabel: skinLabel, skinApply: skinApply, skinCurrent: skinCurrent, skinMax: skinMax, humanTick: humanTick },
+    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, simTurnCap: simTurnCap, applyZoom: applyZoom, safeTick: safeTick, noteError: noteError, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, wakeSupported: wakeSupported, wakeWanted: wakeWanted, wakeHeld: wakeHeld, wakeState: wakeState, syncWake: syncWake, releaseWake: releaseWake, toggleBot: toggleBot, netOutage: netOutage, netGuardStep: netGuardStep, reconnectNeeded: reconnectNeeded, reconnectState: reconnectState, reconnectTick: reconnectTick, readBudget: readBudget, flushBudget: flushBudget, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, syncPanel: syncPanel, refreshServerList: refreshServerList, refreshSavedServers: refreshSavedServers, readSavedServers: readSavedServers, writeSavedServers: writeSavedServers, saveServer: saveServer, removeSavedServer: removeSavedServer, clearSavedServers: clearSavedServers, skinPrev: skinPrev, skinSet: skinSet, applyLowGraphics: applyLowGraphics, bestServer: bestServer, applyBestServer: applyBestServer, leaderboardRows: leaderboardRows, leaderboardLine: leaderboardLine, serverAddr: serverAddr, readName: readName, writeName: writeName, applyName: applyName, clearName: clearName, cosmeticMax: cosmeticMax, cosmeticUnlocked: cosmeticUnlocked, cosmeticCurrent: cosmeticCurrent, cosmeticApply: cosmeticApply, cosmeticNext: cosmeticNext, cosmeticPrev: cosmeticPrev, cosmeticClear: cosmeticClear, cosmeticLabel: cosmeticLabel, arenaInfo: arenaInfo, borderState: borderState, rankInfo: rankInfo, rankText: rankText, applyBackground: applyBackground, bgColorValue: bgColorValue, bgLabel: bgLabel, normBg: normBg, wallR: wallR, keyAction: keyAction, keyFor: keyFor, setKey: setKey, resetKeys: resetKeys, normKey: normKey, keyLabel: keyLabel, keysLineText: keysLineText, keyHelpHtml: keyHelpHtml, startRebind: startRebind, cancelRebind: cancelRebind, finishRebind: finishRebind, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; }, onKeyDown: onKeyDown, onWheel: onWheel, zoomStep: zoomStep, resetZoom: resetZoom, setZoom: setZoom, zoomValue: zoomValue, takeScreenshot: takeScreenshot, serverLabel: serverLabel, serverList: serverList, parseServer: parseServer, setServer: setServer, joinServer: joinServer, clearServer: clearServer, serverNowText: serverNowText, skinNext: skinNext, skinRandom: skinRandom, skinLabel: skinLabel, skinApply: skinApply, skinCurrent: skinCurrent, skinMax: skinMax, humanTick: humanTick },
   };
 
   paint();

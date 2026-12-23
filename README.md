@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.55.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.56.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.55.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.56.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -122,10 +122,20 @@ out the autopilot stops.
   save the game canvas as `slither-<time>.png`. A canvas the browser refuses to
   read shows `no screenshot` and saves nothing. The **shot on death** row saves
   one more PNG when a run ends, except on the menu or an empty run. The **shot
-  on kill** row saves a PNG when a kill is recorded.
+  on kill** row saves a PNG when a kill is recorded. The **shot on best** row
+  saves one PNG when a run beats the saved best. With shot on death on too, a
+  new best still saves one shot.
 - **Server pill**: while a race is live the diagnostics row shows `server
   ip:port` from the game's own server object (`window.bso`). It hides in the
   menu and when the page has no server data.
+- **Arena wall**: the game keeps the arena center at `(grd, grd)` and the
+  current border radius in `flux_grd` (it starts at `grd * 0.98` and shrinks).
+  The wall distance, edge guard, inward steering, wall risk, boost wall check,
+  death cause, minimap and HUD wall all use that real center and radius. Pages
+  without `grd` keep the old circle of `wallRadius` around the origin.
+- **Border pill**: when the dynamic border has shrunk below its start radius
+  the diagnostics row shows `border 15.0k`, and `border 15.8k · shrink` while
+  it is still shrinking. It turns red under 70% of `grd`.
 - **Server picker** (advanced, play tab, `server` card): shows the current
   server, a server set for the next join, or `server auto`. The list reads the
   game's own `window.sos` list (active servers only, sorted by ping then
@@ -152,6 +162,11 @@ out the autopilot stops.
   accessory, the `prev cosmetic` and `next cosmetic` buttons cycle the
   unlocked items from the game's `actco` list, and `none` removes it. Changes
   write `localStorage.cosmetic` and set `slither.accessory` while live.
+- **Background picker** (advanced, play tab, `background` card): shows the
+  current background and adds `game`, `black`, `slate`, `navy` and `moss`. The
+  flat colors paint the game view through `window.bgp2`; `game` restores the
+  game background pattern. The choice is saved in `sl.ui` (`bg`) and carried
+  by export/import.
 - **Player name** (advanced, config tab, `name` card): saves a player name in
   `sl.name` (up to 24 chars) and fills the game `#nick` box on boot. `set`
   saves and fills the box; `clear` forgets the name and empties the box.
@@ -335,7 +350,10 @@ every config key.
 - **Self update**: the footer checks `api.github.com/.../releases/latest` at open and every 10 minutes (CORS `*`). Raw `main` meta and the release meta URL are fallbacks. It stays silent unless a newer tag exists. When the API lists the script asset and its SHA-256 digest, the script downloads the file from raw GitHub at the tag (CORS `*`). It checks the SHA-256 against the GitHub asset digest and the release `SHA256SUMS.txt`, checks the `@version` line, and saves the code in `localStorage` (`sl.upd.stage`). No clicks: the pill reads `update vX.Y.Z ready` with a `reload` link. The next page load runs the saved copy first. If the saved copy throws or does not finish booting, the script drops it, remembers that hash as failed (`sl.upd.failed`) and boots the installed copy (rollback). A saved copy older than or equal to the installed version never runs. A missing checksum, a mismatch, a wrong version or full storage saves nothing (fail closed). The finished check is cached per release for six hours. The manual `download vX.Y.Z` link verifies and saves the file the same way. On any failure it opens the GitHub release instead. Tampermonkey's `@updateURL` and `@downloadURL` stay as a second update path.
 - **Minimap and session summary**: a 140x140 minimap in the HUD (arena wall, you, enemies, food; `minimap` toggle) and a `.sob-sesscard` with runs, best, time, kills and mean length. **Auto restart** (on) presses Play Again after a 0.8-2.2 s wait on the menu.
 - **Stats strip**: a compact bar with fps, ping to the page origin, length, session peak and
-  rank by length among the snakes loaded in the tab.
+  rank. The rank reads the game leaderboard packet (`window.rank` and
+  `window.slither_count`) and shows `#3 / 412` with the title `Rank 3 of 412
+  players`. The local snake count is only a fallback when the game rank is
+  missing.
 - **Both entry domains**: the script and manifest match `slither.io`, `www.slither.io`,
   `slither.com` and `www.slither.com`; both domains serve the same start page and
   `tools/domains-check.js` proves the panel mounts on all four, including `http://slither.com/io`.
@@ -349,12 +367,13 @@ every config key.
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
 - **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap` / `loop cap`). With full auto on the same line leads with `fullauto:` (`playing`, `rejoin in 1.2 s`, `stopped: ...`) followed by the loop count. Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a missing Play Again button backs off 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s; a size cap, a loop cap or the daily budget stops the loop with that reason on the line.
-- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01`. The `copy` button puts the same fields on the clipboard as one plain line (`slither 6.55.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`. `peak` is the highest length reached this session (the open run plus every saved run). `loops` is how many times the bot rejoined in this page load. Both are left out until they are above zero, so a fresh page still says `session —`. The card carries `data-peak` and `data-loops`.
+- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01`. The `copy` button puts the same fields on the clipboard as one plain line (`slither 6.56.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`. `peak` is the highest length reached this session (the open run plus every saved run). `loops` is how many times the bot rejoined in this page load. Both are left out until they are above zero, so a fresh page still says `session —`. The card carries `data-peak` and `data-loops`.
 - **Tilt guard** (Simple and Advanced): `tilt guard` row and `tilt limit` slider (2-12 short runs under 1,000 length) under the loop cap; the session card shows `tilt 2/4 short runs` (`tilt off` when off) and the loop line names `tilt guard` as the stop reason. Full auto ranges (`tiltGuard`, `tiltMax`, `tiltMinLen`) are saved and carried by export/import.
 - **6.42.0 fixes**: `autoJoinTick` and `autoRestartTick` return early when `CFG.enabled` is false, so `stop` / `F10` no longer presses Play Again; `syncPanel` refreshes `full auto`, `auto join`, `auto restart`, `minimap`, `spawn shield` and the tilt rows after reset defaults or config import; `sessionSummary` compares the newest two saved runs (the log is newest first) instead of the two oldest.
 - **6.43.0 fixes**: `recordDaily` stores the day's newest run as `last` and `readDaily` keeps it. The fourteen-day strip now marks wins and losses, and the summary shows a real `avg last`. The records bars highlight the real record run and number runs oldest to newest. `runsCsv`, `statsJson`, `statsLine`, `readRuns` and `dayStamp` survive corrupt timestamps instead of throwing. `weekRecap` drops the dead `avgLen` field, and the boost gauge no longer divides by a zero `boostDuty`.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
+- **6.56.0 real arena wall, game rank, border pill, shot on best and background picker**: the wall model now reads the game arena center `(grd, grd)` and the dynamic border radius `flux_grd`, so edge guard, inward steering, wall risk, boost wall check, death cause, minimap and HUD wall match the real game. The stats strip reads `window.rank` and `window.slither_count` and shows `#3 / 412`. New `border` diagnostics pill shows when the dynamic border shrinks. New `shot on best` row saves one PNG on a new best. New `background` card paints the game view `black`, `slate`, `navy` or `moss` through `window.bgp2` and restores the game pattern with `game`. Tests: `tests/features656.test.js` (13 checks) and browser e2e block 10z; 367 unit tests. Research note `docs/research/round-6.56.0.md` lists the sources.
 - **6.55.0 IPv6 labels, player name and cosmetic picker**: IPv6 servers show with brackets in the pill, list, forced line and saved list. The config tab adds a `name` card that saves the player name in `sl.name` and fills the game `#nick` box on boot. The play tab adds a `cosmetic` card with `prev cosmetic`, `next cosmetic` and `none` for the unlocked accessories. Tests: `tests/features655.test.js` (10 checks) and browser e2e block 10y; 354 unit tests. Research note `docs/research/round-6.55.0.md` lists the sources.
 - **6.54.0 best on join, server refresh and leaderboard**: the server card adds a `refresh` button and a `best on join` row that picks the lowest ping active server before each auto join or auto restart. The stats tab adds a live `leaderboard` card with the top five players and your own row marked. `save` now uses a typed server first and clears the box after a save. Tests: `tests/features654.test.js` (13 checks) and browser e2e block 10x; 344 unit tests. Research note `docs/research/round-6.54.0.md` lists the sources.
 - **6.53.0 saved servers and skin picker**: the server card adds `save`, `clear saved` and saved server rows (join or remove one, up to 8 in `sl.srv`). The skin card adds `prev skin` and a `skin` number input with `set`. Tests: `tests/features653.test.js` (11 checks) and browser e2e block 10w; 331 unit tests. Research note `docs/research/round-6.53.0.md` lists the sources.

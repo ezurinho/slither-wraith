@@ -210,10 +210,10 @@ function toggleRow(app, label) {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the new helpers', () => {
-  assert.equal(VERSION, '6.55.0');
-  assert.ok(source.includes('// @version      6.55.0'));
-  assert.ok(source.includes('const VERSION = "6.55.0";'));
-  assert.ok(meta.includes('// @version      6.55.0'));
+  assert.equal(VERSION, '6.56.0');
+  assert.ok(source.includes('// @version      6.56.0'));
+  assert.ok(source.includes('const VERSION = "6.56.0";'));
+  assert.ok(meta.includes('// @version      6.56.0'));
   const app = boot();
   for (const name of ['bestServer', 'applyLowGraphics', 'keyAction', 'keyFor', 'setKey', 'resetKeys', 'normKey', 'keyLabel', 'keysLineText', 'keyHelpHtml', 'startRebind', 'cancelRebind', 'finishRebind']) {
     assert.equal(typeof app.hook.dbg[name], 'function', name + ' is exposed');

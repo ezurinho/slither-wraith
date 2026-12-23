@@ -459,6 +459,8 @@
     c.wheelZoom = c.wheelZoom !== false;
     c.autoShot = c.autoShot === true;
     c.autoShotKill = c.autoShotKill === true;
+    c.autoShotBest = c.autoShotBest === true;
+    c.bg = normBg(c.bg);
     c.skinRandom = c.skinRandom === true;
     c.lowGraphics = c.lowGraphics === true;
     c.warnAlert = c.warnAlert !== false;

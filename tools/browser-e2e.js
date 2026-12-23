@@ -96,6 +96,7 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%}
   }
   window.foods_c = window.foods.length;
   window.mc = g;
+  window.bgp2 = { pattern: true };
   window.__setLb = function(rows){
     function fill(el, vals, boldIdx){
       el.innerHTML = '';
@@ -1043,6 +1044,11 @@ async function main() {
     await sleep(220);
     await shot('panel-cosmetic-1920x1080-carbon.png');
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (window.__prevAcc === undefined) delete window.accessories; else window.accessories = window.__prevAcc; if (window.__prevActco === undefined) delete window.actco; else window.actco = window.__prevActco; if (window.slither && window.__prevAccessory !== undefined) window.slither.accessory = window.__prevAccessory; delete window.__prevAcc; delete window.__prevActco; delete window.__prevAccessory; h.dbg.paint(); document.querySelector('.sob-body').scrollTop = 0; })()`);
+    await sleep(160);
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; window.__prevBg = h.CFG.bg; window.__prevBgp2 = window.bgp2; h.CFG.bg = 'black'; h.dbg.applyBackground(); h.dbg.syncPanel(); h.dbg.paint(); const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sub')].find((x) => x.textContent.trim() === 'background'); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
+    await sleep(220);
+    await shot('panel-background-1920x1080-carbon.png');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; h.CFG.bg = window.__prevBg; window.bgp2 = window.__prevBgp2; h.S.bgOrig = null; h.dbg.syncPanel(); h.dbg.paint(); delete window.__prevBg; delete window.__prevBgp2; document.querySelector('.sob-body').scrollTop = 0; })()`);
     await sleep(160);
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (window.__prevSos === undefined) delete window.sos; else window.sos = window.__prevSos; if (window.__prevBso === undefined) delete window.bso; else window.bso = window.__prevBso; if (window.slither && window.__prevRcv !== undefined) window.slither.rcv = window.__prevRcv; h.CFG.skinRandom = window.__prevSkinRandom === true; delete window.__prevSos; delete window.__prevBso; delete window.__prevRcv; delete window.__prevSkinRandom; h.dbg.paint(); document.querySelector('.sob-body').scrollTop = 0; })()`);
     await sleep(200);
@@ -3125,7 +3131,7 @@ async function main() {
   assert.match(bestUi.lb2.first, /#1zulu20,000/);
   assert.equal(bestUi.lb2.line, 'top 1');
 
-  // 10y. IPv6 labels, player name and cosmetic picker (6.55.0).
+  // 10y. IPv6 labels, player name and cosmetic picker (6.56.0).
   const extraUi = await evaluate(`(() => {
     const h = document[Symbol.for('f7a2')];
     const S = h.S;
@@ -3224,8 +3230,120 @@ async function main() {
   assert.equal(extraUi.cos4.line, 'cosmetic none');
   assert.equal(extraUi.cos4.text, 'cosmetic none');
 
+  // 10z. Real arena wall, game rank, border pill, shot on best and background (6.56.0).
+  const arenaUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const prev = {
+      grd: window.grd, flux: window.flux_grd, real: window.real_flux_grd, rank: window.rank,
+      count: window.slither_count, playing: window.playing, bgp2: window.bgp2,
+      bg: CFG.bg, autoShotBest: CFG.autoShotBest, autoShot: CFG.autoShot,
+      x: window.slither.xx, y: window.slither.yy, lifeBest: S.life.best,
+      runOpen: S.runOpen, runStartAt: S.runStartAt, peak: S.peak, mc: window.mc,
+    };
+    window.grd = 16384;
+    window.flux_grd = 16056;
+    window.real_flux_grd = 16056;
+    window.playing = true;
+    window.slither.xx = 16384;
+    window.slither.yy = 16384;
+    const view = () => ({ self: window.slither, snakes: window.slithers, foods: window.foods, foodCount: window.foods.length });
+    h.dbg.perceive(view());
+    const center = { wall: S.wallDist, cx: S.arenaCx, cy: S.arenaCy, r: S.arenaR };
+    window.slither.xx = 16384 + 16056;
+    h.dbg.perceive(view());
+    const edge = { wall: S.wallDist, atEdge: h.dbg.atEdge() };
+    window.flux_grd = 15000;
+    window.real_flux_grd = 14000;
+    window.slither.xx = 16384;
+    window.slither.yy = 16384;
+    h.dbg.perceive(view());
+    const shrink = { wall: S.wallDist, pill: h.dbg.borderState(window) };
+    h.dbg.paint();
+    const borderPill = [...document.querySelectorAll('.sob-diag span')].find((el) => el.textContent.startsWith('border'));
+    const borderText = borderPill ? borderPill.textContent : '';
+    const borderShown = borderPill ? borderPill.style.display : 'missing';
+    window.rank = 3;
+    window.slither_count = 412;
+    h.dbg.paint();
+    const rankCell = [...document.querySelectorAll('.sob-stat')].find((el) => el.children[0] && el.children[0].textContent === 'rank');
+    const rankText = rankCell ? rankCell.children[1].textContent : '';
+    const rankTitle = rankCell ? rankCell.title : '';
+    const shots = [];
+    const origCreate = document.createElement.bind(document);
+    document.createElement = function (tag) {
+      const el = origCreate(tag);
+      if (tag === 'a') el.click = function () { shots.push(el.download); };
+      return el;
+    };
+    window.mc = { toDataURL: () => 'data:image/png;base64,AA==' };
+    S.life.best = 1000;
+    S.runOpen = true;
+    S.runStartAt = 0;
+    S.peak = 2000;
+    CFG.autoShotBest = true;
+    CFG.autoShot = false;
+    h.dbg.finishRun(1000, 'enemy');
+    const shotBest = shots.slice();
+    S.runOpen = true;
+    S.runStartAt = 0;
+    S.peak = 500;
+    h.dbg.finishRun(2000, 'enemy');
+    const shotUnder = shots.length;
+    document.createElement = origCreate;
+    const bgLine = [...document.querySelectorAll('.sob-skin-now')].find((el) => el.textContent.startsWith('background'));
+    const bgRow = [...document.querySelectorAll('.sob-srv-row')].find((el) => [...el.children].some((c) => c.textContent === 'slate'));
+    const blackBtn = bgRow ? [...bgRow.children].find((b) => b.textContent === 'black') : null;
+    const gameBtn = bgRow ? [...bgRow.children].find((b) => b.textContent === 'game') : null;
+    blackBtn.click();
+    const bgOn = { bgp2: window.bgp2, line: bgLine ? bgLine.textContent : '', text: document.querySelector('.sob-saved') ? document.querySelector('.sob-saved').textContent : '' };
+    gameBtn.click();
+    const bgOff = { bgp2: window.bgp2, line: bgLine ? bgLine.textContent : '' };
+    if (prev.grd === undefined) delete window.grd; else window.grd = prev.grd;
+    if (prev.flux === undefined) delete window.flux_grd; else window.flux_grd = prev.flux;
+    if (prev.real === undefined) delete window.real_flux_grd; else window.real_flux_grd = prev.real;
+    if (prev.rank === undefined) delete window.rank; else window.rank = prev.rank;
+    if (prev.count === undefined) delete window.slither_count; else window.slither_count = prev.count;
+    if (prev.playing === undefined) delete window.playing; else window.playing = prev.playing;
+    window.bgp2 = prev.bgp2;
+    window.mc = prev.mc;
+    CFG.bg = prev.bg;
+    CFG.autoShotBest = prev.autoShotBest;
+    CFG.autoShot = prev.autoShot;
+    window.slither.xx = prev.x;
+    window.slither.yy = prev.y;
+    S.life.best = prev.lifeBest;
+    S.runOpen = prev.runOpen;
+    S.runStartAt = prev.runStartAt;
+    S.peak = prev.peak;
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    return { center, edge, shrink, borderText, borderShown, rankText, rankTitle, shotBest, shotUnder, bgOn, bgOff };
+  })()`);
+  assert.ok(Math.abs(arenaUi.center.wall - 16056) < 1e-6, 'the real arena center is open water, got ' + arenaUi.center.wall);
+  assert.equal(arenaUi.center.cx, 16384);
+  assert.equal(arenaUi.center.cy, 16384);
+  assert.equal(arenaUi.center.r, 16056);
+  assert.ok(Math.abs(arenaUi.edge.wall) < 1e-6, 'the real border is at distance zero, got ' + arenaUi.edge.wall);
+  assert.equal(arenaUi.edge.atEdge, true, 'edge guard arms at the real border');
+  assert.ok(Math.abs(arenaUi.shrink.wall - 15000) < 1e-6, 'the shrinking border moves the wall closer');
+  assert.equal(arenaUi.shrink.pill.text, 'border 15.0k \u00b7 shrink');
+  assert.equal(arenaUi.borderText, 'border 15.0k \u00b7 shrink');
+  assert.equal(arenaUi.borderShown, '');
+  assert.equal(arenaUi.rankText, '#3 / 412', 'the stats strip shows the game rank and total');
+  assert.equal(arenaUi.rankTitle, 'Rank 3 of 412 players');
+  assert.equal(arenaUi.shotBest.length, 1, 'shot on best saves one PNG on a new best');
+  assert.match(arenaUi.shotBest[0], /^slither-\d+\.png$/);
+  assert.equal(arenaUi.shotUnder, 1, 'a run under the best saves nothing');
+  assert.equal(arenaUi.bgOn.bgp2, '#000000', 'the background button paints the game view');
+  assert.equal(arenaUi.bgOn.line, 'background black');
+  assert.equal(arenaUi.bgOn.text, 'background black');
+  assert.deepEqual(arenaUi.bgOff.bgp2, { pattern: true }, 'game restores the game background pattern');
+  assert.equal(arenaUi.bgOff.line, 'background game');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

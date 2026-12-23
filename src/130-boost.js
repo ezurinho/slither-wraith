@@ -69,7 +69,7 @@
     const H = CFG.human;
     const budgetOk = boostUsedMs() / CFG.boostWindowMs < CFG.boostDuty;
     const bigEnough = S.size > CFG.boostMinSize;
-    const walled = Math.hypot(S.x, S.y) > CFG.wallRadius * (CFG.wallSoft + 0.03) || atEdge();
+    const walled = Math.hypot(S.x - (S.arenaCx || 0), S.y - (S.arenaCy || 0)) > wallR() * (CFG.wallSoft + 0.03) || atEdge();
     // Boost guard: an enemy head inside the gap means tight water. A live
     // boost is dropped when the head closes inside 60% of the gap; an escape
     // boost is always allowed because it is the way out.

@@ -223,7 +223,7 @@
     if (!CFG.huntAssist) return null;
     if (atEdge()) return null;
     if (CFG.lagGuard && S.lagging) return null;
-    if (Math.hypot(S.x, S.y) > CFG.wallRadius * CFG.wallSoft * 0.88) return null;
+    if (Math.hypot(S.x - (S.arenaCx || 0), S.y - (S.arenaCy || 0)) > wallR() * CFG.wallSoft * 0.88) return null;
     if (S.ptsLen < 12) return null;
     let best = null;
     for (let i = 0; i < S.heads.length && i < 8; i++) {

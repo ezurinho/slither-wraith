@@ -172,10 +172,10 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 const ASSET = 'https://github.com/ezurinho/slither-wraith/releases/download/v9.9.9/slither-wraith.user.js';
 
 test('6.38 source contract: version pins, silent idle pill and the cache helpers', () => {
-  assert.match(source, /\/\/ @version\s+6.55.0/);
-  assert.match(source, /const VERSION = "6.55.0";/);
-  assert.match(meta, /\/\/ @version\s+6.55.0/);
-  assert.equal(VERSION, '6.55.0');
+  assert.match(source, /\/\/ @version\s+6.56.0/);
+  assert.match(source, /const VERSION = "6.56.0";/);
+  assert.match(meta, /\/\/ @version\s+6.56.0/);
+  assert.equal(VERSION, '6.56.0');
   assert.match(source, /link\.style\.display = \(state === "new"\) \? "" : "none";/);
   assert.match(source, /data-state="idle" style="display:none"/);
   assert.match(source, /function readUpdateCache\(\)/);

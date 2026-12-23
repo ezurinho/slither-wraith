@@ -85,6 +85,24 @@
     return v === "advanced" ? "advanced" : "simple";
   }
 
+  // Background: "game" keeps the game's own background image. The other
+  // choices paint one flat color over the game view through window.bgp2.
+  const BG_COLORS = { black: "#000000", slate: "#101820", navy: "#0b1a33", moss: "#0f1f16" };
+  function normBg(v) {
+    const k = String(v == null ? "" : v).trim().toLowerCase();
+    if (BG_COLORS[k]) return k;
+    if (/^#[0-9a-f]{6}$/.test(k)) return k;
+    return "game";
+  }
+  function bgColorValue(v) {
+    const k = normBg(v);
+    if (k === "game") return "";
+    return BG_COLORS[k] || k;
+  }
+  function bgLabel(v) {
+    return "background " + normBg(v);
+  }
+
   // Run history and lifetime totals live in localStorage and survive reloads.
   // Bad JSON or a missing store falls back to empty, never to a crash.
   const CAUSES = ["wall", "enemy", "menu"];

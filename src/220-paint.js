@@ -382,7 +382,7 @@
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
-    const view = minimapView(CFG.wallRadius, size);
+    const view = minimapView(wallR(), size);
     let acc = "#3ddc8f";
     try {
       if (typeof window.getComputedStyle === "function") {
@@ -397,9 +397,9 @@
     ctx.strokeStyle = acc;
     ctx.globalAlpha = 0.45;
     ctx.lineWidth = 1;
-    const wall = minimapPoint(0, 0, S.x, S.y, view);
+    const wall = minimapPoint(S.arenaCx || 0, S.arenaCy || 0, S.x, S.y, view);
     ctx.beginPath();
-    ctx.arc(wall.x, wall.y, Math.max(2, CFG.wallRadius * view.scale), 0, Math.PI * 2);
+    ctx.arc(wall.x, wall.y, Math.max(2, wallR() * view.scale), 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
     const foods = S.radarFoods || [];
@@ -475,15 +475,15 @@
     ctx.stroke();
     ctx.globalAlpha = 1;
 
-    // Arena wall: a circle of wallRadius around world origin. It is drawn only
-    // when the wall is inside or close to the radar window, in red when close.
+    // Arena wall: a circle around the arena center. It is drawn only when the
+    // wall is inside or close to the radar window, in red when close.
     if (isFinite(S.wallDist) && Math.abs(S.wallDist) < span * 1.6) {
-      const wx = -S.x * scale;
-      const wy = -S.y * scale;
-      const wr = CFG.wallRadius * scale;
+      const wx = ((S.arenaCx || 0) - S.x) * scale;
+      const wy = ((S.arenaCy || 0) - S.y) * scale;
+      const wr = wallR() * scale;
       if (wr > 0 && wr < 6000) {
         ctx.save();
-        ctx.strokeStyle = S.wallDist < CFG.wallRadius * 0.2 ? "#e2573c" : "#e2b13c";
+        ctx.strokeStyle = S.wallDist < wallR() * 0.2 ? "#e2573c" : "#e2b13c";
         ctx.lineWidth = 2;
         ctx.globalAlpha = 0.9;
         ctx.beginPath();
@@ -580,18 +580,15 @@
     if (length > S.peakLen) S.peakLen = length;
     stPeak.textContent = S.peakLen > 0 ? commas(S.peakLen) : "\u2014";
     stPing.textContent = S.ping == null ? "\u2014" : S.ping + " ms";
-    let rank = null;
-    if (self && Array.isArray(list) && typeof self.sct === "number") {
-      const mine = self.sct;
-      let ahead = 0;
-      for (let i = 0; i < list.length; i += 1) {
-        const s = list[i];
-        if (s && s !== self && !s.dead && typeof s.sct === "number" && s.sct > mine) ahead += 1;
-      }
-      rank = ahead + 1;
-    }
-    S.rank = rank;
-    stRank.textContent = rank == null ? "\u2014" : "#" + rank;
+    const info = rankInfo(window, self, list);
+    S.rank = info.rank;
+    S.rankTotal = info.total;
+    stRank.textContent = rankText(info);
+    stRank.parentNode.title = info.rank == null
+      ? "Rank"
+      : info.source === "game"
+        ? "Rank " + info.rank + (info.total > 0 ? " of " + info.total + " players" : "")
+        : "Rank " + info.rank + " (nearby snakes only)";
   }
 
   // Round trip to the page origin, once every 15 s. It is a probe, not the
@@ -940,12 +937,20 @@
     } else {
       dHunt.style.display = "none";
     }
-    if (isFinite(S.wallDist) && S.wallDist < CFG.wallRadius * 0.5) {
+    if (isFinite(S.wallDist) && S.wallDist < wallR() * 0.5) {
       dWall.textContent = "wall " + distText(Math.max(0, S.wallDist));
-      dWall.className = S.wallDist < CFG.wallRadius * 0.2 ? "bad" : "warn";
+      dWall.className = S.wallDist < wallR() * 0.2 ? "bad" : "warn";
       dWall.style.display = "";
     } else {
       dWall.style.display = "none";
+    }
+    const bs = borderState(window);
+    if (bs.code !== "off") {
+      dBorder.textContent = bs.text;
+      dBorder.className = bs.tone;
+      dBorder.style.display = "";
+    } else {
+      dBorder.style.display = "none";
     }
     if (atEdge()) {
       dEdge.style.display = "";

@@ -58,7 +58,7 @@ test('the stats strip shows fps, ping, length and rank and can be hidden', () =>
   assert.match(source, /statCell\("rank"\)/);
   assert.match(source, /document\.getElementById\("sob-upd-note"\)/);
   assert.match(source, /function updateStats\(\)/);
-  assert.match(source, /stRank\.textContent = rank == null \? "\\u2014" : "#" \+ rank;/);
+  assert.match(source, /stRank\.textContent = rankText\(info\);/);
   assert.match(source, /stats\.style\.display = CFG\.stats \? "flex" : "none";/);
   assert.match(source, /const rStats = checkRow\("stats strip", \(\) => CFG\.stats, \(v\) => \(CFG\.stats = v\)\);/);
   const hide = between('  const stHide = node("button", "sob-stats-x"', '  stats.appendChild(stHide);');
@@ -169,7 +169,7 @@ test('run stats, lifetime and history are part of the panel contract', () => {
   assert.match(source, /const dWall = node\("span", "", "wall \\u2014"\);/);
   assert.match(source, /const runSec = node\("div", "sob-sec", "session"\);/);
   assert.match(source, /const runClear = node\("button", "sob-mini", "reset runs"\);/);
-  assert.match(source, /S\.wallDist = CFG\.wallRadius - Math\.hypot\(S\.x, S\.y\);/);
+  assert.match(source, /S\.wallDist = S\.arenaR - Math\.hypot\(S\.x - S\.arenaCx, S\.y - S\.arenaCy\);/);
   assert.match(source, /function finishRun\(t, cause\) \{/);
   assert.match(source, /\.sob-runs,\.sob-life\{display:flex;gap:6px;/);
   assert.match(source, /\.sob-mini\{cursor:pointer;font:inherit;font-size:9px;/);

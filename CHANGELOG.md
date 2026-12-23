@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.56.0 - 2026-12-23
+
+- **Fix: real arena wall.** The game keeps the arena center at `(grd, grd)` and the current border radius in `flux_grd` (it starts at `grd * 0.98` and shrinks). The old wall model used a fixed circle of `wallRadius` around the origin, so in the real game the wall distance, edge guard, inward steering, wall risk, boost wall check, death cause, minimap and HUD wall were all off. New `arenaInfo` reads `grd`, `flux_grd` and `real_flux_grd`; pages without them keep the old fallback. `wallR()` returns the current radius.
+- **Fix: real rank.** The stats strip now reads `window.rank` and `window.slither_count` from the game leaderboard packet and shows `#3 / 412` with the title `Rank 3 of 412 players`. The local snake count is only a fallback when the game rank is missing.
+- **Border pill.** New diagnostics pill `border 15.0k` when the dynamic border has shrunk below its start radius, and `border 15.8k · shrink` while it is still shrinking. It turns red under 70% of `grd`.
+- **Shot on best.** New `shot on best` row in the play tab. It saves one PNG when a run beats the saved best. With `shot on death` on too, the run still saves one shot.
+- **Background picker.** New `background` card in the play tab with `game`, `black`, `slate`, `navy` and `moss`. The flat colors paint the game view through `window.bgp2`; `game` restores the game background pattern. The choice is saved in `sl.ui` (`bg`) and carried by export/import.
+- **UX:** the play tab adds `shot on best` under `shot on kill` and the background card under the cosmetic card. The active background button is highlighted.
+- Research note `docs/research/round-6.56.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io listing, NTL MOD help page, DXXTHLY SlitherModMenu, Hoobs Slither Mod, Best Slither.io Mod Menu + Bot by Cat, 143X mod menu, Slither.io Lag Reducer, slither.io - Instant Respawn, Rattlesnake, Slither.io Mods / Slithere.com 6.X, Slither.io background changer, Slither.io Enhancer, Slither.io - 607ch00 remix, Slitherio-Org mods, CRZX1337 slithermind, slitherio-bot game variables docs, SlitherNuker).
+- Tests: `tests/features656.test.js` (13 checks: version pins and helpers, arenaInfo, perceive wall distance, edge guard and boost near the real border, borderState, rankInfo/rankText, stats strip rank, shot on best, normBg/bgColorValue/bgLabel, config sanitize, applyBackground, background card, tab wiring) and `tools/browser-e2e.js` block 10z (real arena wall, game rank, border pill, shot on best, background picker); 367 unit tests. Version bumped to 6.56.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.55.0 - 2026-12-23
 
 - **IPv6 server labels.** IPv6 servers now show with brackets, like `[2001:db8::1]:443`, in the server pill, server list, forced line and saved list. `serverAddr` builds the label; IPv4 and hostnames stay plain.

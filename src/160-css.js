@@ -194,6 +194,7 @@
   .sob-mini:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}
   .sob-mini:active{transform:translateY(0) scale(.98)}
   .sob-mini:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+  .sob-mini.on{color:var(--acc-2);border-color:var(--acc-line);background:var(--acc-bg)}
   .sob-pick{display:none;flex-wrap:wrap;gap:6px;margin:2px 0 10px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--raise)}
   .sob-pick button{cursor:pointer;font:inherit;font-size:10px;letter-spacing:.03em;padding:4px 9px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--mut)}
   .sob-pick button:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}

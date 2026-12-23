@@ -152,6 +152,13 @@
     rBreaks._box.checked = !!CFG.breaks;
     rShot._box.checked = CFG.autoShot === true;
     rShotKill._box.checked = CFG.autoShotKill === true;
+    rShotBest._box.checked = CFG.autoShotBest === true;
+    bgNow.textContent = bgLabel(CFG.bg);
+    bgChoices.forEach(function (name) {
+      const on = normBg(CFG.bg) === name;
+      bgBtnMap[name].className = "sob-mini" + (on ? " on" : "");
+      bgBtnMap[name].setAttribute("aria-pressed", String(on));
+    });
     rSkin._box.checked = CFG.skinRandom === true;
     rStats._box.checked = !!CFG.stats;
     rHud._box.checked = CFG.hud !== false;
