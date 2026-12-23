@@ -43,9 +43,18 @@ Do not open a public issue for a vulnerability.
   border radius. The border pill shows the same values in the local
   diagnostics row only. Nothing leaves the page.
 - The stats strip reads the game's own `window.rank`,
-  `window.slither_count` and `window.best_rank` values for the rank line. It
-  reads the game server ping from `window.bso.ptm` or the matching `window.sos`
-  row. It sends no network request and writes nothing.
+  `window.slither_count`, `window.best_rank` and `window.biggest_slither_count`
+  values for the rank line. It reads the game server ping from `window.bso.ptm`
+  or the matching `window.sos` row. It sends no network request and writes
+  nothing.
+- The fps line reads the game's own `window.fps` and `window.lrd_mtm` values
+  for the game frame rate. The `game lag` pill reads the game's own
+  `window.lagging` and `window.lag_mult` values. Both send no network request
+  and write nothing.
+- The zoom slider reads the game's own `window.slither.sct` and `window.sgsc`
+  values to find the game target zoom, then writes `window.gsc` and
+  `window.desired_gsc`. It sends no network request and writes nothing to
+  storage besides `sl.ui`.
 - The background card writes the game's own `window.bgp2` value while a flat
   color or a `#rrggbb` color from the `custom` input is on and puts the saved
   game pattern back when `game` is chosen. It sends no network request and
@@ -55,7 +64,7 @@ Do not open a public issue for a vulnerability.
   row is off and was never turned on, the script leaves the game quality
   alone.
 - The server pill reads the game's own `window.bso` (or `window.server_ip`)
-  and shows it in the local diagnostics row only.
+  and `window.real_sid` and shows them in the local diagnostics row only.
 - The server picker reads the game's own `window.sos` list, skips servers the
   game marks `tainted`, and calls the game `forceOnce` / `forceServer`
   functions when you pick a server. It sends no network request of its own.
@@ -85,7 +94,11 @@ Do not open a public issue for a vulnerability.
   sets `slither.accessory` while live. It only cycles items the game marks as
   unlocked. Nothing leaves the page.
 - The name card saves the player name in `sl.name` and fills the game's own
-  `#nick` input box on boot. It sends no network request.
+  `#nick` input box on boot. The name line reads the game's own `window.my_nick`
+  value. It sends no network request.
+- The `ui scale` slider writes a CSS `zoom` value on the script's own roots
+  (panel, HUD, stats strip, chip, recap and goal toast) and saves the number in
+  `sl.ui`. It sends no network request.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six

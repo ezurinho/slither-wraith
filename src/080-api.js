@@ -75,6 +75,49 @@
     return null;
   }
 
+  // Real game fps: the game counts redraw calls in window.fps and resets the
+  // count every second at window.lrd_mtm (performance.now() ms). The rate
+  // since the last reset is the game's own frame rate. Pages without these
+  // values fall back to the script frame count.
+  function gameFps(win, nowMs) {
+    const w = win || window;
+    const f = Number(w && w.fps);
+    const t = Number(w && w.lrd_mtm);
+    if (!Number.isFinite(f) || f <= 0) return null;
+    const at = Number.isFinite(nowMs) ? nowMs : now();
+    if (!Number.isFinite(t) || t <= 0 || at <= t) return null;
+    const ms = at - t;
+    if (ms < 200 || ms > 3000) return null;
+    const v = Math.round(f / (ms / 1000));
+    return Number.isFinite(v) && v > 0 && v < 1000 ? v : null;
+  }
+
+  // Game lag: the game sets window.lagging when the server does not answer its
+  // ping for 750 ms and slows the simulation with window.lag_mult (0.2-1).
+  function gameLag(win) {
+    const w = win || window;
+    if (!w || w.lagging !== true) return null;
+    const m = Number(w.lag_mult);
+    const mult = Number.isFinite(m) && m > 0 && m < 1 ? Math.round(m * 100) / 100 : 1;
+    return { lagging: true, mult: mult };
+  }
+
+  // Game zoom: the game moves gsc toward its own target zoom, which depends
+  // on the snake length: 0.64285 + 0.514285714 / max(1, (sct + 16) / 36).
+  // The zoom slider is relative to that target, so 1.00x is the game default
+  // at any length. Pages without a snake use sgsc or 1.
+  function gameZoom(win) {
+    const w = win || window;
+    const self = w && w.slither;
+    const sct = self && Number(self.sct);
+    if (Number.isFinite(sct) && sct >= 0) {
+      return 0.64285 + 0.514285714 / Math.max(1, (sct + 16) / 36);
+    }
+    const sg = Number(w && w.sgsc);
+    if (Number.isFinite(sg) && sg > 0) return sg;
+    return 1;
+  }
+
   // Server address shown in diagnostics: the game keeps the chosen server in
   // window.bso (ip and po). A plain server_ip string is a fallback.
   function serverLabel(win) {
@@ -87,6 +130,13 @@
     }
     if (w && typeof w.server_ip === "string" && w.server_ip.trim()) return w.server_ip.trim();
     return "";
+  }
+
+  // Server id: the game shows "server N" from window.real_sid.
+  function serverId(win) {
+    const w = win || window;
+    const v = Number(w && w.real_sid);
+    return Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
   }
 
   // Server picker: the game keeps its server list in window.sos (ip, po, ptm,
@@ -248,7 +298,10 @@
 
   function serverNowText() {
     const cur = serverLabel(window);
-    if (cur) return "server " + cur;
+    if (cur) {
+      const sid = serverId(window);
+      return "server " + cur + (sid ? " \u00b7 #" + sid : "");
+    }
     if (S.forcedServer) return "server set " + S.forcedServer + " \u00b7 next join";
     if (CFG.autoBestServer === true) return "server auto \u00b7 best on join";
     return "server auto";
@@ -473,6 +526,20 @@
       } catch (e) {}
     }
     return true;
+  }
+
+  // Live nick: the game keeps the name it sent on connect in window.my_nick.
+  function liveNick(win) {
+    const w = win || window;
+    return w && typeof w.my_nick === "string" ? w.my_nick.trim() : "";
+  }
+
+  function nameNowText() {
+    const saved = readName();
+    const live = liveNick(window);
+    if (!saved && !live) return "name \u2014";
+    if (saved && live && saved !== live) return "name " + saved + " \u00b7 live " + live;
+    return "name " + (saved || live);
   }
 
   // Cosmetic accessory: the game keeps the index in localStorage.cosmetic

@@ -448,6 +448,7 @@
   .sob-srv-row input::placeholder,.sob-name-row input::placeholder{color:var(--dim)}
   .sob-srv-row input:focus-visible,.sob-name-row input:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
   .sob-srv-row .sob-mini,.sob-name-row .sob-mini{flex:0 0 auto}
+  .sob-name-now{font-size:10px;color:var(--dim);margin:2px 0 6px}
   .sob-srv-row .sob-srv{flex:1;width:auto}
   .sob-srv-row .sob-bg-color{flex:0 0 34px;width:34px;height:22px;padding:1px;cursor:pointer}
   .sob-srv-saved{margin:2px 0 4px}

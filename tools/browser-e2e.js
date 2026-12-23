@@ -195,6 +195,134 @@ async function main() {
   await evaluate(SCRIPT);
   await sleep(600);
 
+  // 10ab. Real game fps, game lag pill, relative zoom, server id, live nick, ui scale and biggest lobby (6.58.0).
+  const nextUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const prev = {
+      fps: window.fps, lrd: window.lrd_mtm, lagging: window.lagging, lagMult: window.lag_mult,
+      realSid: window.real_sid, myNick: window.my_nick, gsc: window.gsc, desired: window.desired_gsc,
+      zoom: CFG.zoom, uiScale: CFG.uiScale, sct: window.slither.sct,
+      fpsVal: S.fps, fpsSrc: S.fpsSrc, zoomApplied: S.zoomApplied,
+      name: localStorage.getItem('sl.name'), ui: localStorage.getItem('sl.ui'),
+      biggest: window.biggest_slither_count, bestRank: window.best_rank,
+      rank: window.rank, count: window.slither_count, playing: window.playing,
+      bso: window.bso,
+    };
+    const cells = [...document.querySelectorAll('.sob-stat')];
+    const cell = (label) => cells.find((el) => el.children[0] && el.children[0].textContent === label);
+    const diag = [...document.querySelectorAll('.sob-diag span')];
+    const pill = (text) => diag.find((el) => el.textContent === text || el.textContent.startsWith(text + ' '));
+    window.fps = 30;
+    window.lrd_mtm = performance.now() - 500;
+    S.fpsAt = 0;
+    h.dbg.tick();
+    h.dbg.paint();
+    const fpsCell = cell('fps');
+    const fps = { value: fpsCell ? fpsCell.children[1].textContent : '', title: fpsCell ? fpsCell.title : '', src: S.fpsSrc };
+    delete window.fps;
+    delete window.lrd_mtm;
+    S.fpsAt = 0;
+    h.dbg.tick();
+    h.dbg.paint();
+    const fpsFallback = { title: fpsCell ? fpsCell.title : '', src: S.fpsSrc };
+    window.lagging = true;
+    window.lag_mult = 0.6;
+    h.dbg.paint();
+    const lagPill = pill('game lag');
+    const lag = { text: lagPill ? lagPill.textContent : '', shown: lagPill ? lagPill.style.display : 'missing', cls: lagPill ? lagPill.className : '' };
+    window.lagging = false;
+    h.dbg.paint();
+    const lagOff = lagPill ? lagPill.style.display : 'missing';
+    window.slither.sct = 100;
+    const base = h.dbg.gameZoom(window);
+    CFG.zoom = 0.5;
+    h.dbg.applyZoom();
+    const zoomHalf = { gsc: window.gsc, want: 0.5 * base };
+    CFG.zoom = 1;
+    h.dbg.applyZoom();
+    const zoomBack = { gsc: window.gsc, want: base, applied: S.zoomApplied };
+    window.bso = { ip: '1.2.3.4', po: '443', ptm: 42 };
+    window.real_sid = 12;
+    h.dbg.paint();
+    const srvPill = pill('server');
+    const srvLine = document.querySelector('.sob-srv-now');
+    const server = { pill: srvPill ? srvPill.textContent : '', line: srvLine ? srvLine.textContent : '' };
+    window.my_nick = 'live1';
+    h.dbg.writeName('saved1');
+    h.dbg.paint();
+    const nameLine = document.querySelector('.sob-name-now');
+    const name = { text: nameLine ? nameLine.textContent : '' };
+    const sl = [...document.querySelectorAll('.sob-slider')].find((el) => el.children[0] && el.children[0].children[0] && el.children[0].children[0].textContent === 'ui scale');
+    const panel = document.querySelector('.sob-panel');
+    const hud = document.querySelector('.sob-hud');
+    const stats = document.querySelector('.sob-stats');
+    const widthBefore = panel ? panel.getBoundingClientRect().width : 0;
+    sl._input.value = '0.85';
+    sl._input.dispatchEvent(new Event('input', { bubbles: true }));
+    const widthAfter = panel ? panel.getBoundingClientRect().width : 0;
+    const scale = { panel: panel ? panel.style.zoom : '', hud: hud ? hud.style.zoom : '', stats: stats ? stats.style.zoom : '', val: sl._val ? sl._val.textContent : '', widthBefore: widthBefore, widthAfter: widthAfter };
+    CFG.uiScale = 1;
+    h.dbg.syncPanel();
+    const scaleOff = { panel: panel ? panel.style.zoom : '' };
+    window.playing = true;
+    window.rank = 3;
+    window.slither_count = 412;
+    window.best_rank = 2;
+    window.biggest_slither_count = 430;
+    h.dbg.paint();
+    const rankCell = cell('rank');
+    const biggest = { title: rankCell ? rankCell.title : '' };
+    if (prev.fps === undefined) delete window.fps; else window.fps = prev.fps;
+    if (prev.lrd === undefined) delete window.lrd_mtm; else window.lrd_mtm = prev.lrd;
+    if (prev.lagging === undefined) delete window.lagging; else window.lagging = prev.lagging;
+    if (prev.lagMult === undefined) delete window.lag_mult; else window.lag_mult = prev.lagMult;
+    if (prev.realSid === undefined) delete window.real_sid; else window.real_sid = prev.realSid;
+    if (prev.myNick === undefined) delete window.my_nick; else window.my_nick = prev.myNick;
+    if (prev.gsc === undefined) delete window.gsc; else window.gsc = prev.gsc;
+    if (prev.desired === undefined) delete window.desired_gsc; else window.desired_gsc = prev.desired;
+    CFG.zoom = prev.zoom;
+    CFG.uiScale = prev.uiScale;
+    window.slither.sct = prev.sct;
+    S.fps = prev.fpsVal;
+    S.fpsSrc = prev.fpsSrc;
+    S.zoomApplied = prev.zoomApplied;
+    if (prev.name == null) localStorage.removeItem('sl.name'); else localStorage.setItem('sl.name', prev.name);
+    if (prev.ui == null) localStorage.removeItem('sl.ui'); else localStorage.setItem('sl.ui', prev.ui);
+    if (prev.biggest === undefined) delete window.biggest_slither_count; else window.biggest_slither_count = prev.biggest;
+    if (prev.bestRank === undefined) delete window.best_rank; else window.best_rank = prev.bestRank;
+    if (prev.rank === undefined) delete window.rank; else window.rank = prev.rank;
+    if (prev.count === undefined) delete window.slither_count; else window.slither_count = prev.count;
+    if (prev.playing === undefined) delete window.playing; else window.playing = prev.playing;
+    if (prev.bso === undefined) delete window.bso; else window.bso = prev.bso;
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    return { fps, fpsFallback, lag, lagOff, zoomHalf, zoomBack, server, name, scale, scaleOff, biggest };
+  })()`);
+  assert.equal(nextUi.fps.value, '60', 'the stats strip shows the game fps');
+  assert.equal(nextUi.fps.title, 'Game fps from the game loop');
+  assert.equal(nextUi.fps.src, 'game');
+  assert.equal(nextUi.fpsFallback.title, 'Script frame rate');
+  assert.equal(nextUi.fpsFallback.src, 'script');
+  assert.equal(nextUi.lag.text, 'game lag \u00b7 x0.6');
+  assert.equal(nextUi.lag.shown, '');
+  assert.equal(nextUi.lag.cls, 'bad');
+  assert.equal(nextUi.lagOff, 'none');
+  assert.ok(Math.abs(nextUi.zoomHalf.gsc - nextUi.zoomHalf.want) < 1e-4, '0.50x is half of the game zoom');
+  assert.ok(Math.abs(nextUi.zoomBack.gsc - nextUi.zoomBack.want) < 1e-9, '1.00x snaps to the game zoom');
+  assert.equal(nextUi.zoomBack.applied, false);
+  assert.equal(nextUi.server.pill, 'server 1.2.3.4:443 \u00b7 #12');
+  assert.equal(nextUi.server.line, 'server 1.2.3.4:443 \u00b7 #12');
+  assert.equal(nextUi.name.text, 'name saved1 \u00b7 live live1');
+  assert.equal(nextUi.scale.panel, '0.85');
+  assert.equal(nextUi.scale.hud, '0.85');
+  assert.equal(nextUi.scale.stats, '0.85');
+  assert.equal(nextUi.scale.val, '0.85x');
+  assert.ok(nextUi.scale.widthAfter < nextUi.scale.widthBefore, 'the panel box shrinks with the ui scale');
+  assert.equal(nextUi.scaleOff.panel, '');
+  assert.equal(nextUi.biggest.title, 'Rank 3 of 412 players \u00b7 best #2 \u00b7 biggest 430');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
 
   // 1. Dark default.
@@ -2399,12 +2527,13 @@ async function main() {
     const rowOff = { stats: stats.style.display, hud: hud.style.display, radar: radar.style.display, cfgStats: CFG.stats };
     box.click();
     const rowOn = { stats: stats.style.display, hud: hud.style.display, radar: radar.style.display, cfgStats: CFG.stats };
+    const zoomBase = h.dbg.gameZoom(window);
     CFG.zoom = 0.8;
     h.dbg.applyZoom();
-    const zoomOut = { gsc: window.gsc, desired: window.desired_gsc };
+    const zoomOut = { gsc: window.gsc, desired: window.desired_gsc, base: zoomBase };
     CFG.zoom = 1;
     h.dbg.applyZoom();
-    const zoomBack = { gsc: window.gsc, desired: window.desired_gsc };
+    const zoomBack = { gsc: window.gsc, desired: window.desired_gsc, base: zoomBase };
     const desc = Object.getOwnPropertyDescriptor(window, 'slither');
     Object.defineProperty(window, 'slither', { configurable: true, get() { throw new Error('e2e boom'); } });
     let threw = false;
@@ -2439,10 +2568,10 @@ async function main() {
   assert.equal(fixUi.rowOff.radar, 'block');
   assert.equal(fixUi.rowOn.cfgStats, true);
   assert.equal(fixUi.rowOn.stats, 'flex');
-  assert.equal(fixUi.zoomOut.gsc, 0.8, 'zoom sets the game scale');
-  assert.equal(fixUi.zoomOut.desired, 0.8);
-  assert.equal(fixUi.zoomBack.gsc, 1, 'zoom 1 restores the game scale');
-  assert.equal(fixUi.zoomBack.desired, 1);
+  assert.ok(Math.abs(fixUi.zoomOut.gsc - 0.8 * fixUi.zoomOut.base) < 1e-4, 'zoom sets the game scale relative to the game zoom');
+  assert.ok(Math.abs(fixUi.zoomOut.desired - 0.8 * fixUi.zoomOut.base) < 1e-4);
+  assert.ok(Math.abs(fixUi.zoomBack.gsc - fixUi.zoomBack.base) < 1e-9, 'zoom 1 snaps back to the game zoom');
+  assert.ok(Math.abs(fixUi.zoomBack.desired - fixUi.zoomBack.base) < 1e-9);
   assert.equal(fixUi.err.threw, false, 'a tick error is caught');
   assert.equal(fixUi.err.count, 1);
   assert.match(fixUi.err.last, /^tick: e2e boom/);
@@ -2485,13 +2614,14 @@ async function main() {
     const stats = document.querySelector('.sob-stats');
     const panel = document.querySelector('.sob-panel');
     const pill = (re) => [...diag.querySelectorAll('span')].find((s) => re.test(s.textContent));
+    const wheelBase = h.dbg.gameZoom(window);
     CFG.zoom = 1; CFG.wheelZoom = true; S.zoomApplied = false;
     document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
     h.dbg.applyZoom();
-    const wheelIn = { zoom: CFG.zoom, gsc: window.gsc, desired: window.desired_gsc };
+    const wheelIn = { zoom: CFG.zoom, gsc: window.gsc, desired: window.desired_gsc, base: wheelBase };
     document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
     h.dbg.applyZoom();
-    const wheelOut = { zoom: CFG.zoom, gsc: window.gsc };
+    const wheelOut = { zoom: CFG.zoom, gsc: window.gsc, base: wheelBase };
     panel.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
     const wheelPanel = CFG.zoom;
     const key = (k, target) => (target || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
@@ -2579,10 +2709,10 @@ async function main() {
     return { wheelIn, wheelOut, wheelPanel, keyIn, keyOut, keyReset, typing, zoomPill, zPillOff: zPillOff ? zPillOff.style.display : '', shot, shotFail, serverOn, sPillOff: sPillOff ? sPillOff.style.display : '', hudOff, hudOn, joinText, restartText, breakOff, breakOffState, breakOn, breakOnState, breakResume, breakResumeUntil };
   })()`);
   assert.equal(toolsUi.wheelIn.zoom, 1.05, 'wheel up zooms in');
-  assert.equal(toolsUi.wheelIn.gsc, 1.05);
-  assert.equal(toolsUi.wheelIn.desired, 1.05);
+  assert.ok(Math.abs(toolsUi.wheelIn.gsc - 1.05 * toolsUi.wheelIn.base) < 1e-4);
+  assert.ok(Math.abs(toolsUi.wheelIn.desired - 1.05 * toolsUi.wheelIn.base) < 1e-4);
   assert.equal(toolsUi.wheelOut.zoom, 1, 'wheel down zooms out');
-  assert.equal(toolsUi.wheelOut.gsc, 1);
+  assert.ok(Math.abs(toolsUi.wheelOut.gsc - toolsUi.wheelOut.base) < 1e-9);
   assert.equal(toolsUi.wheelPanel, 1, 'the wheel over the panel is ignored');
   assert.equal(toolsUi.keyIn, 1.05, 'z zooms in');
   assert.equal(toolsUi.keyOut, 1, 'x zooms out');
@@ -3471,7 +3601,7 @@ async function main() {
   assert.equal(realUi.pingText, '42 ms', 'the stats strip shows the game server ping');
   assert.equal(realUi.pingTitle, 'Game server ping from the server list');
   assert.equal(realUi.rankText, '#3 / 412');
-  assert.equal(realUi.rankTitle, 'Rank 3 of 412 players \u00b7 best #2');
+  assert.equal(realUi.rankTitle, 'Rank 3 of 412 players \u00b7 best #2 \u00b7 biggest 430');
   assert.equal(realUi.preyPill, 'prey 1');
   assert.equal(realUi.preyShown, '');
   assert.deepEqual(realUi.servers, ['1.2.3.4:443'], 'tainted servers are skipped');
@@ -3482,7 +3612,7 @@ async function main() {
   assert.equal(realUi.back.line, 'background game');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

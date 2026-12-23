@@ -111,7 +111,9 @@
     hookSocket(t);
     const reconnecting = reconnectTick(t);
     if (t - S.fpsAt >= 1000) {
-      S.fps = S.frames;
+      const gf = gameFps(window, t);
+      S.fps = gf != null ? gf : S.frames;
+      S.fpsSrc = gf != null ? "game" : "script";
       S.frames = 0;
       if (S.fps > 0) {
         S.fpsLog.push(S.fps);

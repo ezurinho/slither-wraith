@@ -195,7 +195,7 @@ function token(block, name) {
 }
 
 test('the userscript carries ' + VERSION + ' and the panel deck contract', () => {
-  assert.equal(VERSION, '6.57.0');
+  assert.equal(VERSION, '6.58.0');
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));
@@ -283,7 +283,7 @@ test('advanced mode splits the long list into four workspace tabs', () => {
   assert.ok(byTab.play >= 25, 'the play tab holds the behaviour toggles: ' + byTab.play);
   assert.ok(byTab.stats >= 30, 'the stats tab holds the readouts: ' + byTab.stats);
   assert.ok(byTab.tune >= 20, 'the tune tab holds the sliders and diagnostics: ' + byTab.tune);
-  assert.equal(byTab.config, 8, 'the config tab holds the box, the buttons, the name card, the name row, the keys card, the keys line and the reset');
+  assert.equal(byTab.config, 9, 'the config tab holds the box, the buttons, the name card, the name row, the name line, the keys card, the keys line and the reset');
   const adv = body.children.filter((el) => el.getAttribute && el.getAttribute('data-adv') === '1');
   for (const el of adv) {
     if (el === tabs) continue;

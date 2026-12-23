@@ -587,6 +587,7 @@
 
   function updateStats() {
     stFps.textContent = String(S.fps);
+    stFps.parentNode.title = S.fpsSrc === "game" ? "Game fps from the game loop" : "Script frame rate";
     const list = window.slithers || window.snakes;
     const self = window.slither;
     const length = self && typeof self.sct === "number" ? lengthOf(self, window) : S.size;
@@ -603,7 +604,7 @@
     stRank.parentNode.title = info.rank == null
       ? "Rank"
       : info.source === "game"
-        ? "Rank " + info.rank + (info.total > 0 ? " of " + info.total + " players" : "") + (info.best && info.best < info.rank ? " \u00b7 best #" + info.best : "")
+        ? "Rank " + info.rank + (info.total > 0 ? " of " + info.total + " players" : "") + (info.best && info.best < info.rank ? " \u00b7 best #" + info.best : "") + (info.biggest > 0 && info.biggest > info.total ? " \u00b7 biggest " + info.biggest : "")
         : "Rank " + info.rank + " (nearby snakes only)";
   }
 
@@ -799,6 +800,7 @@
     const t = now();
     if (S.forcedServer && window.playing === true && serverLabel(window) === S.forcedServer) S.forcedServer = "";
     serverNow.textContent = serverNowText();
+    nameNow.textContent = nameNowText();
     skinNow.textContent = skinLabel();
     cosmeticNow.textContent = cosmeticLabel();
     refreshServerList();
@@ -994,6 +996,14 @@
     } else {
       dNet.style.display = "none";
     }
+    const gl = gameLag(window);
+    if (gl) {
+      dGameLag.textContent = "game lag" + (gl.mult < 1 ? " \u00b7 x" + gl.mult.toFixed(1) : "");
+      dGameLag.style.display = "";
+      dGameLag.className = "bad";
+    } else {
+      dGameLag.style.display = "none";
+    }
     const rc = reconnectState({ enabled: CFG.enabled, live: window.playing !== false, at: S.reconnectAt, tries: S.reconnectTries, doneAt: S.reconnectDoneAt, gaveUp: S.reconnectGaveUp }, now());
     if (rc.code !== "idle") {
       dReconnect.textContent = rc.text;
@@ -1061,7 +1071,8 @@
     dGame.className = inMenu || waiting ? "warn" : "ok";
     const srv = serverLabel(window);
     if (srv && window.playing !== false) {
-      dServer.textContent = "server " + srv;
+      const sid = serverId(window);
+      dServer.textContent = "server " + srv + (sid ? " \u00b7 #" + sid : "");
       dServer.style.display = "";
       dServer.className = "";
     } else {

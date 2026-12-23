@@ -144,6 +144,7 @@
     state: "STARTING",
     kind: "off",
     fps: 0,
+    fpsSrc: "script",
     frames: 0,
     fpsAt: 0,
     ping: null,

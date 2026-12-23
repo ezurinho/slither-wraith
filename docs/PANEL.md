@@ -11,8 +11,8 @@ dot pulse stops too, including on pseudo-elements).
 
 | root | class | where | what |
 |---|---|---|---|
-| stats strip | `.sob-stats` | top left | fps, game server ping (`window.bso.ptm`, page probe fallback), real length (game `fpsls`/`fmlts`/`fam` formula), session peak, rank (`#3 / 412` from the game leaderboard packet, title adds `· best #N`, local fallback), hide `x` |
-| hud | `.sob-hud` | bottom left | state, length, sparkline, threat radar, minimap `.sob-minimap` (140 px, real arena wall + enemies + food + amber moving food dots, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges; the `hud` row hides the whole HUD |
+| stats strip | `.sob-stats` | top left | fps (game `window.fps`/`lrd_mtm` rate, script fallback; title says which), game server ping (`window.bso.ptm`, page probe fallback), real length (game `fpsls`/`fmlts`/`fam` formula), session peak, rank (`#3 / 412` from the game leaderboard packet, title adds `· best #N` and `· biggest N`, local fallback), hide `x` |
+| hud | `.sob-hud` | bottom left | state, length, fps (game rate when present), sparkline, threat radar, minimap `.sob-minimap` (140 px, real arena wall + enemies + food + amber moving food dots, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges; the `hud` row hides the whole HUD |
 | panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | state tag, theme button, mode button, command bar, workspace tabs, stats cards, tuning |
 | death recap | `.sob-recap` | bottom centre, 6 s after a life ends | length, peak, kills, time, cause, `new best` badge, click to dismiss |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
@@ -72,12 +72,15 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    heading while the autopilot is off, never presses a button or boosts.
 6. **diagnostics** (`.sob-diag`): `game menu/live/waiting` (the menu pill adds
    `· join N.Ns` while full auto or auto restart waits), `inject ok`, `run ok` or
-   `halted`, `server <ip:port>` while live, `wall <dist>` (distance to the real
+   `halted`, `server <ip:port>` while live (plus `· #N` from `window.real_sid`
+   when known), `wall <dist>` (distance to the real
    arena border), `border <r>` / `border <r> · shrink` while the dynamic border
    is smaller than its start radius, `zoom N.NNx` while
    the view zoom is not 1.00x, `low graphics` while the low quality row is on,
    `edge guard`, `lag guard · N fps`, `net guard`
-   while game data is quiet, `anti-stuck`, `spawn shield`, `hunt assist`,
+   while game data is quiet, `game lag` / `game lag · x0.6` while the game
+   itself reports lag (`window.lagging`, `window.lag_mult`), `anti-stuck`,
+   `spawn shield`, `hunt assist`,
    `boost guard` while the guard holds a boost back, `prey N` while moving food
    orbs are in range, `last <len> · <time> ·
    <cause>` for the newest finished run, `danger <dist>` when the nearest enemy
@@ -133,10 +136,11 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    input (`.sob-bg-color`). A flat color or any `#rrggbb` color replaces the
    game background pattern through `window.bgp2`; `game` restores the saved
    pattern. The active button has class `on`.
-   The **name** card (`.sob-sec` `name`, `.sob-name-row`, `.sob-name-input`)
-   sits on the config tab. `set` saves the trimmed name in `sl.name` (up to 24
-   chars) and fills the game `#nick` box; `clear` forgets the name and empties
-   the box. The **keys** card (`.sob-keybox`, `.sob-key-row`, `.sob-key-btn`)
+   The **name** card (`.sob-sec` `name`, `.sob-name-row`, `.sob-name-input`,
+   `.sob-name-now`) sits on the config tab. `set` saves the trimmed name in
+   `sl.name` (up to 24 chars) and fills the game `#nick` box; `clear` forgets
+   the name and empties the box. The `.sob-name-now` line reads `name <saved>`
+   and adds `· live <nick>` when `window.my_nick` differs. The **keys** card (`.sob-keybox`, `.sob-key-row`, `.sob-key-btn`)
    sits on the config tab with one button per action: log, panel, start/stop,
    boost, stop now, screenshot, zoom in, zoom out and zoom reset. Click a
    button, then press a key; Escape cancels and `reset keys` restores the
@@ -196,7 +200,9 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 15b. **weekly recap** (`.sob-week`, `weekly recap`): `days` (`n/7`), `runs`, `best day`, `streak` (with `best N`), the `week N/7 days · N runs · avg N/day · best N (MM-DD) · streak N (best N)` line and `copy recap`; the numbers come from the saved daily totals of the last seven local days.
     The chip under it (`.sob-week-delta`, `weekDelta`) compares the current seven days with the seven before: `vs last week · runs +2 (+50%) · time +4m 10s · best 72 → 98` (the time delta is signed `+45s`/`-1m 5s`/`0s`, best stays `best 72` when equal), `↑`/`↓`/`→`, classes `up`/`down`/`flat`, data `data-diff`, `data-pct`, `data-now`, `data-before`, `data-diff-ms`, `data-best-now`, `data-best-before`, and `vs last week — no earlier week yet` without an earlier week.
 16. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
-    (`padExtra`, 0-240 px), `boost gap` (`boostSafe`, 100-600 px),
+    (`padExtra`, 0-240 px), `zoom` (0.50x-1.50x, relative to the game zoom),
+    `ui scale` (`uiScale`, 0.80x-1.40x, scales the panel, HUD, stats strip,
+    chip, recap and goal toast), `boost gap` (`boostSafe`, 100-600 px),
     `boost duty` (`boostDuty`, 5-100%), `boost min size` (`boostMinSize`,
     0-2000), `cue volume` (`soundVol`, 0-100%), `danger distance`
     (`warnDist`, 100-600 px),
@@ -249,7 +255,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `autoReconnect` | `true` | when the game socket drops while live, call the game `connect()` again after 1.5-3 s, at most 3 tries in 60 s, then try again in the next minute |
 | `autoBestServer` | `false` | before each auto join or auto restart, force the active server with the lowest ping from `window.sos`; a forced server is kept |
 | `keepAwake` | `false` | hold a screen wake lock while the bot runs (needs HTTPS and a visible tab) |
-| `zoom` | `1` | game view scale 0.5-1.5 (slider 0.50x-1.50x, wheel, `z` / `x` / `c`); 1 leaves the game scale alone, any other value writes `window.gsc` and `window.desired_gsc` every frame |
+| `zoom` | `1` | game view scale 0.5-1.5 relative to the game zoom for the current length (slider 0.50x-1.50x, wheel, `z` / `x` / `c`); 1 leaves the game scale alone and snaps back to the game target, any other value writes `window.gsc` and `window.desired_gsc` every frame |
+| `uiScale` | `1` | scale 0.8-1.4 for the panel, HUD, stats strip, chip, recap and goal toast (slider 0.80x-1.40x); 1 leaves the styles alone |
 | `wheelZoom` | `true` | the mouse wheel over the game changes the view zoom; off ignores the wheel |
 | `autoShot` | `false` | save a PNG when a run ends (not on the menu or an empty run) |
 | `autoShotKill` | `false` | save a PNG when a kill is recorded |
@@ -291,7 +298,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 384 unit tests
+npm run check          # syntax, version sync, 397 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -310,7 +317,9 @@ death, keybinds, low graphics, best server, shot on kill, saved servers, skin
 picker, best on join, server refresh, leaderboard, IPv6 labels, player name,
 cosmetic picker, real arena wall, game rank, border pill, shot on best,
 background picker, real length, real kills, tainted servers, game ping, best
-rank, moving food, custom background, and the saved panel position.
+rank, moving food, custom background, real game fps, game lag pill, relative
+zoom, server id, live nick, ui scale, biggest lobby, and the saved panel
+position.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard
