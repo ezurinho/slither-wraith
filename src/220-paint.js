@@ -823,9 +823,10 @@
     hDot.className = "sob-dot " + kind;
     pDot.className = "sob-dot " + kind;
     const liveNow = window.playing !== false;
-    const stateTag = !CFG.enabled ? "off" : S.halted ? "halted" : liveNow ? "live" : "menu";
+    const joining = gameJoining(window);
+    const stateTag = !CFG.enabled ? "off" : S.halted ? "halted" : liveNow ? "live" : joining ? "joining" : "menu";
     pState.textContent = stateTag;
-    pState.className = "sob-state-tag" + (stateTag === "live" ? " ok" : stateTag === "halted" ? " bad" : stateTag === "menu" ? " warn" : "");
+    pState.className = "sob-state-tag" + (stateTag === "live" ? " ok" : stateTag === "halted" ? " bad" : stateTag === "menu" || stateTag === "joining" ? " warn" : "");
     updateStats();
     pingTick();
     paintDaily();
@@ -937,6 +938,9 @@
     lifeRuns.textContent = String(S.life.runs);
     lifeTime.textContent = clock(S.life.ms);
     lifeKills.textContent = String(S.life.kills || 0);
+    const champWins = S.champ && typeof S.champ === "object" ? Math.max(0, Math.round(Number(S.champ.wins) || 0)) : 0;
+    const champBest = S.champ && typeof S.champ === "object" ? Math.max(0, Math.round(Number(S.champ.best) || 0)) : 0;
+    lifeChamp.textContent = champWins > 0 ? "champion wins " + champWins + (champBest > 0 ? " \u00b7 best " + commas(champBest) : "") : "champion wins \u2014";
     const cz = S.life.causes || {};
     lifeCauses.textContent = S.life.runs > 0
       ? "causes " + CAUSES.map(function (c) { return c + " " + (cz[c] || 0); }).join(" \u00b7 ")
@@ -1091,12 +1095,12 @@
 
     const inMenu = window.playing === false;
     const waiting = !inMenu && !window.slither;
-    dGame.textContent = "game " + (inMenu ? "menu" : window.slither ? "live" : "waiting");
+    dGame.textContent = "game " + (joining ? "joining" : inMenu ? "menu" : window.slither ? "live" : "waiting");
     const waitAt = S.joinAt || S.restartAt;
-    if (inMenu && CFG.enabled && !S.halted && waitAt) {
+    if (!joining && inMenu && CFG.enabled && !S.halted && waitAt) {
       dGame.textContent = "game menu · join " + Math.max(0, (waitAt - now()) / 1000).toFixed(1) + "s";
     }
-    dGame.className = inMenu || waiting ? "warn" : "ok";
+    dGame.className = joining || inMenu || waiting ? "warn" : "ok";
     const srv = serverLabel(window);
     if (srv && window.playing !== false) {
       const sid = serverId(window);

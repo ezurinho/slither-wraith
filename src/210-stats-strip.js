@@ -151,6 +151,7 @@
     rRestart._box.checked = CFG.autoRestart !== false;
     rReconnect._box.checked = CFG.autoReconnect !== false;
     rChampion._box.checked = CFG.autoChampion !== false;
+    champMsgInput.value = CFG.championMsg || "";
     rMinimap._box.checked = CFG.minimap !== false;
     rShield._box.checked = CFG.spawnShield !== false;
     rTilt._box.checked = CFG.tiltGuard !== false;

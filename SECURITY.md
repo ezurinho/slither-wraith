@@ -22,7 +22,7 @@ Do not open a public issue for a vulnerability.
 - It reads the page canvas, the game globals the page already exposes and its
   own `localStorage` keys (`sl.ui`, `sl.sess`, `sl.runs`, `sl.life`,
   `sl.daily`, `sl.goalhist`, `sl.panel`, `sl.pace`, `sl.srv`, `sl.name`,
-  `sl.upd.at`, `sl.upd.stage`, `sl.upd.failed`, `sl.upd.last`).
+  `sl.champ`, `sl.upd.at`, `sl.upd.stage`, `sl.upd.failed`, `sl.upd.last`).
 - It installs key listeners for the rebindable actions (defaults: `F6` to
   `F10`, `z` / `x` / `c` for zoom and `p` for a screenshot), a wheel listener
   for the view zoom, and a pointerdown listener that only pauses takeover after
@@ -110,12 +110,21 @@ Do not open a public issue for a vulnerability.
   HUD, stats strip, chip, recap and goal toast and saves the `#rrggbb` color in
   `sl.ui`. It sends no network request and touches no game value.
 - The menu guard reads the game's own `window.choosing_skin`,
-  `window.choosing_server`, `window.selecting_cosmetic` and
+  `window.choosing_server`, `window.selecting_cosmetic`,
+  `window.building_skin`, `window.entering_code` and
   `window.want_victory_message` flags to know when a game menu is open. Auto
   join and auto restart wait while one of them is true. It sends no network
   request and writes nothing.
+- Auto join and auto restart read the game's own `window.play_btn` object
+  (`elem`, `disabled`) and the `window.want_play` flag, and use the button
+  element the page exposes as the Play button (DOM fallback when the object is
+  missing). A disabled button is never clicked. Nothing leaves the page.
+- The champion message setting lives in `sl.ui` (`championMsg`, up to 140
+  chars). On a win the script writes it into the game's own `window.victory`
+  (`#victory`) text box before Save Message is pressed. The champion win
+  record is stored in `sl.champ` (`{ wins, best }`). Nothing is uploaded.
 - On the champion screen the script reads `window.want_victory_message`,
-  `window.victory_score` and `window.victory_nick`. With **champion continue**
+  `window.victory_score`, `window.victory_nick` and `window.victory`. With **champion continue**
   on it presses the game's Save Message button (`window.save_btn.elem` or the
   `#saveh` button fallback). The **shot on champion** row saves a local PNG
   like the other shot rows. Nothing is uploaded.

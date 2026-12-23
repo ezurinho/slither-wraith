@@ -109,6 +109,14 @@
     const k = String(v == null ? "" : v).trim().toLowerCase();
     return /^#[0-9a-f]{6}$/.test(k) ? k : "";
   }
+  // Champion message: one short clean line the game saves with Save Message.
+  function normChampionMsg(v) {
+    return String(v == null ? "" : v)
+      .replace(/[\u0000-\u001f\u007f]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 140);
+  }
   const THEME_ACCENTS = {
     carbon: "#3ddc8f",
     ember: "#ff8a4c",

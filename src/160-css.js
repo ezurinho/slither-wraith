@@ -447,12 +447,15 @@
   .sob-srv:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
   .sob-srv b{color:var(--ink);font-weight:600}
   .sob-srv span{color:var(--dim);font-variant-numeric:tabular-nums}
-  .sob-srv-row,.sob-name-row{display:flex;gap:4px;margin:4px 0}
-  .sob-srv-row input,.sob-name-row input{flex:1;min-width:0;font:inherit;font-size:10px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
-  .sob-srv-row input::placeholder,.sob-name-row input::placeholder{color:var(--dim)}
-  .sob-srv-row input:focus-visible,.sob-name-row input:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
-  .sob-srv-row .sob-mini,.sob-name-row .sob-mini{flex:0 0 auto}
+  .sob-srv-row,.sob-name-row,.sob-champ-row{display:flex;gap:4px;margin:4px 0}
+  .sob-srv-row input,.sob-name-row input,.sob-champ-row input{flex:1;min-width:0;font:inherit;font-size:10px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+  .sob-srv-row input::placeholder,.sob-name-row input::placeholder,.sob-champ-row input::placeholder{color:var(--dim)}
+  .sob-srv-row input:focus-visible,.sob-name-row input:focus-visible,.sob-champ-row input:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+  .sob-srv-row .sob-mini,.sob-name-row .sob-mini,.sob-champ-row .sob-mini{flex:0 0 auto}
   .sob-name-now{font-size:10px;color:var(--dim);margin:2px 0 6px}
+  .sob-champ-msg{margin:6px 0 2px}
+  .sob-champ-lab{font-size:10px;color:var(--dim);margin-bottom:2px}
+  .sob-champ-line{font-size:10px;color:var(--dim);margin-top:4px}
   .sob-srv-row .sob-srv{flex:1;width:auto}
   .sob-srv-row .sob-bg-color{flex:0 0 34px;width:34px;height:22px;padding:1px;cursor:pointer}
   .sob-srv-saved{margin:2px 0 4px}

@@ -12,6 +12,7 @@
   const SRV_KEY = "sl.srv";
   const SRV_MAX = 8;
   const NAME_KEY = "sl.name";
+  const CHAMP_KEY = "sl.champ";
 
   const PRESETS = {
     safe: { caution: 1.35, hunt: false, horizonMs: 560, turnW: 3.2, boostDuty: 0.2 },
@@ -186,6 +187,7 @@
     autoReconnect: true,
     autoBestServer: false,
     autoChampion: true,
+    championMsg: "",
     fullAuto: true,
     fullAutoMaxLoops: 0,
     bgPlay: true,

@@ -28,9 +28,9 @@ const lastDays = new Function('dayStamp', 'prevDayKey', grab('lastDays') + '\nre
 );
 const lastDaysLine = new Function('commas', grab('lastDaysLine') + '\nreturn lastDaysLine;')(commas);
 
-test('the userscript carries 6.60.0 and exposes the last-days helpers', () => {
-  assert.match(source, /\/\/ @version\s+6.60.0/);
-  assert.match(source, /const VERSION = "6.60.0";/);
+test('the userscript carries 6.61.0 and exposes the last-days helpers', () => {
+  assert.match(source, /\/\/ @version\s+6.61.0/);
+  assert.match(source, /const VERSION = "6.61.0";/);
   assert.match(source, /lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14/);
   assert.match(source, /const last14Strip = node\("div", "sob-lastbars"\)/);
   assert.match(source, /const last14Line = node\("div", "sob-focus sob-last14-line"/);
