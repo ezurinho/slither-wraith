@@ -54,6 +54,16 @@
     return n;
   }
 
+  // Hotkeys and the wheel zoom must not fire while the user types in the
+  // config box, the session goal input or any other form control.
+  function typingTarget(e) {
+    const t = e && e.target;
+    if (!t) return false;
+    const tag = String(t.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+    return t.isContentEditable === true;
+  }
+
   const commas = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const clock = (ms) => {
     const s = Math.max(0, Math.floor(ms / 1000));

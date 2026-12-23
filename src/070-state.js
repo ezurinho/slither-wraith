@@ -2,6 +2,7 @@
 
   const S = {
     wasLive: false,
+    everLive: false,
     joinAt: 0,
     joinTries: 0,
     // How many times the endless loop pressed Play Again this page load.

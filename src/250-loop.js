@@ -189,6 +189,7 @@
     if (!S.alive) {
       S.alive = true;
       S.wasLive = true;
+      S.everLive = true;
       S.runOpen = true;
       S.runStartAt = t;
       S.peak = 0;

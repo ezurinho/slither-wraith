@@ -49,6 +49,7 @@
       if (window.playing === true) {
         S.wsLive = true;
         S.wsClosed = false;
+        S.everLive = true;
       }
       if (S.wsLive && ws.readyState === 3) {
         S.wsLive = false;
@@ -65,16 +66,18 @@
     S.wsRef = ws;
     S.wsAt = t;
     S.wsLive = window.playing === true;
+    if (S.wsLive) S.everLive = true;
     S.wsClosed = false;
     const msg = function () {
       S.wsAt = now();
       if (window.playing === true) {
         S.wsLive = true;
         S.wasLive = true;
+        S.everLive = true;
       }
     };
     const close = function () {
-      if (S.wsLive || S.wasLive) {
+      if (S.wsLive || S.wasLive || S.everLive) {
         S.wsLive = false;
         S.wsClosed = true;
       }
@@ -103,7 +106,7 @@
     if (win.connected === true) return false;
     if (win.connecting === true) return false;
     if (win.dead_mtm !== -1) return false;
-    if (!st || !st.wasLive || !st.wsClosed) return false;
+    if (!st || !(st.wasLive || st.everLive) || !st.wsClosed) return false;
     return true;
   }
 
@@ -130,6 +133,7 @@
       return false;
     }
     if (win.playing === true) {
+      S.everLive = true;
       if (S.reconnectDoneAt && t - S.reconnectDoneAt < RECONNECT_PILL_MS && !S.reconnectBack) {
         S.reconnectBack = true;
         log("auto reconnect: back in game");

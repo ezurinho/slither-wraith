@@ -1,5 +1,20 @@
 # Changelog
 
+## 6.50.0 - 2026-12-22
+
+- **Zoom controls.** The `zoom` slider (0.50x-1.50x) now has mouse wheel zoom over the game, `z` zoom in, `x` zoom out, `c` reset to 1.00x, a `reset zoom` button in the tuning header and a `wheel zoom` row (on by default). The diagnostics row shows `zoom 0.85x` while the zoom is not 1.00x. Hotkeys and the wheel zoom are ignored while typing in the config box or a number input.
+- **Screenshot.** New `screenshot` button in the play header and `p` key save the game canvas as `slither-<time>.png`. A canvas the browser refuses to read shows `no screenshot` and saves nothing.
+- **Server pill.** While a race is live the diagnostics row shows `server ip:port` from the game's own `window.bso` (or `window.server_ip`). It hides in the menu and when the page has no server data.
+- **HUD toggle.** New `hud` row under `hud and sound` hides or shows the whole HUD. The stats strip, radar and minimap keep their own switches.
+- **Fix: the break timer row now works.** `humanTick` respects `CFG.breaks`: off never takes a break and moves the session window forward; turning it off during a break ends the break at once.
+- **Fix: auto reconnect after auto join.** A new `everLive` flag keeps the closed socket marked when a new socket closes before the game is live right after auto join pressed Play Again and cleared `wasLive`.
+- **Fix: diagnostics join countdown.** The menu pill shows `game menu · join N.Ns` for the full auto first join and for auto restart, not only for auto join after a live race.
+- **Fix: stealth chip.** The closed-panel chip keeps its dot after the panel toggles.
+- **Fix: typing guard and drag guard.** F6-F10 and the new keys are ignored while typing in a form control, and dragging from the mode button no longer moves the panel.
+- **UX:** the config tab lists every key, the footer adds `p shot` and `z/x/c zoom`, and a waiting game pill reads `warn`.
+- Research note `docs/research/round-6.50.0.md` lists the sources (Greasy Fork slither.io listing, Best Slither.io Mod Menu + Bot by Cat, Hoobs Slither Mod 2, Slither.io Zoom Hack WORKING 2025, Slither.io Zoom Control, Slither.io Excalibur Mod Menu V6, Slither.io Server Picker, slitherio-bot game variables docs, SlitherNuker client code, HTML5GameDevs client loop).
+- Tests: `tests/features650.test.js` (14 checks: version pins and helpers, break timer, reconnect everLive, join countdown, HUD toggle, wheel and keys zoom, typing guard, screenshot, server pill, stealth chip, rows and keys line, config sanitize, waiting pill, zoom clamp and reset) and `tools/browser-e2e.js` block 10t (zoom wheel + keys, screenshot stub, server pill, HUD toggle, join countdown, break timer); 292 unit tests. Version bumped to 6.50.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.49.0 - 2026-12-22
 
 - **Review fix: auto reconnect now really tries three times.** The closed socket stays marked until the game is live, so a `connect()` that throws or does not connect still counts and the next try runs. The try cap is checked before every try, so a throwing `connect()` cannot start a fourth try. A new socket that closes before the game is live is marked closed too. After the 60 s window the bot clears the give-up flag and tries again in the next minute.

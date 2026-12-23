@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.49.0
+// @version      6.50.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.49.0";
+  const VERSION = "6.50.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -98,6 +98,7 @@
     theme: "carbon",
     mode: "simple",
     stats: true,
+    hud: true,
     assist: false,
     boost: true,
     boostGuard: true,
@@ -116,6 +117,7 @@
     bgPlay: true,
     keepAwake: false,
     zoom: 1,
+    wheelZoom: true,
     tiltGuard: true,
     tiltMax: 4,
     tiltMinLen: 1000,
@@ -306,6 +308,16 @@
     if (cls) n.className = cls;
     if (text != null) n.textContent = text;
     return n;
+  }
+
+  // Hotkeys and the wheel zoom must not fire while the user types in the
+  // config box, the session goal input or any other form control.
+  function typingTarget(e) {
+    const t = e && e.target;
+    if (!t) return false;
+    const tag = String(t.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+    return t.isContentEditable === true;
   }
 
   const commas = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -1374,10 +1386,12 @@
     c.theme = normTheme(c.theme);
     c.mode = normMode(c.mode);
     c.stats = c.stats !== false;
+    c.hud = c.hud !== false;
     c.radar = c.radar !== false;
     c.sound = c.sound === true;
     num("soundVol", 0, 1);
     num("zoom", 0.5, 1.5);
+    c.wheelZoom = c.wheelZoom !== false;
     c.warnAlert = c.warnAlert !== false;
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;
@@ -1494,6 +1508,7 @@
       if (window.playing === true) {
         S.wsLive = true;
         S.wsClosed = false;
+        S.everLive = true;
       }
       if (S.wsLive && ws.readyState === 3) {
         S.wsLive = false;
@@ -1510,16 +1525,18 @@
     S.wsRef = ws;
     S.wsAt = t;
     S.wsLive = window.playing === true;
+    if (S.wsLive) S.everLive = true;
     S.wsClosed = false;
     const msg = function () {
       S.wsAt = now();
       if (window.playing === true) {
         S.wsLive = true;
         S.wasLive = true;
+        S.everLive = true;
       }
     };
     const close = function () {
-      if (S.wsLive || S.wasLive) {
+      if (S.wsLive || S.wasLive || S.everLive) {
         S.wsLive = false;
         S.wsClosed = true;
       }
@@ -1548,7 +1565,7 @@
     if (win.connected === true) return false;
     if (win.connecting === true) return false;
     if (win.dead_mtm !== -1) return false;
-    if (!st || !st.wasLive || !st.wsClosed) return false;
+    if (!st || !(st.wasLive || st.everLive) || !st.wsClosed) return false;
     return true;
   }
 
@@ -1575,6 +1592,7 @@
       return false;
     }
     if (win.playing === true) {
+      S.everLive = true;
       if (S.reconnectDoneAt && t - S.reconnectDoneAt < RECONNECT_PILL_MS && !S.reconnectBack) {
         S.reconnectBack = true;
         log("auto reconnect: back in game");
@@ -1833,6 +1851,7 @@
 
   const S = {
     wasLive: false,
+    everLive: false,
     joinAt: 0,
     joinTries: 0,
     // How many times the endless loop pressed Play Again this page load.
@@ -2035,6 +2054,20 @@
   function radiusOf(s) {
     const sc = typeof s.sc === "number" ? s.sc : 1;
     return Math.max(6, sc * 14.5);
+  }
+
+  // Server address shown in diagnostics: the game keeps the chosen server in
+  // window.bso (ip and po). A plain server_ip string is a fallback.
+  function serverLabel(win) {
+    const w = win || window;
+    const b = w && w.bso;
+    if (b && typeof b === "object") {
+      const ip = typeof b.ip === "string" ? b.ip.trim() : "";
+      const po = b.po != null ? String(b.po).trim() : "";
+      if (ip) return ip + (po ? ":" + po : "");
+    }
+    if (w && typeof w.server_ip === "string" && w.server_ip.trim()) return w.server_ip.trim();
+    return "";
   }
 
   /* ---------------- perception ---------------- */
@@ -3270,12 +3303,53 @@
   // View zoom: the game reads gsc (and desired_gsc) as its scale. 1.00 leaves
   // the game alone; any other value is written every frame so the game cannot
   // reset it. Back at 1.00 the scale is restored once.
+  const ZOOM_MIN = 0.5;
+  const ZOOM_MAX = 1.5;
+  const ZOOM_STEP = 0.05;
+  function zoomValue(v) {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.round(clamp(n, ZOOM_MIN, ZOOM_MAX) * 100) / 100 : 1;
+  }
   function applyZoom() {
-    const z = clamp(Number(CFG.zoom) || 1, 0.5, 1.5);
+    const z = zoomValue(CFG.zoom);
     if (z === 1 && !S.zoomApplied) return;
     window.gsc = z;
     window.desired_gsc = z;
     S.zoomApplied = z !== 1;
+  }
+  function setZoom(v, quiet) {
+    const z = zoomValue(v);
+    if (zoomValue(CFG.zoom) === z) return z;
+    CFG.zoom = z;
+    CFG.preset = "custom";
+    saveCfg();
+    syncPanel();
+    if (!quiet) flashSaved("zoom " + z.toFixed(2) + "x");
+    return z;
+  }
+  function zoomStep(delta) {
+    return setZoom(zoomValue(CFG.zoom) + Number(delta || 0));
+  }
+  function resetZoom() {
+    return setZoom(1);
+  }
+
+  // Screenshot: save the game canvas as a PNG. Another script can taint the
+  // canvas, so a failed capture returns false and the panel says so.
+  function takeScreenshot() {
+    try {
+      const cv = window.mc || (document.querySelector ? document.querySelector("canvas") : null);
+      if (!cv || typeof cv.toDataURL !== "function") return false;
+      const url = cv.toDataURL("image/png");
+      if (!url || String(url).indexOf("data:image") !== 0) return false;
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "slither-" + Date.now() + ".png";
+      a.click();
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   /* ---------------- human model ---------------- */
@@ -3368,7 +3442,13 @@
 
     S.fatigue = H.fatigue ? clamp((wall - S.sessionStart) / (1000 * 60 * 45), 0, 1) : 0;
 
-    if (S.breakUntil) {
+    if (!CFG.breaks) {
+      S.breakUntil = 0;
+      if (wall >= S.sessionEnd) {
+        S.sessionStart = wall;
+        S.sessionEnd = wall + rand(H.sessionMin, H.sessionMax) * 60000;
+      }
+    } else if (S.breakUntil) {
       if (wall < S.breakUntil) {
         S.state = "BREAK";
         S.kind = "warn";
@@ -4165,13 +4245,21 @@
   const dGame = node("span", "", "game —");
   const dInj = node("span", "ok", "inject ok");
   const dRun = node("span", "ok", "run ok");
+  const dServer = node("span", "", "server");
+  dServer.style.display = "none";
+  dServer.title = "Game server address from the game's server list";
   const dWall = node("span", "", "wall \u2014");
   dWall.style.display = "none";
   dWall.title = "Distance to the arena wall; it kills on contact";
+  const dZoom = node("span", "", "zoom");
+  dZoom.style.display = "none";
+  dZoom.title = "View zoom is not 1.00x; z / x / c or the mouse wheel changes it";
   diag.appendChild(dGame);
   diag.appendChild(dInj);
   diag.appendChild(dRun);
+  diag.appendChild(dServer);
   diag.appendChild(dWall);
+  diag.appendChild(dZoom);
   const dEdge = node("span", "", "edge guard");
   dEdge.style.display = "none";
   dEdge.title = "Within 6% of the arena radius: steering is forced inward and boost stops";
@@ -4236,7 +4324,15 @@
   soundTest.addEventListener("click", function () {
     flashSaved(playCue("goal", true) ? "cue played" : "no audio");
   });
+  soundTest.style.marginLeft = "auto";
   playSec.appendChild(soundTest);
+  const shotBtn = node("button", "sob-mini", "screenshot");
+  shotBtn.type = "button";
+  shotBtn.title = "Save the game canvas as a PNG file";
+  shotBtn.addEventListener("click", function () {
+    flashSaved(takeScreenshot() ? "screenshot" : "no screenshot");
+  });
+  playSec.appendChild(shotBtn);
   const rBoost = checkRow("boost", () => CFG.boost, (v) => (CFG.boost = v));
   const rBoostGuard = checkRow("boost guard", () => CFG.boostGuard, (v) => (CFG.boostGuard = v));
   rBoostGuard.title = "Hold boost back while the nearest enemy head is inside the boost gap; an escape boost still runs";
@@ -4261,6 +4357,8 @@
   sTiltMax.title = "How many short runs in a row stop full auto; a run at or above the short-run length resets the streak";
   const rJoin = checkRow("auto join", () => CFG.autoJoin, (v) => (CFG.autoJoin = v));
   rJoin.title = "After a death, press Play Again once after a short random wait";
+  const rHud = checkRow("hud", () => CFG.hud !== false, (v) => (CFG.hud = v));
+  rHud.title = "Show the HUD: state, size, sparkline, radar, minimap and gauges";
   const rRadar = checkRow("radar", () => CFG.radar, (v) => (CFG.radar = v));
   rRadar.title = "Threat radar in the HUD: you in the centre, enemies and food around you";
   const rMinimap = checkRow("minimap", () => CFG.minimap !== false, (v) => (CFG.minimap = v));
@@ -4734,6 +4832,15 @@
   sClear.title = "Extra pad around the head in the body and wall model; the turn radius still wins when it is larger";
   const sZoom = slider("zoom", 0.5, 1.5, 0.05, () => CFG.zoom, (v) => (CFG.zoom = v), (v) => v.toFixed(2) + "x");
   sZoom.title = "Game view zoom: 1.00x is the game default; lower sees more, higher sees closer";
+  const rWheel = checkRow("wheel zoom", () => CFG.wheelZoom !== false, (v) => (CFG.wheelZoom = v));
+  rWheel.title = "Use the mouse wheel over the game to change the view zoom; z / x / c also work";
+  const zoomReset = node("button", "sob-mini", "reset zoom");
+  zoomReset.type = "button";
+  zoomReset.title = "Set the view zoom back to 1.00x";
+  zoomReset.addEventListener("click", function () {
+    resetZoom();
+  });
+  tuneSec.appendChild(zoomReset);
   const sBoostGap = slider("boost gap", 100, 600, 10, () => CFG.boostSafe, (v) => (CFG.boostSafe = v), (v) => Math.round(v) + " px");
   sBoostGap.title = "Nearest enemy head distance below which boost guard holds a boost back";
   const sBoostDuty = slider("boost duty", 5, 100, 1, () => CFG.boostDuty * 100, (v) => (CFG.boostDuty = v / 100), (v) => Math.round(v) + "%");
@@ -4795,13 +4902,16 @@
     }
   });
 
+  const keysLine = node("div", "sob-focus sob-keys", "keys \u00b7 f6 log \u00b7 f7 panel \u00b7 f8 start/stop \u00b7 f9 boost \u00b7 f10 stop now \u00b7 p screenshot \u00b7 z/x/c zoom \u00b7 wheel zoom");
+  keysLine.title = "Keyboard shortcuts and the mouse wheel zoom";
+
   const saved = node("div", "sob-saved", "");
   saved.setAttribute("role", "status");
   saved.setAttribute("aria-live", "polite");
   const foot = node("div", "sob-foot");
   foot.innerHTML =
     "<b>f6</b> log &nbsp; <b>f7</b> panel &nbsp; <b>f8</b> start/stop<br>" +
-    "<b>f9</b> boost &nbsp; <b>f10</b> stop now<br>" +
+    "<b>f9</b> boost &nbsp; <b>f10</b> stop now &nbsp; <b>p</b> shot &nbsp; <b>z/x/c</b> zoom<br>" +
     '<span id="sob-session">session 0:00</span> &nbsp; ' +
     '<a id="sob-upd" class="sob-upd-pill" data-state="idle" style="display:none" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener noreferrer" aria-label="Check for updates on GitHub" title="Check GitHub for a newer version"><span class="sob-upd-dot" aria-hidden="true"></span><span id="sob-upd-label">check update</span></a> ' +
     '<a id="sob-upd-get" class="sob-upd-get" target="_blank" rel="noopener noreferrer" hidden></a>' +
@@ -4843,6 +4953,7 @@
   body.appendChild(rWarn);
   body.appendChild(rSessGoal);
   body.appendChild(subHud);
+  body.appendChild(rHud);
   body.appendChild(rRadar);
   body.appendChild(rMinimap);
   body.appendChild(rStats);
@@ -4891,6 +5002,7 @@
   body.appendChild(sTurn);
   body.appendChild(sClear);
   body.appendChild(sZoom);
+  body.appendChild(rWheel);
   body.appendChild(sBoostGap);
   body.appendChild(sBoostDuty);
   body.appendChild(sBoostMin);
@@ -4913,6 +5025,7 @@
   body.appendChild(traceMixLine);
   body.appendChild(cfgSec);
   body.appendChild(cfgIo);
+  body.appendChild(keysLine);
   body.appendChild(resetBtn);
   body.appendChild(saved);
   body.appendChild(foot);
@@ -4920,10 +5033,10 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rRadar, rMinimap, rStats, rSound, rBreaks],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
-    tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
-    config: [cfgSec, cfgIo, resetBtn],
+    tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
+    config: [cfgSec, cfgIo, keysLine, resetBtn],
   };
   Object.keys(TAB_OF).forEach(function (id) {
     TAB_OF[id].forEach(function (el) {
@@ -4934,7 +5047,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, resetBtn].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, keysLine, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 
@@ -5171,6 +5284,8 @@
     rSound._box.checked = !!CFG.sound;
     rBreaks._box.checked = !!CFG.breaks;
     rStats._box.checked = !!CFG.stats;
+    rHud._box.checked = CFG.hud !== false;
+    rWheel._box.checked = CFG.wheelZoom !== false;
     rRadar._box.checked = !!CFG.radar;
     rWarn._box.checked = !!CFG.warnAlert;
     rSessGoal._box.checked = CFG.sessionGoal !== false;
@@ -5213,14 +5328,14 @@
   function applyVisibility() {
     const show = panel.style.display !== "none";
     panel.style.display = show ? "block" : "none";
-    // The HUD has its own switches (radar, minimap, gauges). The stats strip
-    // toggle only hides the strip; closing the panel must not hide the live
-    // numbers, and the chip is the way back in.
-    hud.style.display = "block";
+    // The HUD has its own switches (hud, radar, minimap, gauges). The stats
+    // strip toggle only hides the strip; closing the panel must not hide the
+    // live numbers, and the chip is the way back in.
+    hud.style.display = CFG.hud !== false ? "block" : "none";
     radar.style.display = CFG.radar ? "block" : "none";
     stats.style.display = CFG.stats ? "flex" : "none";
     chip.style.display = show ? "none" : "flex";
-    chip.textContent = "wraith";
+    chip.textContent = CFG.human && CFG.human.stealth ? "\u00b7" : "wraith";
   }
 
   function togglePanel(force) {
@@ -5263,7 +5378,7 @@
 
   let drag = null;
   head.addEventListener("pointerdown", function (e) {
-    if (e.target === pClose || e.target === pTheme) return;
+    if (e.target === pClose || e.target === pTheme || e.target === pMode) return;
     const r = panel.getBoundingClientRect();
     drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
     try { if (head.setPointerCapture) head.setPointerCapture(e.pointerId); } catch (e2) {}
@@ -5666,6 +5781,7 @@
   }
 
   function drawMinimap() {
+    if (CFG.hud === false) return;
     const dpr = window.devicePixelRatio || 1;
     const size = 140;
     if (minimap.width !== Math.round(size * dpr)) {
@@ -5731,6 +5847,7 @@
   // centre turned to the cursor heading, enemies are amber dots that turn red
   // inside 320 px, food is a dim field of pixels. Scale follows senseRadius.
   function drawRadar() {
+    if (CFG.hud === false) return;
     const dpr = window.devicePixelRatio || 1;
     const w = radar.clientWidth || 198;
     const h = 104;
@@ -6291,11 +6408,29 @@
     }
 
     const inMenu = window.playing === false;
+    const waiting = !inMenu && !window.slither;
     dGame.textContent = "game " + (inMenu ? "menu" : window.slither ? "live" : "waiting");
-    if (inMenu && CFG.autoJoin && CFG.enabled && !S.halted && S.wasLive && S.joinAt) {
-      dGame.textContent = "game menu · join " + Math.max(0, (S.joinAt - now()) / 1000).toFixed(1) + "s";
+    const waitAt = S.joinAt || S.restartAt;
+    if (inMenu && CFG.enabled && !S.halted && waitAt) {
+      dGame.textContent = "game menu · join " + Math.max(0, (waitAt - now()) / 1000).toFixed(1) + "s";
     }
-    dGame.className = inMenu ? "warn" : "ok";
+    dGame.className = inMenu || waiting ? "warn" : "ok";
+    const srv = serverLabel(window);
+    if (srv && window.playing !== false) {
+      dServer.textContent = "server " + srv;
+      dServer.style.display = "";
+      dServer.className = "";
+    } else {
+      dServer.style.display = "none";
+    }
+    const zNow = zoomValue(CFG.zoom);
+    if (Math.abs(zNow - 1) > 0.001) {
+      dZoom.textContent = "zoom " + zNow.toFixed(2) + "x";
+      dZoom.style.display = "";
+      dZoom.className = "";
+    } else {
+      dZoom.style.display = "none";
+    }
     dRun.textContent = S.halted ? "halted" : "run ok";
     dRun.className = S.halted ? "bad" : "ok";
     if (CFG.radar) drawRadar();
@@ -6526,7 +6661,10 @@
 
   function autoJoinTick(t) {
     if (window.playing !== false) {
-      if (window.playing === true || window.slither) S.wasLive = true;
+      if (window.playing === true || window.slither) {
+        S.wasLive = true;
+        S.everLive = true;
+      }
       S.joinAt = 0;
       S.backoffMs = 0;
       return false;
@@ -6830,6 +6968,7 @@
     if (!S.alive) {
       S.alive = true;
       S.wasLive = true;
+      S.everLive = true;
       S.runOpen = true;
       S.runStartAt = t;
       S.peak = 0;
@@ -6995,40 +7134,66 @@
 
   /* ---------------- keys ---------------- */
 
-  window.addEventListener(
-    "keydown",
-    function (e) {
-      if (e.ctrlKey || e.metaKey) return;
+  function onKeyDown(e) {
+    if (!e || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (typingTarget(e)) return;
+    const key = String(e.key || "");
+    const low = key.toLowerCase();
 
-      if (e.key === "F7") {
-        togglePanel();
-        e.preventDefault();
-      } else if (e.key === "F8") {
-        toggleBot();
-        e.preventDefault();
-      } else if (e.key === "F9") {
-        CFG.boost = !CFG.boost;
-        saveCfg();
-        syncPanel();
-        paint();
-        e.preventDefault();
-      } else if (e.key === "F10") {
-        panic();
-        e.preventDefault();
-      } else if (e.key === "F6") {
-        try {
-          const blob = new Blob([JSON.stringify(S.log)], { type: "application/json" });
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(blob);
-          a.download = "slither-" + Date.now() + ".json";
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-        } catch (err) {}
-        e.preventDefault();
-      }
-    },
-    true
-  );
+    if (key === "F7") {
+      togglePanel();
+      e.preventDefault();
+    } else if (key === "F8") {
+      toggleBot();
+      e.preventDefault();
+    } else if (key === "F9") {
+      CFG.boost = !CFG.boost;
+      saveCfg();
+      syncPanel();
+      paint();
+      e.preventDefault();
+    } else if (key === "F10") {
+      panic();
+      e.preventDefault();
+    } else if (key === "F6") {
+      try {
+        const blob = new Blob([JSON.stringify(S.log)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "slither-" + Date.now() + ".json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      } catch (err) {}
+      e.preventDefault();
+    } else if (low === "z") {
+      zoomStep(ZOOM_STEP);
+      e.preventDefault();
+    } else if (low === "x") {
+      zoomStep(-ZOOM_STEP);
+      e.preventDefault();
+    } else if (low === "c") {
+      resetZoom();
+      e.preventDefault();
+    } else if (low === "p") {
+      flashSaved(takeScreenshot() ? "screenshot" : "no screenshot");
+      e.preventDefault();
+    }
+  }
+  window.addEventListener("keydown", onKeyDown, true);
+
+  function onWheel(e) {
+    if (!e || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (CFG.wheelZoom === false) return;
+    if (typingTarget(e)) return;
+    try {
+      if (panel && e.target && typeof panel.contains === "function" && panel.contains(e.target)) return;
+    } catch (err) {}
+    const dy = Number(e.deltaY) || 0;
+    if (!dy) return;
+    if (typeof e.preventDefault === "function") e.preventDefault();
+    zoomStep(dy < 0 ? ZOOM_STEP : -ZOOM_STEP);
+  }
+  window.addEventListener("wheel", onWheel, { passive: false });
 
   document.addEventListener(
     "mousemove",
@@ -7713,7 +7878,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, simTurnCap: simTurnCap, applyZoom: applyZoom, safeTick: safeTick, noteError: noteError, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, wakeSupported: wakeSupported, wakeWanted: wakeWanted, wakeHeld: wakeHeld, wakeState: wakeState, syncWake: syncWake, releaseWake: releaseWake, toggleBot: toggleBot, netOutage: netOutage, netGuardStep: netGuardStep, reconnectNeeded: reconnectNeeded, reconnectState: reconnectState, reconnectTick: reconnectTick, readBudget: readBudget, flushBudget: flushBudget, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, simTurnCap: simTurnCap, applyZoom: applyZoom, safeTick: safeTick, noteError: noteError, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, wakeSupported: wakeSupported, wakeWanted: wakeWanted, wakeHeld: wakeHeld, wakeState: wakeState, syncWake: syncWake, releaseWake: releaseWake, toggleBot: toggleBot, netOutage: netOutage, netGuardStep: netGuardStep, reconnectNeeded: reconnectNeeded, reconnectState: reconnectState, reconnectTick: reconnectTick, readBudget: readBudget, flushBudget: flushBudget, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; }, onKeyDown: onKeyDown, onWheel: onWheel, zoomStep: zoomStep, resetZoom: resetZoom, takeScreenshot: takeScreenshot, serverLabel: serverLabel, humanTick: humanTick },
   };
 
   paint();

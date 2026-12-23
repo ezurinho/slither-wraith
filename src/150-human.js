@@ -88,7 +88,13 @@
 
     S.fatigue = H.fatigue ? clamp((wall - S.sessionStart) / (1000 * 60 * 45), 0, 1) : 0;
 
-    if (S.breakUntil) {
+    if (!CFG.breaks) {
+      S.breakUntil = 0;
+      if (wall >= S.sessionEnd) {
+        S.sessionStart = wall;
+        S.sessionEnd = wall + rand(H.sessionMin, H.sessionMax) * 60000;
+      }
+    } else if (S.breakUntil) {
       if (wall < S.breakUntil) {
         S.state = "BREAK";
         S.kind = "warn";
