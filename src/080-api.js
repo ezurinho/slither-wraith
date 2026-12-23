@@ -31,3 +31,190 @@
     if (w && typeof w.server_ip === "string" && w.server_ip.trim()) return w.server_ip.trim();
     return "";
   }
+
+  // Server picker: the game keeps its server list in window.sos (ip, po, ptm,
+  // ac, active). ptm is the ping time in ms; 9999999 means no ping yet.
+  function serverList(win, limit) {
+    const w = win || window;
+    const arr = w && Array.isArray(w.sos) ? w.sos : [];
+    const out = [];
+    const seen = {};
+    for (let i = 0; i < arr.length; i += 1) {
+      const s = arr[i];
+      if (!s || typeof s !== "object") continue;
+      if (s.active === false) continue;
+      const ip = typeof s.ip === "string" ? s.ip.trim() : "";
+      const po = s.po != null ? String(s.po).trim() : "";
+      if (!ip || !po) continue;
+      const label = ip + ":" + po;
+      if (seen[label]) continue;
+      seen[label] = true;
+      const rawPtm = Number(s.ptm);
+      const rawAc = Number(s.ac);
+      const ptm = Number.isFinite(rawPtm) && rawPtm < 9999999 ? Math.round(rawPtm) : -1;
+      out.push({
+        ip: ip,
+        po: po,
+        label: label,
+        ptm: ptm,
+        ac: Number.isFinite(rawAc) ? Math.max(0, Math.round(rawAc)) : 0,
+        active: s.active !== false,
+      });
+    }
+    out.sort(function (a, b) {
+      if (a.active !== b.active) return a.active ? -1 : 1;
+      const ap = a.ptm >= 0 ? a.ptm : 9999999;
+      const bp = b.ptm >= 0 ? b.ptm : 9999999;
+      if (ap !== bp) return ap - bp;
+      return b.ac - a.ac;
+    });
+    const n = Math.max(1, Math.round(Number(limit) || 4));
+    return out.slice(0, n);
+  }
+
+  function cleanHost(h) {
+    let s = String(h == null ? "" : h).trim();
+    if (s.charAt(0) === "[" && s.charAt(s.length - 1) === "]") s = s.slice(1, -1);
+    return s;
+  }
+
+  function parseServer(raw) {
+    const s = String(raw == null ? "" : raw).trim();
+    if (!s) return null;
+    let host = "";
+    let port = "";
+    if (s.charAt(0) === "[") {
+      const end = s.indexOf("]");
+      if (end < 0 || s.charAt(end + 1) !== ":") return null;
+      host = s.slice(1, end);
+      port = s.slice(end + 2);
+    } else {
+      const i = s.lastIndexOf(":");
+      if (i <= 0) return null;
+      host = s.slice(0, i);
+      port = s.slice(i + 1);
+    }
+    host = host.trim();
+    port = port.trim();
+    if (!host || !/^[A-Za-z0-9._:-]+$/.test(host)) return null;
+    if (!/^\d{1,5}$/.test(port)) return null;
+    const p = Number(port);
+    if (!(p >= 1 && p <= 65535)) return null;
+    const label = host.indexOf(":") >= 0 ? "[" + host + "]:" + p : host + ":" + p;
+    return { ip: host, po: String(p), label: label };
+  }
+
+  function setServer(ip, port) {
+    const host = cleanHost(ip);
+    const p = Number(port);
+    if (!host || !Number.isFinite(p) || p < 1 || p > 65535) return false;
+    try {
+      if (typeof window.forceOnce === "function") {
+        window.forceOnce(host, Math.round(p), null);
+        return true;
+      }
+      if (typeof window.forceServer === "function") {
+        window.forceServer(host, Math.round(p));
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function joinServer(ip, port) {
+    const host = cleanHost(ip);
+    const p = Number(port);
+    if (!host || !Number.isFinite(p) || p < 1 || p > 65535) {
+      return { ok: false, reason: "bad server" };
+    }
+    if (!setServer(host, p)) return { ok: false, reason: "no server hook" };
+    S.forcedServer = host + ":" + Math.round(p);
+    if (window.playing === true) return { ok: true, live: true, connected: false };
+    const btn = typeof playButton === "function" ? playButton() : null;
+    if (btn) {
+      try {
+        btn.click();
+        return { ok: true, live: false, connected: true };
+      } catch (e) {}
+    }
+    if (typeof window.connect === "function") {
+      try {
+        window.connect();
+        return { ok: true, live: false, connected: true };
+      } catch (e) {}
+    }
+    return { ok: true, live: false, connected: false };
+  }
+
+  function clearServer() {
+    let ok = !!S.forcedServer;
+    try {
+      if (window.forcing === true) ok = true;
+      if (window.fobso) ok = true;
+      window.forcing = false;
+      window.fobso = null;
+    } catch (e) {}
+    S.forcedServer = "";
+    return ok;
+  }
+
+  function serverNowText() {
+    const cur = serverLabel(window);
+    if (cur) return "server " + cur;
+    if (S.forcedServer) return "server set " + S.forcedServer + " \u00b7 next join";
+    return "server auto";
+  }
+
+  // Skin controls: the game reads localStorage.snakercv on connect and calls
+  // setSkin(slither, cv, null) while live. Skin 42 is skipped unless the 2016
+  // flag is on, matching the game's own next / prev buttons.
+  function skinMax() {
+    const m = Number(window.max_skin_cv);
+    return Number.isFinite(m) && m > 0 ? Math.floor(m) : 64;
+  }
+  function skinCurrent() {
+    const self = window.slither;
+    if (self && Number.isFinite(Number(self.rcv))) return Math.round(Number(self.rcv));
+    try {
+      const raw = localStorage.getItem("snakercv");
+      if (raw != null && raw !== "") {
+        const v = Number(raw);
+        if (Number.isFinite(v)) return Math.round(v);
+      }
+    } catch (e) {}
+    return -1;
+  }
+  function skinApply(cv) {
+    const max = skinMax();
+    let n = Math.round(Number(cv));
+    if (!Number.isFinite(n)) n = 0;
+    n = ((n % (max + 1)) + (max + 1)) % (max + 1);
+    if (!window.gw2k16 && n === 42) n = n + 1 > max ? 0 : n + 1;
+    try {
+      localStorage.setItem("snakercv", String(n));
+      localStorage.setItem("want_custom_skin", "0");
+    } catch (e) {}
+    const self = window.slither;
+    if (self && typeof window.setSkin === "function") {
+      try {
+        window.setSkin(self, n, null);
+        self.rcv = n;
+      } catch (e) {
+        return -1;
+      }
+    }
+    return n;
+  }
+  function skinNext() {
+    return skinApply(skinCurrent() + 1);
+  }
+  function skinRandom() {
+    const max = skinMax();
+    let n = Math.floor(Math.random() * (max + 1));
+    if (!window.gw2k16 && n === 42) n = n + 1 > max ? 0 : n + 1;
+    return skinApply(n);
+  }
+  function skinLabel() {
+    const cv = skinCurrent();
+    return cv >= 0 ? "skin " + cv : "skin \u2014";
+  }

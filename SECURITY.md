@@ -26,16 +26,24 @@ Do not open a public issue for a vulnerability.
 - It installs key listeners for `F6` to `F10`, `z` / `x` / `c` for zoom and
   `p` for a screenshot, a wheel listener for the view zoom, and a pointerdown
   listener that only pauses takeover after a real mouse press. Hotkeys and the
-  wheel zoom are ignored while typing in a form control.
+  wheel zoom are ignored while typing in a form control. Held keys do not
+  repeat F6-F10, `p` or `c`; only `z` and `x` repeat.
 - It asks for a screen wake lock only when the **keep awake** row is on. The
   lock is released when the tab is hidden, the bot stops or the row is off.
 - It writes the game view scale (`window.gsc` and `window.desired_gsc`) only
   when the **zoom** slider, wheel or keys are not 1.00x, and restores 1.00x
   when it is back.
-- The screenshot button and `p` key read the game canvas and save a local PNG
-  file (`slither-<time>.png`). Nothing is uploaded.
+- The screenshot button, the `p` key and the **shot on death** row read the
+  game canvas and save a local PNG file (`slither-<time>.png`). Nothing is
+  uploaded.
 - The server pill reads the game's own `window.bso` (or `window.server_ip`)
   and shows it in the local diagnostics row only.
+- The server picker reads the game's own `window.sos` list and calls the game
+  `forceOnce` / `forceServer` functions when you pick a server. It sends no
+  network request of its own.
+- The skin card reads and writes the game's own `localStorage.snakercv` and
+  `want_custom_skin` keys and calls the game `setSkin` function while live.
+  Nothing leaves the page.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six

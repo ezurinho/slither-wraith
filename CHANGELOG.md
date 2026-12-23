@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.51.0 - 2026-12-22
+
+- **Server picker.** New `server` card in the advanced play tab. It shows the current server, a server set for the next join, or `server auto`. The list reads the game's own `window.sos` list (active servers only, sorted by ping then players) and each button joins that server. The `ip:port` input with `join` and `auto` buttons joins a custom server or clears the forced one. While a race is live, `join` sets the server for the next join and does not cut the current race. It calls the game's `forceOnce` (or old `forceServer`) and clears `forcing` / `fobso` on auto.
+- **Skin controls.** New `skin` card in the advanced play tab shows the current skin, adds a `next skin` button that skips skin 42 and wraps at `max_skin_cv`, and a `random skin` row that picks a random skin before each run. Skin changes write the game's `localStorage.snakercv` and `want_custom_skin` keys and call `setSkin` while live.
+- **Shot on death.** New `shot on death` row saves a PNG of the game canvas when a run ends, except on the menu or an empty run. A canvas the browser refuses to read says `no screenshot`.
+- **Fix: zoom keeps the preset.** The zoom slider, wheel and keys no longer switch the preset to `custom`.
+- **Fix: held keys do not repeat.** Holding F6-F10, `p` or `c` fires once. Only `z` and `x` repeat for smooth zoom.
+- **UX:** the play tab adds `server` and `skin` sub-headers, the server card shows ping and players per row, and the footer flashes `connecting`, `server set · next join`, `server auto`, `bad server`, `no server hook`, `skin N` or `no skin`.
+- Research note `docs/research/round-6.51.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io listing, Best Slither.io Mod Menu + Bot by Cat, 143X mod menu, NTL MOD, Slither.io Server Picker, Slither.io skin rotator and changer, Slither.io Lag Reducer, Enhanced Slither.io Leaderboard, Slither.io Autoplay Bot, Hoobs Slither Mod 2, Slither.io Excalibur Mod Menu V6, Slither.io Zoom Control, slitherio-bot game variables docs, SlitherNuker, HTML5GameDevs forum).
+- Tests: `tests/features651.test.js` (14 checks: version pins and helpers, parseServer, serverList, setServer, joinServer and clearServer, serverNowText, skinNext and skinRandom, random skin per run, shot on death, zoom preset, key repeat, panel rows and buttons, server list fill and lines, config sanitize) and `tools/browser-e2e.js` block 10u (server list UI, live join, forced and auto lines, custom join, bad server, skin next and wrap, random skin row, shot on death, zoom preset, held F8 and F9); 306 unit tests. Version bumped to 6.51.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.50.0 - 2026-12-22
 
 - **Zoom controls.** The `zoom` slider (0.50x-1.50x) now has mouse wheel zoom over the game, `z` zoom in, `x` zoom out, `c` reset to 1.00x, a `reset zoom` button in the tuning header and a `wheel zoom` row (on by default). The diagnostics row shows `zoom 0.85x` while the zoom is not 1.00x. Hotkeys and the wheel zoom are ignored while typing in the config box or a number input.

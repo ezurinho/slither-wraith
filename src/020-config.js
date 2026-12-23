@@ -67,6 +67,8 @@
     keepAwake: false,
     zoom: 1,
     wheelZoom: true,
+    autoShot: false,
+    skinRandom: false,
     tiltGuard: true,
     tiltMax: 4,
     tiltMinLen: 1000,

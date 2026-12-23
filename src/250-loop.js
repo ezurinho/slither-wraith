@@ -43,6 +43,9 @@
     if (isFinite(S.x) && isFinite(S.y)) S.deathSpot = { x: S.x, y: S.y };
     showRecap({ len: len, peak: Math.round(S.peak), kills: S.kills, ms: ms, cause: why, best: newBest });
     playCue("death");
+    if (CFG.autoShot && why !== "menu" && len > 0) {
+      if (!takeScreenshot()) flashSaved("no screenshot");
+    }
     return true;
   }
 
@@ -97,6 +100,11 @@
     S.frames++;
     const t = now();
     applyZoom();
+    if (window.playing === true || S.alive) S.skinRolled = false;
+    else if (CFG.skinRandom && !S.skinRolled) {
+      S.skinRolled = true;
+      skinRandom();
+    }
     hookSocket(t);
     const reconnecting = reconnectTick(t);
     if (t - S.fpsAt >= 1000) {

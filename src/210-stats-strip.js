@@ -83,7 +83,7 @@
     return row;
   }
 
-  function slider(label, min, max, step, get, set, fmt) {
+  function slider(label, min, max, step, get, set, fmt, keepPreset) {
     const wrap = node("div", "sob-slider");
     const top = node("div", "top");
     const val = node("span", "val", fmt(get()));
@@ -98,7 +98,7 @@
     inp.addEventListener("input", function () {
       set(parseFloat(inp.value));
       val.textContent = fmt(get());
-      CFG.preset = "custom";
+      if (!keepPreset) CFG.preset = "custom";
       saveCfg();
       syncPanel();
       flashSaved();
@@ -150,6 +150,8 @@
     rValue._box.checked = !!CFG.valueFood;
     rSound._box.checked = !!CFG.sound;
     rBreaks._box.checked = !!CFG.breaks;
+    rShot._box.checked = CFG.autoShot === true;
+    rSkin._box.checked = CFG.skinRandom === true;
     rStats._box.checked = !!CFG.stats;
     rHud._box.checked = CFG.hud !== false;
     rWheel._box.checked = CFG.wheelZoom !== false;
@@ -190,6 +192,8 @@
     assistBtn.textContent = CFG.assist ? "assist on" : "assist off";
     assistBtn.className = "sob-btn " + (CFG.assist ? "armed" : "ghost");
     assistBtn.setAttribute("aria-pressed", String(!!CFG.assist));
+    serverNow.textContent = serverNowText();
+    skinNow.textContent = skinLabel();
   }
 
   function applyVisibility() {

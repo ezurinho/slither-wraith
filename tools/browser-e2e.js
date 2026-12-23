@@ -1006,6 +1006,11 @@ async function main() {
     await evaluate(`document.querySelector('.sob-mode').click()`);
     await sleep(260);
     await shot('panel-advanced-1920x1080-carbon.png');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; window.__prevSos = window.sos; window.__prevBso = window.bso; window.__prevRcv = window.slither ? window.slither.rcv : undefined; window.__prevSkinRandom = h.CFG.skinRandom; window.sos = [{ ip: '1.2.3.4', po: 443, ptm: 42, ac: 120, active: true }, { ip: '5.6.7.8', po: 444, ptm: 88, ac: 64, active: true }, { ip: '9.9.9.9', po: 443, ptm: 9999999, ac: 0, active: false }]; window.bso = { ip: '1.2.3.4', po: '443' }; if (window.slither) window.slither.rcv = 12; h.CFG.skinRandom = true; h.dbg.refreshServerList(true); h.dbg.paint(); const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sub')].find((x) => x.textContent.trim() === 'server'); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
+    await sleep(260);
+    await shot('panel-server-1920x1080-carbon.png');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (window.__prevSos === undefined) delete window.sos; else window.sos = window.__prevSos; if (window.__prevBso === undefined) delete window.bso; else window.bso = window.__prevBso; if (window.slither && window.__prevRcv !== undefined) window.slither.rcv = window.__prevRcv; h.CFG.skinRandom = window.__prevSkinRandom === true; delete window.__prevSos; delete window.__prevBso; delete window.__prevRcv; delete window.__prevSkinRandom; h.dbg.paint(); document.querySelector('.sob-body').scrollTop = 0; })()`);
+    await sleep(200);
     await openTab('stats');
     await shot('panel-stats-1920x1080-carbon.png');
     await openTab('tune');
@@ -2557,8 +2562,183 @@ async function main() {
   assert.equal(toolsUi.breakResume, true, 'turning breaks off ends a live break');
   assert.equal(toolsUi.breakResumeUntil, 0);
 
+  // 10u. Server picker, skin controls, shot on death, zoom preset and key
+  // repeat (6.51.0). The screenshot uses a stub canvas and anchor so no file
+  // is written to the disk.
+  const pickUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const CFG = h.CFG; const S = h.S;
+    const prev = {
+      sos: window.sos, bso: window.bso, playing: window.playing, connecting: window.connecting,
+      forceOnce: window.forceOnce, forceServer: window.forceServer, connect: window.connect,
+      setSkin: window.setSkin, maxSkin: window.max_skin_cv, gw: window.gw2k16, slither: window.slither,
+      rcv: window.slither ? window.slither.rcv : undefined,
+      forcing: window.forcing, fobso: window.fobso,
+      preset: CFG.preset, zoom: CFG.zoom, autoShot: CFG.autoShot, skinRandom: CFG.skinRandom,
+      enabled: CFG.enabled, boost: CFG.boost, forcedServer: S.forcedServer, skinRolled: S.skinRolled,
+      runOpen: S.runOpen, runStartAt: S.runStartAt, peak: S.peak, runs: S.runs, lastRun: S.lastRun,
+      lastRunMs: S.lastRunMs, bestRun: S.bestRun, runsLog: S.runsLog.slice(), life: JSON.parse(JSON.stringify(S.life)),
+      daily: JSON.parse(JSON.stringify(S.daily)), pace: JSON.parse(JSON.stringify(S.pace)), pacePts: S.pacePts.slice(),
+      tiltStreak: S.tiltStreak, halted: S.halted, state: S.state, kind: S.kind, deathSpot: S.deathSpot,
+      mc: window.mc, runsStore: localStorage.getItem('sl.runs'), lifeStore: localStorage.getItem('sl.life'),
+      dailyStore: localStorage.getItem('sl.daily'), paceStore: localStorage.getItem('sl.pace'),
+      snakercv: localStorage.getItem('snakercv'), wantCustom: localStorage.getItem('want_custom_skin'),
+    };
+    const once = [];
+    window.forceOnce = (ip, po, aa) => { once.push([ip, po, aa]); window.forcing = true; window.fobso = { ip: ip, po: po }; };
+    window.sos = [
+      { ip: '1.2.3.4', po: 443, ptm: 42, ac: 120, active: true },
+      { ip: '5.6.7.8', po: 444, ptm: 88, ac: 64, active: true },
+    ];
+    window.bso = { ip: '1.2.3.4', po: '443' };
+    window.playing = true;
+    h.dbg.refreshServerList(true);
+    h.dbg.paint();
+    const box = document.querySelector('.sob-srv-box');
+    const srvBtns = box ? [...box.querySelectorAll('.sob-srv')] : [];
+    const list = srvBtns.map((b) => b.textContent);
+    const nowLine = document.querySelector('.sob-server-now');
+    const skinLine = document.querySelector('.sob-skin-now');
+    const serverOn = nowLine ? nowLine.textContent : '';
+    srvBtns[1].click();
+    const liveJoin = { once: once.slice(), forced: S.forcedServer };
+    window.playing = false;
+    delete window.bso;
+    h.dbg.paint();
+    const forcedLine = nowLine ? nowLine.textContent : '';
+    const autoBtn = [...document.querySelectorAll('.sob-srv-row .sob-mini')].find((b) => b.textContent === 'auto');
+    autoBtn.click();
+    const autoLine = nowLine ? nowLine.textContent : '';
+    const autoState = { forcing: window.forcing, fobso: window.fobso, forced: S.forcedServer };
+    const input = document.querySelector('.sob-srv-input');
+    const joinBtn = [...document.querySelectorAll('.sob-srv-row .sob-mini')].find((b) => b.textContent === 'join');
+    input.value = '9.9.9.9:443';
+    window.playing = true;
+    joinBtn.click();
+    const customJoin = { once: once.slice(), forced: S.forcedServer };
+    input.value = 'bad';
+    joinBtn.click();
+    const badSaved = document.querySelector('.sob-saved') ? document.querySelector('.sob-saved').textContent : '';
+    const badCount = once.length;
+    autoBtn.click();
+    window.playing = prev.playing;
+    const skinCalls = [];
+    window.max_skin_cv = 64;
+    window.gw2k16 = false;
+    window.setSkin = (self, cv, ca) => { skinCalls.push([cv, ca]); self.rcv = cv; };
+    window.slither = window.slither || {};
+    window.slither.rcv = 41;
+    const nextBtn = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'next skin');
+    nextBtn.click();
+    const skinNext = { rcv: window.slither.rcv, saved: localStorage.getItem('snakercv'), line: skinLine ? skinLine.textContent : '', calls: skinCalls.slice() };
+    window.slither.rcv = 64;
+    nextBtn.click();
+    const skinWrap = window.slither.rcv;
+    const skinRow = [...document.querySelectorAll('.sob-row')].find((r) => /^random skin$/i.test(r.textContent.trim()));
+    const skinBox = skinRow.querySelector('input');
+    skinBox.click();
+    const skinOn = CFG.skinRandom;
+    skinBox.click();
+    const skinOff = CFG.skinRandom;
+    const shotRow = [...document.querySelectorAll('.sob-row')].find((r) => /^shot on death$/i.test(r.textContent.trim()));
+    const shotBox = shotRow.querySelector('input');
+    shotBox.click();
+    const shotOn = CFG.autoShot;
+    const origMc = window.mc;
+    const origCreate = document.createElement.bind(document);
+    let shotAnchor = null;
+    window.mc = { toDataURL: () => 'data:image/png;base64,AA==' };
+    document.createElement = function (tag) {
+      const el = origCreate(tag);
+      if (String(tag).toLowerCase() === 'a') el.click = function () { shotAnchor = el; };
+      return el;
+    };
+    S.runOpen = true; S.runStartAt = 0; S.peak = 500;
+    h.dbg.finishRun(performance.now(), 'enemy');
+    const autoShot = { name: shotAnchor ? shotAnchor.download : '', href: shotAnchor ? shotAnchor.href : '' };
+    shotBox.click();
+    const shotOff = CFG.autoShot;
+    window.mc = origMc;
+    document.createElement = origCreate;
+    CFG.preset = 'normal'; CFG.zoom = 1;
+    h.dbg.setZoom(0.85);
+    const zoomPreset = CFG.preset;
+    h.dbg.resetZoom();
+    const zoomResetPreset = CFG.preset;
+    CFG.enabled = true; CFG.boost = true;
+    const key = (k, repeat) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, repeat: !!repeat, bubbles: true, cancelable: true }));
+    key('F8', true);
+    const heldF8 = CFG.enabled;
+    key('F9', true);
+    const heldF9 = CFG.boost;
+    key('F8', false);
+    const freshF8 = CFG.enabled;
+    key('F9', false);
+    const freshF9 = CFG.boost;
+    if (prev.sos === undefined) delete window.sos; else window.sos = prev.sos;
+    if (prev.bso === undefined) delete window.bso; else window.bso = prev.bso;
+    if (prev.playing === undefined) delete window.playing; else window.playing = prev.playing;
+    if (prev.connecting === undefined) delete window.connecting; else window.connecting = prev.connecting;
+    if (prev.forceOnce === undefined) delete window.forceOnce; else window.forceOnce = prev.forceOnce;
+    if (prev.forceServer === undefined) delete window.forceServer; else window.forceServer = prev.forceServer;
+    if (prev.connect === undefined) delete window.connect; else window.connect = prev.connect;
+    if (prev.setSkin === undefined) delete window.setSkin; else window.setSkin = prev.setSkin;
+    if (prev.maxSkin === undefined) delete window.max_skin_cv; else window.max_skin_cv = prev.maxSkin;
+    if (prev.gw === undefined) delete window.gw2k16; else window.gw2k16 = prev.gw;
+    if (prev.slither === undefined) delete window.slither; else { window.slither = prev.slither; if (prev.rcv !== undefined) window.slither.rcv = prev.rcv; }
+    if (prev.mc === undefined) delete window.mc; else window.mc = prev.mc;
+    window.forcing = prev.forcing; window.fobso = prev.fobso;
+    CFG.preset = prev.preset; CFG.zoom = prev.zoom; CFG.autoShot = prev.autoShot; CFG.skinRandom = prev.skinRandom;
+    CFG.enabled = prev.enabled; CFG.boost = prev.boost;
+    S.forcedServer = prev.forcedServer; S.skinRolled = prev.skinRolled;
+    S.runOpen = prev.runOpen; S.runStartAt = prev.runStartAt; S.peak = prev.peak; S.runs = prev.runs;
+    S.lastRun = prev.lastRun; S.lastRunMs = prev.lastRunMs; S.bestRun = prev.bestRun; S.runsLog = prev.runsLog;
+    S.life = prev.life; S.daily = prev.daily; S.pace = prev.pace; S.pacePts = prev.pacePts;
+    S.tiltStreak = prev.tiltStreak; S.halted = prev.halted; S.state = prev.state; S.kind = prev.kind; S.deathSpot = prev.deathSpot;
+    if (prev.runsStore === null) localStorage.removeItem('sl.runs'); else localStorage.setItem('sl.runs', prev.runsStore);
+    if (prev.lifeStore === null) localStorage.removeItem('sl.life'); else localStorage.setItem('sl.life', prev.lifeStore);
+    if (prev.dailyStore === null) localStorage.removeItem('sl.daily'); else localStorage.setItem('sl.daily', prev.dailyStore);
+    if (prev.paceStore === null) localStorage.removeItem('sl.pace'); else localStorage.setItem('sl.pace', prev.paceStore);
+    if (prev.snakercv === null) localStorage.removeItem('snakercv'); else localStorage.setItem('snakercv', prev.snakercv);
+    if (prev.wantCustom === null) localStorage.removeItem('want_custom_skin'); else localStorage.setItem('want_custom_skin', prev.wantCustom);
+    h.save();
+    h.dbg.paint();
+    return { list, serverOn, liveJoin, forcedLine, autoLine, autoState, customJoin, badSaved, badCount, skinNext, skinWrap, skinOn, skinOff, shotOn, shotOff, autoShot, zoomPreset, zoomResetPreset, heldF8, heldF9, freshF8, freshF9 };
+  })()`);
+  assert.equal(pickUi.list.length, 2, 'two servers are listed');
+  assert.match(pickUi.list[0], /1\.2\.3\.4:443.*42ms.*120/, 'the best server shows ping and players');
+  assert.equal(pickUi.serverOn, 'server 1.2.3.4:443');
+  assert.deepEqual(pickUi.liveJoin.once, [['5.6.7.8', 444, null]], 'a live join forces the server');
+  assert.equal(pickUi.liveJoin.forced, '5.6.7.8:444');
+  assert.equal(pickUi.forcedLine, 'server set 5.6.7.8:444 \u00b7 next join');
+  assert.equal(pickUi.autoLine, 'server auto');
+  assert.equal(pickUi.autoState.forcing, false);
+  assert.equal(pickUi.autoState.fobso, null);
+  assert.equal(pickUi.autoState.forced, '');
+  assert.deepEqual(pickUi.customJoin.once[1], ['9.9.9.9', 443, null], 'the custom box joins ip:port');
+  assert.equal(pickUi.customJoin.forced, '9.9.9.9:443');
+  assert.equal(pickUi.badSaved, 'bad server', 'junk input says bad server');
+  assert.equal(pickUi.badCount, 2, 'junk input does not call forceOnce');
+  assert.equal(pickUi.skinNext.rcv, 43, 'next skin skips 42');
+  assert.equal(pickUi.skinNext.saved, '43');
+  assert.equal(pickUi.skinNext.line, 'skin 43');
+  assert.deepEqual(pickUi.skinNext.calls, [[43, null]]);
+  assert.equal(pickUi.skinWrap, 0, 'the last skin wraps to 0');
+  assert.equal(pickUi.skinOn, true, 'random skin turns on');
+  assert.equal(pickUi.skinOff, false, 'random skin turns off');
+  assert.equal(pickUi.shotOn, true, 'shot on death turns on');
+  assert.equal(pickUi.shotOff, false, 'shot on death turns off');
+  assert.match(pickUi.autoShot.name, /^slither-\d+\.png$/, 'a death saves a PNG');
+  assert.equal(pickUi.autoShot.href, 'data:image/png;base64,AA==');
+  assert.equal(pickUi.zoomPreset, 'normal', 'zoom keeps the play preset');
+  assert.equal(pickUi.zoomResetPreset, 'normal', 'reset zoom keeps the play preset');
+  assert.equal(pickUi.heldF8, true, 'held F8 does not toggle the bot');
+  assert.equal(pickUi.heldF9, true, 'held F9 does not toggle boost');
+  assert.equal(pickUi.freshF8, false, 'a fresh F8 toggles the bot');
+  assert.equal(pickUi.freshF9, false, 'a fresh F9 toggles boost');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();
