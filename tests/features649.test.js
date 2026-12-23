@@ -22,8 +22,8 @@ const source = fs.readFileSync(path.join(root, 'slither-wraith.user.js'), 'utf8'
 const meta = fs.readFileSync(path.join(root, 'slither-wraith.meta.js'), 'utf8').replace(/\r\n/g, '\n');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const VERSION = pkg.version;
-const RAW = 'https://raw.githubusercontent.com/ezurinho/slither-wraith/v6.54.1/slither-wraith.user.js';
-const SUMS = 'https://raw.githubusercontent.com/ezurinho/slither-wraith/v6.54.1/SHA256SUMS.txt';
+const RAW = 'https://raw.githubusercontent.com/ezurinho/slither-wraith/v6.55.1/slither-wraith.user.js';
+const SUMS = 'https://raw.githubusercontent.com/ezurinho/slither-wraith/v6.55.1/SHA256SUMS.txt';
 
 function makeElement(tag) {
   const listeners = {};
@@ -203,10 +203,10 @@ const shaOf = (text) => crypto.createHash('sha256').update(Buffer.from(text, 'ut
 const bytesOf = (text) => new TextEncoder().encode(text).buffer;
 
 test('the userscript carries ' + VERSION + ' and exposes the review fix helpers', () => {
-  assert.equal(VERSION, '6.54.0');
-  assert.ok(source.includes('// @version      6.54.0'));
-  assert.ok(source.includes('const VERSION = "6.54.0";'));
-  assert.ok(meta.includes('// @version      6.54.0'));
+  assert.equal(VERSION, '6.55.0');
+  assert.ok(source.includes('// @version      6.55.0'));
+  assert.ok(source.includes('const VERSION = "6.55.0";'));
+  assert.ok(meta.includes('// @version      6.55.0'));
   const app = boot();
   assert.equal(typeof app.hook.dbg.simTurnCap, 'function', 'simTurnCap is exposed');
   assert.equal(app.bootOk, VERSION);
@@ -360,7 +360,7 @@ test('turning the stats strip off keeps the HUD and radar visible', () => {
 });
 
 test('stageVerifiedUpdate refuses an asset larger than MAX_STAGE_BYTES', async () => {
-  const tag = '6.54.1';
+  const tag = '6.55.1';
   const head = '// ==UserScript==\n// @name Slither Wraith\n// @version      ' + tag + '\n// ==/UserScript==\n';
   const big = head + 'a'.repeat(2000001 - head.length);
   const sha = shaOf(big);

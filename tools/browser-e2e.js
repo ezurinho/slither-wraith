@@ -40,6 +40,7 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%}
 </style></head>
 <body>
 <canvas id="game"></canvas>
+<input id="nick" value="" style="position:absolute;left:-9999px;top:-9999px" aria-hidden="true">
 <div id="playh" style="display:none"><h1>slither.io</h1><p>local replica &middot; game menu</p><button class="btnt" id="btn-play">Play Again</button></div>
 <script>
 (function(){
@@ -1037,6 +1038,11 @@ async function main() {
     await sleep(220);
     await shot('panel-saved-1920x1080-carbon.png');
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (window.__prevSrv === null) localStorage.removeItem('sl.srv'); else localStorage.setItem('sl.srv', window.__prevSrv); delete window.__prevSrv; h.dbg.refreshSavedServers(); document.querySelector('.sob-body').scrollTop = 0; })()`);
+    await sleep(160);
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; window.__prevAcc = window.accessories; window.__prevActco = window.actco; window.__prevAccessory = window.slither ? window.slither.accessory : undefined; window.accessories = ['oakley', 'graduation', 'funkystar', 'headphones', 'crown', 'cape']; window.actco = [1, 0, 1, 0, 1, 1]; if (window.slither) window.slither.accessory = 4; h.dbg.paint(); const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sub')].find((x) => x.textContent.trim() === 'cosmetic'); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
+    await sleep(220);
+    await shot('panel-cosmetic-1920x1080-carbon.png');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (window.__prevAcc === undefined) delete window.accessories; else window.accessories = window.__prevAcc; if (window.__prevActco === undefined) delete window.actco; else window.actco = window.__prevActco; if (window.slither && window.__prevAccessory !== undefined) window.slither.accessory = window.__prevAccessory; delete window.__prevAcc; delete window.__prevActco; delete window.__prevAccessory; h.dbg.paint(); document.querySelector('.sob-body').scrollTop = 0; })()`);
     await sleep(160);
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (window.__prevSos === undefined) delete window.sos; else window.sos = window.__prevSos; if (window.__prevBso === undefined) delete window.bso; else window.bso = window.__prevBso; if (window.slither && window.__prevRcv !== undefined) window.slither.rcv = window.__prevRcv; h.CFG.skinRandom = window.__prevSkinRandom === true; delete window.__prevSos; delete window.__prevBso; delete window.__prevRcv; delete window.__prevSkinRandom; h.dbg.paint(); document.querySelector('.sob-body').scrollTop = 0; })()`);
     await sleep(200);
@@ -3119,8 +3125,107 @@ async function main() {
   assert.match(bestUi.lb2.first, /#1zulu20,000/);
   assert.equal(bestUi.lb2.line, 'top 1');
 
+  // 10y. IPv6 labels, player name and cosmetic picker (6.55.0).
+  const extraUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const nick = document.getElementById('nick');
+    const prev = {
+      bso: window.bso, sos: window.sos, forceOnce: window.forceOnce, playing: window.playing,
+      nick: nick ? nick.value : undefined, name: localStorage.getItem('sl.name'),
+      cosmetic: localStorage.getItem('cosmetic'), accessories: window.accessories,
+      actco: window.actco, slither: window.slither,
+      accessory: window.slither ? window.slither.accessory : undefined, forcedServer: S.forcedServer,
+    };
+    const savedText = () => document.querySelector('.sob-saved') ? document.querySelector('.sob-saved').textContent : '';
+    const calls = [];
+    window.playing = true;
+    window.bso = { ip: '2001:db8::1', po: '443' };
+    window.sos = [
+      { ip: '2001:db8::1', po: 443, ptm: 42, ac: 120, active: true },
+      { ip: '1.2.3.4', po: 443, ptm: 88, ac: 64, active: true },
+    ];
+    window.forceOnce = (ip, po, aa) => calls.push([ip, po, aa]);
+    const ipv6 = {
+      label: h.dbg.serverLabel(window),
+      list: h.dbg.serverList(window, 4).map((s) => s.label),
+      addr: h.dbg.serverAddr('2001:db8::1', 443),
+    };
+    delete window.bso;
+    const join = h.dbg.joinServer('2001:db8::1', 443);
+    const forced = { ok: join.ok, forced: S.forcedServer, line: h.dbg.serverNowText(), calls: calls.slice() };
+    const nameInput = document.querySelector('.sob-name-input');
+    const nameRow = document.querySelector('.sob-name-row');
+    const nameSet = [...nameRow.querySelectorAll('button')].find((b) => b.textContent === 'set');
+    const nameClear = [...nameRow.querySelectorAll('button')].find((b) => b.textContent === 'clear');
+    const cfgTab = [...document.querySelectorAll('.sob-tab')].find((b) => b.textContent === 'config');
+    if (cfgTab) cfgTab.click();
+    nameInput.value = '  ezurinho  ';
+    nameSet.click();
+    const nameSaved = { store: localStorage.getItem('sl.name'), nick: nick ? nick.value : null, input: nameInput.value, text: savedText() };
+    nameClear.click();
+    const nameCleared = { store: localStorage.getItem('sl.name'), nick: nick ? nick.value : null, input: nameInput.value, text: savedText() };
+    const playTab = [...document.querySelectorAll('.sob-tab')].find((b) => b.textContent === 'play');
+    if (playTab) playTab.click();
+    window.accessories = ['oakley', 'graduation', 'funkystar', 'headphones'];
+    window.actco = [1, 0, 1, 0];
+    window.slither = window.slither || {};
+    window.slither.accessory = -1;
+    const cosLine = [...document.querySelectorAll('.sob-skin-now')].find((el) => el.textContent.startsWith('cosmetic'));
+    const nextBtn = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'next cosmetic');
+    const prevBtn = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'prev cosmetic');
+    const noneBtn = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'none');
+    nextBtn.click();
+    const cos1 = { acc: window.slither.accessory, store: localStorage.getItem('cosmetic'), line: cosLine ? cosLine.textContent : '', text: savedText() };
+    nextBtn.click();
+    const cos2 = { acc: window.slither.accessory, line: cosLine ? cosLine.textContent : '' };
+    prevBtn.click();
+    const cos3 = { acc: window.slither.accessory, line: cosLine ? cosLine.textContent : '' };
+    noneBtn.click();
+    const cos4 = { acc: window.slither.accessory, store: localStorage.getItem('cosmetic'), line: cosLine ? cosLine.textContent : '', text: savedText() };
+    if (prev.bso === undefined) delete window.bso; else window.bso = prev.bso;
+    if (prev.sos === undefined) delete window.sos; else window.sos = prev.sos;
+    if (prev.forceOnce === undefined) delete window.forceOnce; else window.forceOnce = prev.forceOnce;
+    if (prev.playing === undefined) delete window.playing; else window.playing = prev.playing;
+    if (nick) nick.value = prev.nick === undefined ? '' : prev.nick;
+    if (prev.name === null) localStorage.removeItem('sl.name'); else localStorage.setItem('sl.name', prev.name);
+    if (prev.cosmetic === null) localStorage.removeItem('cosmetic'); else localStorage.setItem('cosmetic', prev.cosmetic);
+    if (prev.accessories === undefined) delete window.accessories; else window.accessories = prev.accessories;
+    if (prev.actco === undefined) delete window.actco; else window.actco = prev.actco;
+    if (prev.slither === undefined) delete window.slither; else { window.slither = prev.slither; if (prev.accessory !== undefined) window.slither.accessory = prev.accessory; }
+    S.forcedServer = prev.forcedServer;
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    return { ipv6, forced, nameSaved, nameCleared, cos1, cos2, cos3, cos4 };
+  })()`);
+  assert.equal(extraUi.ipv6.label, '[2001:db8::1]:443', 'the server pill brackets IPv6');
+  assert.deepEqual(extraUi.ipv6.list, ['[2001:db8::1]:443', '1.2.3.4:443'], 'the server list brackets IPv6');
+  assert.equal(extraUi.ipv6.addr, '[2001:db8::1]:443');
+  assert.equal(extraUi.forced.ok, true);
+  assert.equal(extraUi.forced.forced, '[2001:db8::1]:443', 'the forced label brackets IPv6');
+  assert.equal(extraUi.forced.line, 'server set [2001:db8::1]:443 \u00b7 next join');
+  assert.deepEqual(extraUi.forced.calls, [['2001:db8::1', 443, null]]);
+  assert.equal(extraUi.nameSaved.store, 'ezurinho', 'the name card saves the trimmed name');
+  assert.equal(extraUi.nameSaved.nick, 'ezurinho', 'the name card fills the game name box');
+  assert.equal(extraUi.nameSaved.input, 'ezurinho');
+  assert.equal(extraUi.nameSaved.text, 'name saved');
+  assert.equal(extraUi.nameCleared.store, null, 'the clear button removes the saved name');
+  assert.equal(extraUi.nameCleared.nick, '');
+  assert.equal(extraUi.nameCleared.text, 'name cleared');
+  assert.equal(extraUi.cos1.acc, 0, 'next cosmetic picks the first unlocked item');
+  assert.equal(extraUi.cos1.store, '0');
+  assert.equal(extraUi.cos1.line, 'cosmetic oakley');
+  assert.equal(extraUi.cos1.text, 'cosmetic oakley');
+  assert.equal(extraUi.cos2.acc, 2, 'next cosmetic skips locked items');
+  assert.equal(extraUi.cos2.line, 'cosmetic funkystar');
+  assert.equal(extraUi.cos3.acc, 0, 'prev cosmetic goes back');
+  assert.equal(extraUi.cos4.acc, -1, 'none removes the cosmetic');
+  assert.equal(extraUi.cos4.store, '-1');
+  assert.equal(extraUi.cos4.line, 'cosmetic none');
+  assert.equal(extraUi.cos4.text, 'cosmetic none');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

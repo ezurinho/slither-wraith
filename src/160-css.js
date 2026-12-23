@@ -442,11 +442,11 @@
   .sob-srv:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
   .sob-srv b{color:var(--ink);font-weight:600}
   .sob-srv span{color:var(--dim);font-variant-numeric:tabular-nums}
-  .sob-srv-row{display:flex;gap:4px;margin:4px 0}
-  .sob-srv-row input{flex:1;min-width:0;font:inherit;font-size:10px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
-  .sob-srv-row input::placeholder{color:var(--dim)}
-  .sob-srv-row input:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
-  .sob-srv-row .sob-mini{flex:0 0 auto}
+  .sob-srv-row,.sob-name-row{display:flex;gap:4px;margin:4px 0}
+  .sob-srv-row input,.sob-name-row input{flex:1;min-width:0;font:inherit;font-size:10px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+  .sob-srv-row input::placeholder,.sob-name-row input::placeholder{color:var(--dim)}
+  .sob-srv-row input:focus-visible,.sob-name-row input:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+  .sob-srv-row .sob-mini,.sob-name-row .sob-mini{flex:0 0 auto}
   .sob-srv-row .sob-srv{flex:1;width:auto}
   .sob-srv-saved{margin:2px 0 4px}
   .sob-lb{margin:2px 0 4px}

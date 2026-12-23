@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.54.0
+// @version      6.55.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.54.0";
+  const VERSION = "6.55.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -62,6 +62,7 @@
   const PACE_KEY = "sl.pace";
   const SRV_KEY = "sl.srv";
   const SRV_MAX = 8;
+  const NAME_KEY = "sl.name";
 
   const PRESETS = {
     safe: { caution: 1.35, hunt: false, horizonMs: 560, turnW: 3.2, boostDuty: 0.2 },
@@ -2238,7 +2239,7 @@
     if (b && typeof b === "object") {
       const ip = typeof b.ip === "string" ? b.ip.trim() : "";
       const po = b.po != null ? String(b.po).trim() : "";
-      if (ip) return ip + (po ? ":" + po : "");
+      if (ip) return serverAddr(ip, po);
     }
     if (w && typeof w.server_ip === "string" && w.server_ip.trim()) return w.server_ip.trim();
     return "";
@@ -2258,7 +2259,7 @@
       const ip = typeof s.ip === "string" ? s.ip.trim() : "";
       const po = s.po != null ? String(s.po).trim() : "";
       if (!ip || !po) continue;
-      const label = ip + ":" + po;
+      const label = serverAddr(ip, po);
       if (seen[label]) continue;
       seen[label] = true;
       const rawPtm = Number(s.ptm);
@@ -2299,6 +2300,14 @@
     let s = String(h == null ? "" : h).trim();
     if (s.charAt(0) === "[" && s.charAt(s.length - 1) === "]") s = s.slice(1, -1);
     return s;
+  }
+
+  function serverAddr(ip, po) {
+    const host = cleanHost(ip);
+    if (!host) return "";
+    const port = po != null ? String(po).trim() : "";
+    const h = host.indexOf(":") >= 0 ? "[" + host + "]" : host;
+    return port ? h + ":" + port : h;
   }
 
   function parseServer(raw) {
@@ -2351,7 +2360,7 @@
       return { ok: false, reason: "bad server" };
     }
     if (!setServer(host, p)) return { ok: false, reason: "no server hook" };
-    S.forcedServer = host + ":" + Math.round(p);
+    S.forcedServer = serverAddr(host, Math.round(p));
     if (window.playing === true) return { ok: true, live: true, connected: false };
     const btn = typeof playButton === "function" ? playButton() : null;
     if (btn) {
@@ -2437,7 +2446,7 @@
   }
 
   function saveServer(ip, port) {
-    const p = parseServer(cleanHost(ip) + ":" + port);
+    const p = parseServer(serverAddr(ip, port));
     if (!p) return false;
     const list = readSavedServers();
     if (!list.some(function (s) { return s.label === p.label; })) {
@@ -2571,6 +2580,124 @@
       if (arr[i] && arr[i].self) self = arr[i].rank;
     }
     return "top " + arr.length + (self ? " \u00b7 you " + self : "");
+  }
+
+  // Player name: the game reads #nick on connect and does not save it. The
+  // script keeps the last name in sl.name and fills the box on boot.
+  function readName() {
+    try {
+      const raw = localStorage.getItem(NAME_KEY);
+      return raw ? String(raw).trim().slice(0, 24) : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function writeName(name) {
+    const s = String(name == null ? "" : name).trim().slice(0, 24);
+    try {
+      if (s) localStorage.setItem(NAME_KEY, s);
+      else localStorage.removeItem(NAME_KEY);
+    } catch (e) {}
+    return s;
+  }
+
+  function applyName() {
+    const name = readName();
+    if (!name) return "";
+    const el = document.getElementById ? document.getElementById("nick") : null;
+    if (!el) return "";
+    try {
+      if (el.value !== name) {
+        el.value = name;
+        if (typeof Event === "function") el.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    } catch (e) {}
+    return name;
+  }
+
+  function clearName() {
+    writeName("");
+    const el = document.getElementById ? document.getElementById("nick") : null;
+    if (el) {
+      try {
+        el.value = "";
+        if (typeof Event === "function") el.dispatchEvent(new Event("input", { bubbles: true }));
+      } catch (e) {}
+    }
+    return true;
+  }
+
+  // Cosmetic accessory: the game keeps the index in localStorage.cosmetic
+  // (-1 means none) and reads it on spawn. actco marks the unlocked ones.
+  function cosmeticMax() {
+    const arr = window.accessories;
+    return Array.isArray(arr) && arr.length ? arr.length : 32;
+  }
+
+  function cosmeticUnlocked() {
+    const max = cosmeticMax();
+    const flags = window.actco;
+    const out = [];
+    if (Array.isArray(flags)) {
+      for (let i = 0; i < max; i += 1) if (flags[i] === 1) out.push(i);
+    } else {
+      for (let i = 0; i < max; i += 1) out.push(i);
+    }
+    return out;
+  }
+
+  function cosmeticCurrent() {
+    const self = window.slither;
+    if (self && Number.isFinite(Number(self.accessory))) return Math.round(Number(self.accessory));
+    try {
+      const raw = localStorage.getItem("cosmetic");
+      if (raw != null && raw !== "") {
+        const v = Number(raw);
+        if (Number.isFinite(v)) return Math.round(v);
+      }
+    } catch (e) {}
+    return -1;
+  }
+
+  function cosmeticApply(n) {
+    const max = cosmeticMax();
+    let v = Math.round(Number(n));
+    if (!Number.isFinite(v) || v < 0 || v >= max) v = -1;
+    try {
+      localStorage.setItem("cosmetic", String(v));
+    } catch (e) {}
+    const self = window.slither;
+    if (self) self.accessory = v;
+    return v;
+  }
+
+  function cosmeticNext() {
+    const list = cosmeticUnlocked();
+    if (!list.length) return cosmeticApply(-1);
+    const cur = cosmeticCurrent();
+    const idx = list.indexOf(cur);
+    return cosmeticApply(idx < 0 ? list[0] : list[(idx + 1) % list.length]);
+  }
+
+  function cosmeticPrev() {
+    const list = cosmeticUnlocked();
+    if (!list.length) return cosmeticApply(-1);
+    const cur = cosmeticCurrent();
+    const idx = list.indexOf(cur);
+    return cosmeticApply(idx < 0 ? list[list.length - 1] : list[(idx - 1 + list.length) % list.length]);
+  }
+
+  function cosmeticClear() {
+    return cosmeticApply(-1);
+  }
+
+  function cosmeticLabel() {
+    const v = cosmeticCurrent();
+    if (v < 0) return "cosmetic none";
+    const arr = window.accessories;
+    const name = Array.isArray(arr) && arr[v] ? String(arr[v]) : "";
+    return "cosmetic " + (name || v);
   }
 
   /* ---------------- perception ---------------- */
@@ -4458,11 +4585,11 @@
   .sob-srv:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
   .sob-srv b{color:var(--ink);font-weight:600}
   .sob-srv span{color:var(--dim);font-variant-numeric:tabular-nums}
-  .sob-srv-row{display:flex;gap:4px;margin:4px 0}
-  .sob-srv-row input{flex:1;min-width:0;font:inherit;font-size:10px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
-  .sob-srv-row input::placeholder{color:var(--dim)}
-  .sob-srv-row input:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
-  .sob-srv-row .sob-mini{flex:0 0 auto}
+  .sob-srv-row,.sob-name-row{display:flex;gap:4px;margin:4px 0}
+  .sob-srv-row input,.sob-name-row input{flex:1;min-width:0;font:inherit;font-size:10px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+  .sob-srv-row input::placeholder,.sob-name-row input::placeholder{color:var(--dim)}
+  .sob-srv-row input:focus-visible,.sob-name-row input:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+  .sob-srv-row .sob-mini,.sob-name-row .sob-mini{flex:0 0 auto}
   .sob-srv-row .sob-srv{flex:1;width:auto}
   .sob-srv-saved{margin:2px 0 4px}
   .sob-lb{margin:2px 0 4px}
@@ -5079,6 +5206,40 @@
   skinSetRow.appendChild(skinSetBtn);
   const rSkin = checkRow("random skin", () => CFG.skinRandom === true, (v) => (CFG.skinRandom = v));
   rSkin.title = "Pick a random skin before each run";
+  const subCosmetic = node("div", "sob-sub", "cosmetic");
+  const cosmeticNow = node("div", "sob-skin-now", "cosmetic none");
+  cosmeticNow.title = "Current cosmetic accessory";
+  const cosmeticPrevBtn = node("button", "sob-mini", "prev cosmetic");
+  cosmeticPrevBtn.type = "button";
+  cosmeticPrevBtn.title = "Change to the previous unlocked cosmetic";
+  cosmeticPrevBtn.addEventListener("click", function () {
+    cosmeticPrev();
+    flashSaved(cosmeticLabel());
+    syncPanel();
+    paint();
+  });
+  const cosmeticNextBtn = node("button", "sob-mini", "next cosmetic");
+  cosmeticNextBtn.type = "button";
+  cosmeticNextBtn.title = "Change to the next unlocked cosmetic";
+  cosmeticNextBtn.addEventListener("click", function () {
+    cosmeticNext();
+    flashSaved(cosmeticLabel());
+    syncPanel();
+    paint();
+  });
+  const cosmeticNoneBtn = node("button", "sob-mini", "none");
+  cosmeticNoneBtn.type = "button";
+  cosmeticNoneBtn.title = "Remove the cosmetic accessory";
+  cosmeticNoneBtn.addEventListener("click", function () {
+    cosmeticClear();
+    flashSaved("cosmetic none");
+    syncPanel();
+    paint();
+  });
+  const cosmeticBtns = node("div", "sob-srv-row");
+  cosmeticBtns.appendChild(cosmeticPrevBtn);
+  cosmeticBtns.appendChild(cosmeticNextBtn);
+  cosmeticBtns.appendChild(cosmeticNoneBtn);
   let srvAt = 0;
   let srvSig = "";
   function refreshServerList(force) {
@@ -5681,6 +5842,35 @@
     }
   });
 
+  const nameSec = node("div", "sob-sec", "name");
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.className = "sob-name-input";
+  nameInput.placeholder = "player name";
+  nameInput.title = "Player name saved for the next load";
+  nameInput.value = readName();
+  const nameSet = node("button", "sob-mini", "set");
+  nameSet.type = "button";
+  nameSet.title = "Save this player name and fill the game name box";
+  const nameClear = node("button", "sob-mini", "clear");
+  nameClear.type = "button";
+  nameClear.title = "Forget the saved player name and clear the game name box";
+  const nameRow = node("div", "sob-name-row");
+  nameRow.appendChild(nameInput);
+  nameRow.appendChild(nameSet);
+  nameRow.appendChild(nameClear);
+  nameSet.addEventListener("click", function () {
+    const s = writeName(nameInput.value);
+    nameInput.value = s;
+    applyName();
+    flashSaved(s ? "name saved" : "name cleared");
+  });
+  nameClear.addEventListener("click", function () {
+    clearName();
+    nameInput.value = "";
+    flashSaved("name cleared");
+  });
+
   const keysSec = node("div", "sob-sec", "keys");
   const keysBox = node("div", "sob-keybox");
   const keyBtns = {};
@@ -5829,6 +6019,9 @@
   body.appendChild(skinBtns);
   body.appendChild(skinSetRow);
   body.appendChild(rSkin);
+  body.appendChild(subCosmetic);
+  body.appendChild(cosmeticNow);
+  body.appendChild(cosmeticBtns);
   refreshSavedServers();
   body.appendChild(runSec);
   body.appendChild(runBox);
@@ -5899,6 +6092,8 @@
   body.appendChild(traceMixLine);
   body.appendChild(cfgSec);
   body.appendChild(cfgIo);
+  body.appendChild(nameSec);
+  body.appendChild(nameRow);
   body.appendChild(keysSec);
   body.appendChild(keysBox);
   body.appendChild(keysLine);
@@ -5909,10 +6104,10 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, subSkin, skinNow, skinBtns, skinSetRow, rSkin],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, lbSec, lbBox, lbLine, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
-    config: [cfgSec, cfgIo, keysSec, keysBox, keysLine, resetBtn],
+    config: [cfgSec, cfgIo, nameSec, nameRow, keysSec, keysBox, keysLine, resetBtn],
   };
   Object.keys(TAB_OF).forEach(function (id) {
     TAB_OF[id].forEach(function (el) {
@@ -5923,7 +6118,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rShotKill, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverSavedRow, serverSavedBox, rBestJoin, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rShotKill, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverSavedRow, serverSavedBox, rBestJoin, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 
@@ -7085,6 +7280,7 @@
     if (S.forcedServer && window.playing === true && serverLabel(window) === S.forcedServer) S.forcedServer = "";
     serverNow.textContent = serverNowText();
     skinNow.textContent = skinLabel();
+    cosmeticNow.textContent = cosmeticLabel();
     refreshServerList();
     const boostCap = CFG.boostWindowMs * CFG.boostDuty;
     const budget = boostCap > 0 ? 1 - clamp(boostUsedMs() / boostCap, 0, 1) : 0;
@@ -8786,6 +8982,7 @@
   syncPanel();
   applyVisibility();
   applyPanelPos();
+  applyName();
   if (document.hidden) startBg();
   checkUpdate(false);
   setInterval(function () { checkUpdate(false); }, 10 * 60 * 1000);
@@ -8836,7 +9033,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, simTurnCap: simTurnCap, applyZoom: applyZoom, safeTick: safeTick, noteError: noteError, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, wakeSupported: wakeSupported, wakeWanted: wakeWanted, wakeHeld: wakeHeld, wakeState: wakeState, syncWake: syncWake, releaseWake: releaseWake, toggleBot: toggleBot, netOutage: netOutage, netGuardStep: netGuardStep, reconnectNeeded: reconnectNeeded, reconnectState: reconnectState, reconnectTick: reconnectTick, readBudget: readBudget, flushBudget: flushBudget, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, syncPanel: syncPanel, refreshServerList: refreshServerList, refreshSavedServers: refreshSavedServers, readSavedServers: readSavedServers, writeSavedServers: writeSavedServers, saveServer: saveServer, removeSavedServer: removeSavedServer, clearSavedServers: clearSavedServers, skinPrev: skinPrev, skinSet: skinSet, applyLowGraphics: applyLowGraphics, bestServer: bestServer, applyBestServer: applyBestServer, leaderboardRows: leaderboardRows, leaderboardLine: leaderboardLine, keyAction: keyAction, keyFor: keyFor, setKey: setKey, resetKeys: resetKeys, normKey: normKey, keyLabel: keyLabel, keysLineText: keysLineText, keyHelpHtml: keyHelpHtml, startRebind: startRebind, cancelRebind: cancelRebind, finishRebind: finishRebind, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; }, onKeyDown: onKeyDown, onWheel: onWheel, zoomStep: zoomStep, resetZoom: resetZoom, setZoom: setZoom, zoomValue: zoomValue, takeScreenshot: takeScreenshot, serverLabel: serverLabel, serverList: serverList, parseServer: parseServer, setServer: setServer, joinServer: joinServer, clearServer: clearServer, serverNowText: serverNowText, skinNext: skinNext, skinRandom: skinRandom, skinLabel: skinLabel, skinApply: skinApply, skinCurrent: skinCurrent, skinMax: skinMax, humanTick: humanTick },
+    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, simTurnCap: simTurnCap, applyZoom: applyZoom, safeTick: safeTick, noteError: noteError, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, wakeSupported: wakeSupported, wakeWanted: wakeWanted, wakeHeld: wakeHeld, wakeState: wakeState, syncWake: syncWake, releaseWake: releaseWake, toggleBot: toggleBot, netOutage: netOutage, netGuardStep: netGuardStep, reconnectNeeded: reconnectNeeded, reconnectState: reconnectState, reconnectTick: reconnectTick, readBudget: readBudget, flushBudget: flushBudget, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, syncPanel: syncPanel, refreshServerList: refreshServerList, refreshSavedServers: refreshSavedServers, readSavedServers: readSavedServers, writeSavedServers: writeSavedServers, saveServer: saveServer, removeSavedServer: removeSavedServer, clearSavedServers: clearSavedServers, skinPrev: skinPrev, skinSet: skinSet, applyLowGraphics: applyLowGraphics, bestServer: bestServer, applyBestServer: applyBestServer, leaderboardRows: leaderboardRows, leaderboardLine: leaderboardLine, serverAddr: serverAddr, readName: readName, writeName: writeName, applyName: applyName, clearName: clearName, cosmeticMax: cosmeticMax, cosmeticUnlocked: cosmeticUnlocked, cosmeticCurrent: cosmeticCurrent, cosmeticApply: cosmeticApply, cosmeticNext: cosmeticNext, cosmeticPrev: cosmeticPrev, cosmeticClear: cosmeticClear, cosmeticLabel: cosmeticLabel, keyAction: keyAction, keyFor: keyFor, setKey: setKey, resetKeys: resetKeys, normKey: normKey, keyLabel: keyLabel, keysLineText: keysLineText, keyHelpHtml: keyHelpHtml, startRebind: startRebind, cancelRebind: cancelRebind, finishRebind: finishRebind, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; }, onKeyDown: onKeyDown, onWheel: onWheel, zoomStep: zoomStep, resetZoom: resetZoom, setZoom: setZoom, zoomValue: zoomValue, takeScreenshot: takeScreenshot, serverLabel: serverLabel, serverList: serverList, parseServer: parseServer, setServer: setServer, joinServer: joinServer, clearServer: clearServer, serverNowText: serverNowText, skinNext: skinNext, skinRandom: skinRandom, skinLabel: skinLabel, skinApply: skinApply, skinCurrent: skinCurrent, skinMax: skinMax, humanTick: humanTick },
   };
 
   paint();

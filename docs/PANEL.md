@@ -110,18 +110,26 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    `clear saved` removes them all, `refresh` reads the game server list again,
    and each saved row (`.sob-srv-saved`) joins or removes one server. The
    **best on join** row picks the active server with the lowest ping before
-   each auto join or auto restart; a server picked by hand is kept. The
-   **skin** card
+   each auto join or auto restart; a server picked by hand is kept. IPv6
+   servers show with brackets, like `[2001:db8::1]:443`, in the pill, list,
+   forced line and saved list. The **skin** card
    (`.sob-skin-now`) shows the current skin, the `prev skin` and `next skin`
    buttons skip skin 42 and wrap at `max_skin_cv`, the `skin` input with `set`
    jumps to a skin number, and the `random skin` row picks a random skin
    before each run. Skin changes write the game's `localStorage.snakercv` and
-   `want_custom_skin` keys and call `setSkin` while live.
-   The **keys** card (`.sob-keybox`, `.sob-key-row`, `.sob-key-btn`) sits on the
-   config tab with one button per action: log, panel, start/stop, boost, stop
-   now, screenshot, zoom in, zoom out and zoom reset. Click a button, then
-   press a key; Escape cancels and `reset keys` restores the defaults. The
-   keys line and the footer key help follow the current keys.
+   `want_custom_skin` keys and call `setSkin` while live. The **cosmetic**
+   card (`.sob-sub` `cosmetic`, `.sob-skin-now`) shows the current accessory
+   and adds `prev cosmetic`, `next cosmetic` and `none`. It cycles the
+   unlocked items from `window.actco` and `window.accessories`, writes
+   `localStorage.cosmetic` and sets `slither.accessory` while live.
+   The **name** card (`.sob-sec` `name`, `.sob-name-row`, `.sob-name-input`)
+   sits on the config tab. `set` saves the trimmed name in `sl.name` (up to 24
+   chars) and fills the game `#nick` box; `clear` forgets the name and empties
+   the box. The **keys** card (`.sob-keybox`, `.sob-key-row`, `.sob-key-btn`)
+   sits on the config tab with one button per action: log, panel, start/stop,
+   boost, stop now, screenshot, zoom in, zoom out and zoom reset. Click a
+   button, then press a key; Escape cancels and `reset keys` restores the
+   defaults. The keys line and the footer key help follow the current keys.
 8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more), the survival line `.sob-survive` (`best time` and `avg length` from the saved runs; `data-best-ms`, `data-avg-len`, `data-runs`), the kills-per-minute line `.sob-kpm` (`kills/min` and `kills/hh` from the session kills and elapsed time; `data-kpm`, `data-khh`, `data-kills`), the boost budget line `.sob-boost` (`boost 3.5s / 20s · 34% cap · 3.3s left` or `· held`, class `full`; `data-used`, `data-cap`, `data-left` from the logged bursts against `boostDuty`/`boostWindowMs`), the loop line `.sob-loop` (rejoin count and phase; `data-code`, `data-loops`, `data-full`, `data-backoff`), the FPS pill `.sob-fpsrow` (`fps 60 · ok`, `low N.N s`, `lag N.N s · backoff x2`; `data-code`, `data-fps`, `data-backoff`), the session summary card `.sob-sesscard` (runs, best, time, kills, avg, session peak, loops and average time per run; `data-runs`, `data-best`, `data-ms`, `data-kills`, `data-avg-len`, `data-peak`, `data-loops`, `data-per-run`, `data-delta`), the tilt guard line `.sob-tilt` (`tilt 2/4 short runs`, `tilt off` when disabled, `tilt —` before the first short run; `data-streak`, `data-max`, `data-on`, class `bad` at the limit), the pace line `.sob-pace` (`pace +240 vs best`, `pace -80 vs best`, `pace even`, `pace —`; `data-delta`, `data-best`, classes `up`/`down`), the run-to-run change (`· +120 vs prev` / `· -80 vs prev` from `runDeltaText`, newest two saved runs) and `reset runs`.
 8b. **leaderboard** (`.sob-lb`, `.sob-lb-row`, `.sob-lb-line`): live top five
     players from the game leaderboard (`lbn` names, `lbp` scores, `lbs`
@@ -262,12 +270,14 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `sl.upd.at` | timestamp of the last release check (6 h cache) |
 | `sl.pace` | `{ len, ms, pts: [[elapsedMs, len], ...] }` timeline of the best saved run, one sample every 2 s; cleared by reset lifetime |
 | `sl.srv` | array of up to 8 saved server labels (`ip:port` or `[ipv6]:port`); junk and duplicates are dropped on load; reset defaults keeps it |
+| `sl.name` | saved player name (up to 24 chars); filled into the game `#nick` box on boot; reset defaults keeps it |
+| `cosmetic` | the game's own cosmetic index (`-1` none, `0-31` accessory); the cosmetic card writes it |
 
 ## tests
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 344 unit tests
+npm run check          # syntax, version sync, 354 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -283,10 +293,10 @@ awake, the review fixes (stats strip keeps the HUD and radar, zoom scale,
 script error pill), the zoom wheel and keys, screenshot, server pill, HUD
 toggle, join countdown, break timer, server picker, skin controls, shot on
 death, keybinds, low graphics, best server, shot on kill, saved servers, skin
-picker, best on join, server refresh, leaderboard, and the saved panel
-position.
+picker, best on join, server refresh, leaderboard, IPv6 labels, player name,
+cosmetic picker, and the saved panel position.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
-a saved server frame, a leaderboard frame, a keys frame, steer trace frames,
-weekly recap frames, panel cards, tuning section, light skin, death recap and
-RGB frames to `docs/renders`.
+a saved server frame, a cosmetic frame, a leaderboard frame, a keys frame,
+steer trace frames, weekly recap frames, panel cards, tuning section, light
+skin, death recap and RGB frames to `docs/renders`.
