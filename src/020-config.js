@@ -219,6 +219,7 @@
     goalBest: 8000,
     goalMin: 20,
     sessionGoal: true,
+    stopAtGoal: false,
     goalMode: "length",
     goalLen: 5000,
     goalTimeMin: 15,

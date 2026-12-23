@@ -1158,7 +1158,7 @@
     const full = !!(st && st.full);
     const tail = " \u00b7 loop " + loops;
     if (st && st.halted) {
-      const why = st.code === "DONE" ? "daily budget" : st.code === "CAP" ? "size cap" : st.code === "LOOPS" ? "loop cap" : st.code === "TILT" ? "tilt guard" : "halted";
+      const why = st.code === "DONE" ? "daily budget" : st.code === "CAP" ? "size cap" : st.code === "LOOPS" ? "loop cap" : st.code === "TILT" ? "tilt guard" : st.code === "GOAL" ? "goal" : "halted";
       const txt = full ? "fullauto: stopped: " + why + tail : "loop " + loops + " \u00b7 stopped: " + why;
       return { code: "halted", count: loops, text: txt, tone: "bad" };
     }

@@ -184,6 +184,7 @@
     rRadar._box.checked = !!CFG.radar;
     rWarn._box.checked = !!CFG.warnAlert;
     rSessGoal._box.checked = CFG.sessionGoal !== false;
+    rStopGoal._box.checked = CFG.stopAtGoal === true;
     const goalModeNow = CFG.goalMode === "time" ? "time" : "length";
     ["length", "time"].forEach(function (mode) {
       sessGoalModeBtns[mode].className = "sob-sgoal-mode" + (mode === goalModeNow ? " on" : "");

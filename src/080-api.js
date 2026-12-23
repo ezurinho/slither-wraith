@@ -188,7 +188,6 @@
   // written, or an empty string when the setting or the box is missing.
   function applyChampionMsg(win) {
     const msg = normChampionMsg(CFG.championMsg);
-    if (!msg) return "";
     const el = championInput(win);
     if (!el) return "";
     try {
@@ -399,6 +398,50 @@
     if (S.forcedServer) return "server set " + S.forcedServer + " \u00b7 next join";
     if (CFG.autoBestServer === true) return "server auto \u00b7 best on join";
     return "server auto";
+  }
+
+  // Copy target for the server card: the forced server while on the menu,
+  // else the server the game is on now. Empty when there is no address.
+  function serverCopyText(win, forced) {
+    const w = win || window;
+    const f = forced != null ? String(forced) : (S.forcedServer || "");
+    if (w && w.playing !== true && f) return f;
+    const cur = serverLabel(w);
+    if (cur) return cur;
+    return f;
+  }
+
+  // Real server list refresh: the page has its own getData() and the game its
+  // own loadSos(), the same pair it uses at boot for https://slither.io/i80124.txt.
+  // Returns "fetch" when the request started, or "" when the page lacks them.
+  const SOS_URL = "https://slither.io/i80124.txt";
+  function requestServerList(win, done) {
+    const w = win || window;
+    const finish = function (ok) {
+      if (typeof done !== "function") return;
+      try { done(ok, serverList(w, 64).length); } catch (e) {}
+    };
+    try {
+      if (typeof w.getData === "function" && typeof w.loadSos === "function") {
+        w.getData(SOS_URL, {
+          f: function (data, state) {
+            if (state !== "success") {
+              finish(false);
+              return;
+            }
+            try {
+              w.loadSos(data);
+            } catch (e) {
+              finish(false);
+              return;
+            }
+            finish(true);
+          },
+        });
+        return "fetch";
+      }
+    } catch (e) {}
+    return "";
   }
 
   function readSavedServers() {

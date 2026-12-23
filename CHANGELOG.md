@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.62.0 - 2026-12-23
+
+- **Stop at goal.** New `stop at goal` row in the play tab (`stopAtGoal`, off by default). When the session goal is reached while the bot is on, `haltForGoal()` stops the autopilot once with state `GOAL`. The loop line reads `fullauto: stopped: goal · loop N`, the log says `goal: session goal reached, autopilot stopped`, and the state tag shows `halted`. Press start to keep playing; `reset goal` arms it again. Export, import and reset defaults carry the setting.
+- **Fix: real server list refresh.** The `refresh` button now calls `requestServerList`, which uses the page own `getData` and `loadSos` hooks to load a fresh `https://slither.io/i80124.txt` server list, the same file the game reads at boot. It shows `refreshing servers` and then `servers N`, `no servers` or `refresh failed`. The old local `window.sos` re-read stays as the fallback when the hooks are missing.
+- **Copy server.** New `copy` button in the server card. `serverCopyText` picks the forced next server while on the menu, else the current server, and puts the address on the clipboard to share with friends. It says `copied` or `no server`.
+- **Kill cue.** New short rising `kill` sound cue played when a kill is recorded and sound cues are on. The sound cues row title names kills and champion too.
+- **Fix: stale champion message.** `applyChampionMsg` now clears the Save Message box when no saved champion message is set, so text typed on an old win screen can never be sent again on the next win.
+- Research note `docs/research/round-6.62.0.md` lists the sources (slither.io page and game script, Greasy Fork slither.io list, auto respawn evergreen, 143X mod menu, Best Slither.io Mod Menu + Bot by Cat, Hoobs Slither Mod 2, Slither.io Excalibur Mod Menu V6, Viros XL Slither Toolkit, Emulation's Slither Client, Slither Friends, Slither.io With Friends, SlitherPlus, NTL MOD help page, Slitherio-Org mod list).
+- Tests: `tests/features662.test.js` (12 checks) and `tools/browser-e2e.js` block 10af (stop at goal, copy server, kill cue, real server refresh, stale champion message); 449 unit tests. Version bumped to 6.62.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.61.0 - 2026-12-23
 
 - **Fix: real Play button.** New `playButton()` reads the game's own `window.play_btn` object (`elem`, `disabled`) first and never clicks a disabled Play button. The DOM fallback stays for old pages. Auto join and auto restart also wait while `window.want_play` is true (Play was pressed and the next race is loading), so a slow join cannot cause extra clicks or extra loop counts.

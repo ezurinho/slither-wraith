@@ -8,6 +8,7 @@
     goal: [[520, 0, 0.1], [780, 0.1, 0.18]],
     danger: [[680, 0, 0.06]],
     champion: [[660, 0, 0.1], [880, 0.1, 0.1], [1100, 0.2, 0.24]],
+    kill: [[880, 0, 0.07], [1175, 0.07, 0.12]],
   };
   function cueTones(name) {
     const c = SOUND_CUES[name];
@@ -371,6 +372,7 @@
   }
   function showGoalAlert() {
     playCue("goal");
+    if (CFG.stopAtGoal === true && CFG.enabled && !S.halted) haltForGoal();
     if (!goalToast) return;
     if (goalToastText) goalToastText.textContent = goalLabelText() + " reached";
     goalToast.dataset.open = "true";
@@ -439,6 +441,7 @@
     c.goalLen = Math.round(c.goalLen / 100) * 100;
     c.goalTimeMin = Math.round(c.goalTimeMin);
     c.sessionGoal = c.sessionGoal !== false;
+    c.stopAtGoal = c.stopAtGoal === true;
     c.goalMode = c.goalMode === "time" ? "time" : "length";
     num("headReach", 20, 300);
     num("senseRadius", 200, 2000);
