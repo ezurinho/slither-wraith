@@ -147,8 +147,8 @@ test('6.30 matches slither.com, www.slither.com and slither.io in the script and
       assert.ok(text.includes(`// @match        *://${host}/*`), `matches ${host}`);
     }
   }
-  assert.match(source, /\/\/ @version\s+6.59.0/);
-  assert.match(source, /const VERSION = "6.59.0";/);
+  assert.match(source, /\/\/ @version\s+6.60.0/);
+  assert.match(source, /const VERSION = "6.60.0";/);
 });
 
 test('the panel mounts on http://slither.com/io and labels the host', () => {

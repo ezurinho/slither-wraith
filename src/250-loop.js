@@ -144,6 +144,7 @@
     // Auto join owns the menu while it has a join scheduled (it waits for a
     // live race first); auto restart takes over when auto join does not.
     // While a socket reconnect is pending, neither one runs.
+    championTick(t);
     const joinedNow = reconnecting ? false : autoJoinTick(t);
     if (!reconnecting && !joinedNow && !S.joinAt) autoRestartTick(t);
 

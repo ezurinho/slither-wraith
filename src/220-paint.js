@@ -1008,6 +1008,30 @@
     } else {
       dGameLag.style.display = "none";
     }
+    const ch = championInfo(window);
+    if (ch) {
+      dChampion.textContent = "champion" + (ch.score > 0 ? " \u00b7 " + commas(ch.score) : "");
+      dChampion.style.display = "";
+      dChampion.className = "ok";
+    } else {
+      dChampion.style.display = "none";
+    }
+    const mo = menuOpen(window);
+    if (mo && mo !== "champion") {
+      dMenu.textContent = "menu open \u00b7 " + mo;
+      dMenu.style.display = "";
+      dMenu.className = "warn";
+    } else {
+      dMenu.style.display = "none";
+    }
+    const tm = teamInfo(window);
+    if (tm) {
+      dTeam.textContent = tm.a || tm.b ? "team " + tm.a + " \u00b7 " + tm.b : "team mode";
+      dTeam.style.display = "";
+      dTeam.className = "";
+    } else {
+      dTeam.style.display = "none";
+    }
     const rc = reconnectState({ enabled: CFG.enabled, live: window.playing !== false, at: S.reconnectAt, tries: S.reconnectTries, doneAt: S.reconnectDoneAt, gaveUp: S.reconnectGaveUp }, now());
     if (rc.code !== "idle") {
       dReconnect.textContent = rc.text;

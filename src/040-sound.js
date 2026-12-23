@@ -465,6 +465,7 @@
     c.autoShot = c.autoShot === true;
     c.autoShotKill = c.autoShotKill === true;
     c.autoShotBest = c.autoShotBest === true;
+    c.autoShotChampion = c.autoShotChampion === true;
     c.bg = normBg(c.bg);
     c.skinRandom = c.skinRandom === true;
     c.lowGraphics = c.lowGraphics === true;
@@ -477,6 +478,7 @@
     c.autoRestart = c.autoRestart !== false;
     c.autoReconnect = c.autoReconnect !== false;
     c.autoBestServer = c.autoBestServer === true;
+    c.autoChampion = c.autoChampion !== false;
     c.minimap = c.minimap !== false;
     c.bgPlay = c.bgPlay !== false;
     c.keepAwake = c.keepAwake === true;

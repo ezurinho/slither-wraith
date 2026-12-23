@@ -402,6 +402,228 @@ async function main() {
   assert.equal(nextUi2.off.acc, '');
   assert.equal(nextUi2.off.value, '#3ddc8f');
 
+  // 10ad. Menu guard, champion screen, team mode and reset panel (6.60.0).
+  const nextUi3 = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const pills = () => [...document.querySelectorAll('.sob-diag span')];
+    const pill = (text) => pills().find((el) => el.textContent === text || el.textContent.startsWith(text + ' '));
+    const panel = document.querySelector('.sob-panel');
+    const prev = {
+      playing: window.playing, joinAt: S.joinAt, restartAt: S.restartAt, wasLive: S.wasLive, halted: S.halted,
+      autoJoin: CFG.autoJoin, autoRestart: CFG.autoRestart, fullAuto: CFG.fullAuto,
+      autoChampion: CFG.autoChampion, autoShotChampion: CFG.autoShotChampion,
+      panel: localStorage.getItem('sl.panel'),
+      left: panel.style.left, top: panel.style.top, right: panel.style.right,
+    };
+    // Menu guard: auto join and auto restart wait on every game menu.
+    window.playing = false;
+    CFG.enabled = true;
+    S.halted = false;
+    S.wasLive = true;
+    CFG.fullAuto = false;
+    CFG.autoJoin = true;
+    CFG.autoRestart = false;
+    const joinWait = {};
+    const restartWait = {};
+    for (const pair of [['choosing_skin', 'skin'], ['choosing_server', 'server'], ['selecting_cosmetic', 'cosmetic'], ['want_victory_message', 'champion']]) {
+      const flag = pair[0];
+      const name = pair[1];
+      window[flag] = true;
+      S.joinAt = 0;
+      joinWait[name] = { open: h.dbg.menuOpen(window), ret: h.dbg.autoJoin(5000), joinAt: S.joinAt };
+      S.restartAt = 0;
+      CFG.autoJoin = false;
+      CFG.autoRestart = true;
+      restartWait[name] = { ret: h.dbg.autoRestart(5000), restartAt: S.restartAt };
+      CFG.autoJoin = true;
+      CFG.autoRestart = false;
+      delete window[flag];
+    }
+    S.joinAt = 0;
+    const joinFree = { ret: h.dbg.autoJoin(5000), armed: S.joinAt > 5000 };
+    S.joinAt = 0;
+    CFG.autoJoin = false;
+    CFG.autoRestart = true;
+    S.restartAt = 0;
+    const restartFree = { ret: h.dbg.autoRestart(5000), armed: S.restartAt > 5000 };
+    S.restartAt = 0;
+    CFG.autoRestart = false;
+    window.playing = true;
+    // Champion screen: log, pill, Save Message and shot on champion.
+    const saveBtn = document.createElement('button');
+    saveBtn.id = 'saveh-btn';
+    saveBtn.className = 'btnt';
+    saveBtn.textContent = 'Save Message';
+    document.body.appendChild(saveBtn);
+    let saveClicks = 0;
+    saveBtn.addEventListener('click', () => { saveClicks += 1; });
+    window.save_btn = { elem: saveBtn, disabled: false };
+    window.want_victory_message = true;
+    window.victory_score = 12345;
+    window.victory_nick = 'me';
+    CFG.autoChampion = false;
+    S.champSeen = false; S.champAt = 0; S.champShot = false;
+    const champOpen = { open: h.dbg.menuOpen(window), info: h.dbg.championInfo(window), hasBtn: h.dbg.saveButton() === saveBtn };
+    h.dbg.championTick(5000);
+    h.dbg.paint();
+    const champPill = pill('champion');
+    const menuPillChamp = pill('menu open');
+    const champOff = {
+      seen: S.champSeen, armed: S.champAt > 5000, clicks: saveClicks,
+      pill: champPill ? champPill.textContent : '', cls: champPill ? champPill.className : '', shown: champPill ? champPill.style.display : 'missing',
+      menuShown: menuPillChamp ? menuPillChamp.style.display : 'missing',
+    };
+    CFG.autoChampion = true;
+    S.champSeen = true;
+    S.champAt = 1;
+    const champClick = { ret: h.dbg.championTick(5000), clicks: saveClicks, next: S.champAt };
+    h.dbg.championTick(5001);
+    const champOnce = saveClicks;
+    const origMc = window.mc;
+    const origCreate = document.createElement.bind(document);
+    let shotAnchor = null;
+    window.mc = { toDataURL: () => 'data:image/png;base64,AA==' };
+    document.createElement = function (tag) {
+      const el = origCreate(tag);
+      if (String(tag).toLowerCase() === 'a') el.click = function () { shotAnchor = el; };
+      return el;
+    };
+    window.want_victory_message = false;
+    h.dbg.championTick(5002);
+    CFG.autoShotChampion = true;
+    window.want_victory_message = true;
+    h.dbg.championTick(6000);
+    const shot = { name: shotAnchor ? shotAnchor.download : '', flag: S.champShot, saved: (document.querySelector('.sob-saved') || {}).textContent || '' };
+    shotAnchor = null;
+    h.dbg.championTick(6001);
+    const shotOnce = shotAnchor ? shotAnchor.download : '';
+    window.mc = origMc;
+    document.createElement = origCreate;
+    CFG.autoShotChampion = false;
+    // Team mode pill.
+    window.want_victory_message = false;
+    h.dbg.championTick(6002);
+    window.team_mode = true;
+    window.team1_score = 120;
+    window.team2_score = 98;
+    h.dbg.paint();
+    const teamPill = pill('team');
+    const teamOn = { text: teamPill ? teamPill.textContent : '', shown: teamPill ? teamPill.style.display : 'missing', info: h.dbg.teamInfo(window) };
+    window.team1_score = 0;
+    window.team2_score = 0;
+    h.dbg.paint();
+    const teamZero = teamPill ? teamPill.textContent : '';
+    window.team_mode = false;
+    h.dbg.paint();
+    const teamOff = teamPill ? teamPill.style.display : 'missing';
+    // Menu open pill when no champion screen.
+    window.choosing_skin = true;
+    h.dbg.paint();
+    const menuPill = pill('menu open');
+    const menuOn = { text: menuPill ? menuPill.textContent : '', cls: menuPill ? menuPill.className : '', shown: menuPill ? menuPill.style.display : 'missing' };
+    delete window.choosing_skin;
+    h.dbg.paint();
+    const menuOff = menuPill ? menuPill.style.display : 'missing';
+    // Champion continue and shot on champion rows toggle and save.
+    const rowOf = (label) => [...document.querySelectorAll('.sob-row')].find((r) => r.children[1] && r.children[1].textContent === label);
+    const champRow = rowOf('champion continue');
+    const shotChampRow = rowOf('shot on champion');
+    const rows = {
+      champ: champRow ? champRow.getAttribute('data-tab') : null, champAdv: champRow ? champRow.getAttribute('data-adv') : null,
+      shot: shotChampRow ? shotChampRow.getAttribute('data-tab') : null, shotAdv: shotChampRow ? shotChampRow.getAttribute('data-adv') : null,
+    };
+    const champBox = champRow.querySelector('input');
+    const shotBox = shotChampRow.querySelector('input');
+    champBox.click();
+    const champRowOff = { cfg: CFG.autoChampion, saved: JSON.parse(localStorage.getItem('sl.ui')).autoChampion };
+    champBox.click();
+    const champRowOn = { cfg: CFG.autoChampion, saved: JSON.parse(localStorage.getItem('sl.ui')).autoChampion };
+    shotBox.click();
+    const shotRowOn = { cfg: CFG.autoShotChampion, saved: JSON.parse(localStorage.getItem('sl.ui')).autoShotChampion };
+    shotBox.click();
+    const shotRowOff = { cfg: CFG.autoShotChampion, saved: JSON.parse(localStorage.getItem('sl.ui')).autoShotChampion };
+    h.dbg.syncPanel();
+    // Reset panel button.
+    localStorage.setItem('sl.panel', JSON.stringify({ left: 100, top: 80 }));
+    panel.style.left = '100px';
+    panel.style.top = '80px';
+    panel.style.right = 'auto';
+    const resetBtn = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'reset panel');
+    const resetInfo = { tab: resetBtn ? resetBtn.getAttribute('data-tab') : null, adv: resetBtn ? resetBtn.getAttribute('data-adv') : null };
+    resetBtn.click();
+    const resetDone = { key: localStorage.getItem('sl.panel'), left: panel.style.left, top: panel.style.top, right: panel.style.right, saved: (document.querySelector('.sob-saved') || {}).textContent || '' };
+    // Cleanup.
+    saveBtn.remove();
+    delete window.save_btn;
+    delete window.victory_score;
+    delete window.victory_nick;
+    delete window.team1_score;
+    delete window.team2_score;
+    delete window.team_mode;
+    delete window.choosing_skin; delete window.choosing_server; delete window.selecting_cosmetic; delete window.want_victory_message;
+    CFG.autoChampion = prev.autoChampion; CFG.autoShotChampion = prev.autoShotChampion;
+    CFG.autoJoin = prev.autoJoin; CFG.autoRestart = prev.autoRestart; CFG.fullAuto = prev.fullAuto;
+    S.joinAt = prev.joinAt; S.restartAt = prev.restartAt; S.wasLive = prev.wasLive; S.halted = prev.halted;
+    S.champSeen = false; S.champAt = 0; S.champShot = false;
+    window.playing = prev.playing;
+    if (prev.panel === null) localStorage.removeItem('sl.panel'); else localStorage.setItem('sl.panel', prev.panel);
+    panel.style.left = prev.left; panel.style.top = prev.top; panel.style.right = prev.right;
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    return { joinWait, restartWait, joinFree, restartFree, champOpen, champOff, champClick, champOnce, shot, shotOnce, teamOn, teamZero, teamOff, menuOn, menuOff, rows, champRowOff, champRowOn, shotRowOn, shotRowOff, resetInfo, resetDone };
+  })()`);
+  for (const name of ['skin', 'server', 'cosmetic', 'champion']) {
+    assert.equal(nextUi3.joinWait[name].open, name, 'menuOpen names the ' + name + ' menu');
+    assert.equal(nextUi3.joinWait[name].ret, false, 'auto join waits on the ' + name + ' menu');
+    assert.equal(nextUi3.joinWait[name].joinAt, 0, 'auto join schedules nothing on the ' + name + ' menu');
+    assert.equal(nextUi3.restartWait[name].ret, false, 'auto restart waits on the ' + name + ' menu');
+    assert.equal(nextUi3.restartWait[name].restartAt, 0, 'auto restart schedules nothing on the ' + name + ' menu');
+  }
+  assert.equal(nextUi3.joinFree.ret, false);
+  assert.equal(nextUi3.joinFree.armed, true, 'auto join arms once the menu closes');
+  assert.equal(nextUi3.restartFree.ret, true);
+  assert.equal(nextUi3.restartFree.armed, true, 'auto restart arms once the menu closes');
+  assert.equal(nextUi3.champOpen.open, 'champion');
+  assert.deepEqual(nextUi3.champOpen.info, { nick: 'me', score: 12345 });
+  assert.equal(nextUi3.champOpen.hasBtn, true, 'saveButton returns the Save Message button');
+  assert.equal(nextUi3.champOff.seen, true);
+  assert.equal(nextUi3.champOff.armed, true);
+  assert.equal(nextUi3.champOff.clicks, 0, 'champion continue off keeps the screen');
+  assert.equal(nextUi3.champOff.pill, 'champion \u00b7 12,345');
+  assert.equal(nextUi3.champOff.cls, 'ok');
+  assert.notEqual(nextUi3.champOff.shown, 'none');
+  assert.equal(nextUi3.champOff.menuShown, 'none', 'the champion pill replaces the menu pill');
+  assert.equal(nextUi3.champClick.ret, true);
+  assert.equal(nextUi3.champClick.clicks, 1, 'Save Message is pressed once');
+  assert.equal(nextUi3.champClick.next, 8000);
+  assert.equal(nextUi3.champOnce, 1, 'no double click');
+  assert.match(nextUi3.shot.name, /^slither-\d+\.png$/);
+  assert.equal(nextUi3.shot.flag, true);
+  assert.equal(nextUi3.shot.saved, 'screenshot');
+  assert.equal(nextUi3.shotOnce, '', 'one shot per champion screen');
+  assert.equal(nextUi3.teamOn.text, 'team 120 \u00b7 98');
+  assert.notEqual(nextUi3.teamOn.shown, 'none');
+  assert.deepEqual(nextUi3.teamOn.info, { a: 120, b: 98 });
+  assert.equal(nextUi3.teamZero, 'team mode');
+  assert.equal(nextUi3.teamOff, 'none');
+  assert.equal(nextUi3.menuOn.text, 'menu open \u00b7 skin');
+  assert.equal(nextUi3.menuOn.cls, 'warn');
+  assert.notEqual(nextUi3.menuOn.shown, 'none');
+  assert.equal(nextUi3.menuOff, 'none');
+  assert.deepEqual(nextUi3.rows, { champ: 'play', champAdv: null, shot: 'play', shotAdv: '1' });
+  assert.deepEqual(nextUi3.champRowOff, { cfg: false, saved: false });
+  assert.deepEqual(nextUi3.champRowOn, { cfg: true, saved: true });
+  assert.deepEqual(nextUi3.shotRowOn, { cfg: true, saved: true });
+  assert.deepEqual(nextUi3.shotRowOff, { cfg: false, saved: false });
+  assert.deepEqual(nextUi3.resetInfo, { tab: 'config', adv: '1' });
+  assert.equal(nextUi3.resetDone.key, null, 'reset panel clears sl.panel');
+  assert.equal(nextUi3.resetDone.left, '');
+  assert.equal(nextUi3.resetDone.top, '');
+  assert.equal(nextUi3.resetDone.right, '');
+  assert.equal(nextUi3.resetDone.saved, 'panel reset');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
 
   // 1. Dark default.
@@ -3692,7 +3914,7 @@ async function main() {
   assert.equal(realUi.back.line, 'background game');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();
