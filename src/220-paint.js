@@ -800,6 +800,31 @@
     lbLine.textContent = leaderboardLine(rows);
   }
 
+  function tabTitleText() {
+    const base = BASE_TITLE ? " \u00b7 " + BASE_TITLE : "";
+    if (!CFG.tabTitle) return BASE_TITLE;
+    if (!CFG.enabled) return "off" + base;
+    if (S.halted) return (S.state === "GOAL" ? "goal done" : "stopped") + base;
+    if (window.playing === false) return "menu" + base;
+    const goalOn = CFG.sessionGoal !== false;
+    const mode = CFG.goalMode === "time" ? "time" : "length";
+    const target = goalTarget();
+    const cur = goalOn ? goalCurrent(Date.now()) : 0;
+    if (!goalOn) return commas(S.size) + base;
+    if (mode === "time") return clock(cur) + " / " + clock(target) + base;
+    return commas(cur) + " / " + commas(target) + (cur >= target ? " done" : "") + base;
+  }
+  function paintTabTitle() {
+    if (typeof document === "undefined") return;
+    if (CFG.tabTitle) {
+      const text = tabTitleText();
+      if (document.title !== text) document.title = text;
+      S.tabTitleSet = true;
+    } else if (S.tabTitleSet) {
+      if (document.title !== BASE_TITLE) document.title = BASE_TITLE;
+      S.tabTitleSet = false;
+    }
+  }
   function paint() {
     const t = now();
     if (S.forcedServer && window.playing === true && serverLabel(window) === S.forcedServer) S.forcedServer = "";
@@ -834,6 +859,7 @@
     paintTrace();
     paintLeaderboard();
     paintGoal();
+    paintTabTitle();
     const nearUi = nearInfo();
     if (nearUi.on) {
       hAlert.textContent = "enemy " + distText(nearUi.d) + " px \u00b7 " + (nearUi.closing ? "closing" : "near");
@@ -864,6 +890,16 @@
     gBoost.textContent = gauge(budget);
     gSess.textContent =
       clock(Math.max(0, S.sessionEnd - Date.now())) + " / " + Math.round(S.budgetLeft / 60000) + "m";
+    const goalOn = CFG.sessionGoal !== false;
+    const goalMode = CFG.goalMode === "time" ? "time" : "length";
+    const goalT = goalTarget();
+    const goalC = goalOn ? goalCurrent(Date.now()) : 0;
+    gGoal.textContent = !goalOn
+      ? "goal off"
+      : goalMode === "time"
+        ? clock(goalC) + " / " + clock(goalT)
+        : commas(goalC) + " / " + commas(goalT) + (goalC >= goalT ? " done" : "");
+    lineGoal.className = "sob-hline" + (goalOn && goalC >= goalT ? " done" : "");
 
     if (S.hist.length >= 4) {
       const old = S.hist[0];
@@ -923,6 +959,11 @@
     runPace.className = "sob-kpm sob-pace" + (paceD != null && paceD > 0 ? " up" : paceD != null && paceD < 0 ? " down" : "");
     runPace.setAttribute("data-delta", paceD == null ? "" : String(paceD));
     runPace.setAttribute("data-best", paceBest ? String(paceBest.len) : "");
+    const dayBudget = readBudget();
+    const dayLeft = Math.max(0, dayBudget.cap - dayBudget.ms - (Number(S.playedMs) || 0));
+    runBudgetVal.textContent = dayBudget.cap > 0 ? "budget " + Math.round(dayLeft / 60000) + "m left" : "budget \u2014";
+    runBudget.setAttribute("data-left", dayBudget.cap > 0 ? String(Math.round(dayLeft)) : "");
+    runBudget.setAttribute("data-cap", dayBudget.cap > 0 ? String(Math.round(dayBudget.cap)) : "");
     const sv = sessionSummary(S.runsLog, S, Date.now());
     sessCardVal.textContent = sessionSummaryLine(sv);
     sessCard.setAttribute("data-runs", String(sv.runs));

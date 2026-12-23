@@ -497,6 +497,7 @@
     c.autoShotBest = c.autoShotBest === true;
     c.autoShotChampion = c.autoShotChampion === true;
     c.autoShotGoal = c.autoShotGoal === true;
+    c.tabTitle = c.tabTitle === true;
     c.bg = normBg(c.bg);
     c.skinRandom = c.skinRandom === true;
     c.cosmeticRandom = c.cosmeticRandom === true;

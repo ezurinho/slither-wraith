@@ -43,6 +43,12 @@
   const gSess = node("span", "sob-gauge", "");
   lineSess.appendChild(gSess);
 
+  const lineGoal = node("div", "sob-hline");
+  lineGoal.title = "Session goal progress: current / target";
+  lineGoal.appendChild(node("b", "", "goal"));
+  const gGoal = node("span", "sob-gauge", "");
+  lineGoal.appendChild(gGoal);
+
   hud.appendChild(hRow);
   hud.appendChild(hBig);
   hud.appendChild(spark);
@@ -52,4 +58,5 @@
   hud.appendChild(lineThreat);
   hud.appendChild(lineBoost);
   hud.appendChild(lineSess);
+  hud.appendChild(lineGoal);
   (document.body || document.documentElement).appendChild(hud);

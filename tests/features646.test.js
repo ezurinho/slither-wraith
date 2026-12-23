@@ -253,10 +253,10 @@ function installWorld(app, cfg) {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the AFK and pace helpers', () => {
-  assert.equal(VERSION, '6.64.0');
-  assert.ok(source.includes('// @version      6.64.0'));
-  assert.ok(source.includes('const VERSION = "6.64.0";'));
-  assert.ok(meta.includes('// @version      6.64.0'));
+  assert.equal(VERSION, '6.65.0');
+  assert.ok(source.includes('// @version      6.65.0'));
+  assert.ok(source.includes('const VERSION = "6.65.0";'));
+  assert.ok(meta.includes('// @version      6.65.0'));
   const app = boot();
   const dbg = app.hook.dbg;
   for (const name of ['bgSupported', 'bgPump', 'bgReady', 'bgKick', 'startBg', 'stopBg', 'netOutage', 'netGuardStep', 'paceAt', 'paceDelta', 'paceLine', 'readPace', 'writePace', 'tick']) {

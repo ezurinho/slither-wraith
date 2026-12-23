@@ -173,6 +173,7 @@
     rShotBest._box.checked = CFG.autoShotBest === true;
     rShotChampion._box.checked = CFG.autoShotChampion === true;
     rShotGoal._box.checked = CFG.autoShotGoal === true;
+    rTabTitle._box.checked = CFG.tabTitle === true;
     bgNow.textContent = bgLabel(CFG.bg);
     bgPick.value = bgColorValue(CFG.bg) || "#000000";
     bgChoices.forEach(function (name) {
@@ -205,6 +206,7 @@
     rAutoLow._box.checked = CFG.autoLowGraphics === true;
     applyLowGraphics(CFG.lowGraphics, S.lowApplied === true);
     rStuck._box.checked = !!CFG.antiStuck;
+    rCluster._box.checked = CFG.clusterFeed !== false;
     rCircle._box.checked = !!CFG.encircle;
     [sCaution, sLook, sTurn, sClear, sKill, sHot].forEach(function (s) {
       s._input.value = String(s._get());

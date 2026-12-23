@@ -195,7 +195,7 @@ function token(block, name) {
 }
 
 test('the userscript carries ' + VERSION + ' and the panel deck contract', () => {
-  assert.equal(VERSION, '6.64.0');
+  assert.equal(VERSION, '6.65.0');
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));

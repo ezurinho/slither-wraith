@@ -203,6 +203,7 @@
     autoShotBest: false,
     autoShotChampion: false,
     autoShotGoal: false,
+    tabTitle: false,
     bg: "game",
     skinRandom: false,
     cosmeticRandom: false,

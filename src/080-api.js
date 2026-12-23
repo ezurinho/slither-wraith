@@ -255,12 +255,14 @@
       const rawPtm = Number(s.ptm);
       const rawAc = Number(s.ac);
       const ptm = Number.isFinite(rawPtm) && rawPtm < 9999999 ? Math.round(rawPtm) : -1;
+      const rawSid = Number(s.sid);
       out.push({
         ip: ip,
         po: po,
         label: label,
         ptm: ptm,
         ac: Number.isFinite(rawAc) ? Math.max(0, Math.round(rawAc)) : 0,
+        sid: Number.isFinite(rawSid) && rawSid > 0 ? Math.round(rawSid) : 0,
         active: s.active !== false,
       });
     }

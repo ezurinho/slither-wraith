@@ -26,9 +26,9 @@ const cap = build(['loopCapReached', 'loopCapLabel']);
 const loopCapReached = cap.loopCapReached;
 const loopCapLabel = cap.loopCapLabel;
 
-test('the userscript carries 6.64.0 and exposes the loop cap helpers', () => {
-  assert.match(source, /\/\/ @version\s+6.64.0/);
-  assert.match(source, /const VERSION = "6.64.0";/);
+test('the userscript carries 6.65.0 and exposes the loop cap helpers', () => {
+  assert.match(source, /\/\/ @version\s+6.65.0/);
+  assert.match(source, /const VERSION = "6.65.0";/);
   assert.match(source, /dbg: \{ loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState,/);
   assert.match(source, /const sLoopCap = slider\("loop cap", 0, 50, 1, \(\) => CFG\.fullAutoMaxLoops, \(v\) => \(CFG\.fullAutoMaxLoops = Math\.round\(v\)\), \(v\) => loopCapLabel\(v\)\);/);
   assert.match(source, /body\.appendChild\(rFull\);\n  body\.appendChild\(sLoopCap\);\n  body\.appendChild\(rJoin\);/);

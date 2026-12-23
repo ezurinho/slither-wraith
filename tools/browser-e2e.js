@@ -1607,6 +1607,256 @@ async function main() {
   assert.equal(nextUi7.cue.cue, true, 'the reconnect cue plays');
   assert.equal(nextUi7.cue.logged, true, 'the reconnect log is written');
 
+  // 10ai. Food cluster sync fix, panel scroll memory, tab title, HUD goal line, budget line and server details (6.65.0).
+  const nextUi8 = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const out = {};
+    const restoreKey = (obj, key, val) => {
+      if (val === undefined) delete obj[key];
+      else obj[key] = val;
+    };
+    const body = document.querySelector('.sob-body');
+    const rows = () => [...document.querySelectorAll('.sob-row')];
+    const rowByText = (text) => rows().find((r) => r.textContent.trim().toLowerCase() === text);
+    const origUi = localStorage.getItem('sl.ui');
+    const origTitle = document.title;
+    const prevCfg = JSON.parse(JSON.stringify(CFG));
+    const prevMode = CFG.mode;
+    const prevSos = window.sos;
+    const prevSrv = localStorage.getItem('sl.srv');
+    const prevSess = localStorage.getItem('sl.sess');
+    const prevPlaying = window.playing;
+    const prevSize = S.size;
+    const prevGoal = { mode: CFG.goalMode, len: CFG.goalLen, time: CFG.goalTimeMin, on: CFG.sessionGoal, max: S.goalMax, base: S.goalBase, start: S.goalStartAt, hit: S.goalHit, alert: S.goalAlert };
+    const prevPlayed = S.playedMs;
+    const prevHalted = S.halted;
+    const prevState = S.state;
+    const prevEnabled = CFG.enabled;
+
+    // Food cluster box sync after import and reset defaults.
+    const clusterRow = rowByText('food cluster');
+    const clusterBox = clusterRow ? clusterRow.querySelector('input') : null;
+    CFG.clusterFeed = false;
+    h.dbg.syncPanel();
+    const clusterOff = clusterBox ? clusterBox.checked : null;
+    h.dbg.importCfg(JSON.stringify({ clusterFeed: true }));
+    h.dbg.syncPanel();
+    const clusterImport = clusterBox ? clusterBox.checked : null;
+    CFG.clusterFeed = false;
+    h.dbg.syncPanel();
+    const resetBtn = [...document.querySelectorAll('.sob-btn')].find((b) => b.textContent === 'reset defaults');
+    if (resetBtn) resetBtn.click();
+    const clusterReset = clusterBox ? clusterBox.checked : null;
+    out.cluster = { has: !!clusterRow, off: clusterOff, imported: clusterImport, reset: clusterReset, cfg: CFG.clusterFeed === true };
+
+    // Restore config and UI before the next checks.
+    Object.assign(CFG, prevCfg);
+    CFG.human = JSON.parse(JSON.stringify(prevCfg.human));
+    CFG.keys = Object.assign({}, prevCfg.keys);
+    if (origUi === null) localStorage.removeItem('sl.ui'); else localStorage.setItem('sl.ui', origUi);
+    h.dbg.syncPanel();
+    const modeBtn = document.querySelector('.sob-mode');
+    if (modeBtn && modeBtn.textContent !== 'advanced') modeBtn.click();
+    const tabs = [...document.querySelectorAll('.sob-tab')];
+    const tabBtn = (name) => tabs.find((b) => b.textContent === name);
+    const playTab = tabBtn('play');
+    const statsTab = tabBtn('stats');
+    const tuneTab = tabBtn('tune');
+    const configTab = tabBtn('config');
+    body.scrollTop = 140;
+    statsTab.click();
+    body.scrollTop = 60;
+    playTab.click();
+    const playBack = body.scrollTop;
+    statsTab.click();
+    const statsBack = body.scrollTop;
+    body.scrollTop = 75;
+    statsTab.click();
+    const sameTab = body.scrollTop;
+    tuneTab.click();
+    configTab.click();
+    playTab.click();
+    const playAgain = body.scrollTop;
+    out.scroll = { playBack: playBack, statsBack: statsBack, sameTab: sameTab, playAgain: playAgain, tab: body.dataset.tab };
+
+    // Tab title row and states.
+    const titleRow = rowByText('tab title');
+    const titleBox = titleRow ? titleRow.querySelector('input') : null;
+    const titleInfo = titleRow ? { tab: titleRow.getAttribute('data-tab'), adv: titleRow.getAttribute('data-adv'), title: titleRow.title, checked: titleBox ? titleBox.checked : null } : null;
+    CFG.tabTitle = true;
+    window.playing = true;
+    S.size = 1200;
+    CFG.goalMode = 'length';
+    CFG.goalLen = 5000;
+    CFG.sessionGoal = true;
+    S.goalMax = 1200;
+    S.goalBase = 0;
+    S.goalHit = true;
+    h.dbg.paintTabTitle();
+    const titleLen = document.title;
+    S.goalMax = 5000;
+    h.dbg.paintTabTitle();
+    const titleDone = document.title;
+    CFG.goalMode = 'time';
+    CFG.goalTimeMin = 15;
+    S.goalStartAt = Date.now() - 90000;
+    h.dbg.paintTabTitle();
+    const titleTime = document.title;
+    CFG.sessionGoal = false;
+    h.dbg.paintTabTitle();
+    const titleNoGoal = document.title;
+    window.playing = false;
+    h.dbg.paintTabTitle();
+    const titleMenu = document.title;
+    S.halted = true;
+    S.state = 'GOAL';
+    h.dbg.paintTabTitle();
+    const titleGoalDone = document.title;
+    S.state = 'LOOPS';
+    h.dbg.paintTabTitle();
+    const titleStopped = document.title;
+    CFG.enabled = false;
+    h.dbg.paintTabTitle();
+    const titleOff = document.title;
+    CFG.tabTitle = false;
+    h.dbg.paintTabTitle();
+    const titleRestored = document.title;
+    out.title = { row: titleInfo, len: titleLen, done: titleDone, time: titleTime, noGoal: titleNoGoal, menu: titleMenu, goalDone: titleGoalDone, stopped: titleStopped, off: titleOff, restored: titleRestored, base: origTitle };
+
+    // HUD goal line.
+    const hud = document.querySelector('.sob-hud');
+    const goalLine = [...hud.querySelectorAll('.sob-hline')].find((l) => l.children[0] && l.children[0].textContent === 'goal');
+    const goalVal = goalLine ? goalLine.children[1] : null;
+    CFG.enabled = prevEnabled;
+    S.halted = false;
+    S.state = prevState;
+    window.playing = true;
+    S.size = 1200;
+    S.goalMax = 1200;
+    S.goalBase = 0;
+    S.goalHit = true;
+    CFG.goalMode = 'length';
+    CFG.goalLen = 5000;
+    CFG.sessionGoal = true;
+    h.dbg.paint();
+    const hudLen = goalVal ? goalVal.textContent : null;
+    S.goalMax = 5000;
+    h.dbg.paint();
+    const hudDone = goalVal ? goalVal.textContent : null;
+    const hudDoneCls = goalLine ? goalLine.className : null;
+    CFG.goalMode = 'time';
+    CFG.goalTimeMin = 15;
+    S.goalStartAt = Date.now() - 90000;
+    S.goalHit = true;
+    h.dbg.paint();
+    const hudTime = goalVal ? goalVal.textContent : null;
+    CFG.sessionGoal = false;
+    h.dbg.paint();
+    const hudOff = goalVal ? goalVal.textContent : null;
+    out.hud = { has: !!goalLine, len: hudLen, done: hudDone, doneCls: hudDoneCls, time: hudTime, off: hudOff };
+
+    // Budget line.
+    const budgetLine = document.querySelector('.sob-budget');
+    const budgetVal = budgetLine ? budgetLine.children[0] : null;
+    const d = new Date();
+    const key = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    localStorage.setItem('sl.sess', JSON.stringify({ d: key, ms: 10 * 60000, cap: 60 * 60000 }));
+    S.playedMs = 5 * 60000;
+    h.dbg.paint();
+    out.budget = { has: !!budgetLine, tab: budgetLine ? budgetLine.getAttribute('data-tab') : null, text: budgetVal ? budgetVal.textContent : null, left: budgetLine ? budgetLine.getAttribute('data-left') : null, cap: budgetLine ? budgetLine.getAttribute('data-cap') : null };
+    localStorage.setItem('sl.sess', JSON.stringify({ d: key, ms: 0, cap: 0 }));
+    h.dbg.paint();
+    out.budget.empty = budgetVal ? budgetVal.textContent : null;
+
+    // Server id and saved server live details.
+    window.sos = [
+      { ip: '1.2.3.4', po: 443, ptm: 42, ac: 120, sid: 12, active: true },
+      { ip: '5.6.7.8', po: 444, ptm: 88, ac: 64, sid: 0, active: true },
+    ];
+    localStorage.setItem('sl.srv', JSON.stringify(['1.2.3.4:443', '9.9.9.9:443']));
+    h.dbg.refreshServerList(true);
+    const srvBox = document.querySelector('.sob-srv-box');
+    const srvRows = srvBox ? [...srvBox.querySelectorAll('.sob-srv')] : [];
+    const savedBox = document.querySelector('.sob-srv-saved');
+    const savedRows = savedBox ? [...savedBox.querySelectorAll('.sob-srv')] : [];
+    out.server = {
+      list: srvRows.map((b) => ({ title: b.title, text: b.children[1] ? b.children[1].textContent : '' })),
+      saved: savedRows.map((b) => ({ title: b.title, text: b.children[1] ? b.children[1].textContent : '' })),
+    };
+
+    // Restore everything.
+    restoreKey(window, 'sos', prevSos);
+    if (prevSrv === null) localStorage.removeItem('sl.srv'); else localStorage.setItem('sl.srv', prevSrv);
+    if (prevSess === null) localStorage.removeItem('sl.sess'); else localStorage.setItem('sl.sess', prevSess);
+    window.playing = prevPlaying;
+    S.size = prevSize;
+    CFG.goalMode = prevGoal.mode;
+    CFG.goalLen = prevGoal.len;
+    CFG.goalTimeMin = prevGoal.time;
+    CFG.sessionGoal = prevGoal.on;
+    S.goalMax = prevGoal.max;
+    S.goalBase = prevGoal.base;
+    S.goalStartAt = prevGoal.start;
+    S.goalHit = prevGoal.hit;
+    S.goalAlert = prevGoal.alert;
+    S.playedMs = prevPlayed;
+    S.halted = prevHalted;
+    S.state = prevState;
+    CFG.enabled = prevEnabled;
+    CFG.tabTitle = prevCfg.tabTitle;
+    if (modeBtn && modeBtn.textContent !== prevMode) modeBtn.click();
+    h.dbg.syncPanel();
+    h.dbg.paintTabTitle();
+    if (document.title !== origTitle) document.title = origTitle;
+    h.dbg.refreshServerList(true);
+    h.dbg.paint();
+    if (origUi === null) localStorage.removeItem('sl.ui'); else localStorage.setItem('sl.ui', origUi);
+    return out;
+  })()`);
+  assert.ok(nextUi8.cluster.has, 'the food cluster row exists');
+  assert.equal(nextUi8.cluster.off, false, 'the food cluster box follows the config');
+  assert.equal(nextUi8.cluster.imported, true, 'import syncs the food cluster box');
+  assert.equal(nextUi8.cluster.reset, true, 'reset defaults syncs the food cluster box');
+  assert.equal(nextUi8.cluster.cfg, true);
+  assert.deepEqual(nextUi8.scroll, { playBack: 140, statsBack: 60, sameTab: 75, playAgain: 140, tab: 'play' }, 'each tab keeps its own scroll position');
+  assert.ok(nextUi8.title.row, 'the tab title row exists');
+  assert.equal(nextUi8.title.row.tab, 'play');
+  assert.equal(nextUi8.title.row.adv, '1');
+  assert.match(nextUi8.title.row.title, /tab title/);
+  assert.equal(nextUi8.title.row.checked, false, 'tab title starts off');
+  assert.equal(nextUi8.title.len, '1,200 / 5,000 \u00b7 slither replica');
+  assert.equal(nextUi8.title.done, '5,000 / 5,000 done \u00b7 slither replica');
+  assert.equal(nextUi8.title.time, '1:30 / 15:00 \u00b7 slither replica');
+  assert.equal(nextUi8.title.noGoal, '1,200 \u00b7 slither replica');
+  assert.equal(nextUi8.title.menu, 'menu \u00b7 slither replica');
+  assert.equal(nextUi8.title.goalDone, 'goal done \u00b7 slither replica');
+  assert.equal(nextUi8.title.stopped, 'stopped \u00b7 slither replica');
+  assert.equal(nextUi8.title.off, 'off \u00b7 slither replica');
+  assert.equal(nextUi8.title.restored, 'slither replica', 'turning tab title off restores the page title');
+  assert.equal(nextUi8.hud.has, true, 'the HUD goal line exists');
+  assert.equal(nextUi8.hud.len, '1,200 / 5,000');
+  assert.equal(nextUi8.hud.done, '5,000 / 5,000 done');
+  assert.match(nextUi8.hud.doneCls, /done/);
+  assert.equal(nextUi8.hud.time, '1:30 / 15:00');
+  assert.equal(nextUi8.hud.off, 'goal off');
+  assert.equal(nextUi8.budget.has, true, 'the budget line exists');
+  assert.equal(nextUi8.budget.tab, 'stats');
+  assert.equal(nextUi8.budget.text, 'budget 45m left');
+  assert.equal(nextUi8.budget.left, '2700000');
+  assert.equal(nextUi8.budget.cap, '3600000');
+  assert.equal(nextUi8.budget.empty, 'budget \u2014');
+  assert.equal(nextUi8.server.list.length, 2);
+  assert.match(nextUi8.server.list[0].title, /server #12/);
+  assert.equal(nextUi8.server.list[0].text, '42ms \u00b7 120');
+  assert.equal(nextUi8.server.list[1].text, '88ms \u00b7 64');
+  assert.equal(nextUi8.server.saved.length, 2);
+  assert.match(nextUi8.server.saved[0].title, /server #12/);
+  assert.equal(nextUi8.server.saved[0].text, '42ms \u00b7 120');
+  assert.equal(nextUi8.server.saved[1].text, 'saved');
+  assert.equal(nextUi8.server.saved[1].title, 'Join saved server 9.9.9.9:443');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
 
   // 1. Dark default.
@@ -4897,7 +5147,7 @@ async function main() {
   assert.equal(realUi.back.line, 'background game');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

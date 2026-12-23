@@ -12,7 +12,7 @@ dot pulse stops too, including on pseudo-elements).
 | root | class | where | what |
 |---|---|---|---|
 | stats strip | `.sob-stats` | top left | fps (game `window.fps`/`lrd_mtm` rate, script fallback; title says which), game server ping (`window.bso.ptm`, page probe fallback), real length (game `fpsls`/`fmlts`/`fam` formula), session peak, rank (`#3 / 412` from the game leaderboard packet, title adds `· best #N` and `· biggest N`, local fallback), hide `x` |
-| hud | `.sob-hud` | bottom left | state, length, fps (game rate when present), sparkline, threat radar, minimap `.sob-minimap` (140 px default, `minimapSize` 100-220 px, real arena wall + enemies + food + amber moving food dots, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges; the `hud` row hides the whole HUD |
+| hud | `.sob-hud` | bottom left | state, length, fps (game rate when present), sparkline, threat radar, minimap `.sob-minimap` (140 px default, `minimapSize` 100-220 px, real arena wall + enemies + food + amber moving food dots, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges and the `goal` line (`current / target`, `goal off` when the session goal is off, `done` when reached); the `hud` row hides the whole HUD |
 | panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | state tag, theme button, mode button, command bar, workspace tabs, stats cards, tuning |
 | death recap | `.sob-recap` | bottom centre, 6 s after a life ends | length, peak, kills, time, cause, `new best` badge, click to dismiss |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
@@ -65,7 +65,9 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    the active tab while `data-mode="advanced"`. The command bar (main button,
    picker, presets, assist, diagnostics) and the footer have no `data-tab` and
    stay visible on every tab. The active tab lives in memory (`panelTab`,
-   default `play`) and is copied to `body.dataset.tab`.
+   default `play`) and is copied to `body.dataset.tab`. Each tab remembers its
+   own `body.scrollTop` while the page is open; switching tabs saves the old
+   position and restores the new one, and clicking the current tab keeps it.
    - `play`: `play` section with `test sound` and `screenshot`, then sub-headers
      `boost`, `hunting`, `loop`, `safety`, `hud and sound`, `server` and `skin`
      over the behaviour toggles and the server and skin cards.
@@ -117,11 +119,12 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    (on), `sound cues`
    (off), `break timer`, `shot on death` (off), `shot on kill` (off),
    `shot on best` (off), `shot on champion` (off), `shot on goal` (off, `CFG.autoShotGoal`),
+   `tab title` (off, `CFG.tabTitle`: puts length and goal progress in the browser tab title while live, shows `menu` / `stopped` / `goal done` / `off` on the other states, and restores the page title when off),
    `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
    `auto join`, `auto restart`, `champion continue` (on), `champion message` row (advanced: `.sob-champ-msg` with `.sob-champ-input`, `save message` and `clear message`; saves `championMsg` and fills `#victory` / `window.victory` on a win; when empty, text typed by hand in the box is kept), `auto reconnect` (on), `background play` (on),
    `keep awake` (off), `hud` (on), `radar`, `minimap`,
    `danger alert` (on), `session goal` (on), `stop at goal` (off, `CFG.stopAtGoal`), `edge guard`, `lag guard`,
-   `low graphics` (off, writes `qual`, `want_quality`, `high_quality`, `gla`, `qsm` and `wdfg`), `auto low graphics` (off, `CFG.autoLowGraphics`: turns low graphics on after `lagHoldMs` under `lagMinFps` fps, even with the lag guard row off), `net guard` (on), `anti-stuck`, `food cluster`,
+   `low graphics` (off, writes `qual`, `want_quality`, `high_quality`, `gla`, `qsm` and `wdfg`), `auto low graphics` (off, `CFG.autoLowGraphics`: turns low graphics on after `lagHoldMs` under `lagMinFps` fps, even with the lag guard row off), `net guard` (on), `anti-stuck`, `food cluster` (on; reset defaults and import sync the row box),
    `spawn shield`. Toggling a non-steering row keeps the play preset; the
    boost, boost guard, farm boost and hunt rows still mark it `custom`. The play
    header carries the **test sound**
@@ -132,7 +135,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    The **server** card (`.sob-srv-now`, `.sob-srv-box`, `.sob-srv-row`) shows
    the current server, a forced server for the next join, or `server auto`.
    The list reads `window.sos` (active, non-tainted servers only, sorted by
-   ping then players) and each `.sob-srv` button joins that server. The `ip:port` input
+   ping then players) and each `.sob-srv` button joins that server. Each row
+   title adds `· server #N` from the game `sid` when it is above zero. The `ip:port` input
    with `join`, `auto` and `best` buttons joins a custom server, clears the
    forced one, or joins the active server with the lowest ping. Pressing Enter
    in the input runs `join`. While a race is
@@ -144,7 +148,10 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    `https://slither.io/i80124.txt`, with the local `window.sos` list as
    fallback), `copy` (`serverCopyText`) puts the current server, or the forced
    next server on the menu, on the clipboard (`copied` / `no server`), and
-   each saved row (`.sob-srv-saved`) joins or removes one server. The
+   each saved row (`.sob-srv-saved`) joins or removes one server; when the
+   saved server is in the current `window.sos` list its row shows live ping and
+   players (`42ms · 120`) and its title adds `· server #N`, else it reads
+   `saved`. The
    **best on join** row picks the active, non-tainted server with the lowest
    ping before each auto join, auto restart or auto reconnect; a server picked
    by hand is kept. The **sort by players** row (`serverSortPlayers`, off by
@@ -179,7 +186,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    boost, stop now, screenshot, zoom in, zoom out and zoom reset. Click a
    button, then press a key; Escape cancels and `reset keys` restores the
    defaults. The keys line and the footer key help follow the current keys.
-8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more), the survival line `.sob-survive` (`best time` and `avg length` from the saved runs; `data-best-ms`, `data-avg-len`, `data-runs`), the kills-per-minute line `.sob-kpm` (`kills/min` and `kills/hh` from the session kills and elapsed time; `data-kpm`, `data-khh`, `data-kills`), the boost budget line `.sob-boost` (`boost 3.5s / 20s · 34% cap · 3.3s left` or `· held`, class `full`; `data-used`, `data-cap`, `data-left` from the logged bursts against `boostDuty`/`boostWindowMs`), the loop line `.sob-loop` (rejoin count and phase, stop reasons including `fullauto: stopped: goal · loop N`; `data-code`, `data-loops`, `data-full`, `data-backoff`), the FPS pill `.sob-fpsrow` (`fps 60 · ok`, `low N.N s`, `lag N.N s · backoff x2`; `data-code`, `data-fps`, `data-backoff`), the session summary card `.sob-sesscard` (runs, best, time, kills, avg, session peak, loops and average time per run; `data-runs`, `data-best`, `data-ms`, `data-kills`, `data-avg-len`, `data-peak`, `data-loops`, `data-per-run`, `data-delta`), the tilt guard line `.sob-tilt` (`tilt 2/4 short runs`, `tilt off` when disabled, `tilt —` before the first short run; `data-streak`, `data-max`, `data-on`, class `bad` at the limit), the pace line `.sob-pace` (`pace +240 vs best`, `pace -80 vs best`, `pace even`, `pace —`; `data-delta`, `data-best`, classes `up`/`down`), the run-to-run change (`· +120 vs prev` / `· -80 vs prev` from `runDeltaText`, newest two saved runs) and `reset runs`.
+8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more), the survival line `.sob-survive` (`best time` and `avg length` from the saved runs; `data-best-ms`, `data-avg-len`, `data-runs`), the kills-per-minute line `.sob-kpm` (`kills/min` and `kills/hh` from the session kills and elapsed time; `data-kpm`, `data-khh`, `data-kills`), the boost budget line `.sob-boost` (`boost 3.5s / 20s · 34% cap · 3.3s left` or `· held`, class `full`; `data-used`, `data-cap`, `data-left` from the logged bursts against `boostDuty`/`boostWindowMs`), the loop line `.sob-loop` (rejoin count and phase, stop reasons including `fullauto: stopped: goal · loop N`; `data-code`, `data-loops`, `data-full`, `data-backoff`), the FPS pill `.sob-fpsrow` (`fps 60 · ok`, `low N.N s`, `lag N.N s · backoff x2`; `data-code`, `data-fps`, `data-backoff`), the session summary card `.sob-sesscard` (runs, best, time, kills, avg, session peak, loops and average time per run; `data-runs`, `data-best`, `data-ms`, `data-kills`, `data-avg-len`, `data-peak`, `data-loops`, `data-per-run`, `data-delta`), the tilt guard line `.sob-tilt` (`tilt 2/4 short runs`, `tilt off` when disabled, `tilt —` before the first short run; `data-streak`, `data-max`, `data-on`, class `bad` at the limit), the pace line `.sob-pace` (`pace +240 vs best`, `pace -80 vs best`, `pace even`, `pace —`; `data-delta`, `data-best`, classes `up`/`down`), the daily budget line `.sob-budget` (`budget 34m left` from `sl.sess` and `S.playedMs`, or `budget —` before the first budget; `data-left`, `data-cap`), the run-to-run change (`· +120 vs prev` / `· -80 vs prev` from `runDeltaText`, newest two saved runs) and `reset runs`.
 8b. **leaderboard** (`.sob-lb`, `.sob-lb-row`, `.sob-lb-line`): live top five
     players from the game leaderboard (`lbn` names, `lbp` scores, `lbs`
     ranks). Each row shows rank, name and score; the self row has class `self`.
@@ -282,7 +289,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `huntAssistW` | `26` | weight of the intercept bonus |
 | `valueFood` | `true` | square the orb size in food, top-food and cluster scores |
 | `movingFood` | `true` | read `window.preys`, give moving food orbs a higher food weight, draw them as larger amber dots on the radar and minimap, show the `prey N` pill |
-| `clusterFeed` / `clusterW` | `true` / `10` | food cluster steering |
+| `clusterFeed` / `clusterW` | `true` / `10` | food cluster steering; reset defaults and import sync the `food cluster` row box |
 | `spawnShield` | `true` | 1.8 s of open water after a respawn |
 | `edgeGuard` | `true` | last 6% of the arena radius turns inward, no boost |
 | `lagGuard` / `lagMinFps` | `true` / `24` | low fps stops boost and grows the safety pad by 25% |
@@ -303,6 +310,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `autoShotBest` | `false` | save one PNG when a run beats the saved best (shares the shot with `autoShot`) |
 | `autoShotChampion` | `false` | save one PNG when the champion screen shows (one shot per win); only `true` turns it on |
 | `autoShotGoal` | `false` | save one PNG when the session goal is reached; only `true` turns it on |
+| `tabTitle` | `false` | put length and goal progress in the browser tab title while live (`menu`, `stopped`, `goal done`, `off` on the other states); off restores the page title; only `true` turns it on |
 | `bg` | `game` | `game` keeps the game background pattern; `black`, `slate`, `navy`, `moss` or `#rrggbb` paint the game view through `window.bgp2` |
 | `skinRandom` | `false` | pick a random skin before each run |
 | `cosmeticRandom` | `false` | pick a random unlocked cosmetic before each run (`window.actco` list) |
@@ -345,7 +353,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 472 unit tests
+npm run check          # syntax, version sync, 479 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -375,6 +383,9 @@ champion message fix. It also checks the full low graphics state (`gla`,
 `qsm` and `wdfg`), the hand typed champion message, the random cosmetic row,
 the best server before an auto reconnect, auto low graphics, the server list
 sort by players, shot on goal, Enter in the text boxes and the reconnect cue.
+It also checks the food cluster box sync fix, panel scroll memory per tab, the
+tab title row and its states, the HUD goal line, the daily budget line and the
+server id plus live saved server details.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard
