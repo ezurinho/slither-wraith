@@ -205,6 +205,8 @@
       S.runStartAt = t;
       S.peak = 0;
       S.kills = 0;
+      S.killSeen = 0;
+      S.preyFood = 0;
       S.hist = [];
       S.boostLog = [];
       S.pacePts = [];

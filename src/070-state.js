@@ -18,6 +18,7 @@
     runOpen: false,
     kills: 0,
     killSession: 0,
+    killSeen: 0,
     deathSpot: null,
     wallDist: Infinity,
     arenaCx: 0,
@@ -120,6 +121,7 @@
 
     heads: [],
     radarFoods: [],
+    preyFood: 0,
     hunt: [],
     threat: 0,
     esc: false,

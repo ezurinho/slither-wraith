@@ -11,8 +11,8 @@ dot pulse stops too, including on pseudo-elements).
 
 | root | class | where | what |
 |---|---|---|---|
-| stats strip | `.sob-stats` | top left | fps, ping, len, session peak, rank (`#3 / 412` from the game leaderboard packet, local fallback), hide `x` |
-| hud | `.sob-hud` | bottom left | state, size, sparkline, threat radar, minimap `.sob-minimap` (140 px, real arena wall + enemies + food, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges; the `hud` row hides the whole HUD |
+| stats strip | `.sob-stats` | top left | fps, game server ping (`window.bso.ptm`, page probe fallback), real length (game `fpsls`/`fmlts`/`fam` formula), session peak, rank (`#3 / 412` from the game leaderboard packet, title adds `· best #N`, local fallback), hide `x` |
+| hud | `.sob-hud` | bottom left | state, length, sparkline, threat radar, minimap `.sob-minimap` (140 px, real arena wall + enemies + food + amber moving food dots, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges; the `hud` row hides the whole HUD |
 | panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | state tag, theme button, mode button, command bar, workspace tabs, stats cards, tuning |
 | death recap | `.sob-recap` | bottom centre, 6 s after a life ends | length, peak, kills, time, cause, `new best` badge, click to dismiss |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
@@ -78,7 +78,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    the view zoom is not 1.00x, `low graphics` while the low quality row is on,
    `edge guard`, `lag guard · N fps`, `net guard`
    while game data is quiet, `anti-stuck`, `spawn shield`, `hunt assist`,
-   `boost guard` while the guard holds a boost back, `last <len> · <time> ·
+   `boost guard` while the guard holds a boost back, `prey N` while moving food
+   orbs are in range, `last <len> · <time> ·
    <cause>` for the newest finished run, `danger <dist>` when the nearest enemy
    head is inside `warnDist`, `goal done` while the session goal is reached,
    `bg play · N` for 30 s after the last game frame pumped in a hidden tab,
@@ -86,7 +87,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    reconnect, `awake` / `awake denied` / `awake unsupported` for keep awake,
    and `script error · N` for a minute after a caught frame or paint error.
 7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
-   `hunt small snakes`, `hunt assist` (off), `value food` (on), `sound cues`
+   `hunt small snakes`, `hunt assist` (off), `value food` (on), `moving food`
+   (on), `sound cues`
    (off), `break timer`, `shot on death` (off), `shot on kill` (off),
    `shot on best` (off),
    `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
@@ -103,8 +105,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    `no screenshot`.
    The **server** card (`.sob-srv-now`, `.sob-srv-box`, `.sob-srv-row`) shows
    the current server, a forced server for the next join, or `server auto`.
-   The list reads `window.sos` (active servers only, sorted by ping then
-   players) and each `.sob-srv` button joins that server. The `ip:port` input
+   The list reads `window.sos` (active, non-tainted servers only, sorted by
+   ping then players) and each `.sob-srv` button joins that server. The `ip:port` input
    with `join`, `auto` and `best` buttons joins a custom server, clears the
    forced one, or joins the active server with the lowest ping. While a race is
    live, `join` sets the server for the next join and does not cut the current
@@ -112,8 +114,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    server when the box is empty, to `sl.srv` (up to 8) and clears the box.
    `clear saved` removes them all, `refresh` reads the game server list again,
    and each saved row (`.sob-srv-saved`) joins or removes one server. The
-   **best on join** row picks the active server with the lowest ping before
-   each auto join or auto restart; a server picked by hand is kept. IPv6
+   **best on join** row picks the active, non-tainted server with the lowest
+   ping before each auto join or auto restart; a server picked by hand is kept. IPv6
    servers show with brackets, like `[2001:db8::1]:443`, in the pill, list,
    forced line and saved list. The **skin** card
    (`.sob-skin-now`) shows the current skin, the `prev skin` and `next skin`
@@ -127,9 +129,10 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    `localStorage.cosmetic` and sets `slither.accessory` while live.
    The **background** card (`.sob-sub` `background`, `.sob-skin-now`,
    `.sob-srv-row`) shows `background game` or the chosen color and adds
-   `game`, `black`, `slate`, `navy` and `moss`. A flat color replaces the game
-   background pattern through `window.bgp2`; `game` restores the saved pattern.
-   The active button has class `on`.
+   `game`, `black`, `slate`, `navy`, `moss` and a `custom` row with a color
+   input (`.sob-bg-color`). A flat color or any `#rrggbb` color replaces the
+   game background pattern through `window.bgp2`; `game` restores the saved
+   pattern. The active button has class `on`.
    The **name** card (`.sob-sec` `name`, `.sob-name-row`, `.sob-name-input`)
    sits on the config tab. `set` saves the trimmed name in `sl.name` (up to 24
    chars) and fills the game `#nick` box; `clear` forgets the name and empties
@@ -236,6 +239,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `huntAssist` | `false` | intercept heading toward a smaller head; silent near the wall or under the lag guard |
 | `huntAssistW` | `26` | weight of the intercept bonus |
 | `valueFood` | `true` | square the orb size in food, top-food and cluster scores |
+| `movingFood` | `true` | read `window.preys`, give moving food orbs a higher food weight, draw them as larger amber dots on the radar and minimap, show the `prey N` pill |
 | `clusterFeed` / `clusterW` | `true` / `10` | food cluster steering |
 | `spawnShield` | `true` | 1.8 s of open water after a respawn |
 | `edgeGuard` | `true` | last 6% of the arena radius turns inward, no boost |
@@ -287,7 +291,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 367 unit tests
+npm run check          # syntax, version sync, 384 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -305,7 +309,8 @@ toggle, join countdown, break timer, server picker, skin controls, shot on
 death, keybinds, low graphics, best server, shot on kill, saved servers, skin
 picker, best on join, server refresh, leaderboard, IPv6 labels, player name,
 cosmetic picker, real arena wall, game rank, border pill, shot on best,
-background picker, and the saved panel position.
+background picker, real length, real kills, tainted servers, game ping, best
+rank, moving food, custom background, and the saved panel position.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

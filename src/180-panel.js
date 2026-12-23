@@ -140,6 +140,9 @@
   const dBorder = node("span", "", "border");
   dBorder.style.display = "none";
   dBorder.title = "The dynamic arena border has shrunk; the wall is closer than the start radius";
+  const dPreyFood = node("span", "", "prey");
+  dPreyFood.style.display = "none";
+  dPreyFood.title = "Moving food in range: worth more than pellets";
   const dZoom = node("span", "", "zoom");
   dZoom.style.display = "none";
   dZoom.title = "View zoom is not 1.00x; z / x / c or the mouse wheel changes it";
@@ -152,6 +155,7 @@
   diag.appendChild(dServer);
   diag.appendChild(dWall);
   diag.appendChild(dBorder);
+  diag.appendChild(dPreyFood);
   diag.appendChild(dZoom);
   diag.appendChild(dLow);
   const dEdge = node("span", "", "edge guard");
@@ -237,6 +241,8 @@
   rHuntAssist.title = "Opt-in intercept heading toward a smaller enemy head; silent near the wall or under the lag guard";
   const rValue = checkRow("value food", () => CFG.valueFood, (v) => (CFG.valueFood = v));
   rValue.title = "Weight larger food orbs above single pellets in food, cluster and top-food scores";
+  const rMoving = checkRow("moving food", () => CFG.movingFood !== false, (v) => (CFG.movingFood = v));
+  rMoving.title = "Chase moving food orbs from the game prey list; they are worth more than pellets";
   const rSound = checkRow("sound cues", () => CFG.sound, (v) => (CFG.sound = v));
   rSound.title = "Short synthesized tones when a run ends, the session goal is reached, or an enemy closes in";
   const rBreaks = checkRow("break timer", () => CFG.breaks, (v) => (CFG.breaks = v));
@@ -476,6 +482,25 @@
     bgBtnMap[name] = b;
     bgBtns.appendChild(b);
   });
+  const bgPickRow = node("div", "sob-srv-row");
+  const bgPickLabel = node("span", "sob-lab", "custom");
+  bgPickLabel.title = "Pick any flat background color";
+  const bgPick = document.createElement("input");
+  bgPick.type = "color";
+  bgPick.className = "sob-bg-color";
+  bgPick.value = bgColorValue(CFG.bg) || "#000000";
+  bgPick.title = "Pick any flat background color";
+  bgPick.setAttribute("aria-label", "Custom background color");
+  bgPick.addEventListener("input", function () {
+    CFG.bg = normBg(bgPick.value);
+    saveCfg();
+    applyBackground();
+    syncPanel();
+    flashSaved(bgLabel(CFG.bg));
+    paint();
+  });
+  bgPickRow.appendChild(bgPickLabel);
+  bgPickRow.appendChild(bgPick);
   let srvAt = 0;
   let srvSig = "";
   function refreshServerList(force) {
@@ -1214,6 +1239,7 @@
   body.appendChild(rHunt);
   body.appendChild(rHuntAssist);
   body.appendChild(rValue);
+  body.appendChild(rMoving);
   body.appendChild(subLoop);
   body.appendChild(rFull);
   body.appendChild(sLoopCap);
@@ -1262,6 +1288,7 @@
   body.appendChild(subBg);
   body.appendChild(bgNow);
   body.appendChild(bgBtns);
+  body.appendChild(bgPickRow);
   refreshSavedServers();
   body.appendChild(runSec);
   body.appendChild(runBox);
@@ -1344,7 +1371,7 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, subBg, bgNow, bgBtns],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, rMoving, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, subBg, bgNow, bgBtns, bgPickRow],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, lbSec, lbBox, lbLine, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, nameSec, nameRow, keysSec, keysBox, keysLine, resetBtn],
@@ -1358,7 +1385,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, subBg, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rShotKill, rShotBest, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverSavedRow, serverSavedBox, rBestJoin, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, bgNow, bgBtns, bgBtnMap.game, bgBtnMap.black, bgBtnMap.slate, bgBtnMap.navy, bgBtnMap.moss, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, subBg, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rMoving, rSound, rBreaks, rShot, rShotKill, rShotBest, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverSavedRow, serverSavedBox, rBestJoin, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, bgNow, bgBtns, bgBtnMap.game, bgBtnMap.black, bgBtnMap.slate, bgBtnMap.navy, bgBtnMap.moss, bgPickRow, bgPick, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 

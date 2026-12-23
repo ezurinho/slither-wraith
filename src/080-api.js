@@ -9,13 +9,70 @@
     const foods = window.foods || [];
     const foodCount =
       typeof window.foods_c === "number" ? Math.min(window.foods_c, foods.length) : foods.length;
+    const preys = Array.isArray(window.preys) ? window.preys : [];
 
-    return { self: self, snakes: snakes, foods: foods, foodCount: foodCount };
+    return { self: self, snakes: snakes, foods: foods, foodCount: foodCount, preys: preys };
   }
 
   function radiusOf(s) {
     const sc = typeof s.sc === "number" ? s.sc : 1;
     return Math.max(6, sc * 14.5);
+  }
+
+  // Real length: the game shows the score from the fpsls and fmlts tables,
+  // not the raw body part count. The tables are built on connect from the
+  // server mscps value. Pages without them fall back to sct * 10.
+  function lengthOf(self, win) {
+    if (!self) return 0;
+    const sct = Number(self.sct);
+    if (!Number.isFinite(sct)) return 0;
+    const w = win || window;
+    const rsc = Number(self.rsc);
+    const fam = Number(self.fam);
+    const idx = Math.max(0, Math.round(sct + (Number.isFinite(rsc) ? rsc : 0)));
+    const fl = w && w.fpsls;
+    const fm = w && w.fmlts;
+    if (
+      fl && fm &&
+      typeof fl.length === "number" && typeof fm.length === "number" &&
+      idx < fl.length && idx < fm.length
+    ) {
+      const a = Number(fl[idx]);
+      const b = Number(fm[idx]);
+      if (Number.isFinite(a) && Number.isFinite(b) && b > 0) {
+        const v = Math.floor((a + (Number.isFinite(fam) ? fam : 0) / b - 1) * 15 - 5);
+        if (Number.isFinite(v) && v > 0) return v;
+      }
+    }
+    return sct * 10;
+  }
+
+  // Game server ping: the server list keeps the measured ping in ptm. The
+  // chosen server is window.bso; 9999999 means no ping yet.
+  function gamePing(win) {
+    const w = win || window;
+    const ok = function (v) {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 && n < 9999999 ? Math.round(n) : null;
+    };
+    const b = w && w.bso;
+    if (b && typeof b === "object") {
+      const p = ok(b.ptm);
+      if (p != null) return p;
+    }
+    const arr = w && Array.isArray(w.sos) ? w.sos : [];
+    const ip = b && typeof b.ip === "string" ? b.ip.trim() : "";
+    const po = b && b.po != null ? String(b.po).trim() : "";
+    if (!ip) return null;
+    for (let i = 0; i < arr.length; i += 1) {
+      const s = arr[i];
+      if (!s || typeof s !== "object" || s.active === false) continue;
+      if (String(s.ip == null ? "" : s.ip).trim() !== ip) continue;
+      if (po && String(s.po == null ? "" : s.po).trim() !== po) continue;
+      const p = ok(s.ptm);
+      if (p != null) return p;
+    }
+    return null;
   }
 
   // Server address shown in diagnostics: the game keeps the chosen server in
@@ -43,6 +100,9 @@
       const s = arr[i];
       if (!s || typeof s !== "object") continue;
       if (s.active === false) continue;
+      // The game marks a server tainted when a connect to it stalls and
+      // skips it when it picks a server. The picker does the same.
+      if (s.tainted === true) continue;
       const ip = typeof s.ip === "string" ? s.ip.trim() : "";
       const po = s.po != null ? String(s.po).trim() : "";
       if (!ip || !po) continue;
@@ -527,7 +587,14 @@
     const n = Number(w && w.slither_count);
     const hasRank = w && w.playing === true && Number.isFinite(r) && r > 0;
     const total = Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
-    if (hasRank) return { rank: Math.round(r), total: total, source: "game" };
+    if (hasRank) {
+      const rank = Math.round(r);
+      const br = Number(w && w.best_rank);
+      const best = Number.isFinite(br) && br > 0 && br < 999999999 && br <= rank ? Math.round(br) : null;
+      const bc = Number(w && w.biggest_slither_count);
+      const biggest = Number.isFinite(bc) && bc > 0 ? Math.round(bc) : 0;
+      return { rank: rank, total: total, best: best, biggest: biggest, source: "game" };
+    }
     if (self && Array.isArray(list) && typeof self.sct === "number") {
       const mine = self.sct;
       let ahead = 0;
@@ -535,9 +602,9 @@
         const s = list[i];
         if (s && s !== self && !s.dead && typeof s.sct === "number" && s.sct > mine) ahead += 1;
       }
-      return { rank: ahead + 1, total: 0, source: "local" };
+      return { rank: ahead + 1, total: 0, best: null, biggest: 0, source: "local" };
     }
-    return { rank: null, total: 0, source: "none" };
+    return { rank: null, total: 0, best: null, biggest: 0, source: "none" };
   }
 
   function rankText(info) {

@@ -3342,8 +3342,147 @@ async function main() {
   assert.deepEqual(arenaUi.bgOff.bgp2, { pattern: true }, 'game restores the game background pattern');
   assert.equal(arenaUi.bgOff.line, 'background game');
 
+  // 10aa. Real length, real kills, tainted servers, game ping, best rank, moving food and custom background (6.57.0).
+  const realUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const prev = {
+      fpsls: window.fpsls, fmlts: window.fmlts, preys: window.preys,
+      bestRank: window.best_rank, biggest: window.biggest_slither_count,
+      rank: window.rank, count: window.slither_count,
+      bso: window.bso, sos: window.sos, bgp2: window.bgp2, bg: CFG.bg,
+      movingFood: CFG.movingFood, fam: window.slither.fam, rsc: window.slither.rsc,
+      killCount: window.slither.kill_count, sct: window.slither.sct,
+      kills: S.kills, killSession: S.killSession, killSeen: S.killSeen,
+      lifeKills: S.life.kills, lifeStore: localStorage.getItem('sl.life'),
+      peak: S.peak, peakLen: S.peakLen, size: S.size,
+      preyFood: S.preyFood, radarFoods: S.radarFoods, ping: S.ping,
+    };
+    const tables = (mscps) => {
+      const fmlts = [], fpsls = [];
+      for (let i = 0; i <= mscps; i++) {
+        if (i >= mscps) fmlts.push(fmlts[i - 1]);
+        else fmlts.push(Math.pow(1 - i / mscps, 2.25));
+        if (i === 0) fpsls.push(0);
+        else fpsls.push(fpsls[i - 1] + 1 / fmlts[i - 1]);
+      }
+      const tf = fmlts[fmlts.length - 1], tp = fpsls[fpsls.length - 1];
+      for (let i = 0; i < 2048; i++) { fmlts.push(tf); fpsls.push(tp); }
+      return { fmlts: fmlts, fpsls: fpsls };
+    };
+    const t = tables(300);
+    window.fpsls = t.fpsls;
+    window.fmlts = t.fmlts;
+    window.slither.sct = 100;
+    window.slither.fam = 0.5;
+    window.slither.rsc = 2;
+    S.kills = 0;
+    S.killSession = 0;
+    S.killSeen = 0;
+    S.life.kills = 0;
+    window.slither.kill_count = 0;
+    window.preys = [{ xx: 4000, yy: 4050, sz: 2 }];
+    window.playing = true;
+    const view = () => ({ self: window.slither, snakes: window.slithers, foods: window.foods, foodCount: window.foods.length, preys: window.preys });
+    h.dbg.perceive(view());
+    const wantLen = Math.floor((t.fpsls[102] + 0.5 / t.fmlts[102] - 1) * 15 - 5);
+    const size = S.size;
+    const preyFood = S.preyFood;
+    const preyDot = S.radarFoods.some((f) => f.prey === true);
+    const preyValue = h.dbg.foodAt(4000, 4050, 70);
+    window.slither.kill_count = 1;
+    h.dbg.perceive(view());
+    const kills = { kills: S.kills, session: S.killSession, life: S.life.kills };
+    window.best_rank = 2;
+    window.biggest_slither_count = 430;
+    window.rank = 3;
+    window.slither_count = 412;
+    window.bso = { ip: '1.2.3.4', po: '443', ptm: 42 };
+    window.sos = [
+      { ip: '1.1.1.1', po: 443, ptm: 5, ac: 100, active: true, tainted: true },
+      { ip: '1.2.3.4', po: 443, ptm: 42, ac: 80, active: true },
+    ];
+    h.dbg.paint();
+    const cells = [...document.querySelectorAll('.sob-stat')];
+    const cell = (label) => cells.find((el) => el.children[0] && el.children[0].textContent === label);
+    const lenCell = cell('len');
+    const pingCell = cell('ping');
+    const rankCell = cell('rank');
+    const preyPill = [...document.querySelectorAll('.sob-diag span')].find((el) => el.textContent.startsWith('prey'));
+    const seen = {
+      lenText: lenCell ? lenCell.children[1].textContent : '',
+      pingText: pingCell ? pingCell.children[1].textContent : '',
+      pingTitle: pingCell ? pingCell.title : '',
+      rankText: rankCell ? rankCell.children[1].textContent : '',
+      rankTitle: rankCell ? rankCell.title : '',
+      preyPill: preyPill ? preyPill.textContent : '',
+      preyShown: preyPill ? preyPill.style.display : 'missing',
+    };
+    const servers = h.dbg.serverList(window, 4).map((s) => s.label);
+    const bgLine = [...document.querySelectorAll('.sob-skin-now')].find((el) => el.textContent.startsWith('background'));
+    const pick = document.querySelector('.sob-bg-color');
+    pick.value = '#123456';
+    pick.dispatchEvent(new Event('input', { bubbles: true }));
+    const custom = { bgp2: window.bgp2, line: bgLine ? bgLine.textContent : '', saved: document.querySelector('.sob-saved') ? document.querySelector('.sob-saved').textContent : '' };
+    const gameBtn = [...document.querySelectorAll('.sob-srv-row .sob-mini')].find((b) => b.textContent === 'game');
+    gameBtn.click();
+    const back = { bgp2: window.bgp2, line: bgLine ? bgLine.textContent : '' };
+    if (prev.fpsls === undefined) delete window.fpsls; else window.fpsls = prev.fpsls;
+    if (prev.fmlts === undefined) delete window.fmlts; else window.fmlts = prev.fmlts;
+    if (prev.preys === undefined) delete window.preys; else window.preys = prev.preys;
+    if (prev.bestRank === undefined) delete window.best_rank; else window.best_rank = prev.bestRank;
+    if (prev.biggest === undefined) delete window.biggest_slither_count; else window.biggest_slither_count = prev.biggest;
+    if (prev.rank === undefined) delete window.rank; else window.rank = prev.rank;
+    if (prev.count === undefined) delete window.slither_count; else window.slither_count = prev.count;
+    if (prev.bso === undefined) delete window.bso; else window.bso = prev.bso;
+    if (prev.sos === undefined) delete window.sos; else window.sos = prev.sos;
+    window.bgp2 = prev.bgp2;
+    CFG.bg = prev.bg;
+    CFG.movingFood = prev.movingFood;
+    if (prev.fam === undefined) delete window.slither.fam; else window.slither.fam = prev.fam;
+    if (prev.rsc === undefined) delete window.slither.rsc; else window.slither.rsc = prev.rsc;
+    if (prev.killCount === undefined) delete window.slither.kill_count; else window.slither.kill_count = prev.killCount;
+    window.slither.sct = prev.sct;
+    S.kills = prev.kills;
+    S.killSession = prev.killSession;
+    S.killSeen = prev.killSeen;
+    S.life.kills = prev.lifeKills;
+    if (prev.lifeStore == null) localStorage.removeItem('sl.life'); else localStorage.setItem('sl.life', prev.lifeStore);
+    S.peak = prev.peak;
+    S.peakLen = prev.peakLen;
+    S.size = prev.size;
+    S.preyFood = prev.preyFood;
+    S.radarFoods = prev.radarFoods;
+    S.ping = prev.ping;
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    return { wantLen, size, preyFood, preyDot, preyValue, kills, lenText: seen.lenText, pingText: seen.pingText, pingTitle: seen.pingTitle, rankText: seen.rankText, rankTitle: seen.rankTitle, preyPill: seen.preyPill, preyShown: seen.preyShown, servers, custom, back };
+  })()`);
+  assert.equal(realUi.size, realUi.wantLen, 'perceive uses the real game length');
+  assert.ok(realUi.size > 1000, 'the real length is above sct * 10');
+  assert.equal(realUi.preyFood, 1, 'moving food is in range');
+  assert.equal(realUi.preyDot, true, 'the radar list marks moving food');
+  assert.ok(realUi.preyValue > 0, 'moving food is in the food grid');
+  assert.equal(realUi.kills.kills, 1, 'kill_count records one kill');
+  assert.equal(realUi.kills.session, 1);
+  assert.equal(realUi.kills.life, 1);
+  assert.equal(realUi.lenText, String(realUi.wantLen).replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+  assert.equal(realUi.pingText, '42 ms', 'the stats strip shows the game server ping');
+  assert.equal(realUi.pingTitle, 'Game server ping from the server list');
+  assert.equal(realUi.rankText, '#3 / 412');
+  assert.equal(realUi.rankTitle, 'Rank 3 of 412 players \u00b7 best #2');
+  assert.equal(realUi.preyPill, 'prey 1');
+  assert.equal(realUi.preyShown, '');
+  assert.deepEqual(realUi.servers, ['1.2.3.4:443'], 'tainted servers are skipped');
+  assert.equal(realUi.custom.bgp2, '#123456', 'the custom color paints the game view');
+  assert.equal(realUi.custom.line, 'background #123456');
+  assert.equal(realUi.custom.saved, 'background #123456');
+  assert.deepEqual(realUi.back.bgp2, { pattern: true }, 'game restores the game background pattern');
+  assert.equal(realUi.back.line, 'background game');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

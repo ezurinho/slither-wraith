@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.56.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.57.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.56.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.57.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -181,7 +181,7 @@ out the autopilot stops.
   `window.high_quality`) to raise fps. Off leaves the game quality alone. A
   `low graphics` diagnostics pill shows while it is on.
 - **HUD toggle** (advanced, play tab): the **hud** row hides or shows the whole
-  HUD (state, size, sparkline, radar, minimap and gauges). The stats strip and
+  HUD (state, length, sparkline, radar, minimap and gauges). The stats strip and
   the radar and minimap rows keep their own switches.
 - **Script error guard**: if a frame or a paint throws, the script catches it,
   writes `script error: ...` into the F6 log and shows a `script error · N`
@@ -299,6 +299,11 @@ out the autopilot stops.
 - **Value food** (on by default): squares the size of each orb in the food,
   top-food and cluster scores, so a fat orb beats a trail of pellets. The
   **value food** row turns it off.
+- **Moving food** (on by default): the game keeps moving food orbs in
+  `window.preys`. They are worth much more than a pellet, so the bot adds
+  them to the food grid with a higher weight, marks them on the radar and
+  minimap as larger amber dots, and shows a `prey N` diagnostics pill while
+  they are in range. The **moving food** row turns it off.
 - **Hunt assist** (off by default): adds an intercept heading toward a smaller
   enemy head, leading it by its own speed. It stays silent near the arena wall
   and while the lag guard is up, shows a `hunt assist` pill while it leads a
@@ -349,11 +354,16 @@ every config key.
 - **Boost budget line**: the session card shows the time spent boosting in the rolling window against the duty cap: `boost 3.5s / 20s · 34% cap · 3.3s left`, or `· held` in red when the cap is full (`boostBudget`, `boostBudgetLine`).
 - **Self update**: the footer checks `api.github.com/.../releases/latest` at open and every 10 minutes (CORS `*`). Raw `main` meta and the release meta URL are fallbacks. It stays silent unless a newer tag exists. When the API lists the script asset and its SHA-256 digest, the script downloads the file from raw GitHub at the tag (CORS `*`). It checks the SHA-256 against the GitHub asset digest and the release `SHA256SUMS.txt`, checks the `@version` line, and saves the code in `localStorage` (`sl.upd.stage`). No clicks: the pill reads `update vX.Y.Z ready` with a `reload` link. The next page load runs the saved copy first. If the saved copy throws or does not finish booting, the script drops it, remembers that hash as failed (`sl.upd.failed`) and boots the installed copy (rollback). A saved copy older than or equal to the installed version never runs. A missing checksum, a mismatch, a wrong version or full storage saves nothing (fail closed). The finished check is cached per release for six hours. The manual `download vX.Y.Z` link verifies and saves the file the same way. On any failure it opens the GitHub release instead. Tampermonkey's `@updateURL` and `@downloadURL` stay as a second update path.
 - **Minimap and session summary**: a 140x140 minimap in the HUD (arena wall, you, enemies, food; `minimap` toggle) and a `.sob-sesscard` with runs, best, time, kills and mean length. **Auto restart** (on) presses Play Again after a 0.8-2.2 s wait on the menu.
-- **Stats strip**: a compact bar with fps, ping to the page origin, length, session peak and
-  rank. The rank reads the game leaderboard packet (`window.rank` and
-  `window.slither_count`) and shows `#3 / 412` with the title `Rank 3 of 412
-  players`. The local snake count is only a fallback when the game rank is
-  missing.
+- **Stats strip**: a compact bar with fps, game server ping, real length, session peak and
+  rank. Length uses the game's own formula (`fpsls`, `fmlts` and `fam` with the
+  server `mscps`), so it matches the number the game shows. Ping reads the game
+  server ping (`window.bso.ptm`) with the title `Game server ping from the
+  server list`, and falls back to a page probe round trip with the title `Page
+  probe round trip` when there is no server. The rank reads the game
+  leaderboard packet (`window.rank` and `window.slither_count`) and shows
+  `#3 / 412` with the title `Rank 3 of 412 players · best #2` when
+  `window.best_rank` is better. The local snake count is only a fallback when
+  the game rank is missing.
 - **Both entry domains**: the script and manifest match `slither.io`, `www.slither.io`,
   `slither.com` and `www.slither.com`; both domains serve the same start page and
   `tools/domains-check.js` proves the panel mounts on all four, including `http://slither.com/io`.
@@ -367,12 +377,13 @@ every config key.
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
 - **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap` / `loop cap`). With full auto on the same line leads with `fullauto:` (`playing`, `rejoin in 1.2 s`, `stopped: ...`) followed by the loop count. Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a missing Play Again button backs off 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s; a size cap, a loop cap or the daily budget stops the loop with that reason on the line.
-- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01`. The `copy` button puts the same fields on the clipboard as one plain line (`slither 6.56.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`. `peak` is the highest length reached this session (the open run plus every saved run). `loops` is how many times the bot rejoined in this page load. Both are left out until they are above zero, so a fresh page still says `session —`. The card carries `data-peak` and `data-loops`.
+- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01`. The `copy` button puts the same fields on the clipboard as one plain line (`slither 6.57.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`. `peak` is the highest length reached this session (the open run plus every saved run). `loops` is how many times the bot rejoined in this page load. Both are left out until they are above zero, so a fresh page still says `session —`. The card carries `data-peak` and `data-loops`.
 - **Tilt guard** (Simple and Advanced): `tilt guard` row and `tilt limit` slider (2-12 short runs under 1,000 length) under the loop cap; the session card shows `tilt 2/4 short runs` (`tilt off` when off) and the loop line names `tilt guard` as the stop reason. Full auto ranges (`tiltGuard`, `tiltMax`, `tiltMinLen`) are saved and carried by export/import.
 - **6.42.0 fixes**: `autoJoinTick` and `autoRestartTick` return early when `CFG.enabled` is false, so `stop` / `F10` no longer presses Play Again; `syncPanel` refreshes `full auto`, `auto join`, `auto restart`, `minimap`, `spawn shield` and the tilt rows after reset defaults or config import; `sessionSummary` compares the newest two saved runs (the log is newest first) instead of the two oldest.
 - **6.43.0 fixes**: `recordDaily` stores the day's newest run as `last` and `readDaily` keeps it. The fourteen-day strip now marks wins and losses, and the summary shows a real `avg last`. The records bars highlight the real record run and number runs oldest to newest. `runsCsv`, `statsJson`, `statsLine`, `readRuns` and `dayStamp` survive corrupt timestamps instead of throwing. `weekRecap` drops the dead `avgLen` field, and the boost gauge no longer divides by a zero `boostDuty`.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
+- **6.57.0 real length, real kills, tainted servers, game ping, best rank, moving food and custom background**: length now uses the game's own formula (`fpsls`, `fmlts`, `fam`, `sct`, `rsc`), so the stats strip, HUD, peak, best run, goals, history, records and recap show the same number the game shows. Kills come from the game `slither.kill_count` when it exists, and local body contact is only the fallback. The server card and `best on join` skip servers the game marks `tainted`. The stats strip shows the game server ping from `window.bso.ptm` (or the matching `window.sos` row). The rank title adds `· best #N` from `window.best_rank`. New `moving food` row (`movingFood`, default true) reads `window.preys`, gives moving orbs a higher food weight, marks them on the radar and minimap as larger amber dots, and shows a `prey N` diagnostics pill. The background card adds a `custom` row with a color input for any `#rrggbb` color. The HUD big number is labelled `length`. Tests: `tests/features657.test.js` (17 checks) and browser e2e block 10aa; 384 unit tests. Research note `docs/research/round-6.57.0.md` lists the sources.
 - **6.56.0 real arena wall, game rank, border pill, shot on best and background picker**: the wall model now reads the game arena center `(grd, grd)` and the dynamic border radius `flux_grd`, so edge guard, inward steering, wall risk, boost wall check, death cause, minimap and HUD wall match the real game. The stats strip reads `window.rank` and `window.slither_count` and shows `#3 / 412`. New `border` diagnostics pill shows when the dynamic border shrinks. New `shot on best` row saves one PNG on a new best. New `background` card paints the game view `black`, `slate`, `navy` or `moss` through `window.bgp2` and restores the game pattern with `game`. Tests: `tests/features656.test.js` (13 checks) and browser e2e block 10z; 367 unit tests. Research note `docs/research/round-6.56.0.md` lists the sources.
 - **6.55.0 IPv6 labels, player name and cosmetic picker**: IPv6 servers show with brackets in the pill, list, forced line and saved list. The config tab adds a `name` card that saves the player name in `sl.name` and fills the game `#nick` box on boot. The play tab adds a `cosmetic` card with `prev cosmetic`, `next cosmetic` and `none` for the unlocked accessories. Tests: `tests/features655.test.js` (10 checks) and browser e2e block 10y; 354 unit tests. Research note `docs/research/round-6.55.0.md` lists the sources.
 - **6.54.0 best on join, server refresh and leaderboard**: the server card adds a `refresh` button and a `best on join` row that picks the lowest ping active server before each auto join or auto restart. The stats tab adds a live `leaderboard` card with the top five players and your own row marked. `save` now uses a typed server first and clears the box after a save. Tests: `tests/features654.test.js` (13 checks) and browser e2e block 10x; 344 unit tests. Research note `docs/research/round-6.54.0.md` lists the sources.

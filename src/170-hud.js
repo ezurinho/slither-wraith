@@ -13,7 +13,7 @@
   const hSize = node("span", "", "0");
   const hDelta = node("span", "sob-delta", "");
   hBig.appendChild(hSize);
-  hBig.appendChild(node("em", "", "size"));
+  hBig.appendChild(node("em", "", "length"));
   hBig.appendChild(hDelta);
 
   const spark = document.createElement("canvas");

@@ -446,6 +446,7 @@
     c.hunt = !!c.hunt;
     c.huntAssist = c.huntAssist === true;
     c.valueFood = c.valueFood !== false;
+    c.movingFood = c.movingFood !== false;
     c.breaks = !!c.breaks;
     c.encircle = c.encircle !== false;
     c.theme = normTheme(c.theme);

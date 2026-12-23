@@ -1,2 +1,2 @@
-520f344e09f5d8fba4862e09ff6d1f0cb80e46437a1acd97f91ba9dcc08330c7  slither-wraith.user.js
-10848200c285cafabd6560f5ba622da1213324c6afa5026b1045d1ca29e05b98  slither-wraith.meta.js
+2d2e61c84283fbe2abe1e569ba22c8a0aed5864f490fba922b001e3260919aa6  slither-wraith.user.js
+eebfab80c3140e54db24ea3371e2094e7778f68e720bd3600e7d8bf2d8a32572  slither-wraith.meta.js
