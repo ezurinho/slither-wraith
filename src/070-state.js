@@ -107,6 +107,7 @@
     spAt: 0,
 
     cursor: 0,
+    heading: null,
     target: 0,
     want: 0,
     cmdWant: null,

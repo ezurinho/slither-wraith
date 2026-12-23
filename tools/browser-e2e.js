@@ -323,6 +323,85 @@ async function main() {
   assert.equal(nextUi.scaleOff.panel, '');
   assert.equal(nextUi.biggest.title, 'Rank 3 of 412 players \u00b7 best #2 \u00b7 biggest 430');
 
+  // 10ac. Real turn rate and heading, minimap size and custom accent color (6.59.0).
+  const nextUi2 = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const prev = {
+      scang: window.slither.scang, spang: window.slither.spang, mamu: window.mamu,
+      ang: window.slither.ang, turnStep: CFG.turnStep, minimapSize: CFG.minimapSize,
+      accent: CFG.accent,
+    };
+    window.slither.scang = 1;
+    window.slither.spang = 0.4167;
+    window.mamu = 0.033;
+    const rate = h.dbg.gameTurnRate(window);
+    CFG.turnStep = 0.6;
+    const cap = h.dbg.simTurnCap(50);
+    CFG.turnStep = prev.turnStep;
+    const view = { self: window.slither, snakes: window.slithers || [window.slither], foods: window.foods || [], foodCount: (window.foods || []).length, preys: window.preys || [] };
+    window.slither.ang = 1.2;
+    h.dbg.perceive(view);
+    const heading = S.heading;
+    delete window.slither.ang;
+    h.dbg.perceive(view);
+    const headingBack = { heading: S.heading, cursor: S.cursor };
+    if (prev.ang === undefined) delete window.slither.ang; else window.slither.ang = prev.ang;
+    h.dbg.perceive(view);
+    if (prev.scang === undefined) delete window.slither.scang; else window.slither.scang = prev.scang;
+    if (prev.spang === undefined) delete window.slither.spang; else window.slither.spang = prev.spang;
+    if (prev.mamu === undefined) delete window.mamu; else window.mamu = prev.mamu;
+    const mm = document.querySelector('.sob-minimap');
+    const sl = [...document.querySelectorAll('.sob-slider')].find((el) => el.children[0] && el.children[0].children[0] && el.children[0].children[0].textContent === 'minimap size');
+    sl._input.value = '180';
+    sl._input.dispatchEvent(new Event('input', { bubbles: true }));
+    h.dbg.paint();
+    const mini = { size: CFG.minimapSize, val: sl._val ? sl._val.textContent : '', width: mm ? mm.style.width : '', height: mm ? mm.style.height : '', px: mm ? mm.width : 0 };
+    sl._input.value = '140';
+    sl._input.dispatchEvent(new Event('input', { bubbles: true }));
+    h.dbg.paint();
+    const miniBack = { size: CFG.minimapSize, width: mm ? mm.style.width : '', px: mm ? mm.width : 0 };
+    const pick = document.querySelector('.sob-pick-accent');
+    const input = pick ? pick.querySelector('.sob-accent-color') : null;
+    const reset = pick ? [...pick.querySelectorAll('button')].find((b) => b.textContent === 'theme accent') : null;
+    const panel = document.querySelector('.sob-panel');
+    const before = { value: input ? input.value : '', acc: panel ? panel.style.getPropertyValue('--acc') : '' };
+    input.value = '#00ff00';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const on = { accent: CFG.accent, acc: panel ? panel.style.getPropertyValue('--acc') : '', soft: panel ? panel.style.getPropertyValue('--acc-2') : '', bg: panel ? panel.style.getPropertyValue('--acc-bg') : '', line: panel ? panel.style.getPropertyValue('--acc-line') : '', hover: panel ? panel.style.getPropertyValue('--acc-hover') : '' };
+    reset.click();
+    const off = { accent: CFG.accent, acc: panel ? panel.style.getPropertyValue('--acc') : '', value: input ? input.value : '' };
+    CFG.minimapSize = prev.minimapSize;
+    CFG.accent = prev.accent;
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    return { rate, cap, heading, headingBack, mini, miniBack, before, on, off, dpr: window.devicePixelRatio || 1 };
+  })()`);
+  assert.ok(Math.abs(nextUi2.rate - 1.7188875) < 1e-6, 'the game turn rate is read from the live values');
+  assert.ok(Math.abs(nextUi2.cap - 0.085944375) < 1e-6, 'the planner turn cap uses the game rate');
+  assert.ok(Math.abs(nextUi2.heading - 1.2) < 1e-6, 'perceive stores the real body heading');
+  assert.equal(nextUi2.headingBack.heading, nextUi2.headingBack.cursor, 'without ang the cursor is the heading');
+  assert.equal(nextUi2.mini.size, 180);
+  assert.equal(nextUi2.mini.val, '180 px');
+  assert.equal(nextUi2.mini.width, '180px');
+  assert.equal(nextUi2.mini.height, '180px');
+  assert.equal(nextUi2.mini.px, Math.round(180 * nextUi2.dpr));
+  assert.equal(nextUi2.miniBack.size, 140);
+  assert.equal(nextUi2.miniBack.width, '140px');
+  assert.equal(nextUi2.miniBack.px, Math.round(140 * nextUi2.dpr));
+  assert.equal(nextUi2.before.value, '#3ddc8f');
+  assert.equal(nextUi2.before.acc, '');
+  assert.equal(nextUi2.on.accent, '#00ff00');
+  assert.equal(nextUi2.on.acc, '#00ff00');
+  assert.ok(nextUi2.on.soft.includes('color-mix'), 'the soft accent is a color mix');
+  assert.ok(nextUi2.on.bg.includes('color-mix'), 'the accent background is a color mix');
+  assert.ok(nextUi2.on.line.includes('color-mix'), 'the accent line is a color mix');
+  assert.ok(nextUi2.on.hover.includes('color-mix'), 'the accent hover is a color mix');
+  assert.equal(nextUi2.off.accent, '');
+  assert.equal(nextUi2.off.acc, '');
+  assert.equal(nextUi2.off.value, '#3ddc8f');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
 
   // 1. Dark default.
@@ -638,8 +717,9 @@ async function main() {
   await sleep(120);
   const picker = await evaluate(`(() => {
     const p = document.querySelector('.sob-pick');
-    const swatches = [...p.querySelectorAll('button')].map((b) => getComputedStyle(b, '::before').backgroundColor);
-    return { display: getComputedStyle(p).display, items: [...p.querySelectorAll('button')].map((b) => b.textContent), swatches };
+    const chips = [...p.querySelectorAll('button[data-theme-option]')];
+    const swatches = chips.map((b) => getComputedStyle(b, '::before').backgroundColor);
+    return { display: getComputedStyle(p).display, items: chips.map((b) => b.textContent), swatches };
   })()`);
   assert.equal(picker.display, 'flex', 'the header button opens the picker');
   assert.deepEqual(picker.items, ['carbon', 'ember', 'moss', 'tide', 'light', 'rgb']);
@@ -1919,7 +1999,7 @@ async function main() {
   const traceUi = await evaluate(`(() => {
     const h = document[Symbol.for('f7a2')];
     const S = h.S;
-    S.alive = true; S.wakeAt = 0; S.x = 300; S.y = 0; S.speed = 0.32; S.cursor = 0; S.want = 0;
+    S.alive = true; S.wakeAt = 0; S.x = 300; S.y = 0; S.speed = 0.32; S.cursor = 0; S.heading = 0; S.want = 0;
     S.heads = []; S.prey = null; S.escDir = null; S.escAt = 0; S.roam = null; S.bait = false; S.cluster = null;
     S.huntTip = null; S.shieldUntil = 0; S.stuck = true; S.stuckDir = 1; S.stuckUntil = performance.now() + 5000;
     h.dbg.grid.clear(); h.dbg.foodGrid.clear();
@@ -3612,7 +3692,7 @@ async function main() {
   assert.equal(realUi.back.line, 'background game');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

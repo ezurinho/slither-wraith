@@ -451,6 +451,7 @@
     c.encircle = c.encircle !== false;
     c.theme = normTheme(c.theme);
     c.mode = normMode(c.mode);
+    c.accent = normAccent(c.accent);
     c.stats = c.stats !== false;
     c.hud = c.hud !== false;
     c.radar = c.radar !== false;
@@ -458,6 +459,8 @@
     num("soundVol", 0, 1);
     num("zoom", 0.5, 1.5);
     num("uiScale", 0.8, 1.4);
+    num("minimapSize", 100, 220);
+    c.minimapSize = Math.round(c.minimapSize);
     c.wheelZoom = c.wheelZoom !== false;
     c.autoShot = c.autoShot === true;
     c.autoShotKill = c.autoShotKill === true;

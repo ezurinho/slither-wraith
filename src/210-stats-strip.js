@@ -43,6 +43,19 @@
       goalToast.dataset.theme = theme;
       goalToast.dataset.host = HOST;
     }
+    const av = accentVars(CFG.accent);
+    [hud, panel, chip, stats, recap, goalToast].forEach(function (el) {
+      if (!el || !el.style || typeof el.style.setProperty !== "function") return;
+      if (av) {
+        Object.keys(av).forEach(function (k) {
+          el.style.setProperty(k, av[k]);
+        });
+      } else {
+        ["--acc", "--acc-2", "--acc-bg", "--acc-line", "--acc-hover"].forEach(function (k) {
+          el.style.removeProperty(k);
+        });
+      }
+    });
     pTheme.textContent = theme;
     pTheme.title = "Pick a theme (current: " + theme + ")";
     pTheme.setAttribute("aria-expanded", String(!!pickOpen));
@@ -200,6 +213,9 @@
     sTiltMax._val.textContent = sTiltMax._fmt(sTiltMax._get());
     sUiScale._input.value = String(sUiScale._get());
     sUiScale._val.textContent = sUiScale._fmt(sUiScale._get());
+    sMinimapSize._input.value = String(sMinimapSize._get());
+    sMinimapSize._val.textContent = sMinimapSize._fmt(sMinimapSize._get());
+    pickAccent.value = normAccent(CFG.accent) || themeAccent(CFG.theme);
     applyUiScale();
     ["safe", "normal", "aggro"].forEach(function (n) {
       segBtns[n].className = CFG.preset === n ? "on" : "";

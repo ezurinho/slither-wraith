@@ -180,7 +180,7 @@ test('a fresh install boots carbon and the picker switches to any of the six ski
   const pick = app.panel.children[1].children.find((el) => el.className === 'sob-pick');
   assert.ok(pick, 'the flat picker lives in the panel body');
   assert.equal(pick.style.display, 'none');
-  assert.deepEqual(pick.children.map((b) => b.textContent), ['carbon', 'ember', 'moss', 'tide', 'light', 'rgb']);
+  assert.deepEqual(pick.children.filter((b) => b.getAttribute('data-theme-option')).map((b) => b.textContent), ['carbon', 'ember', 'moss', 'tide', 'light', 'rgb']);
   toggle.click();
   assert.equal(pick.style.display, 'flex', 'the header button opens the picker');
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');

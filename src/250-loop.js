@@ -221,6 +221,7 @@
       S.speedBase = 0.32;
       if (S.boosting) setBoost(false);
       S.cursor = typeof w.self.wang === "number" ? w.self.wang : S.cursor;
+      S.heading = typeof w.self.ang === "number" ? w.self.ang : S.cursor;
       S.target = S.cursor;
       S.want = S.cursor;
       S.cmdWant = S.cursor;

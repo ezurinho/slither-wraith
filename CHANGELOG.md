@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.59.0 - 2026-12-23
+
+- **Fix: real turn rate.** The game turns the body by `mamu * 125 * scang * spang` radians per second (`mamu` is 0.033, `spang` is 0.4167, `scang` drops as the snake grows). The planner used a fixed 6.2 rad/s human rate, about 3.6x too fast for a small snake. New `gameTurnRate(win)` reads `window.mamu`, `slither.scang` and `slither.spang`; `simTurnCap` uses it when present and keeps the human rate as the fallback.
+- **Fix: real body heading.** The game keeps the real body angle in `slither.ang` and the wanted mouse angle in `slither.wang`. The planner, map and radar arrow used the mouse angle. New `S.heading` comes from `slither.ang` in `perceive` (fallback to `S.cursor`), and `simulate`, `plan`, the map and the radar arrow start from it.
+- **Minimap size.** New `minimap size` slider in tuning (`minimapSize`, 100-220 px, default 140 px) resizes the HUD minimap canvas and saves the value in `sl.ui`. Export/import carries it.
+- **Custom accent color.** The theme picker adds an `accent` row with a color input and a `theme accent` reset button (`accent`, `#rrggbb` or empty). A custom color sets `--acc`, `--acc-2`, `--acc-bg`, `--acc-line` and `--acc-hover` on the panel, HUD, stats strip, chip, recap and goal toast; reset clears them and goes back to the skin accent. Export/import carries it.
+- Research note `docs/research/round-6.59.0.md` lists the sources (current slither.io game script, NTL MOD help page, DXXTHLY SlitherModMenu, 143X mod menu, SlitherPlus, slitherio-bot game variables docs).
+- Tests: `tests/features659.test.js` (16 checks) and `tools/browser-e2e.js` block 10ac (real turn rate, real heading, minimap size, custom accent color); 413 unit tests. Version bumped to 6.59.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.58.0 - 2026-12-23
 
 - **Fix: real game fps.** The game counts redraw calls in `window.fps` and resets the count every second at `window.lrd_mtm`. New `gameFps(win, nowMs)` returns the game rate since the last reset. The stats strip, health card, fps pill and lag guard use it when it is present, and fall back to the script frame count. The fps cell title says `Game fps from the game loop` or `Script frame rate`.

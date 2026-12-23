@@ -103,6 +103,35 @@
     return "background " + normBg(v);
   }
 
+  // Custom accent color: an empty string keeps the theme accent. Any #rrggbb
+  // color overrides the accent variables on every root.
+  function normAccent(v) {
+    const k = String(v == null ? "" : v).trim().toLowerCase();
+    return /^#[0-9a-f]{6}$/.test(k) ? k : "";
+  }
+  const THEME_ACCENTS = {
+    carbon: "#3ddc8f",
+    ember: "#ff8a4c",
+    moss: "#a8d95b",
+    tide: "#49c6e5",
+    light: "#0b7a4c",
+    rgb: "#3ddc8f",
+  };
+  function themeAccent(theme) {
+    return THEME_ACCENTS[normTheme(theme)] || THEME_ACCENTS.carbon;
+  }
+  function accentVars(hex) {
+    const c = normAccent(hex);
+    if (!c) return null;
+    return {
+      "--acc": c,
+      "--acc-2": "color-mix(in srgb, " + c + " 70%, white)",
+      "--acc-bg": "color-mix(in srgb, " + c + " 18%, var(--bg))",
+      "--acc-line": "color-mix(in srgb, " + c + " 40%, var(--line))",
+      "--acc-hover": "color-mix(in srgb, " + c + " 25%, var(--bg))",
+    };
+  }
+
   // Run history and lifetime totals live in localStorage and survive reloads.
   // Bad JSON or a missing store falls back to empty, never to a crash.
   const CAUSES = ["wall", "enemy", "menu"];

@@ -123,7 +123,7 @@ test('the threat radar lives in the HUD and can be turned off', () => {
   const draw = between('  function drawRadar() {', '  function updateStats() {');
   assert.match(draw, /ctx\.arc\(cx, cy, edge, 0, Math\.PI \* 2\);/);
   assert.match(draw, /ctx\.fillStyle = e\.d < 320 \? "#e2573c" : "#e2b13c";/);
-  assert.match(draw, /ctx\.rotate\(S\.cursor \|\| 0\);/);
+  assert.match(draw, /ctx\.rotate\(\(S\.heading != null \? S\.heading : S\.cursor\) \|\| 0\);/);
   assert.match(source, /if \(radarFoods\.length < 72\) radarFoods\.push\(\{ x: f\.xx, y: f\.yy \}\);/);
 });
 

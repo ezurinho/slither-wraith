@@ -99,6 +99,16 @@ Do not open a public issue for a vulnerability.
 - The `ui scale` slider writes a CSS `zoom` value on the script's own roots
   (panel, HUD, stats strip, chip, recap and goal toast) and saves the number in
   `sl.ui`. It sends no network request.
+- The planner reads the game's own `window.mamu`, `window.slither.scang` and
+  `window.slither.spang` values for the turn rate, and the game's own
+  `window.slither.ang` value for the body heading. It sends no network request
+  and writes nothing.
+- The `minimap size` slider writes the width and height of the script's own
+  minimap canvas and saves the number in `sl.ui`. It sends no network request.
+- The `accent` color input writes the script's own CSS custom properties
+  (`--acc`, `--acc-2`, `--acc-bg`, `--acc-line`, `--acc-hover`) on the panel,
+  HUD, stats strip, chip, recap and goal toast and saves the `#rrggbb` color in
+  `sl.ui`. It sends no network request and touches no game value.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six
