@@ -211,11 +211,11 @@ function button(app, label) {
   return body(app).children.find((el) => el.tagName === 'BUTTON' && el.textContent === label);
 }
 
-test('the userscript carries 6.65.0 and exposes the round 14 helpers', () => {
-  assert.equal(VERSION, '6.65.0');
-  assert.ok(source.includes('// @version      6.65.0'));
-  assert.ok(source.includes('const VERSION = "6.65.0";'));
-  assert.ok(meta.includes('// @version      6.65.0'));
+test('the userscript carries 6.66.0 and exposes the round 14 helpers', () => {
+  assert.equal(VERSION, '6.66.0');
+  assert.ok(source.includes('// @version      6.66.0'));
+  assert.ok(source.includes('const VERSION = "6.66.0";'));
+  assert.ok(meta.includes('// @version      6.66.0'));
   const app = boot();
   for (const name of ['gameJoining', 'normChampionMsg', 'championInput', 'applyChampionMsg', 'emptyChamp', 'readChamp', 'writeChamp', 'playButton', 'menuOpen', 'championTick']) {
     assert.equal(typeof app.hook.dbg[name], 'function', name + ' is exposed');
@@ -509,12 +509,12 @@ test('the reset defaults and reset panel buttons share one row', () => {
   assert.equal(resetPanel.getAttribute('data-adv'), '1');
 });
 
-test('the docs describe the 6.65.0 hooks in simple English', () => {
+test('the docs describe the 6.66.0 hooks in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  assert.ok(readme.includes('6.65.0'), 'README names 6.65.0');
+  assert.ok(readme.includes('6.66.0'), 'README names 6.66.0');
   assert.ok(readme.includes('play_btn'), 'README mentions the real Play button');
   assert.ok(readme.includes('joining'), 'README mentions the joining state');
   assert.ok(readme.includes('champion message'), 'README mentions the champion message');
@@ -533,5 +533,5 @@ test('the docs describe the 6.65.0 hooks in simple English', () => {
   assert.ok(security.includes('building_skin'), 'SECURITY lists the building_skin hook');
   assert.ok(security.includes('window.victory'), 'SECURITY lists the victory box hook');
   assert.ok(security.includes('sl.champ'), 'SECURITY lists the sl.champ key');
-  assert.ok(changelog.includes('## 6.65.0'), 'CHANGELOG has the 6.65.0 entry');
+  assert.ok(changelog.includes('## 6.66.0'), 'CHANGELOG has the 6.66.0 entry');
 });

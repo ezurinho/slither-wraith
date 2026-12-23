@@ -648,7 +648,45 @@
       if (s) localStorage.setItem(NAME_KEY, s);
       else localStorage.removeItem(NAME_KEY);
     } catch (e) {}
+    if (s) pushName(s);
     return s;
+  }
+
+  // Recent player names: the last few names saved, newest first, so a player
+  // who switches names can pick an old one with one click.
+  function readNames() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(NAMES_KEY) || "[]");
+      if (!Array.isArray(raw)) return [];
+      const out = [];
+      for (let i = 0; i < raw.length && out.length < NAMES_MAX; i += 1) {
+        const s = String(raw[i] == null ? "" : raw[i]).trim().slice(0, 24);
+        if (s && out.indexOf(s) < 0) out.push(s);
+      }
+      return out;
+    } catch (e) {
+      return [];
+    }
+  }
+  function writeNames(list) {
+    const out = [];
+    const src = Array.isArray(list) ? list : [];
+    for (let i = 0; i < src.length && out.length < NAMES_MAX; i += 1) {
+      const s = String(src[i] == null ? "" : src[i]).trim().slice(0, 24);
+      if (s && out.indexOf(s) < 0) out.push(s);
+    }
+    try {
+      if (out.length) localStorage.setItem(NAMES_KEY, JSON.stringify(out));
+      else localStorage.removeItem(NAMES_KEY);
+    } catch (e) {}
+    return out;
+  }
+  function pushName(name) {
+    const s = String(name == null ? "" : name).trim().slice(0, 24);
+    if (!s) return readNames();
+    const list = readNames().filter(function (n) { return n !== s; });
+    list.unshift(s);
+    return writeNames(list);
   }
 
   function applyName() {

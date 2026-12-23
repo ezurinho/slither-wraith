@@ -22,6 +22,7 @@ Do not open a public issue for a vulnerability.
 - It reads the page canvas, the game globals the page already exposes and its
   own `localStorage` keys (`sl.ui`, `sl.sess`, `sl.runs`, `sl.life`,
   `sl.daily`, `sl.goalhist`, `sl.panel`, `sl.pace`, `sl.srv`, `sl.name`,
+  `sl.names`,
   `sl.champ`, `sl.upd.at`, `sl.upd.stage`, `sl.upd.failed`, `sl.upd.last`).
 - It installs key listeners for the rebindable actions (defaults: `F6` to
   `F10`, `z` / `x` / `c` for zoom and `p` for a screenshot), a wheel listener
@@ -88,8 +89,16 @@ Do not open a public issue for a vulnerability.
   label matches a row in the current list. Nothing leaves the page.
 - The `tab title` row (`tabTitle`, saved in `sl.ui`) writes the local browser
   tab title while live and restores the saved page title when off. The HUD
-  goal line and the session budget line read local session state and
-  `sl.sess`; they send nothing. Panel scroll memory lives in memory only.
+  goal line, the HUD kills line and the session budget line read local session
+  state and `sl.sess`; they send nothing. Panel scroll memory lives in memory
+  only.
+- The `kills` goal mode (`goalKills`, saved in `sl.ui`) counts kills from the
+  game `slither.kill_count` value since the last reset and sends nothing.
+- The `close warning` row (`closeWarn`, saved in `sl.ui`) only adds a browser
+  `beforeunload` prompt while the bot is on and a race is open. It sends no
+  network request and writes nothing.
+- The name chips read and write `sl.names` (up to 5 recent names) and fill the
+  game `#nick` box through the same name card path. Nothing leaves the page.
 - The `refresh` button in the server card calls `requestServerList`, which
   uses the page own `getData` and `loadSos` hooks to read
   `https://slither.io/i80124.txt`, the same server list file the game itself

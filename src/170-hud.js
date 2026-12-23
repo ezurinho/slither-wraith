@@ -49,6 +49,12 @@
   const gGoal = node("span", "sob-gauge", "");
   lineGoal.appendChild(gGoal);
 
+  const lineKills = node("div", "sob-hline");
+  lineKills.title = "Kills this session and kills per minute";
+  lineKills.appendChild(node("b", "", "kills"));
+  const gKills = node("span", "sob-gauge", "");
+  lineKills.appendChild(gKills);
+
   hud.appendChild(hRow);
   hud.appendChild(hBig);
   hud.appendChild(spark);
@@ -59,4 +65,5 @@
   hud.appendChild(lineBoost);
   hud.appendChild(lineSess);
   hud.appendChild(lineGoal);
+  hud.appendChild(lineKills);
   (document.body || document.documentElement).appendChild(hud);

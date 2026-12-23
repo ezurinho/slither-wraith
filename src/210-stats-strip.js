@@ -174,6 +174,7 @@
     rShotChampion._box.checked = CFG.autoShotChampion === true;
     rShotGoal._box.checked = CFG.autoShotGoal === true;
     rTabTitle._box.checked = CFG.tabTitle === true;
+    rCloseWarn._box.checked = CFG.closeWarn === true;
     bgNow.textContent = bgLabel(CFG.bg);
     bgPick.value = bgColorValue(CFG.bg) || "#000000";
     bgChoices.forEach(function (name) {
@@ -190,16 +191,16 @@
     rWarn._box.checked = !!CFG.warnAlert;
     rSessGoal._box.checked = CFG.sessionGoal !== false;
     rStopGoal._box.checked = CFG.stopAtGoal === true;
-    const goalModeNow = CFG.goalMode === "time" ? "time" : "length";
-    ["length", "time"].forEach(function (mode) {
+    const goalModeNow = CFG.goalMode === "time" ? "time" : CFG.goalMode === "kills" ? "kills" : "length";
+    ["length", "time", "kills"].forEach(function (mode) {
       sessGoalModeBtns[mode].className = "sob-sgoal-mode" + (mode === goalModeNow ? " on" : "");
       sessGoalModeBtns[mode].setAttribute("aria-pressed", String(mode === goalModeNow));
     });
-    sessGoalInput.min = goalModeNow === "time" ? "1" : "500";
-    sessGoalInput.max = goalModeNow === "time" ? "240" : "100000";
-    sessGoalInput.step = goalModeNow === "time" ? "1" : "100";
-    sessGoalInput.value = String(goalModeNow === "time" ? CFG.goalTimeMin : CFG.goalLen);
-    sessGoalUnit.textContent = goalModeNow === "time" ? "min" : "length";
+    sessGoalInput.min = goalModeNow === "time" || goalModeNow === "kills" ? "1" : "500";
+    sessGoalInput.max = goalModeNow === "time" ? "240" : goalModeNow === "kills" ? "50" : "100000";
+    sessGoalInput.step = goalModeNow === "time" || goalModeNow === "kills" ? "1" : "100";
+    sessGoalInput.value = String(goalModeNow === "time" ? CFG.goalTimeMin : goalModeNow === "kills" ? CFG.goalKills : CFG.goalLen);
+    sessGoalUnit.textContent = goalModeNow === "time" ? "min" : goalModeNow === "kills" ? "kills" : "length";
     rEdge._box.checked = !!CFG.edgeGuard;
     rLag._box.checked = !!CFG.lagGuard;
     rLow._box.checked = CFG.lowGraphics === true;
@@ -235,6 +236,7 @@
     assistBtn.className = "sob-btn " + (CFG.assist ? "armed" : "ghost");
     assistBtn.setAttribute("aria-pressed", String(!!CFG.assist));
     serverNow.textContent = serverNowText();
+    refreshNameHist();
     skinNow.textContent = skinLabel();
     keysLine.textContent = keysLineText();
     Object.keys(keyBtns).forEach(function (a) {

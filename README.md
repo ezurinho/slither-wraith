@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.65.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.66.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.65.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.66.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -54,6 +54,25 @@ out the autopilot stops.
   tab title while live, shows `menu`, `stopped`, `goal done` or `off` on the
   other states, and restores the page title when turned off. Fix: the `food
   cluster` box now follows reset defaults and config import.
+- **Kills goal**: the session goal card adds a third mode `kills` next to
+  `length` and `time` (`goalKills`, default 3, 1-50). The goal counts kills
+  since the last reset, shows `1 / 3` in the card, the HUD goal line and the
+  tab title, and the goal toast says `kill goal · 3 kills reached`. The goal
+  history line reads `done 1 · last kills 3 · 12:34`. The kills ETA stays
+  `eta —` because there is no honest rate to show.
+- **Close warning**: new `close warning` row in the play tab (`closeWarn`, off
+  by default). When it is on, the bot is on and a race is open, the browser
+  asks before closing or reloading the tab. The menu, a stopped bot and a
+  halted bot never ask.
+- **HUD kills line**: the HUD adds a `kills` line with the session kill count
+  and the kills per minute (`3 · 1.5/min`), or `0` before the first kill.
+- **Name chips**: the name card keeps the last five saved names in
+  `sl.names`, newest first, and shows them as chips under the name box. One
+  click fills the box, saves the name and moves it to the front. Clearing the
+  name keeps the history.
+- **Fix: server id refresh**: the server list signature now includes the
+  server id, so a new `sid` from the game list refreshes the `server #N` row
+  title even when the ping and player count stay the same.
 - **Header state tag**: the dot next to `autopilot` has a text tag
   (`live`, `menu`, `off`, `halted`), so state is not colour only.
   The running dot pulses with a ring; reduced motion stops the pulse.
@@ -469,6 +488,7 @@ every config key.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
 - **6.61.0 real Play button, joining state, champion message and win record**: auto join and auto restart now use the game's own `play_btn` button object and wait while `want_play` or `connecting` is true, so a disabled Play button is never clicked and a slow join does not count extra loops. The header tag and diagnostics row say `joining` / `game joining` while the next race loads. The menu guard also covers the code entry box (`entering_code`, `menu open · code`) and the skin builder (`building_skin`). New `champion message` row (`championMsg`, 140 chars) fills the game Save Message box (`#victory` / `window.victory`) on a win, and `sl.champ` keeps `champion wins N · best X` on the lifetime card. Sound cues add a rising `champion` cue. The `reset defaults` and `reset panel` buttons now share one row so both fit on screen. `setBoost` writes `slither.wmd` directly when the page has no `setAcceleration`. Tests: `tests/features661.test.js` (12 checks) and browser e2e block 10ae; 437 unit tests. Research note `docs/research/round-6.61.0.md` lists the sources.
+- **6.66.0 kills goal, close warning, HUD kills line and name chips**: the session goal card adds a `kills` mode (`goalKills`, default 3, 1-50) next to `length` and `time`; the card, HUD goal line, tab title and goal toast show kills progress and the goal history line names the kills goal. New `close warning` row (`closeWarn`, off by default) asks the browser before closing or reloading the tab while the bot is on and a race is open. The HUD adds a `kills` line with the session count and kills per minute. The name card keeps the last five names in `sl.names` as one-click chips. Fix: the server list signature includes the server id, so a new `sid` refreshes the `server #N` row title. Tests: `tests/features666.test.js` (8 checks) and browser e2e block 10aj; 487 unit tests. Research note `docs/research/round-6.66.0.md` lists the sources.
 - **6.65.0 panel polish, tab title, HUD goal line, budget line and server details**: advanced tabs remember their scroll position while the page is open. The HUD adds a `goal` line with current / target progress for length or time goals, `goal off` when the session goal is off and `done` when reached. The session card adds a `budget Nm left` line from `sl.sess`. The server card adds the server id (`#sid` from `window.sos`) to each row title, and saved servers show live ping and players when they are in the current list. New `tab title` row (`tabTitle`, off by default) puts length and goal progress in the browser tab title while live, shows `menu` / `stopped` / `goal done` / `off` on the other states, and restores the page title when off. Fix: the `food cluster` checkbox now syncs after reset defaults and config import. Tests: `tests/features665.test.js` (7 checks) and browser e2e block 10ai; 479 unit tests. Research note `docs/research/round-6.65.0.md` lists the sources.
 - **6.64.0 auto low graphics, sort by players, shot on goal, Enter to apply and reconnect cue**: new `auto low graphics` row (`autoLowGraphics`, off by default) turns low graphics on when fps stays under the lag floor for 3 s, even with the lag guard row off. New `sort by players` row (`serverSortPlayers`, off by default) sorts the server card list by player count, with ping as the tie breaker. New `shot on goal` row (`autoShotGoal`, off by default) saves a PNG when the session goal is reached. Pressing Enter now applies the server, skin, name and session goal boxes (the champion message box already did). Sound cues add a short rising `reconnect` cue when auto reconnect is back in the game. Fix: config reset and import now sync the `best on join` box too. Tests: `tests/features664.test.js` (11 checks) and browser e2e block 10ah; 472 unit tests. Research note `docs/research/round-6.64.0.md` lists the sources.
 - **6.63.0 full low graphics, hand typed champion message, random cosmetic and reconnect best server**: turning on `low graphics` now sets the whole game low quality state at once (`window.gla` 0, `window.qsm` 1.7 and `window.wdfg` 0, on top of `localStorage.qual`, `window.want_quality` and `window.high_quality`), so the game slows its smooth quality at once instead of after a long wait. The champion screen keeps the message you type by hand when no saved champion message is set; a saved message still fills the box before Save Message is pressed. New `random cosmetic` row (`cosmeticRandom`, off by default) in the cosmetic card picks a random unlocked accessory before each run. The `best on join` row now also picks the best server before an auto reconnect. Tests: `tests/features663.test.js` (12 checks) and browser e2e block 10ag; 461 unit tests. Research note `docs/research/round-6.63.0.md` lists the sources.
@@ -529,6 +549,11 @@ every config key.
 - `auto low graphics` only writes the same game quality values as the `low
   graphics` row when fps stays low and its row is on. The `shot on goal` row
   saves a local PNG like the other shot rows. Both send nothing.
+- The `kills` goal counts kills since the last goal reset and never invents an
+  ETA. The `close warning` row only adds a browser `beforeunload` prompt while
+  the bot is on and a run is open; it sends nothing. The HUD kills line reads
+  the local session kills and session time. The name chips live in
+  `localStorage["sl.names"]` as up to 5 names; reset defaults keeps them.
 - The `tab title` row only changes the local browser tab title and restores the
   page title when off. The HUD goal line and the session budget line read the
   local session state and `sl.sess`; they send nothing. The server card reads
@@ -547,7 +572,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # joins src/ into the userscript, then writes meta and SHA256SUMS.txt
-npm run check   # syntax, version sync and 479 unit tests
+npm run check   # syntax, version sync and 487 unit tests
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```

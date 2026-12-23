@@ -25,9 +25,9 @@ function grabTick(name) {
 const build = new Function(grab('loopState') + '\n' + grab('loopLine') + '\nreturn { loopState: loopState, loopLine: loopLine };')();
 const loopState = build.loopState;
 
-test('the userscript carries 6.65.0 and exposes the loop helpers', () => {
-  assert.match(source, /\/\/ @version\s+6.65.0/);
-  assert.match(source, /const VERSION = "6.65.0";/);
+test('the userscript carries 6.66.0 and exposes the loop helpers', () => {
+  assert.match(source, /\/\/ @version\s+6.66.0/);
+  assert.match(source, /const VERSION = "6.66.0";/);
   assert.match(source, /loopState: loopState, loopLine: loopLine/);
   assert.match(source, /const runLoop = node\("div", "sob-kpm sob-loop"\)/);
   assert.match(source, /const runLoopVal = node\("b", "sob-loop-val", "loop 0 \\u00b7 off"\)/);

@@ -12,7 +12,7 @@ dot pulse stops too, including on pseudo-elements).
 | root | class | where | what |
 |---|---|---|---|
 | stats strip | `.sob-stats` | top left | fps (game `window.fps`/`lrd_mtm` rate, script fallback; title says which), game server ping (`window.bso.ptm`, page probe fallback), real length (game `fpsls`/`fmlts`/`fam` formula), session peak, rank (`#3 / 412` from the game leaderboard packet, title adds `· best #N` and `· biggest N`, local fallback), hide `x` |
-| hud | `.sob-hud` | bottom left | state, length, fps (game rate when present), sparkline, threat radar, minimap `.sob-minimap` (140 px default, `minimapSize` 100-220 px, real arena wall + enemies + food + amber moving food dots, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges and the `goal` line (`current / target`, `goal off` when the session goal is off, `done` when reached); the `hud` row hides the whole HUD |
+| hud | `.sob-hud` | bottom left | state, length, fps (game rate when present), sparkline, threat radar, minimap `.sob-minimap` (140 px default, `minimapSize` 100-220 px, real arena wall + enemies + food + amber moving food dots, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges, the `goal` line (`current / target`, `goal off` when the session goal is off, `done` when reached) and the `kills` line (session kills and kills per minute, `0` before the first kill); the `hud` row hides the whole HUD |
 | panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | state tag, theme button, mode button, command bar, workspace tabs, stats cards, tuning |
 | death recap | `.sob-recap` | bottom centre, 6 s after a life ends | length, peak, kills, time, cause, `new best` badge, click to dismiss |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
@@ -120,6 +120,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    (off), `break timer`, `shot on death` (off), `shot on kill` (off),
    `shot on best` (off), `shot on champion` (off), `shot on goal` (off, `CFG.autoShotGoal`),
    `tab title` (off, `CFG.tabTitle`: puts length and goal progress in the browser tab title while live, shows `menu` / `stopped` / `goal done` / `off` on the other states, and restores the page title when off),
+   `close warning` (off, `CFG.closeWarn`: asks the browser before closing or reloading the tab while the bot is on and a race is open; the menu, a stopped bot and a halted bot never ask),
    `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
    `auto join`, `auto restart`, `champion continue` (on), `champion message` row (advanced: `.sob-champ-msg` with `.sob-champ-input`, `save message` and `clear message`; saves `championMsg` and fills `#victory` / `window.victory` on a win; when empty, text typed by hand in the box is kept), `auto reconnect` (on), `background play` (on),
    `keep awake` (off), `hud` (on), `radar`, `minimap`,
@@ -178,9 +179,12 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    game background pattern through `window.bgp2`; `game` restores the saved
    pattern. The active button has class `on`.
    The **name** card (`.sob-sec` `name`, `.sob-name-row`, `.sob-name-input`,
-   `.sob-name-now`) sits on the config tab. `set` (or Enter) saves the trimmed
+   `.sob-name-now`, `.sob-name-hist`) sits on the config tab. `set` (or Enter) saves the trimmed
    name in `sl.name` (up to 24 chars) and fills the game `#nick` box; `clear` forgets
-   the name and empties the box. The `.sob-name-now` line reads `name <saved>`
+   the name and empties the box. The `.sob-name-hist` row shows the last five
+   saved names from `sl.names` as `.sob-name-chip` buttons, newest first; one
+   click fills the box, saves the name and moves it to the front. Clearing the
+   name keeps the history. The `.sob-name-now` line reads `name <saved>`
    and adds `· live <nick>` when `window.my_nick` differs. The **keys** card (`.sob-keybox`, `.sob-key-row`, `.sob-key-btn`)
    sits on the config tab with one button per action: log, panel, start/stop,
    boost, stop now, screenshot, zoom in, zoom out and zoom reset. Click a
@@ -200,21 +204,24 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
     the last seven local days (height is runs against `goalRuns`, today has
     `.on`); totals live in `sl.daily` and a live run counts towards best and
     minutes.
-11. **session goal**: `.sob-sgoal` with mode buttons `length` / `time`
-    (`.sob-sgoal-mode`, `aria-pressed`), an editable `.sob-sgoal-input`, a
-    flat progress bar and `current / target` readout, a `.sob-sgoal-eta` line
-    (remaining clock in time mode; length mode measures the growth rate from
-    the 2 s `S.hist` samples and shows `eta m:ss · N/s` only with eight
-    samples and a positive gain, else `eta —`), plus `reset goal` in
-    the section header. It exposes `data-mode`, `data-current`, `data-target`,
-    `data-progress`, `data-reached` and `data-on`. Length tracks the session
-    peak; time tracks `Date.now() - S.goalStartAt`. Reaching the target opens
-    `.sob-goal-alert.on` once (`length goal · 5,000 reached` / `time goal ·
-    15 min reached`), adds the `goal done` pill and stays dismissed until
-    reset or edit. A length reset starts from the current size. A
+11. **session goal**: `.sob-sgoal` with mode buttons `length` / `time` /
+    `kills` (`.sob-sgoal-mode`, `aria-pressed`), an editable `.sob-sgoal-input`
+    (1-50 for kills), a flat progress bar and `current / target` readout, a
+    `.sob-sgoal-eta` line (remaining clock in time mode; length mode measures
+    the growth rate from the 2 s `S.hist` samples and shows `eta m:ss · N/s`
+    only with eight samples and a positive gain, else `eta —`; kills mode
+    stays `eta —`), plus `reset goal` in the section header. It exposes
+    `data-mode`, `data-current`, `data-target`, `data-progress`, `data-reached`
+    and `data-on`. Length tracks the session peak; time tracks
+    `Date.now() - S.goalStartAt`; kills tracks `S.killSession` since the last
+    reset (`S.goalKillBase`). Reaching the target opens `.sob-goal-alert.on`
+    once (`length goal · 5,000 reached` / `time goal · 15 min reached` /
+    `kill goal · 3 kills reached`), adds the `goal done` pill and stays
+    dismissed until reset or edit. A length reset starts from the current size
+    and a kills reset starts from the current session kills. A
     `.sob-sgoal-hist` line reads `done N` (or `done N · last length 2,000 ·
-    14:05`) from `sl.goalhist`; each arm counts once and `data-goal-done`
-    repeats the count.
+    14:05`, `last time 15 min`, `last kills 3`) from `sl.goalhist`; each arm
+    counts once and `data-goal-done` repeats the count.
 12. **run history**: last ten finished runs (length, cause, duration and local
     time) from `sl.runs`, `clear history` and `export csv` (downloads
     `slither-runs-<yyyymmdd>.csv` with `cause,at,len,peak,ms`, ISO-8601 time,
@@ -311,6 +318,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `autoShotChampion` | `false` | save one PNG when the champion screen shows (one shot per win); only `true` turns it on |
 | `autoShotGoal` | `false` | save one PNG when the session goal is reached; only `true` turns it on |
 | `tabTitle` | `false` | put length and goal progress in the browser tab title while live (`menu`, `stopped`, `goal done`, `off` on the other states); off restores the page title; only `true` turns it on |
+| `closeWarn` | `false` | ask the browser before closing or reloading the tab while the bot is on and a race is open; only `true` turns it on |
 | `bg` | `game` | `game` keeps the game background pattern; `black`, `slate`, `navy`, `moss` or `#rrggbb` paint the game view through `window.bgp2` |
 | `skinRandom` | `false` | pick a random skin before each run |
 | `cosmeticRandom` | `false` | pick a random unlocked cosmetic before each run (`window.actco` list) |
@@ -325,7 +333,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `padExtra` | `26` | extra clearance pad around the head (0-240 px, the `clearance` slider); the turn radius still wins when larger |
 | `warnAlert` / `warnDist` | `true` / `300` | HUD/radar/diagnostics danger alert for the nearest enemy head; distance slider 100-600 px; closing means the gap shrinks faster than 20 px/s |
 | `goalRuns` / `goalBest` / `goalMin` | `10` / `8000` / `20` | daily goals for runs, best length and play minutes shown in the today card |
-| `sessionGoal` / `goalMode` / `goalLen` / `goalTimeMin` | `true` / `length` / `5000` / `15` | one-shot page-session goal by length (500-100000) or time (1-240 min) with alert and reset |
+| `sessionGoal` / `goalMode` / `goalLen` / `goalTimeMin` / `goalKills` | `true` / `length` / `5000` / `15` / `3` | one-shot page-session goal by length (500-100000), time (1-240 min) or kills (1-50) with alert and reset |
 | `stopAtGoal` | `false` | stop the autopilot once when the session goal is reached (`GOAL` halt, state tag `halted`, loop line `fullauto: stopped: goal · loop N`); start resumes and reset goal arms it again |
 | `boostGuard` / `boostSafe` | `true` / `260` | hold a boost back while the nearest enemy head is inside the gap (100-600 px); drops a live burst inside 60% of the gap unless escaping |
 | `farmBoost` | `false` | boost bursts on a dense food cluster (`strength` >= 0.55) while `threat` < 0.25 |
@@ -347,13 +355,14 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `sl.pace` | `{ len, ms, pts: [[elapsedMs, len], ...] }` timeline of the best saved run, one sample every 2 s; cleared by reset lifetime |
 | `sl.srv` | array of up to 8 saved server labels (`ip:port` or `[ipv6]:port`); junk and duplicates are dropped on load; reset defaults keeps it |
 | `sl.name` | saved player name (up to 24 chars); filled into the game `#nick` box on boot; reset defaults keeps it |
+| `sl.names` | array of up to 5 recent player names, newest first; junk and duplicates are dropped on load; reset defaults keeps it |
 | `cosmetic` | the game's own cosmetic index (`-1` none, `0-31` accessory); the cosmetic card and the `random cosmetic` row write it |
 
 ## tests
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 479 unit tests
+npm run check          # syntax, version sync, 487 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -385,7 +394,10 @@ the best server before an auto reconnect, auto low graphics, the server list
 sort by players, shot on goal, Enter in the text boxes and the reconnect cue.
 It also checks the food cluster box sync fix, panel scroll memory per tab, the
 tab title row and its states, the HUD goal line, the daily budget line and the
-server id plus live saved server details.
+server id plus live saved server details. It also checks the kills goal mode
+and its card, HUD line, tab title and goal history, the close warning row and
+its beforeunload guard, the HUD kills line, the recent name chips and the
+server id refresh fix.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

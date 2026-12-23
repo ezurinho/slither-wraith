@@ -1857,6 +1857,246 @@ async function main() {
   assert.equal(nextUi8.server.saved[1].text, 'saved');
   assert.equal(nextUi8.server.saved[1].title, 'Join saved server 9.9.9.9:443');
 
+  // 10aj. Kills goal, close warning, HUD kills line, name chips and server id refresh (6.66.0).
+  const nextUi9 = await evaluate(`(async () => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const out = {};
+    const body = document.querySelector('.sob-body');
+    const rows = () => [...document.querySelectorAll('.sob-row')];
+    const rowByText = (text) => rows().find((r) => r.textContent.trim().toLowerCase() === text);
+    const origUi = localStorage.getItem('sl.ui');
+    const origTitle = document.title;
+    const origName = localStorage.getItem('sl.name');
+    const origNames = localStorage.getItem('sl.names');
+    const origGoalHist = localStorage.getItem('sl.goalhist');
+    const origSos = window.sos;
+    const prevCfg = JSON.parse(JSON.stringify(CFG));
+    const prevMode = CFG.mode;
+    const prevPlaying = window.playing;
+    const prevGoal = { mode: CFG.goalMode, kills: CFG.goalKills, len: CFG.goalLen, time: CFG.goalTimeMin, on: CFG.sessionGoal, hit: S.goalHit, alert: S.goalAlert, killBase: S.goalKillBase, killSession: S.killSession, sessionStart: S.sessionStart, halted: S.halted, state: S.state, enabled: CFG.enabled, runOpen: S.runOpen, tabTitle: CFG.tabTitle, closeWarn: CFG.closeWarn };
+    const nick = document.getElementById('nick');
+    const prevNick = nick ? nick.value : null;
+    localStorage.removeItem('sl.names');
+
+    // Kills goal mode in the panel card.
+    const modeBtn = document.querySelector('.sob-mode');
+    if (modeBtn && modeBtn.textContent !== 'advanced') modeBtn.click();
+    const goalBox = document.querySelector('.sob-sgoal');
+    const modeBtns = goalBox ? [...goalBox.querySelectorAll('.sob-sgoal-mode')] : [];
+    const killsBtn = modeBtns.find((b) => b.textContent === 'kills');
+    if (killsBtn) killsBtn.click();
+    const goalInput = goalBox ? goalBox.querySelector('.sob-sgoal-input') : null;
+    const goalUnit = goalBox ? goalBox.querySelector('.sob-sgoal-unit') : null;
+    const goalVal = goalBox ? goalBox.querySelector('.sob-sgoal-val') : null;
+    const goalHist = goalBox ? goalBox.querySelector('.sob-sgoal-hist') : null;
+    out.goal = {
+      modes: modeBtns.map((b) => b.textContent),
+      mode: CFG.goalMode,
+      min: goalInput ? goalInput.min : null,
+      max: goalInput ? goalInput.max : null,
+      step: goalInput ? goalInput.step : null,
+      value: goalInput ? goalInput.value : null,
+      unit: goalUnit ? goalUnit.textContent : null,
+    };
+    if (goalInput) {
+      goalInput.value = '2';
+      goalInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    out.goal.saved = CFG.goalKills;
+    out.goal.savedUi = JSON.parse(localStorage.getItem('sl.ui') || '{}').goalKills;
+    window.playing = true;
+    S.killSession = 1;
+    S.goalKillBase = 0;
+    S.goalHit = true;
+    S.goalAlert = false;
+    CFG.sessionGoal = true;
+    CFG.tabTitle = true;
+    h.dbg.paint();
+    out.goal.one = goalVal ? goalVal.textContent : null;
+    out.goal.oneMode = goalBox ? goalBox.getAttribute('data-mode') : null;
+    out.goal.oneTarget = goalBox ? goalBox.getAttribute('data-target') : null;
+    out.goal.oneCurrent = goalBox ? goalBox.getAttribute('data-current') : null;
+    out.goal.oneProgress = goalBox ? goalBox.getAttribute('data-progress') : null;
+    const hud = document.querySelector('.sob-hud');
+    const goalLine = [...hud.querySelectorAll('.sob-hline')].find((l) => l.children[0] && l.children[0].textContent === 'goal');
+    const goalHudVal = goalLine ? goalLine.children[1] : null;
+    out.goal.hudOne = goalHudVal ? goalHudVal.textContent : null;
+    out.goal.titleOne = document.title;
+    S.killSession = 2;
+    S.goalHit = false;
+    h.dbg.paint();
+    out.goal.two = goalVal ? goalVal.textContent : null;
+    out.goal.hudTwo = goalHudVal ? goalHudVal.textContent : null;
+    out.goal.hudDoneCls = goalLine ? goalLine.className : null;
+    out.goal.titleTwo = document.title;
+    const toast = document.querySelector('.sob-goal-alert');
+    out.goal.toastMode = toast ? toast.dataset.mode : null;
+    out.goal.toastTarget = toast ? toast.dataset.target : null;
+    out.goal.hist = goalHist ? goalHist.textContent : null;
+
+    // HUD kills line.
+    const killsLine = [...hud.querySelectorAll('.sob-hline')].find((l) => l.children[0] && l.children[0].textContent === 'kills');
+    const killsVal = killsLine ? killsLine.children[1] : null;
+    S.killSession = 0;
+    S.sessionStart = 0;
+    h.dbg.paint();
+    out.kills = { has: !!killsLine, zero: killsVal ? killsVal.textContent : null };
+    S.killSession = 3;
+    S.sessionStart = Date.now() - 120000;
+    h.dbg.paint();
+    out.kills.rate = killsVal ? killsVal.textContent : null;
+    S.sessionStart = 0;
+    h.dbg.paint();
+    out.kills.count = killsVal ? killsVal.textContent : null;
+
+    // Close warning row and beforeunload guard.
+    const closeRow = rowByText('close warning');
+    const closeBox = closeRow ? closeRow.querySelector('input') : null;
+    out.close = {
+      has: !!closeRow,
+      tab: closeRow ? closeRow.getAttribute('data-tab') : null,
+      adv: closeRow ? closeRow.getAttribute('data-adv') : null,
+      title: closeRow ? closeRow.title : null,
+      checked: closeBox ? closeBox.checked : null,
+    };
+    const fireClose = () => {
+      const ev = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    CFG.closeWarn = true;
+    CFG.enabled = true;
+    S.halted = false;
+    S.runOpen = true;
+    window.playing = true;
+    out.close.live = fireClose();
+    CFG.closeWarn = false;
+    out.close.off = fireClose();
+    CFG.closeWarn = true;
+    S.halted = true;
+    out.close.halted = fireClose();
+    S.halted = false;
+    window.playing = false;
+    out.close.menu = fireClose();
+    window.playing = true;
+    S.runOpen = false;
+    out.close.idle = fireClose();
+
+    // Name chips.
+    h.dbg.writeName('ana');
+    h.dbg.writeName('bob');
+    h.dbg.syncPanel();
+    const nameRow = document.querySelector('.sob-name-row');
+    const nameHist = nameRow ? nameRow.querySelector('.sob-name-hist') : null;
+    const chips = () => (nameHist ? [...nameHist.querySelectorAll('.sob-name-chip')] : []);
+    out.names = { first: chips().map((b) => b.textContent) };
+    const anaChip = chips().find((b) => b.textContent === 'ana');
+    if (anaChip) anaChip.click();
+    out.names.saved = localStorage.getItem('sl.name');
+    out.names.nick = nick ? nick.value : null;
+    out.names.after = chips().map((b) => b.textContent);
+    const savedEl = document.querySelector('.sob-saved');
+    out.names.savedText = savedEl ? savedEl.textContent : null;
+    h.dbg.clearName();
+    out.names.kept = JSON.parse(localStorage.getItem('sl.names') || '[]');
+
+    // Server id refresh fix.
+    window.sos = [{ ip: '1.2.3.4', po: 443, ptm: 42, ac: 120, sid: 12, active: true }];
+    h.dbg.refreshServerList(true);
+    const srvBox = document.querySelector('.sob-srv-box');
+    const srvTitle = () => {
+      const b = srvBox ? [...srvBox.querySelectorAll('.sob-srv')][0] : null;
+      return b ? b.title : '';
+    };
+    out.srv = { first: srvTitle() };
+    window.sos = [{ ip: '1.2.3.4', po: 443, ptm: 42, ac: 120, sid: 34, active: true }];
+    await new Promise((r) => setTimeout(r, 2100));
+    h.dbg.refreshServerList(false);
+    out.srv.second = srvTitle();
+
+    // Restore everything.
+    if (origSos === undefined) delete window.sos; else window.sos = origSos;
+    if (origName === null) localStorage.removeItem('sl.name'); else localStorage.setItem('sl.name', origName);
+    if (origNames === null) localStorage.removeItem('sl.names'); else localStorage.setItem('sl.names', origNames);
+    if (origGoalHist === null) localStorage.removeItem('sl.goalhist'); else localStorage.setItem('sl.goalhist', origGoalHist);
+    if (nick && prevNick !== null) nick.value = prevNick;
+    if (modeBtn && modeBtn.textContent !== prevMode) modeBtn.click();
+    Object.assign(CFG, prevCfg);
+    CFG.human = JSON.parse(JSON.stringify(prevCfg.human));
+    CFG.keys = Object.assign({}, prevCfg.keys);
+    CFG.goalMode = prevGoal.mode;
+    CFG.goalKills = prevGoal.kills;
+    CFG.goalLen = prevGoal.len;
+    CFG.goalTimeMin = prevGoal.time;
+    CFG.sessionGoal = prevGoal.on;
+    CFG.tabTitle = prevGoal.tabTitle;
+    CFG.closeWarn = prevGoal.closeWarn;
+    CFG.enabled = prevGoal.enabled;
+    S.goalHit = prevGoal.hit;
+    S.goalAlert = prevGoal.alert;
+    S.goalKillBase = prevGoal.killBase;
+    S.killSession = prevGoal.killSession;
+    S.sessionStart = prevGoal.sessionStart;
+    S.halted = prevGoal.halted;
+    S.state = prevGoal.state;
+    S.runOpen = prevGoal.runOpen;
+    window.playing = prevPlaying;
+    h.dbg.syncPanel();
+    h.dbg.paintTabTitle();
+    if (document.title !== origTitle) document.title = origTitle;
+    h.dbg.refreshServerList(true);
+    h.dbg.paint();
+    if (origUi === null) localStorage.removeItem('sl.ui'); else localStorage.setItem('sl.ui', origUi);
+    return out;
+  })()`);
+  assert.deepEqual(nextUi9.goal.modes, ['length', 'time', 'kills'], 'the goal card has a kills mode');
+  assert.equal(nextUi9.goal.mode, 'kills');
+  assert.equal(nextUi9.goal.min, '1');
+  assert.equal(nextUi9.goal.max, '50');
+  assert.equal(nextUi9.goal.step, '1');
+  assert.equal(nextUi9.goal.value, '3');
+  assert.equal(nextUi9.goal.unit, 'kills');
+  assert.equal(nextUi9.goal.saved, 2, 'the input saves the kills goal');
+  assert.equal(nextUi9.goal.savedUi, 2);
+  assert.equal(nextUi9.goal.one, '1 / 2');
+  assert.equal(nextUi9.goal.oneMode, 'kills');
+  assert.equal(nextUi9.goal.oneTarget, '2');
+  assert.equal(nextUi9.goal.oneCurrent, '1');
+  assert.equal(nextUi9.goal.oneProgress, '50');
+  assert.equal(nextUi9.goal.hudOne, '1 / 2');
+  assert.equal(nextUi9.goal.titleOne, '1 / 2 \u00b7 slither replica');
+  assert.equal(nextUi9.goal.two, '2 / 2');
+  assert.equal(nextUi9.goal.hudTwo, '2 / 2 done');
+  assert.match(nextUi9.goal.hudDoneCls, /done/);
+  assert.equal(nextUi9.goal.titleTwo, '2 / 2 done \u00b7 slither replica');
+  assert.equal(nextUi9.goal.toastMode, 'kills');
+  assert.equal(nextUi9.goal.toastTarget, '2');
+  assert.match(nextUi9.goal.hist, /done \d+ \u00b7 last kills 2 \u00b7 /);
+  assert.equal(nextUi9.kills.has, true, 'the HUD kills line exists');
+  assert.equal(nextUi9.kills.zero, '0');
+  assert.equal(nextUi9.kills.rate, '3 \u00b7 1.5/min');
+  assert.equal(nextUi9.kills.count, '3');
+  assert.equal(nextUi9.close.has, true, 'the close warning row exists');
+  assert.equal(nextUi9.close.tab, 'play');
+  assert.equal(nextUi9.close.adv, '1');
+  assert.match(nextUi9.close.title, /closing or reloading/);
+  assert.equal(nextUi9.close.checked, false, 'close warning starts off');
+  assert.equal(nextUi9.close.live, true, 'a live run asks before leaving');
+  assert.equal(nextUi9.close.off, false, 'close warning off never asks');
+  assert.equal(nextUi9.close.halted, false, 'a halted bot never asks');
+  assert.equal(nextUi9.close.menu, false, 'the menu never asks');
+  assert.equal(nextUi9.close.idle, false, 'no open run never asks');
+  assert.deepEqual(nextUi9.names.first, ['bob', 'ana'], 'newest name first');
+  assert.equal(nextUi9.names.saved, 'ana', 'a chip saves the name');
+  assert.equal(nextUi9.names.nick, 'ana', 'a chip fills the game name box');
+  assert.deepEqual(nextUi9.names.after, ['ana', 'bob'], 'the picked name moves to the front');
+  assert.equal(nextUi9.names.savedText, 'name ana');
+  assert.deepEqual(nextUi9.names.kept, ['ana', 'bob'], 'clearing the name keeps the history');
+  assert.match(nextUi9.srv.first, /server #12/);
+  assert.match(nextUi9.srv.second, /server #34/, 'a new server id refreshes the row title');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
 
   // 1. Dark default.
@@ -5147,7 +5387,7 @@ async function main() {
   assert.equal(realUi.back.line, 'background game');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, kills goal, close warning, HUD kills line, name chips, server id refresh, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

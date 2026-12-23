@@ -283,7 +283,7 @@
     try {
       const o = JSON.parse(localStorage.getItem(GOAL_KEY) || "null");
       if (!o || typeof o !== "object") return { count: 0, lastAt: 0, lastMode: "", lastTarget: 0 };
-      const mode = o.lastMode === "time" ? "time" : o.lastMode === "length" ? "length" : "";
+      const mode = o.lastMode === "time" ? "time" : o.lastMode === "kills" ? "kills" : o.lastMode === "length" ? "length" : "";
       return {
         count: Math.max(0, Math.round(Number(o.count) || 0)),
         lastAt: Math.max(0, Math.round(Number(o.lastAt) || 0)),
@@ -303,7 +303,7 @@
     const h = readGoalHist();
     h.count += 1;
     h.lastAt = Math.max(0, Math.round(Number(when) || Date.now()));
-    h.lastMode = mode === "time" ? "time" : "length";
+    h.lastMode = mode === "time" ? "time" : mode === "kills" ? "kills" : "length";
     h.lastTarget = Math.max(0, Math.round(Number(target) || 0));
     writeGoalHist(h);
     return h;
@@ -317,8 +317,8 @@
     const hh = (d.getHours() < 10 ? "0" : "") + d.getHours();
     const mm = (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
     const stamp = dayStamp(at) === dayStamp(when) ? hh + ":" + mm : dayStamp(at) + " " + hh + ":" + mm;
-    const mode = g.lastMode === "time" ? "time" : "length";
-    const tgt = g.lastMode === "time" ? Math.max(1, Math.round(Number(g.lastTarget) / 60000)) + " min" : commas(g.lastTarget);
+    const mode = g.lastMode === "time" ? "time" : g.lastMode === "kills" ? "kills" : "length";
+    const tgt = g.lastMode === "time" ? Math.max(1, Math.round(Number(g.lastTarget) / 60000)) + " min" : g.lastMode === "kills" ? String(Math.max(1, Math.round(Number(g.lastTarget) || 1))) : commas(g.lastTarget);
     return "done " + n + " \u00b7 last " + mode + " " + tgt + " \u00b7 " + stamp;
   }
 
@@ -329,15 +329,17 @@
   let goalToastText = null;
   function goalTarget() {
     if (CFG.goalMode === "time") return Math.max(1, Math.round(Number(CFG.goalTimeMin) || 1)) * 60000;
+    if (CFG.goalMode === "kills") return Math.max(1, Math.round(Number(CFG.goalKills) || 3));
     return Math.max(500, Math.round((Number(CFG.goalLen) || 5000) / 100) * 100);
   }
   function goalLabelText() {
-    return CFG.goalMode === "time"
-      ? "time goal \u00b7 " + Math.round(goalTarget() / 60000) + " min"
-      : "length goal \u00b7 " + commas(goalTarget());
+    if (CFG.goalMode === "time") return "time goal \u00b7 " + Math.round(goalTarget() / 60000) + " min";
+    if (CFG.goalMode === "kills") return "kill goal \u00b7 " + goalTarget() + (goalTarget() === 1 ? " kill" : " kills");
+    return "length goal \u00b7 " + commas(goalTarget());
   }
   function goalCurrent(wall) {
     if (CFG.goalMode === "time") return Math.max(0, wall - S.goalStartAt);
+    if (CFG.goalMode === "kills") return Math.max(0, Math.round((Number(S.killSession) || 0) - (Number(S.goalKillBase) || 0)));
     return Math.max(0, Math.round((Number(S.goalMax) || 0) - (Number(S.goalBase) || 0)));
   }
   // Measured time left on the active goal. Time mode is simply what remains.
@@ -347,6 +349,7 @@
     const rem = Math.max(0, Math.round((Number(target) || 0) - (Number(current) || 0)));
     if (!rem) return "eta 0:00";
     if (mode === "time") return "eta " + clock(rem);
+    if (mode === "kills") return "eta \u2014";
     const h = Array.isArray(hist) ? hist : [];
     const n = h.length;
     if (n < 8) return "eta \u2014";
@@ -366,6 +369,7 @@
     // A length reset starts from the size already on screen, so it cannot
     // immediately fire again while the snake is still above the target.
     S.goalBase = Math.max(Math.round(Number(S.size) || 0), Math.round(Number(S.peak) || 0));
+    S.goalKillBase = Math.max(0, Math.round(Number(S.killSession) || 0));
     S.goalStartAt = Date.now();
     S.goalHit = false;
     S.goalAlert = false;
@@ -381,7 +385,7 @@
     if (!goalToast) return;
     if (goalToastText) goalToastText.textContent = goalLabelText() + " reached";
     goalToast.dataset.open = "true";
-    goalToast.dataset.mode = CFG.goalMode === "time" ? "time" : "length";
+    goalToast.dataset.mode = CFG.goalMode === "time" ? "time" : CFG.goalMode === "kills" ? "kills" : "length";
     goalToast.dataset.target = String(goalTarget());
     goalToast.className = "sob sob-goal-alert on";
   }
@@ -443,11 +447,13 @@
     c.goalMin = Math.round(c.goalMin);
     num("goalLen", 500, 100000);
     num("goalTimeMin", 1, 240);
+    num("goalKills", 1, 50);
     c.goalLen = Math.round(c.goalLen / 100) * 100;
     c.goalTimeMin = Math.round(c.goalTimeMin);
+    c.goalKills = Math.round(c.goalKills);
     c.sessionGoal = c.sessionGoal !== false;
     c.stopAtGoal = c.stopAtGoal === true;
-    c.goalMode = c.goalMode === "time" ? "time" : "length";
+    c.goalMode = c.goalMode === "time" ? "time" : c.goalMode === "kills" ? "kills" : "length";
     num("headReach", 20, 300);
     num("senseRadius", 200, 2000);
     num("boostMinSize", 0, 5000);
@@ -498,6 +504,7 @@
     c.autoShotChampion = c.autoShotChampion === true;
     c.autoShotGoal = c.autoShotGoal === true;
     c.tabTitle = c.tabTitle === true;
+    c.closeWarn = c.closeWarn === true;
     c.bg = normBg(c.bg);
     c.skinRandom = c.skinRandom === true;
     c.cosmeticRandom = c.cosmeticRandom === true;

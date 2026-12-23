@@ -12,6 +12,8 @@
   const SRV_KEY = "sl.srv";
   const SRV_MAX = 8;
   const NAME_KEY = "sl.name";
+  const NAMES_KEY = "sl.names";
+  const NAMES_MAX = 5;
   const CHAMP_KEY = "sl.champ";
 
   const PRESETS = {
@@ -204,6 +206,7 @@
     autoShotChampion: false,
     autoShotGoal: false,
     tabTitle: false,
+    closeWarn: false,
     bg: "game",
     skinRandom: false,
     cosmeticRandom: false,
@@ -228,6 +231,7 @@
     goalMode: "length",
     goalLen: 5000,
     goalTimeMin: 15,
+    goalKills: 3,
     edgeGuard: true,
     lagGuard: true,
     netGuard: true,
