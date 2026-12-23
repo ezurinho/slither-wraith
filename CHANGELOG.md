@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.63.0 - 2026-12-23
+
+- **Full low graphics.** The `low graphics` row now sets the whole game low quality state at once: `localStorage.qual` `0`, `window.want_quality` `0`, `window.high_quality` false, `window.gla` `0`, `window.qsm` `1.7` and `window.wdfg` `0`. The game uses the same values when a low quality session starts, so the view turns simple without a long wait. Turning the row off puts the values back and leaves the game quality alone when it was never on.
+- **Champion message typing kept.** On the champion screen the script still clears old text on the first frame, but with no saved `championMsg` it no longer overwrites text typed by hand when it presses Save Message. A saved message still fills the box before the click.
+- **Random cosmetic.** New `random cosmetic` row (`cosmeticRandom`, off by default) in the cosmetic card and a `cosmeticRandom()` helper. It picks one unlocked item from `window.actco` before each run, writes `localStorage.cosmetic` and sets `slither.accessory`, and rolls once per menu visit. When nothing is unlocked it clears the cosmetic.
+- **Best server on auto reconnect.** The `best on join` row now also runs inside `reconnectTick` before `win.connect()`, so an auto reconnect picks the active server with the lowest ping. It still skips tainted servers and keeps a server picked by hand.
+- Research note `docs/research/round-6.63.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io list, Free Slither.io Cosmetics, NTL MOD for Slither.io, Slither.io Mods, Zoom, Unlock Skins, Bots, SlitherPlus Chrome store, plus previous mods and tools).
+- Tests: `tests/features663.test.js` (12 checks) and `tools/browser-e2e.js` block 10ag (full low graphics state, hand typed champion message, random cosmetic row and helper, best server on auto reconnect); 461 unit tests. Version bumped to 6.63.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.62.0 - 2026-12-23
 
 - **Stop at goal.** New `stop at goal` row in the play tab (`stopAtGoal`, off by default). When the session goal is reached while the bot is on, `haltForGoal()` stops the autopilot once with state `GOAL`. The loop line reads `fullauto: stopped: goal · loop N`, the log says `goal: session goal reached, autopilot stopped`, and the state tag shows `halted`. Press start to keep playing; `reset goal` arms it again. Export, import and reset defaults carry the setting.

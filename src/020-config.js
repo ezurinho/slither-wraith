@@ -203,6 +203,7 @@
     autoShotChampion: false,
     bg: "game",
     skinRandom: false,
+    cosmeticRandom: false,
     lowGraphics: false,
     tiltGuard: true,
     tiltMax: 4,

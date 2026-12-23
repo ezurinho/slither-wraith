@@ -104,6 +104,9 @@
       if (localStorage.getItem("qual") !== want) localStorage.setItem("qual", want);
       if (window.want_quality !== (low ? 0 : 1)) window.want_quality = low ? 0 : 1;
       if (window.high_quality !== !low) window.high_quality = !low;
+      if (window.gla !== (low ? 0 : 1)) window.gla = low ? 0 : 1;
+      if (window.qsm !== (low ? 1.7 : 1)) window.qsm = low ? 1.7 : 1;
+      if (window.wdfg !== 0) window.wdfg = 0;
     } catch (e) {}
     S.lowApplied = low;
     return low;

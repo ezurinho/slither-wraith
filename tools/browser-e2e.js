@@ -1071,6 +1071,297 @@ async function main() {
   assert.equal(nextUi5.refreshLocal.rows, 2);
 
 
+  // 10ag. Full low graphics state, hand typed champion message, random cosmetic and reconnect best server (6.63.0).
+  const nextUi6 = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+    const restoreKey = (obj, key, val) => {
+      if (val === undefined) delete obj[key];
+      else obj[key] = val;
+    };
+    const out = {};
+
+    // Low graphics: full game quality state on and off.
+    const prevLow = {
+      low: CFG.lowGraphics, applied: S.lowApplied, qual: localStorage.getItem('qual'),
+      want: window.want_quality, high: window.high_quality, gla: window.gla,
+      qsm: window.qsm, wdfg: window.wdfg, ui: localStorage.getItem('sl.ui'),
+    };
+    window.want_quality = 1;
+    window.high_quality = true;
+    window.gla = 1;
+    window.qsm = 1;
+    window.wdfg = 3;
+    localStorage.setItem('qual', '1');
+    CFG.lowGraphics = false;
+    h.dbg.syncPanel();
+    const lowRow = [...document.querySelectorAll('.sob-row')].find((r) => r.textContent.trim().toLowerCase() === 'low graphics');
+    const lowInp = lowRow ? lowRow.querySelector('input') : null;
+    const readLow = () => ({
+      qual: localStorage.getItem('qual'), want: window.want_quality, high: window.high_quality,
+      gla: window.gla, qsm: window.qsm, wdfg: window.wdfg,
+      applied: S.lowApplied === true, cfg: CFG.lowGraphics === true,
+    });
+    out.lowRow = lowRow ? { tab: lowRow.getAttribute('data-tab'), adv: lowRow.getAttribute('data-adv'), title: lowRow.title } : null;
+    let lowOn = null;
+    let lowOff = null;
+    if (lowInp) {
+      lowInp.click();
+      lowOn = readLow();
+      lowInp.click();
+      lowOff = readLow();
+    }
+    out.lowOn = lowOn;
+    out.lowOff = lowOff;
+
+    // Champion message typed by hand is kept when no saved message is set.
+    const prevChamp = {
+      championMsg: CFG.championMsg, autoChampion: CFG.autoChampion, enabled: CFG.enabled,
+      sound: CFG.sound, shotChampion: CFG.autoShotChampion, halted: S.halted,
+      champSeen: S.champSeen, champAt: S.champAt, champShot: S.champShot, champ: clone(S.champ),
+      champStore: localStorage.getItem('sl.champ'), logLen: Array.isArray(S.log) ? S.log.length : 0,
+      victory: window.victory, wantVictory: window.want_victory_message,
+      victoryScore: window.victory_score, saveBtn: window.save_btn,
+    };
+    const box = document.createElement('input');
+    window.victory = box;
+    window.want_victory_message = true;
+    window.victory_score = 777;
+    const clicks = [];
+    window.save_btn = { elem: { click() { clicks.push(box.value); } }, disabled: false };
+    CFG.championMsg = '';
+    CFG.autoChampion = true;
+    CFG.enabled = true;
+    CFG.sound = false;
+    CFG.autoShotChampion = false;
+    S.halted = false;
+    S.champSeen = false;
+    S.champAt = 0;
+    S.champShot = false;
+    box.value = 'old win text';
+    h.dbg.championTick(100000);
+    out.champFirst = { value: box.value, seen: S.champSeen === true };
+    box.value = 'typed by hand';
+    h.dbg.championTick(S.champAt);
+    out.champTyped = { value: box.value, clicked: clicks.slice() };
+    CFG.championMsg = 'gg wp';
+    S.champSeen = false;
+    S.champAt = 0;
+    S.champShot = false;
+    box.value = 'old again';
+    h.dbg.championTick(120000);
+    out.champSavedFirst = { value: box.value, seen: S.champSeen === true };
+    box.value = 'typed again';
+    h.dbg.championTick(S.champAt);
+    out.champSaved = { value: box.value, clicked: clicks.slice() };
+    restoreKey(window, 'victory', prevChamp.victory);
+    restoreKey(window, 'want_victory_message', prevChamp.wantVictory);
+    restoreKey(window, 'victory_score', prevChamp.victoryScore);
+    restoreKey(window, 'save_btn', prevChamp.saveBtn);
+    CFG.championMsg = prevChamp.championMsg;
+    CFG.autoChampion = prevChamp.autoChampion;
+    CFG.enabled = prevChamp.enabled;
+    CFG.sound = prevChamp.sound;
+    CFG.autoShotChampion = prevChamp.shotChampion;
+    S.halted = prevChamp.halted;
+    S.champSeen = prevChamp.champSeen;
+    S.champAt = prevChamp.champAt;
+    S.champShot = prevChamp.champShot;
+    S.champ = prevChamp.champ;
+    if (prevChamp.champStore === null) localStorage.removeItem('sl.champ');
+    else localStorage.setItem('sl.champ', prevChamp.champStore);
+    if (Array.isArray(S.log)) S.log.length = prevChamp.logLen;
+
+    // Random cosmetic helper and row.
+    const prevCos = {
+      accessories: window.accessories, actco: window.actco,
+      acc: window.slither ? window.slither.accessory : undefined,
+      cosmetic: localStorage.getItem('cosmetic'), cosmeticRandom: CFG.cosmeticRandom,
+    };
+    window.accessories = ['oakley', 'grad', 'hat', 'bow'];
+    window.actco = [1, 0, 1, 1];
+    if (window.slither) window.slither.accessory = -1;
+    const picks = [];
+    for (let i = 0; i < 8; i += 1) picks.push(h.dbg.cosmeticRandom());
+    out.cosmeticPick = {
+      picks: picks.slice(), saved: localStorage.getItem('cosmetic'),
+      acc: window.slither ? window.slither.accessory : null, label: h.dbg.cosmeticLabel(),
+    };
+    window.actco = [0, 0, 0, 0];
+    out.cosmeticNone = { ret: h.dbg.cosmeticRandom(), saved: localStorage.getItem('cosmetic'), label: h.dbg.cosmeticLabel() };
+    window.actco = [1, 0, 1, 1];
+    CFG.cosmeticRandom = false;
+    h.dbg.syncPanel();
+    const cosRow = [...document.querySelectorAll('.sob-row')].find((r) => r.textContent.trim().toLowerCase() === 'random cosmetic');
+    const cosInp = cosRow ? cosRow.querySelector('input') : null;
+    out.cosmeticRow = cosRow ? { tab: cosRow.getAttribute('data-tab'), adv: cosRow.getAttribute('data-adv'), checked: cosInp ? cosInp.checked : null, title: cosRow.title } : null;
+    let cosmeticRowOn = null;
+    if (cosInp) {
+      cosInp.click();
+      h.dbg.syncPanel();
+      cosmeticRowOn = {
+        cfg: CFG.cosmeticRandom === true,
+        saved: JSON.parse(localStorage.getItem('sl.ui') || '{}').cosmeticRandom === true,
+        checked: cosInp.checked,
+      };
+    }
+    out.cosmeticRowOn = cosmeticRowOn;
+    restoreKey(window, 'accessories', prevCos.accessories);
+    restoreKey(window, 'actco', prevCos.actco);
+    if (window.slither && prevCos.acc !== undefined) window.slither.accessory = prevCos.acc;
+    if (prevCos.cosmetic === null) localStorage.removeItem('cosmetic');
+    else localStorage.setItem('cosmetic', prevCos.cosmetic);
+    CFG.cosmeticRandom = prevCos.cosmeticRandom;
+    h.dbg.syncPanel();
+
+    // Best server on auto reconnect.
+    const prevRec = {
+      connect: window.connect, forceOnce: window.forceOnce, forceServer: window.forceServer,
+      sos: window.sos, playBtn: window.play_btn, playing: window.playing,
+      connected: window.connected, connecting: window.connecting, dead: window.dead_mtm,
+      enabled: CFG.enabled, autoReconnect: CFG.autoReconnect, autoBestServer: CFG.autoBestServer,
+      halted: S.halted, wasLive: S.wasLive, everLive: S.everLive, wsClosed: S.wsClosed,
+      forcedServer: S.forcedServer, at: S.reconnectAt, tries: S.reconnectTries,
+      winAt: S.reconnectWindowAt, doneAt: S.reconnectDoneAt, gaveUp: S.reconnectGaveUp,
+      back: S.reconnectBack, count: S.reconnectCount, joinAt: S.joinAt,
+      restartAt: S.restartAt, backoffMs: S.backoffMs, logLen: Array.isArray(S.log) ? S.log.length : 0,
+    };
+    window.play_btn = { elem: document.getElementById('btn-play'), disabled: true };
+    window.playing = false;
+    window.connected = false;
+    window.connecting = false;
+    window.dead_mtm = -1;
+    window.sos = [
+      { ip: '9.9.9.9', po: 443, ptm: 180, ac: 9, active: true },
+      { ip: '1.2.3.4', po: 443, ptm: 20, ac: 50, active: true },
+      { ip: '5.6.7.8', po: 444, ptm: 90, ac: 10, active: true },
+      { ip: '7.7.7.7', po: 444, ptm: 5, ac: 1, active: true, tainted: true },
+    ];
+    const forced = [];
+    const connects = [];
+    window.forceOnce = (ip, po) => forced.push(String(ip) + ':' + String(po));
+    window.connect = () => connects.push(1);
+    CFG.enabled = true;
+    CFG.autoReconnect = true;
+    CFG.autoBestServer = true;
+    S.halted = false;
+    S.wasLive = true;
+    S.everLive = true;
+    S.wsClosed = true;
+    S.forcedServer = '';
+    S.reconnectAt = 0;
+    S.reconnectTries = 0;
+    S.reconnectWindowAt = 0;
+    S.reconnectDoneAt = 0;
+    S.reconnectGaveUp = false;
+    S.reconnectBack = false;
+    S.reconnectCount = 0;
+    S.joinAt = 0;
+    S.restartAt = 0;
+    S.backoffMs = 0;
+    const armed = h.dbg.reconnectTick(500000);
+    out.recArm = { armed: armed, connects: connects.length, forced: forced.slice(), at: S.reconnectAt, tries: S.reconnectTries };
+    const at = S.reconnectAt || 500001;
+    h.dbg.reconnectTick(at);
+    out.recOn = {
+      connects: connects.length, forced: forced.slice(), server: S.forcedServer, tries: S.reconnectTries,
+      logBest: S.log.some((e) => String(e && e.msg).indexOf('auto best server: 1.2.3.4:443') >= 0),
+      logConnect: S.log.some((e) => String(e && e.msg).indexOf('auto reconnect: called connect') >= 0),
+    };
+    S.reconnectAt = 0;
+    S.reconnectTries = 0;
+    S.reconnectWindowAt = 0;
+    S.reconnectGaveUp = false;
+    S.forcedServer = '';
+    CFG.autoBestServer = false;
+    forced.length = 0;
+    connects.length = 0;
+    const armedOff = h.dbg.reconnectTick(600000);
+    h.dbg.reconnectTick(S.reconnectAt || 600001);
+    out.recOff = { armed: armedOff, connects: connects.length, forced: forced.slice(), server: S.forcedServer };
+    restoreKey(window, 'connect', prevRec.connect);
+    restoreKey(window, 'forceOnce', prevRec.forceOnce);
+    restoreKey(window, 'forceServer', prevRec.forceServer);
+    restoreKey(window, 'sos', prevRec.sos);
+    restoreKey(window, 'play_btn', prevRec.playBtn);
+    restoreKey(window, 'playing', prevRec.playing);
+    restoreKey(window, 'connected', prevRec.connected);
+    restoreKey(window, 'connecting', prevRec.connecting);
+    restoreKey(window, 'dead_mtm', prevRec.dead);
+    CFG.enabled = prevRec.enabled;
+    CFG.autoReconnect = prevRec.autoReconnect;
+    CFG.autoBestServer = prevRec.autoBestServer;
+    S.halted = prevRec.halted;
+    S.wasLive = prevRec.wasLive;
+    S.everLive = prevRec.everLive;
+    S.wsClosed = prevRec.wsClosed;
+    S.forcedServer = prevRec.forcedServer;
+    S.reconnectAt = prevRec.at;
+    S.reconnectTries = prevRec.tries;
+    S.reconnectWindowAt = prevRec.winAt;
+    S.reconnectDoneAt = prevRec.doneAt;
+    S.reconnectGaveUp = prevRec.gaveUp;
+    S.reconnectBack = prevRec.back;
+    S.reconnectCount = prevRec.count;
+    S.joinAt = prevRec.joinAt;
+    S.restartAt = prevRec.restartAt;
+    S.backoffMs = prevRec.backoffMs;
+    if (Array.isArray(S.log)) S.log.length = prevRec.logLen;
+
+    // Restore low graphics and storage.
+    restoreKey(window, 'want_quality', prevLow.want);
+    restoreKey(window, 'high_quality', prevLow.high);
+    restoreKey(window, 'gla', prevLow.gla);
+    restoreKey(window, 'qsm', prevLow.qsm);
+    restoreKey(window, 'wdfg', prevLow.wdfg);
+    if (prevLow.qual === null) localStorage.removeItem('qual');
+    else localStorage.setItem('qual', prevLow.qual);
+    CFG.lowGraphics = prevLow.low;
+    S.lowApplied = prevLow.applied;
+    if (prevLow.ui === null) localStorage.removeItem('sl.ui');
+    else localStorage.setItem('sl.ui', prevLow.ui);
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    return out;
+  })()`);
+  assert.ok(nextUi6.lowRow, 'the low graphics row exists');
+  assert.equal(nextUi6.lowRow.tab, 'play');
+  assert.equal(nextUi6.lowRow.adv, '1');
+  assert.deepEqual(nextUi6.lowOn, { qual: '0', want: 0, high: false, gla: 0, qsm: 1.7, wdfg: 0, applied: true, cfg: true }, 'low graphics sets the full game low quality state');
+  assert.deepEqual(nextUi6.lowOff, { qual: '1', want: 1, high: true, gla: 1, qsm: 1, wdfg: 0, applied: false, cfg: false }, 'turning low graphics off restores the quality values');
+  assert.deepEqual(nextUi6.champFirst, { value: '', seen: true }, 'the champion screen clears old text on the first frame');
+  assert.deepEqual(nextUi6.champTyped, { value: 'typed by hand', clicked: ['typed by hand'] }, 'a hand typed champion message is sent when no message is saved');
+  assert.deepEqual(nextUi6.champSavedFirst, { value: 'gg wp', seen: true }, 'a saved champion message fills the box');
+  assert.deepEqual(nextUi6.champSaved, { value: 'gg wp', clicked: ['typed by hand', 'gg wp'] }, 'a saved champion message replaces typed text before the click');
+  assert.equal(nextUi6.cosmeticPick.picks.length, 8);
+  assert.ok(nextUi6.cosmeticPick.picks.every((n) => n === 0 || n === 2 || n === 3), 'random cosmetic only picks unlocked items');
+  assert.equal(nextUi6.cosmeticPick.saved, String(nextUi6.cosmeticPick.picks[7]), 'the picked cosmetic is saved for the game');
+  assert.equal(nextUi6.cosmeticPick.acc, nextUi6.cosmeticPick.picks[7], 'the live game accessory follows the pick');
+  assert.match(nextUi6.cosmeticPick.label, /^cosmetic (oakley|hat|bow)$/);
+  assert.deepEqual(nextUi6.cosmeticNone, { ret: -1, saved: '-1', label: 'cosmetic none' }, 'no unlocked cosmetic clears the look');
+  assert.ok(nextUi6.cosmeticRow, 'the random cosmetic row exists');
+  assert.equal(nextUi6.cosmeticRow.tab, 'play');
+  assert.equal(nextUi6.cosmeticRow.adv, '1');
+  assert.equal(nextUi6.cosmeticRow.checked, false, 'random cosmetic is off by default');
+  assert.match(nextUi6.cosmeticRow.title, /cosmetic/);
+  assert.deepEqual(nextUi6.cosmeticRowOn, { cfg: true, saved: true, checked: true }, 'the random cosmetic row toggles and saves');
+  assert.equal(nextUi6.recArm.armed, true, 'the reconnect wait is armed');
+  assert.equal(nextUi6.recArm.connects, 0, 'connect is not called at once');
+  assert.deepEqual(nextUi6.recArm.forced, [], 'no server is forced before the wait ends');
+  assert.ok(nextUi6.recArm.at > 500000);
+  assert.equal(nextUi6.recOn.connects, 1, 'connect is called when the reconnect wait ends');
+  assert.deepEqual(nextUi6.recOn.forced, ['1.2.3.4:443'], 'auto reconnect forces the best active server');
+  assert.equal(nextUi6.recOn.server, '1.2.3.4:443', 'the forced server label is saved');
+  assert.equal(nextUi6.recOn.tries, 1);
+  assert.equal(nextUi6.recOn.logBest, true, 'the log names the auto best server');
+  assert.equal(nextUi6.recOn.logConnect, true, 'the log names the reconnect');
+  assert.equal(nextUi6.recOff.armed, true);
+  assert.equal(nextUi6.recOff.connects, 1, 'reconnect runs with best on join off');
+  assert.deepEqual(nextUi6.recOff.forced, [], 'best on join off leaves the server alone');
+  assert.equal(nextUi6.recOff.server, '');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
 
   // 1. Dark default.
@@ -4361,7 +4652,7 @@ async function main() {
   assert.equal(realUi.back.line, 'background game');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

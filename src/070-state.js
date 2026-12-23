@@ -58,6 +58,7 @@
     rebind: "",
     forcedServer: "",
     skinRolled: false,
+    cosmeticRolled: false,
     errCount: 0,
     lastErr: "",
     errAt: 0,

@@ -189,6 +189,10 @@
     S.reconnectCount = (S.reconnectCount || 0) + 1;
     S.reconnectDoneAt = t;
     S.reconnectBack = false;
+    if (CFG.autoBestServer === true && !S.forcedServer) {
+      const best = applyBestServer();
+      if (best && typeof log === "function") log("auto best server: " + best.label);
+    }
     try {
       win.connect();
       log("auto reconnect: called connect (try " + S.reconnectTries + ")");

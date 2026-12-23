@@ -178,6 +178,7 @@
       bgBtnMap[name].setAttribute("aria-pressed", String(on));
     });
     rSkin._box.checked = CFG.skinRandom === true;
+    rCosmetic._box.checked = CFG.cosmeticRandom === true;
     rStats._box.checked = !!CFG.stats;
     rHud._box.checked = CFG.hud !== false;
     rWheel._box.checked = CFG.wheelZoom !== false;

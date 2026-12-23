@@ -60,18 +60,20 @@ Do not open a public issue for a vulnerability.
   game pattern back when `game` is chosen. It sends no network request and
   writes nothing to storage besides `sl.ui`.
 - The **low graphics** row writes the game's own `localStorage.qual` key and
-  the game's `window.want_quality` and `window.high_quality` flags. When the
-  row is off and was never turned on, the script leaves the game quality
-  alone.
+  the game's `window.want_quality`, `window.high_quality`, `window.gla`,
+  `window.qsm` and `window.wdfg` values. Turning it off restores the quality
+  values and leaves `wdfg` at `0`. When the row is off and was never turned
+  on, the script leaves the game quality alone.
 - The server pill reads the game's own `window.bso` (or `window.server_ip`)
   and `window.real_sid` and shows them in the local diagnostics row only.
 - The server picker reads the game's own `window.sos` list, skips servers the
   game marks `tainted`, and calls the game `forceOnce` / `forceServer`
   functions when you pick a server. Saved servers are stored in `sl.srv` as
   up to 8 `ip:port` labels; junk entries are dropped on load and nothing
-  leaves the page. The `best on join` row reads the same `window.sos` list,
-  skips tainted servers, and calls the same `forceOnce` / `forceServer`
-  functions before an auto join or auto restart.
+  leaves the page. The `best on join` row (`autoBestServer`) reads the same
+  `window.sos` list, skips tainted servers, and calls the same `forceOnce` /
+  `forceServer` functions before an auto join, an auto restart or an auto
+  reconnect. It never forces a server the player set by hand.
 - The `refresh` button in the server card calls `requestServerList`, which
   uses the page own `getData` and `loadSos` hooks to read
   `https://slither.io/i80124.txt`, the same server list file the game itself
@@ -103,7 +105,9 @@ Do not open a public issue for a vulnerability.
 - The cosmetic card reads the game's own `window.accessories` and
   `window.actco` lists, writes the game's own `localStorage.cosmetic` key and
   sets `slither.accessory` while live. It only cycles items the game marks as
-  unlocked. Nothing leaves the page.
+  unlocked. The `random cosmetic` row (`cosmeticRandom`) picks one unlocked
+  item with `Math.random` before each run and writes the same keys. Nothing
+  leaves the page.
 - The name card saves the player name in `sl.name` and fills the game's own
   `#nick` input box on boot. The name line reads the game's own `window.my_nick`
   value. It sends no network request.
@@ -132,8 +136,11 @@ Do not open a public issue for a vulnerability.
   missing). A disabled button is never clicked. Nothing leaves the page.
 - The champion message setting lives in `sl.ui` (`championMsg`, up to 140
   chars). On a win the script writes it into the game's own `window.victory`
-  (`#victory`) text box before Save Message is pressed. The champion win
-  record is stored in `sl.champ` (`{ wins, best }`). Nothing is uploaded.
+  (`#victory`) text box before Save Message is pressed. The first champion
+  frame clears old text from the last win. When `championMsg` is empty, the
+  script does not overwrite text typed by hand in that box before the Save
+  Message click. The champion win record is stored in `sl.champ` (`{ wins,
+  best }`). Nothing is uploaded.
 - On the champion screen the script reads `window.want_victory_message`,
   `window.victory_score`, `window.victory_nick` and `window.victory`. With **champion continue**
   on it presses the game's Save Message button (`window.save_btn.elem` or the

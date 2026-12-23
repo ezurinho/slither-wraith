@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.62.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.63.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.62.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.63.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -85,7 +85,9 @@ out the autopilot stops.
   presses Save Message after 1.2-2.4 s so full auto keeps going. **shot on
   champion** (off by default) saves one PNG of the win. The **champion message**
   row in the loop section (140 chars) is filled into the game Save Message box
-  on a win. The lifetime card keeps `champion wins N · best X`, and with sound
+  on a win. When the saved message is empty, text typed by hand on the win
+  screen is kept when Save Message is pressed; a saved message replaces it.
+  The lifetime card keeps `champion wins N · best X`, and with sound
   cues on a rising champion cue plays when the win screen opens. The rows sit in
   the loop section.
 - **Team mode**: when the game is in team mode the diagnostics row shows
@@ -182,8 +184,8 @@ out the autopilot stops.
   `https://slither.io/i80124.txt`, the same file the game reads at boot, and
   falls back to the local `window.sos` list when those hooks are missing. The
   **best on join** row picks the active server with the lowest
-  ping before each auto join or auto restart. A server you picked by hand is
-  kept. IPv6 servers show with brackets, like `[2001:db8::1]:443`.
+  ping before each auto join, auto restart or auto reconnect. A server you
+  picked by hand is kept. IPv6 servers show with brackets, like `[2001:db8::1]:443`.
 - **Copy server** (`copy` in the server card): copies the current server
   address, or the forced next server while on the menu, to the clipboard so
   you can share it with friends. The address comes from `serverCopyText`.
@@ -200,7 +202,9 @@ out the autopilot stops.
   game `setSkin` while live.
 - **Cosmetic picker** (advanced, play tab, `cosmetic` card): shows the current
   accessory, the `prev cosmetic` and `next cosmetic` buttons cycle the
-  unlocked items from the game's `actco` list, and `none` removes it. Changes
+  unlocked items from the game's `actco` list, and `none` removes it. The
+  **random cosmetic** row (`cosmeticRandom`, off by default) picks a random
+  unlocked item before each run, so every race can look different. Changes
   write `localStorage.cosmetic` and set `slither.accessory` while live.
 - **Background picker** (advanced, play tab, `background` card): shows the
   current background and adds `game`, `black`, `slate`, `navy` and `moss`. The
@@ -219,9 +223,14 @@ out the autopilot stops.
   footer follow the current keys. `reset keys` puts every key back. Keys are
   saved in `sl.ui` and carried by export/import.
 - **Low graphics** (advanced, play tab, `low graphics` row): uses the game's
-  own low quality mode (`localStorage.qual`, `window.want_quality` and
-  `window.high_quality`) to raise fps. Off leaves the game quality alone. A
-  `low graphics` diagnostics pill shows while it is on.
+  own low quality mode to raise fps. Turning it on sets `localStorage.qual`
+  to `0`, `window.want_quality` to `0`, `window.high_quality` to false,
+  `window.gla` to `0`, `window.qsm` to `1.7` and `window.wdfg` to `0` at once,
+  the same values the game uses when a low quality session starts. Turning it
+  off puts `qual`, `want_quality`, `high_quality`, `gla` and `qsm` back and
+  keeps `wdfg` at `0`. When the row is off and was never turned on, the script
+  leaves the game quality alone. A `low graphics` diagnostics pill shows while
+  it is on.
 - **HUD toggle** (advanced, play tab): the **hud** row hides or shows the whole
   HUD (state, length, sparkline, radar, minimap and gauges). The stats strip and
   the radar and minimap rows keep their own switches.
@@ -440,6 +449,7 @@ every config key.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
 - **6.61.0 real Play button, joining state, champion message and win record**: auto join and auto restart now use the game's own `play_btn` button object and wait while `want_play` or `connecting` is true, so a disabled Play button is never clicked and a slow join does not count extra loops. The header tag and diagnostics row say `joining` / `game joining` while the next race loads. The menu guard also covers the code entry box (`entering_code`, `menu open · code`) and the skin builder (`building_skin`). New `champion message` row (`championMsg`, 140 chars) fills the game Save Message box (`#victory` / `window.victory`) on a win, and `sl.champ` keeps `champion wins N · best X` on the lifetime card. Sound cues add a rising `champion` cue. The `reset defaults` and `reset panel` buttons now share one row so both fit on screen. `setBoost` writes `slither.wmd` directly when the page has no `setAcceleration`. Tests: `tests/features661.test.js` (12 checks) and browser e2e block 10ae; 437 unit tests. Research note `docs/research/round-6.61.0.md` lists the sources.
+- **6.63.0 full low graphics, hand typed champion message, random cosmetic and reconnect best server**: turning on `low graphics` now sets the whole game low quality state at once (`window.gla` 0, `window.qsm` 1.7 and `window.wdfg` 0, on top of `localStorage.qual`, `window.want_quality` and `window.high_quality`), so the game slows its smooth quality at once instead of after a long wait. The champion screen keeps the message you type by hand when no saved champion message is set; a saved message still fills the box before Save Message is pressed. New `random cosmetic` row (`cosmeticRandom`, off by default) in the cosmetic card picks a random unlocked accessory before each run. The `best on join` row now also picks the best server before an auto reconnect. Tests: `tests/features663.test.js` (12 checks) and browser e2e block 10ag; 461 unit tests. Research note `docs/research/round-6.63.0.md` lists the sources.
 - **6.62.0 stop at goal, real server refresh, copy server, kill cue and stale champion fix**: the play tab adds a `stop at goal` row (`stopAtGoal`, off by default). When the session goal is reached while the bot is on, the autopilot halts once with state `GOAL` and the loop line reads `fullauto: stopped: goal · loop N`; start keeps playing and reset goal arms it again. The server `refresh` button now calls the page own `getData` and `loadSos` hooks to load a fresh `https://slither.io/i80124.txt` server list (local list as fallback), and the new `copy` button (`serverCopyText`) puts the current or forced server address on the clipboard to share with friends. Sound cues add a short rising `kill` cue, and the champion message box now clears old text when no saved message is set. Tests: `tests/features662.test.js` (12 checks) and browser e2e block 10af; 449 unit tests. Research note `docs/research/round-6.62.0.md` lists the sources.
 - **6.60.0 menu guard, champion screen, team mode and reset panel**: auto join and auto restart now stand down while the game shows the skin picker (`choosing_skin`), server picker (`choosing_server`), cosmetic picker (`selecting_cosmetic`) or the champion screen (`want_victory_message`), so the bot never presses Play over a menu. The champion screen shows a `champion · <score>` pill, logs `champion: you are the new champion`, and with `champion continue` on (default) presses the game's Save Message button after 1.2-2.4 s; `shot on champion` (off by default) saves one PNG of the win. Team mode shows a `team <a> · <b>` pill from `team1_score` / `team2_score`. The config tab adds a `reset panel` button that docks the panel back to the top right and clears `sl.panel`. Tests: `tests/features660.test.js` (12 checks) and browser e2e block 10ad; 425 unit tests. Research note `docs/research/round-6.60.0.md` lists the sources.
 - **6.59.0 real turn rate and heading, minimap size and custom accent color**: the planner now uses the game's own turn rate (`window.mamu`, `slither.scang`, `slither.spang`, about 1.72 rad/s for a small snake and lower for a big one) instead of the old 6.2 rad/s human rate, and starts from the real body heading (`slither.ang`) instead of the mouse angle, so turn cost, bait, the map and the radar arrow match the real snake. Pages without these values keep the old fallback. New `minimap size` slider in tuning (`minimapSize`, 100-220 px, default 140 px) resizes the HUD minimap. New `accent` row in the theme picker with a color input and a `theme accent` reset button (`accent`, `#rrggbb` or empty) overrides the accent color on the panel, HUD, stats strip, chip, recap and goal toast. Tests: `tests/features659.test.js` (16 checks) and browser e2e block 10ac; 413 unit tests. Research note `docs/research/round-6.59.0.md` lists the sources.
@@ -483,12 +493,14 @@ every config key.
 - Saved servers live in `localStorage["sl.srv"]` as up to 8 `ip:port` labels.
   Junk entries are dropped on load. Reset defaults keeps them.
 - `best on join` reads the game's own `window.sos` list. If the list is empty
-  or has no ping yet, it leaves the game choice alone.
+  or has no ping yet, it leaves the game choice alone. It also runs before an
+  auto reconnect.
 - The leaderboard card reads the game's own `lbn`, `lbp` and `lbs` rows. If the
   game renames them, the card says `leaderboard — no data`.
 - The player name lives in `localStorage["sl.name"]` (up to 24 chars). Reset
-  defaults keeps it. The cosmetic picker reads `window.accessories` and
-  `window.actco` and writes the game's own `localStorage.cosmetic` key. If
+  defaults keeps it. The cosmetic picker and the `random cosmetic` row read
+  `window.accessories` and `window.actco` and write the game's own
+  `localStorage.cosmetic` key. The random row only picks unlocked items. If
   `actco` is missing, it lists all 32 accessories; if `actco` has no unlocked
   item, it only offers `none`.
 - The e2e suite runs on a local replica of the game page. The domain check
@@ -503,7 +515,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # joins src/ into the userscript, then writes meta and SHA256SUMS.txt
-npm run check   # syntax, version sync and 449 unit tests
+npm run check   # syntax, version sync and 461 unit tests
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```
