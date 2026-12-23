@@ -291,7 +291,7 @@ function backupStore() {
 }
 
 test('the userscript carries ' + VERSION + ' and the search and backup hooks', () => {
-  assert.equal(VERSION, '6.69.0');
+  assert.equal(VERSION, '6.70.0');
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));
@@ -639,13 +639,13 @@ test('small wheel deltas collect into one zoom step', () => {
   assert.equal(CFG.zoom, 1.05);
 });
 
-test('the docs describe the 6.69.0 hooks in simple English', () => {
+test('the docs describe the 6.70.0 hooks in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.69.0.md'), 'utf8');
-  assert.ok(readme.includes('6.69.0'), 'README names 6.69.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.70.0.md'), 'utf8');
+  assert.ok(readme.includes('6.70.0'), 'README names 6.70.0');
   assert.ok(readme.includes('find a setting'), 'README mentions the settings search');
   assert.ok(readme.includes('backup') && readme.includes('restore'), 'README mentions backup and restore');
   assert.ok(readme.includes('slither-backup.json'), 'README names the backup file');
@@ -657,8 +657,8 @@ test('the docs describe the 6.69.0 hooks in simple English', () => {
   assert.ok(panel.includes('WHEEL_STEP') || panel.includes('trackpad'), 'PANEL lists the wheel step');
   assert.ok(security.includes('slither-backup.json'), 'SECURITY lists the backup file');
   assert.ok(security.includes('find a setting'), 'SECURITY lists the search box');
-  assert.ok(changelog.includes('## 6.69.0'), 'CHANGELOG has the 6.69.0 entry');
-  assert.ok(research.includes('6.69.0'), 'round 6.69.0 research note exists');
+  assert.ok(changelog.includes('## 6.70.0'), 'CHANGELOG has the 6.70.0 entry');
+  assert.ok(research.includes('6.70.0'), 'round 6.70.0 research note exists');
   assert.ok(meta.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
 });

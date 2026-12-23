@@ -131,6 +131,15 @@
     S.lowApplied = low;
     return low;
   }
+  // Game view filter: a CSS filter on the game canvas only. none leaves the
+  // view alone; the rest help on very bright or very dark screens.
+  function applyFilter() {
+    const cv = window.mc || (document.querySelector ? document.querySelector("canvas") : null);
+    if (!cv || !cv.style) return "";
+    const css = filterCss(CFG.filter);
+    if (cv.style.filter !== css) cv.style.filter = css;
+    return css;
+  }
   function setZoom(v, quiet) {
     const z = zoomValue(v);
     if (zoomValue(CFG.zoom) === z) return z;

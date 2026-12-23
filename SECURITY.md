@@ -51,6 +51,14 @@ Do not open a public issue for a vulnerability.
 - The last open tab is saved in `sl.ui` (`tab`); it only changes which panel
   tab shows first. Smooth zoom only changes how the local zoom value is
   written to the game scale.
+- The `stop at champion` row only changes the script's own autopilot state on
+  the champion screen the game already shows; it reads no new page value and
+  sends no network request.
+- The `today kills` line reads the script's own `sl.daily` totals; `kills` is
+  added from the script's own kill counter and nothing is uploaded.
+- The game view filter only sets a CSS `filter` on the game canvas element
+  (`window.mc` or the first canvas). It reads no page data, saves only the
+  filter name in `sl.ui` and sends no network request.
 - The `backup` button reads the script's own `sl.*` keys and saves them as a
   local `slither-backup.json` file (`{ app: "slither-wraith", version, at,
   data }`). The `restore` button writes keys back only from a file with that

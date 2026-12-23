@@ -238,6 +238,7 @@
   .sob-hist .empty{padding:6px 8px;font-size:10px;color:var(--dim)}
   .sob-causes{margin:2px 0 4px;font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums}
   .sob-goals{display:flex;flex-direction:column;gap:5px;margin:2px 0 7px}
+  .sob-daykills{margin:0 0 6px;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
   .sob-goal{display:grid;grid-template-columns:44px 1fr 62px;align-items:center;gap:7px;font-size:10px;color:var(--mut)}
   .sob-goal i{font-style:normal;color:var(--dim);letter-spacing:.04em}
   .sob-goal b{font-weight:600;font-size:10.5px;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
