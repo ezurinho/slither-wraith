@@ -113,17 +113,17 @@
     { id: "tune", label: "tune", title: "Steering, boost, health and trace" },
     { id: "config", label: "config", title: "Export, import and reset settings" },
   ];
-  let panelTab = "play";
+  let panelTab = normTab(CFG.tab);
   const tabs = node("div", "sob-tabs");
   tabs.setAttribute("role", "tablist");
   tabs.setAttribute("aria-label", "Panel tabs");
   const tabBtns = {};
-  TABS.forEach(function (t) {
+  TABS.forEach(function (t, i) {
     const b = node("button", "sob-tab", t.label);
     b.type = "button";
     b.setAttribute("role", "tab");
     b.setAttribute("data-tab-option", t.id);
-    b.title = t.title;
+    b.title = t.title + " (key " + (i + 1) + ")";
     b.addEventListener("click", function () {
       clearSearch();
       setTab(t.id);
@@ -259,7 +259,7 @@
       if (searchInput.focus) searchInput.focus();
     } catch (e) {}
   });
-  let lastTab = "play";
+  let lastTab = panelTab;
   const tabScroll = {};
   function setTab(id) {
     panelTab = tabBtns[id] ? id : "play";
@@ -273,6 +273,10 @@
       tabScroll[lastTab] = body.scrollTop || 0;
       lastTab = panelTab;
       body.scrollTop = tabScroll[panelTab] || 0;
+      if (CFG.tab !== panelTab) {
+        CFG.tab = panelTab;
+        saveCfg();
+      }
     }
   }
   function subHead(text) {
@@ -481,6 +485,17 @@
   serverSavedRow.appendChild(serverRefresh);
   serverSavedRow.appendChild(serverCopy);
   const serverSavedBox = node("div", "sob-srv-saved");
+  const serverFilterRow = node("div", "sob-srv-row sob-srv-filter-row");
+  const serverFilter = document.createElement("input");
+  serverFilter.type = "text";
+  serverFilter.className = "sob-srv-filter";
+  serverFilter.placeholder = "filter servers";
+  serverFilter.title = "Type an ip, a port or #id to find a server in the full list";
+  serverFilter.setAttribute("aria-label", "Filter servers");
+  serverFilter.spellcheck = false;
+  const serverCount = node("span", "sob-srv-count", "");
+  serverFilterRow.appendChild(serverFilter);
+  serverFilterRow.appendChild(serverCount);
   const rBestJoin = checkRow("best on join", () => CFG.autoBestServer === true, (v) => (CFG.autoBestServer = v));
   rBestJoin.title = "Before each auto join, auto restart or auto reconnect, pick the active server with the lowest ping";
   const rSortPlayers = checkRow("sort by players", () => CFG.serverSortPlayers === true, (v) => {
@@ -735,12 +750,18 @@
   bgPickRow.appendChild(bgPick);
   let srvAt = 0;
   let srvSig = "";
+  function serverMatch(s, q) {
+    const hay = (s.label + " #" + (s.sid > 0 ? s.sid : "")).toLowerCase();
+    return hay.indexOf(q) >= 0;
+  }
   function refreshServerList(force) {
     const t = now();
     if (!force && t - srvAt < 2000) return;
     srvAt = t;
-    const list = serverList(window, 4, CFG.serverSortPlayers === true);
-    const sig = list.map(function (s) { return s.label + ":" + s.ptm + ":" + s.ac + ":" + s.sid; }).join("|");
+    const all = serverList(window, 1000, CFG.serverSortPlayers === true);
+    const q = String(S.srvFilter || "").trim().toLowerCase();
+    const list = q ? all.filter(function (s) { return serverMatch(s, q); }).slice(0, 12) : all.slice(0, 4);
+    const sig = q + "|" + all.length + "|" + list.map(function (s) { return s.label + ":" + s.ptm + ":" + s.ac + ":" + s.sid; }).join("|");
     if (!force && sig === srvSig) return;
     srvSig = sig;
     if (typeof serverBox.replaceChildren === "function") serverBox.replaceChildren();
@@ -748,12 +769,22 @@
       serverBox.children = [];
       serverBox.innerHTML = "";
     }
-    if (!list.length) {
+    if (!all.length) {
       const has = window.sos && window.sos.length;
       serverBox.appendChild(node("div", "sob-srv-now", has ? "no servers" : "server list loading"));
+      serverCount.textContent = "";
       refreshSavedServers();
       return;
     }
+    if (!list.length) {
+      serverBox.appendChild(node("div", "sob-srv-now", "no server matches"));
+      serverCount.textContent = "0 of " + all.length + " servers";
+      refreshSavedServers();
+      return;
+    }
+    serverCount.textContent = q
+      ? list.length + " of " + all.length + " servers"
+      : all.length + (all.length === 1 ? " server" : " servers");
     list.forEach(function (s) {
       const b = node("button", "sob-srv");
       b.type = "button";
@@ -770,6 +801,10 @@
     });
     refreshSavedServers();
   }
+  serverFilter.addEventListener("input", function () {
+    S.srvFilter = String(serverFilter.value == null ? "" : serverFilter.value);
+    refreshServerList(true);
+  });
   const rStats = checkRow("stats strip", () => CFG.stats, (v) => (CFG.stats = v));
   const rFull = checkRow("full auto", () => CFG.fullAuto, (v) => (CFG.fullAuto = v));
   rFull.title = "Play nonstop: start from the menu by itself, rejoin after every death with backoff, stop on the daily budget or loop cap";
@@ -1343,6 +1378,8 @@
   sRadarRange.title = "Radar span and food sense range in pixels: bigger sees more, smaller sees closer";
   const rWheel = checkRow("wheel zoom", () => CFG.wheelZoom !== false, (v) => (CFG.wheelZoom = v));
   rWheel.title = "Use the mouse wheel over the game to change the view zoom; z / x / c also work";
+  const rSmooth = checkRow("smooth zoom", () => CFG.smoothZoom !== false, (v) => (CFG.smoothZoom = v));
+  rSmooth.title = "Glide the zoom to the new level instead of jumping";
   const zoomReset = node("button", "sob-mini", "reset zoom");
   zoomReset.type = "button";
   zoomReset.title = "Set the view zoom back to 1.00x";
@@ -1399,13 +1436,24 @@
   const cfgRestore = node("button", "sob-mini", "restore");
   cfgRestore.type = "button";
   cfgRestore.title = "Load the backup JSON in the box and put all data back";
+  const cfgLoad = node("button", "sob-mini", "load file");
+  cfgLoad.type = "button";
+  cfgLoad.title = "Read a config or backup JSON file into the box";
+  const cfgFile = document.createElement("input");
+  cfgFile.type = "file";
+  cfgFile.className = "sob-file";
+  cfgFile.accept = ".json,application/json";
+  cfgFile.style.display = "none";
+  cfgFile.setAttribute("aria-label", "Load config or backup file");
   const cfgRow = node("div", "sob-cfg-row");
   cfgRow.appendChild(cfgBackup);
   cfgRow.appendChild(cfgRestore);
+  cfgRow.appendChild(cfgLoad);
   cfgSec.appendChild(cfgExport);
   cfgSec.appendChild(cfgImport);
   cfgSec.appendChild(cfgDownload);
   cfgSec.appendChild(cfgRow);
+  cfgSec.appendChild(cfgFile);
   const cfgIo = document.createElement("textarea");
   cfgIo.className = "sob-io";
   cfgIo.rows = 3;
@@ -1419,6 +1467,31 @@
     cfgRestore.textContent = "restore";
     cfgRestore.className = "sob-mini";
     clearTimeout(restoreTimer);
+  }
+  function armRestore() {
+    restoreArmed = true;
+    cfgRestore.textContent = "press again";
+    cfgRestore.className = "sob-mini on";
+    clearTimeout(restoreTimer);
+    restoreTimer = setTimeout(disarmRestore, 4000);
+  }
+  function loadFileText(text) {
+    const raw = String(text == null ? "" : text).trim();
+    if (!raw) return "bad file";
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      return "bad file";
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return "bad file";
+    cfgIo.value = raw;
+    if (isBackup(parsed)) {
+      armRestore();
+      return "file loaded \u00b7 press restore";
+    }
+    disarmRestore();
+    return "file loaded \u00b7 press import";
   }
   cfgIo.addEventListener("input", function () {
     if (restoreArmed) disarmRestore();
@@ -1444,6 +1517,7 @@
     if (importCfg(cfgIo.value)) {
       pickOpen = false;
       syncPanel();
+      panelTab = normTab(CFG.tab);
       applyTheme();
       applyVisibility();
       clearSearch();
@@ -1463,14 +1537,32 @@
     const ok = downloadText("slither-backup.json", cfgIo.value, "application/json");
     flashSaved(ok ? "backup saved" : "no download");
   });
+  cfgLoad.addEventListener("click", function () {
+    try { cfgFile.value = ""; } catch (e) {}
+    if (typeof cfgFile.click === "function") cfgFile.click();
+  });
+  cfgFile.addEventListener("change", function () {
+    const f = cfgFile.files && cfgFile.files[0];
+    if (!f) return;
+    const done = function (text) {
+      flashSaved(loadFileText(text));
+      try { cfgFile.value = ""; } catch (e) {}
+    };
+    if (typeof f.text === "function") {
+      f.text().then(done).catch(function () { flashSaved("bad file"); });
+    } else if (typeof FileReader === "function") {
+      const fr = new FileReader();
+      fr.onload = function () { done(fr.result); };
+      fr.onerror = function () { flashSaved("bad file"); };
+      fr.readAsText(f);
+    } else {
+      flashSaved("bad file");
+    }
+  });
   cfgRestore.addEventListener("click", function () {
     if (!restoreArmed) {
-      restoreArmed = true;
-      cfgRestore.textContent = "press again";
-      cfgRestore.className = "sob-mini on";
+      armRestore();
       flashSaved("press again to restore");
-      clearTimeout(restoreTimer);
-      restoreTimer = setTimeout(disarmRestore, 4000);
       return;
     }
     disarmRestore();
@@ -1699,6 +1791,7 @@
   body.appendChild(rCloseWarn);
   body.appendChild(subServer);
   body.appendChild(serverNow);
+  body.appendChild(serverFilterRow);
   body.appendChild(serverBox);
   body.appendChild(serverRow);
   body.appendChild(serverSavedRow);
@@ -1771,6 +1864,7 @@
   body.appendChild(sMinimapSize);
   body.appendChild(sRadarRange);
   body.appendChild(rWheel);
+  body.appendChild(rSmooth);
   body.appendChild(sBoostGap);
   body.appendChild(sBoostDuty);
   body.appendChild(sBoostMin);
@@ -1808,9 +1902,9 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, rMoving, subLoop, rFull, sLoopCap, rJoin, sJoinWait, rTilt, sTiltMax, rRestart, rReconnect, rChampion, rChampionMsg, rBg, rAwake, subSafe, rEdge, rLag, rLow, rAutoLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, rStopGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rCloseWarn, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, rCosmetic, subBg, bgNow, bgBtns, bgPickRow],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, rMoving, subLoop, rFull, sLoopCap, rJoin, sJoinWait, rTilt, sTiltMax, rRestart, rReconnect, rChampion, rChampionMsg, rBg, rAwake, subSafe, rEdge, rLag, rLow, rAutoLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, rStopGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rCloseWarn, subServer, serverNow, serverFilterRow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, rCosmetic, subBg, bgNow, bgBtns, bgPickRow],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, runBudget, sessCard, lbSec, lbBox, lbLine, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
-    tune: [tuneSec, sCaution, sLook, sWakeWait, sTurn, sClear, sZoom, sUiScale, sMinimapSize, sRadarRange, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, sDayBudget, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
+    tune: [tuneSec, sCaution, sLook, sWakeWait, sTurn, sClear, sZoom, sUiScale, sMinimapSize, sRadarRange, rWheel, rSmooth, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, sDayBudget, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, nameSec, nameRow, nameNow, keysSec, keysBox, keysLine, resetBtn, resetPanel],
   };
   Object.keys(TAB_OF).forEach(function (id) {
@@ -1822,7 +1916,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, subBg, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rMoving, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rCloseWarn, rStats, rHud, rJoin, sJoinWait, rRestart, rChampionMsg, rRadar, rMinimap, rWarn, rSessGoal, rStopGoal, rEdge, rLag, rLow, rAutoLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverCopy, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, rCosmetic, bgNow, bgBtns, bgBtnMap.game, bgBtnMap.black, bgBtnMap.slate, bgBtnMap.navy, bgBtnMap.moss, bgPickRow, bgPick, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sWakeWait, sTurn, sClear, sZoom, sUiScale, sMinimapSize, sRadarRange, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, sDayBudget, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameNow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn, resetPanel].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, subBg, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rMoving, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rCloseWarn, rStats, rHud, rJoin, sJoinWait, rRestart, rChampionMsg, rRadar, rMinimap, rWarn, rSessGoal, rStopGoal, rEdge, rLag, rLow, rAutoLow, rStuck, rCluster, rShield, serverNow, serverFilterRow, serverFilter, serverCount, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverCopy, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, rCosmetic, bgNow, bgBtns, bgBtnMap.game, bgBtnMap.black, bgBtnMap.slate, bgBtnMap.navy, bgBtnMap.moss, bgPickRow, bgPick, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sWakeWait, sTurn, sClear, sZoom, sUiScale, sMinimapSize, sRadarRange, rWheel, rSmooth, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, sDayBudget, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameNow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn, resetPanel].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 

@@ -30,14 +30,18 @@ dot pulse stops too, including on pseudo-elements).
 | `p` | save the game canvas as a PNG screenshot |
 | mouse wheel | zoom in or out over the game (the `wheel zoom` row turns it off) |
 | `/` or Ctrl+K | put the cursor in the settings search box (advanced mode, panel open) |
-| Escape | close the open panel; a waiting rebind cancels first |
+| `1` / `2` / `3` / `4` | switch tabs in advanced mode: play, stats, tune, config (panel open, key not bound to an action) |
+| Escape | close the theme picker first, then the open panel; a waiting rebind cancels first |
 
 Hotkeys and the wheel zoom are ignored while typing in the config box, the
 session goal input or any other form control. Every key except the wheel can be
 changed in the `keys` card on the config tab. The defaults are in the table
 above; a key already in use swaps with the old key, Escape cancels a rebind and
-`reset keys` puts every key back. Escape closes the panel when it is open; a
-waiting rebind cancels first and form controls keep their own Escape. A
+`reset keys` puts every key back. Escape closes the panel when it is open;
+when the theme picker is open, Escape closes the picker first. A waiting
+rebind cancels first and form controls keep their own Escape. In advanced mode with the panel open, `1`, `2`, `3` and
+`4` switch tabs (play, stats, tune, config); a key bound to an action keeps
+its action and typing in a box is never touched. A
 trackpad sends many small wheel events, so the wheel collects them until
 `WHEEL_STEP` (60) before one zoom step; a mouse wheel notch (100 or 120) steps
 at once, and line-mode wheels count about 33 px per line.
@@ -80,12 +84,12 @@ at once, and line-mode wheels count about 33 px per line.
    - `stats`: session, today, run history, insights, weekly recap, records,
      last 14 days, lifetime, session goal.
    - `tune`: tuning sliders (including `zoom` 0.50x-1.50x, `wake wait`,
-     `radar range` and `daily budget`), `wheel zoom` row,
+     `radar range` and `daily budget`), `wheel zoom` row, `smooth zoom` row,
      `reset zoom` button, kill, health, steer trace.
-   - `config`: config export/import/download box with `backup` and `restore`
-     in a second row (`.sob-cfg-row`), `keys` card, keys line, reset defaults
-     and the `reset panel` button side by side (docks the panel back to the
-     top right and clears `sl.panel`).
+   - `config`: config export/import/download box with `backup`, `restore` and
+     `load file` in a second row (`.sob-cfg-row`), `keys` card, keys line,
+     reset defaults and the `reset panel` button side by side (docks the panel
+     back to the top right and clears `sl.panel`).
 3c. **settings search** (`.sob-search-row`, advanced only): sits right under
    the tabs with no `data-tab`, so it stays on every tab; simple mode hides it
    with CSS. The box (`.sob-search`, placeholder `find a setting`,
@@ -155,7 +159,13 @@ at once, and line-mode wheels count about 33 px per line.
    The **server** card (`.sob-srv-now`, `.sob-srv-box`, `.sob-srv-row`) shows
    the current server, a forced server for the next join, or `server auto`.
    The list reads `window.sos` (active, non-tainted servers only, sorted by
-   ping then players) and each `.sob-srv` button joins that server. Each row
+   ping then players) and each `.sob-srv` button joins that server. The
+   `filter servers` box (`.sob-srv-filter`, `aria-label="Filter servers"`) in
+   the `.sob-srv-filter-row` searches the full active list by ip, port or
+   `#id` and shows up to 12 matches; the count line (`.sob-srv-count`) reads
+   `3 of 48 servers`, `48 servers` with no filter, or `0 of 48 servers` with
+   `no server matches` in the box. The filter text lives in `S.srvFilter` and
+   stays across list refreshes. Each row
    title adds `· server #N` from the game `sid` when it is above zero. The `ip:port` input
    with `join`, `auto` and `best` buttons joins a custom server, clears the
    forced one, or joins the active server with the lowest ping. Pressing Enter
@@ -293,7 +303,12 @@ at once, and line-mode wheels count about 33 px per line.
     daily totals, champion wins, pace, budget left, name box, name chips,
     saved servers and panel dock; it says `restored` or `bad backup`. A
     restore keeps the run switch as it was and saves it. Typing in the box
-    disarms a waiting restore.
+    disarms a waiting restore. `load file` (the third button in
+    `.sob-cfg-row`) opens a hidden file input (`.sob-file`, `accept=".json,application/json"`)
+    and reads the picked file into the box: a backup file arms the restore
+    and says `file loaded · press restore`, a config file says
+    `file loaded · press import`, and junk says `bad file` and leaves the box
+    alone.
 18. **reset defaults** and the footer: key help, `session m:ss`, version link and the
     **update pill** (`#sob-upd.sob-upd-pill`, `data-state="idle|checking|ok|new|err"`,
     visible outside every card and never inside a menu): `check update` -> `checking` ->
@@ -323,6 +338,7 @@ at once, and line-mode wheels count about 33 px per line.
 | key | default | meaning |
 |---|---|---|
 | `theme` | `carbon` | `carbon`, `ember`, `moss`, `tide`, `light`, `rgb` |
+| `tab` | `play` | last open tab: `play`, `stats`, `tune` or `config`; junk falls back to `play`; reset defaults returns to `play` |
 | `enabled` | `true` | autopilot on / off |
 | `preset` | `normal` | `safe`, `normal`, `aggro`, `custom` |
 | `huntAssist` | `false` | intercept heading toward a smaller head; silent near the wall or under the lag guard |
@@ -348,6 +364,7 @@ at once, and line-mode wheels count about 33 px per line.
 | `human.respawnMin` / `human.respawnMax` | `400` / `1800` | wait after spawn before the bot starts to move in ms (slider `wake wait`, 0.4-1.8 s, step 0.1; sets the max and the min to about a fifth of it, never under 100 ms) |
 | `accent` | `""` | custom accent color as `#rrggbb`; empty keeps the skin accent; set from the color input in the theme picker and cleared by `theme accent` |
 | `wheelZoom` | `true` | the mouse wheel over the game changes the view zoom; off ignores the wheel |
+| `smoothZoom` | `true` | glide zoom changes to the new level in about 150 ms instead of jumping; off snaps at once |
 | `autoShot` | `false` | save a PNG when a run ends (not on the menu or an empty run) |
 | `autoShotKill` | `false` | save a PNG when a kill is recorded |
 | `autoShotBest` | `false` | save one PNG when a run beats the saved best (shares the shot with `autoShot`) |
@@ -404,7 +421,7 @@ run switch.
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 502 unit tests
+npm run check          # syntax, version sync, 510 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -446,7 +463,10 @@ zoom fix and the name line update fix. It also checks the settings search box
 (hits, count, clear, tab switch, simple mode, `/` and Ctrl+K), the backup and
 restore buttons with `slither-backup.json` and the two-click restore, the
 trackpad wheel step, Escape closing the panel and reset defaults keeping the
-run switch.
+run switch. It also checks the server filter (full list search, `#id`, count,
+no match, refresh), the `load file` button with a backup and a config file,
+the saved tab across import, reset and restore, the `1`-`4` tab keys, smooth
+zoom gliding and snapping, and Escape closing the theme picker first.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

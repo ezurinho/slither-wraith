@@ -188,6 +188,7 @@
     rStats._box.checked = !!CFG.stats;
     rHud._box.checked = CFG.hud !== false;
     rWheel._box.checked = CFG.wheelZoom !== false;
+    rSmooth._box.checked = CFG.smoothZoom !== false;
     rRadar._box.checked = !!CFG.radar;
     rWarn._box.checked = !!CFG.warnAlert;
     rSessGoal._box.checked = CFG.sessionGoal !== false;
@@ -332,6 +333,7 @@
     sanitizeCfg(CFG);
     CFG.enabled = wasEnabled;
     saveCfg();
+    panelTab = normTab(CFG.tab);
     S.runsLog = readRuns();
     S.life = readLife();
     S.champ = readChamp();

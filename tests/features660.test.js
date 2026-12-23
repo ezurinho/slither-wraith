@@ -208,11 +208,11 @@ function diagPill(app, prefix) {
   return diag.children.find((el) => el.textContent === prefix || el.textContent.startsWith(prefix + ' '));
 }
 
-test('the userscript carries 6.68.0 and exposes the round 13 helpers', () => {
-  assert.equal(VERSION, '6.68.0');
-  assert.ok(source.includes('// @version      6.68.0'));
-  assert.ok(source.includes('const VERSION = "6.68.0";'));
-  assert.ok(meta.includes('// @version      6.68.0'));
+test('the userscript carries 6.69.0 and exposes the round 13 helpers', () => {
+  assert.equal(VERSION, '6.69.0');
+  assert.ok(source.includes('// @version      6.69.0'));
+  assert.ok(source.includes('const VERSION = "6.69.0";'));
+  assert.ok(meta.includes('// @version      6.69.0'));
   const app = boot();
   for (const name of ['menuOpen', 'championInfo', 'teamInfo', 'championTick', 'saveButton', 'resetPanelPos']) {
     assert.equal(typeof app.hook.dbg[name], 'function', name + ' is exposed');
@@ -487,12 +487,12 @@ test('reset panel docks the panel back and clears the saved position', () => {
   assert.equal(app.hook.dbg.resetPanelPos(), true);
 });
 
-test('the docs describe the 6.68.0 hooks in simple English', () => {
+test('the docs describe the 6.69.0 hooks in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  assert.ok(readme.includes('6.68.0'), 'README names 6.68.0');
+  assert.ok(readme.includes('6.69.0'), 'README names 6.69.0');
   assert.ok(readme.includes('menu guard'), 'README mentions the menu guard');
   assert.ok(readme.includes('champion'), 'README mentions the champion screen');
   assert.ok(readme.includes('team mode'), 'README mentions the team mode pill');
@@ -506,5 +506,5 @@ test('the docs describe the 6.68.0 hooks in simple English', () => {
   assert.ok(security.includes('selecting_cosmetic'), 'SECURITY lists the cosmetic menu hook');
   assert.ok(security.includes('want_victory_message'), 'SECURITY lists the champion screen hook');
   assert.ok(security.includes('team_mode'), 'SECURITY lists the team mode hook');
-  assert.ok(changelog.includes('## 6.68.0'), 'CHANGELOG has the 6.68.0 entry');
+  assert.ok(changelog.includes('## 6.69.0'), 'CHANGELOG has the 6.69.0 entry');
 });

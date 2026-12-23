@@ -53,6 +53,7 @@
     pickOpen = false;
     saveCfg();
     syncPanel();
+    if (panelTab !== "play") setTab("play");
     if (CFG.enabled !== wasEnabled) {
       CFG.enabled = wasEnabled;
       saveCfg();
