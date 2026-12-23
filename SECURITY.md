@@ -30,7 +30,22 @@ Do not open a public issue for a vulnerability.
   a real mouse press. Hotkeys and the wheel zoom are ignored while typing in a
   form control. Held keys do not repeat actions; only zoom in and zoom out
   repeat. The keys card listens for one key while a rebind is waiting and
-  cancels on Escape. The key map is saved in `sl.ui`.
+  cancels on Escape. Escape closes the open panel when no rebind is waiting,
+  and `/` or Ctrl+K puts the cursor in the settings search box while the panel
+  is open in advanced mode. Small wheel deltas collect until `WHEEL_STEP` (60)
+  before one zoom step, so a trackpad swipe does not jump the zoom. The key map
+  is saved in `sl.ui`.
+- The settings search box (`find a setting`) only reads the text, title,
+  placeholder and aria label of the script's own panel rows. While a query is
+  active it sets `data-search` on its own panel and moves `data-tab` on its own
+  rows so the tab CSS hides the rest; clearing puts every `data-tab` back. It
+  saves nothing, reads no game value and sends no network request.
+- The `backup` button reads the script's own `sl.*` keys and saves them as a
+  local `slither-backup.json` file (`{ app: "slither-wraith", version, at,
+  data }`). The `restore` button writes keys back only from a file with that
+  shape and only when each value is a string with valid JSON (the name is a
+  plain string, and `sl.ui` must be an object); it keeps the run switch and
+  saves it. Nothing is uploaded.
 - It asks for a screen wake lock only when the **keep awake** row is on. The
   lock is released when the tab is hidden, the bot stops or the row is off.
 - It writes the game view scale (`window.gsc` and `window.desired_gsc`) only

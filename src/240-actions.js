@@ -47,10 +47,16 @@
   mainBtn.addEventListener("click", toggleBot);
 
   resetBtn.addEventListener("click", function () {
+    const wasEnabled = CFG.enabled;
+    if (S.rebind) cancelRebind();
     Object.assign(CFG, DEFAULTS, { human: Object.assign({}, HUMAN_DEFAULTS) });
     pickOpen = false;
     saveCfg();
     syncPanel();
+    if (CFG.enabled !== wasEnabled) {
+      CFG.enabled = wasEnabled;
+      saveCfg();
+    }
     applyTheme();
     applyVisibility();
     paint();

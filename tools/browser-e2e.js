@@ -2414,6 +2414,402 @@ async function main() {
   assert.equal(nextUi10.name.clear, 'name \u2014', 'the name line clears right away');
   assert.equal(nextUi10.name.nickAfter, '');
 
+  // 10al. Settings search, backup and restore, trackpad wheel zoom, Escape close and reset defaults run switch (6.68.0).
+  const nextUi11 = await evaluate(`(async () => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const out = {};
+    const body = document.querySelector('.sob-body');
+    const panel = document.querySelector('.sob-panel');
+    const keys = ['sl.ui', 'sl.sess', 'sl.runs', 'sl.life', 'sl.daily', 'sl.goalhist', 'sl.name', 'sl.names', 'sl.srv', 'sl.pace', 'sl.champ', 'sl.panel'];
+    const orig = {};
+    keys.forEach((k) => { orig[k] = localStorage.getItem(k); });
+    const prevCfg = JSON.parse(JSON.stringify(CFG));
+    const prevMode = CFG.mode;
+    const prevPlaying = window.playing;
+    const prevZoom = CFG.zoom;
+    const prevZoomApplied = S.zoomApplied;
+    const prevGsc = window.gsc;
+    const prevDesired = window.desired_gsc;
+    const prevRuns = S.runsLog;
+    const prevLife = JSON.parse(JSON.stringify(S.life));
+    const prevDaily = JSON.parse(JSON.stringify(S.daily));
+    const prevChamp = JSON.parse(JSON.stringify(S.champ));
+    const prevPace = S.pace;
+    const prevBudget = S.budgetLeft;
+    const prevDisplay = panel.style.display;
+    const prevLeft = panel.style.left;
+    const prevTop = panel.style.top;
+    const prevRight = panel.style.right;
+    const modeBtn = document.querySelector('.sob-mode');
+    if (modeBtn && modeBtn.textContent !== 'advanced') modeBtn.click();
+    const tabs = document.querySelector('.sob-tabs');
+    const searchRow = document.querySelector('.sob-search-row');
+    const searchInput = document.querySelector('.sob-search');
+    const searchCount = document.querySelector('.sob-search-n');
+    const searchClear = document.querySelector('.sob-search-x');
+    const sliderBy = (label) => [...document.querySelectorAll('.sob-slider')].find((s) => s.children[0] && s.children[0].children[0] && s.children[0].children[0].textContent === label);
+    const rowBy = (label) => [...document.querySelectorAll('.sob-row')].find((r) => r.textContent.trim() === label);
+    const zoomSlider = sliderBy('zoom');
+    const radarSlider = sliderBy('radar range');
+    const boostRow = rowBy('boost');
+    const wheelRow = rowBy('wheel zoom');
+    const tuneSec = [...document.querySelectorAll('.sob-sec')].find((s) => s.textContent.startsWith('tuning'));
+    const vis = (el) => (el ? getComputedStyle(el).display : null);
+    const type = (v) => {
+      searchInput.value = v;
+      searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    out.prev = { zoom: prevZoom, enabled: prevCfg.enabled };
+    out.search = {
+      hasRow: !!searchRow,
+      nextToTabs: !!searchRow && !!tabs && searchRow.previousElementSibling === tabs,
+      tab: searchRow ? searchRow.getAttribute('data-tab') : 'x',
+      adv: searchRow ? searchRow.getAttribute('data-adv') : 'x',
+      placeholder: searchInput ? searchInput.placeholder : '',
+      aria: searchInput ? searchInput.getAttribute('aria-label') : '',
+      clearAria: searchClear ? searchClear.getAttribute('aria-label') : '',
+    };
+    type('zoom');
+    out.search.zoom = {
+      flag: panel.dataset.search || '',
+      count: searchCount.textContent,
+      zoomTab: zoomSlider.getAttribute('data-tab'),
+      zoomVis: vis(zoomSlider),
+      boostTab: boostRow.getAttribute('data-tab'),
+      boostVis: vis(boostRow),
+    };
+    type('wheel zoom');
+    out.search.wheel = {
+      wheelTab: wheelRow.getAttribute('data-tab'),
+      wheelVis: vis(wheelRow),
+      secTab: tuneSec.getAttribute('data-tab'),
+      secVis: vis(tuneSec),
+      boostVis: vis(boostRow),
+    };
+    type('zzzz no such setting');
+    out.search.none = { count: searchCount.textContent, zoomVis: vis(zoomSlider), boostVis: vis(boostRow) };
+    searchClear.click();
+    out.search.cleared = {
+      flag: panel.dataset.search || '',
+      count: searchCount.textContent,
+      value: searchInput.value,
+      focused: document.activeElement === searchInput,
+      zoomTab: zoomSlider.getAttribute('data-tab'),
+      boostTab: boostRow.getAttribute('data-tab'),
+      secTab: tuneSec.getAttribute('data-tab'),
+      zoomVis: vis(zoomSlider),
+      boostVis: vis(boostRow),
+    };
+    type('radar range');
+    out.search.radar = { count: searchCount.textContent, radarTab: radarSlider.getAttribute('data-tab'), radarVis: vis(radarSlider), boostVis: vis(boostRow) };
+    searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    out.search.escBox = { flag: panel.dataset.search || '', value: searchInput.value, saved: document.querySelector('.sob-saved').textContent, radarTab: radarSlider.getAttribute('data-tab') };
+    type('zoom');
+    const statsTab = tabs && [...tabs.querySelectorAll('button')].find((b) => b.textContent === 'stats');
+    if (statsTab) statsTab.click();
+    out.search.tabSwitch = { flag: panel.dataset.search || '', tab: body.dataset.tab, zoomTab: zoomSlider.getAttribute('data-tab') };
+    const playTab = tabs && [...tabs.querySelectorAll('button')].find((b) => b.textContent === 'play');
+    if (playTab) playTab.click();
+    searchInput.blur();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }));
+    out.search.slash = document.activeElement === searchInput;
+    searchInput.blur();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));
+    out.search.ctrlK = document.activeElement === searchInput;
+    searchInput.blur();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    out.search.escPanel = panel.style.display;
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'F7', bubbles: true, cancelable: true }));
+    out.search.f7 = panel.style.display;
+    if (modeBtn) modeBtn.click();
+    out.search.simple = { mode: CFG.mode, rowVis: vis(searchRow) };
+    if (modeBtn) modeBtn.click();
+    out.search.advAgain = { mode: CFG.mode, rowVis: vis(searchRow) };
+
+    // Backup and restore.
+    const d = new Date();
+    const dayKey = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    const known = {
+      runs: JSON.stringify([{ len: 777, peak: 777, ms: 30000, cause: 'enemy', at: 123 }]),
+      name: 'bo',
+      names: JSON.stringify(['bo']),
+      life: JSON.stringify({ runs: 4, best: 777, ms: 90000, kills: 3, causes: { wall: 1, enemy: 3, menu: 0 } }),
+      daily: JSON.stringify({ days: { '2026-12-23': { runs: 2, best: 777, ms: 30000 } } }),
+      champ: JSON.stringify({ wins: 2, best: 6000 }),
+      pace: JSON.stringify({ len: 777, ms: 30000, pts: [[0, 100], [2000, 400]] }),
+      goalhist: JSON.stringify({ count: 3, lastAt: 123, lastMode: 'kills', lastTarget: 4 }),
+      srv: JSON.stringify(['5.6.7.8:443']),
+      sess: JSON.stringify({ d: dayKey, ms: 60000, cap: 3600000 }),
+      panel: JSON.stringify({ left: 40, top: 40 }),
+    };
+    localStorage.setItem('sl.runs', known.runs);
+    localStorage.setItem('sl.name', known.name);
+    localStorage.setItem('sl.names', known.names);
+    localStorage.setItem('sl.life', known.life);
+    localStorage.setItem('sl.daily', known.daily);
+    localStorage.setItem('sl.champ', known.champ);
+    localStorage.setItem('sl.pace', known.pace);
+    localStorage.setItem('sl.goalhist', known.goalhist);
+    localStorage.setItem('sl.srv', known.srv);
+    localStorage.setItem('sl.sess', known.sess);
+    localStorage.setItem('sl.panel', known.panel);
+    const cfgSec = [...document.querySelectorAll('.sob-sec')].find((s) => /^config/.test(s.textContent));
+    const cfgRow = cfgSec ? cfgSec.querySelector('.sob-cfg-row') : null;
+    const backupBtn = cfgRow ? [...cfgRow.querySelectorAll('button')].find((b) => b.textContent === 'backup') : null;
+    const restoreBtn = cfgRow ? [...cfgRow.querySelectorAll('button')].find((b) => b.textContent === 'restore') : null;
+    const cfgIo = document.querySelector('.sob-io');
+    const importBtn = cfgSec ? [...cfgSec.querySelectorAll('button')].find((b) => b.textContent === 'import') : null;
+    const got = {};
+    const origCreate = URL.createObjectURL;
+    const origClick = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = function (b) { got.blob = b; return 'blob:stub'; };
+    HTMLAnchorElement.prototype.click = function () { got.name = this.download; };
+    if (backupBtn) backupBtn.click();
+    URL.createObjectURL = origCreate;
+    HTMLAnchorElement.prototype.click = origClick;
+    let parsed = null;
+    try { parsed = JSON.parse(got.blob ? await got.blob.text() : '{}'); } catch (e) {}
+    out.backup = {
+      hasRow: !!cfgRow,
+      inSec: !!cfgRow && cfgRow.parentNode === cfgSec,
+      hasBackup: !!backupBtn,
+      hasRestore: !!restoreBtn,
+      backupTitle: backupBtn ? backupBtn.title : '',
+      restoreTitle: restoreBtn ? restoreBtn.title : '',
+      name: got.name || '',
+      type: got.blob ? got.blob.type : null,
+      saved: document.querySelector('.sob-saved').textContent,
+      cfgTab: [...body.children].filter((el) => el.getAttribute && el.getAttribute('data-tab') === 'config').length,
+      app: parsed ? parsed.app : null,
+      version: parsed ? parsed.version : null,
+      keys: parsed && parsed.data ? Object.keys(parsed.data).sort() : [],
+      boxApp: (() => { try { return JSON.parse(cfgIo.value).app; } catch (e) { return null; } })(),
+    };
+    const backupText = cfgIo.value;
+    CFG.zoom = 1.3;
+    CFG.enabled = false;
+    h.save();
+    localStorage.setItem('sl.runs', '[]');
+    localStorage.setItem('sl.name', 'zz');
+    localStorage.setItem('sl.names', '[]');
+    S.runsLog = [];
+    S.life = { runs: 0, best: 0, ms: 0, kills: 0, causes: { wall: 0, enemy: 0, menu: 0 } };
+    S.daily = { days: {} };
+    S.champ = { wins: 0, best: 0 };
+    S.pace = null;
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    cfgIo.value = backupText;
+    if (restoreBtn) restoreBtn.click();
+    out.restore = {
+      armedText: restoreBtn ? restoreBtn.textContent : '',
+      armedClass: restoreBtn ? restoreBtn.className : '',
+      armedSaved: document.querySelector('.sob-saved').textContent,
+      zoomArmed: CFG.zoom,
+      runsArmed: localStorage.getItem('sl.runs'),
+    };
+    if (restoreBtn) restoreBtn.click();
+    const nameRow = document.querySelector('.sob-name-row');
+    const nameInput = nameRow ? nameRow.querySelector('.sob-name-input') : null;
+    out.restore.done = {
+      saved: document.querySelector('.sob-saved').textContent,
+      text: restoreBtn ? restoreBtn.textContent : '',
+      cls: restoreBtn ? restoreBtn.className : '',
+      zoom: CFG.zoom,
+      enabled: CFG.enabled,
+      savedEnabled: JSON.parse(localStorage.getItem('sl.ui') || '{}').enabled,
+      runs: S.runsLog.length,
+      runLen: S.runsLog[0] ? S.runsLog[0].len : 0,
+      lifeRuns: S.life.runs,
+      dayRuns: S.daily.days && S.daily.days['2026-12-23'] ? S.daily.days['2026-12-23'].runs : 0,
+      champWins: S.champ.wins,
+      paceLen: S.pace ? S.pace.len : 0,
+      name: localStorage.getItem('sl.name'),
+      names: localStorage.getItem('sl.names'),
+      goalhist: localStorage.getItem('sl.goalhist'),
+      srv: localStorage.getItem('sl.srv'),
+      nameBox: nameInput ? nameInput.value : null,
+      panelLeft: panel.style.left,
+      budgetLeft: S.budgetLeft,
+    };
+    cfgIo.value = backupText;
+    if (importBtn) importBtn.click();
+    out.restore.useRestore = { saved: document.querySelector('.sob-saved').textContent, zoom: CFG.zoom };
+    cfgIo.value = '{"app":"slither-wraith","data":{"sl.ui":"not json"}}';
+    if (restoreBtn) restoreBtn.click();
+    if (restoreBtn) restoreBtn.click();
+    out.restore.bad = { saved: document.querySelector('.sob-saved').textContent, zoom: CFG.zoom };
+    if (restoreBtn) restoreBtn.click();
+    cfgIo.dispatchEvent(new Event('input', { bubbles: true }));
+    out.restore.disarm = { text: restoreBtn ? restoreBtn.textContent : '', cls: restoreBtn ? restoreBtn.className : '' };
+
+    // Trackpad wheel step.
+    CFG.zoom = 1;
+    CFG.wheelZoom = true;
+    S.zoomApplied = false;
+    S.wheelAcc = 0;
+    const wheel = (dy) => document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, bubbles: true, cancelable: true }));
+    for (let i = 0; i < 7; i += 1) wheel(-8);
+    const small7 = { zoom: CFG.zoom, acc: S.wheelAcc };
+    wheel(-8);
+    const small8 = { zoom: CFG.zoom, acc: S.wheelAcc };
+    wheel(100);
+    const notchOut = CFG.zoom;
+    wheel(-100);
+    const notchIn = CFG.zoom;
+    out.wheel = { small7, small8, notchOut, notchIn };
+
+    // Reset defaults keeps the run switch.
+    CFG.enabled = false;
+    CFG.zoom = 1.3;
+    h.save();
+    const resetBtn = [...document.querySelectorAll('.sob-btn')].find((b) => b.textContent === 'reset defaults');
+    if (resetBtn) resetBtn.click();
+    out.reset = {
+      has: !!resetBtn,
+      enabled: CFG.enabled,
+      savedEnabled: JSON.parse(localStorage.getItem('sl.ui') || '{}').enabled,
+      zoom: CFG.zoom,
+    };
+
+    // Restore everything.
+    Object.assign(CFG, prevCfg);
+    CFG.human = JSON.parse(JSON.stringify(prevCfg.human));
+    CFG.keys = Object.assign({}, prevCfg.keys);
+    CFG.zoom = prevZoom;
+    S.zoomApplied = prevZoomApplied;
+    S.wheelAcc = 0;
+    if (prevGsc === undefined) { try { delete window.gsc; } catch (e) {} } else window.gsc = prevGsc;
+    if (prevDesired === undefined) { try { delete window.desired_gsc; } catch (e) {} } else window.desired_gsc = prevDesired;
+    S.runsLog = prevRuns;
+    S.life = prevLife;
+    S.daily = prevDaily;
+    S.champ = prevChamp;
+    S.pace = prevPace;
+    S.budgetLeft = prevBudget;
+    window.playing = prevPlaying;
+    panel.style.left = prevLeft;
+    panel.style.top = prevTop;
+    panel.style.right = prevRight;
+    if (modeBtn && modeBtn.textContent !== prevMode) modeBtn.click();
+    keys.forEach((k) => {
+      if (orig[k] === null) localStorage.removeItem(k); else localStorage.setItem(k, orig[k]);
+    });
+    h.dbg.clearSearch();
+    h.dbg.syncPanel();
+    h.dbg.applyTheme();
+    h.dbg.applyVisibility();
+    h.dbg.applyName();
+    if (nameInput) nameInput.value = orig['sl.name'] || '';
+    h.dbg.paint();
+    if (prevDisplay === 'none') panel.style.display = 'none'; else panel.style.display = prevDisplay;
+    return out;
+  })()`);
+  assert.equal(nextUi11.search.hasRow, true, 'the search row exists');
+  assert.equal(nextUi11.search.nextToTabs, true, 'the search row sits right under the tabs');
+  assert.equal(nextUi11.search.tab, null, 'the search row stays on every tab');
+  assert.equal(nextUi11.search.adv, null, 'the search row is not an advanced node');
+  assert.equal(nextUi11.search.placeholder, 'find a setting');
+  assert.equal(nextUi11.search.aria, 'Find a setting');
+  assert.equal(nextUi11.search.clearAria, 'Clear the search');
+  assert.equal(nextUi11.search.zoom.flag, '1');
+  assert.match(nextUi11.search.zoom.count, /^\d+ hits?$/);
+  assert.equal(nextUi11.search.zoom.zoomTab, 'play', 'a hit from the tune tab shows on the play tab');
+  assert.notEqual(nextUi11.search.zoom.zoomVis, 'none', 'the zoom slider shows while searching');
+  assert.equal(nextUi11.search.zoom.boostTab, '__none');
+  assert.equal(nextUi11.search.zoom.boostVis, 'none', 'a row that does not match is hidden');
+  assert.equal(nextUi11.search.wheel.wheelTab, 'play');
+  assert.notEqual(nextUi11.search.wheel.wheelVis, 'none');
+  assert.equal(nextUi11.search.wheel.secTab, 'play', 'the section header of a hit shows too');
+  assert.notEqual(nextUi11.search.wheel.secVis, 'none');
+  assert.equal(nextUi11.search.wheel.boostVis, 'none');
+  assert.equal(nextUi11.search.none.count, 'no hits');
+  assert.equal(nextUi11.search.none.zoomVis, 'none');
+  assert.equal(nextUi11.search.cleared.flag, '');
+  assert.equal(nextUi11.search.cleared.count, '');
+  assert.equal(nextUi11.search.cleared.value, '');
+  assert.equal(nextUi11.search.cleared.focused, true, 'the clear button puts the cursor back in the box');
+  assert.equal(nextUi11.search.cleared.zoomTab, 'tune');
+  assert.equal(nextUi11.search.cleared.boostTab, 'play');
+  assert.equal(nextUi11.search.cleared.secTab, 'tune');
+  assert.equal(nextUi11.search.cleared.zoomVis, 'none', 'the zoom slider goes back to the tune tab');
+  assert.notEqual(nextUi11.search.cleared.boostVis, 'none', 'the boost row is back on the play tab');
+  assert.equal(nextUi11.search.radar.count, '1 hit');
+  assert.equal(nextUi11.search.radar.radarTab, 'play');
+  assert.notEqual(nextUi11.search.radar.radarVis, 'none');
+  assert.equal(nextUi11.search.radar.boostVis, 'none');
+  assert.equal(nextUi11.search.escBox.flag, '');
+  assert.equal(nextUi11.search.escBox.value, '');
+  assert.equal(nextUi11.search.escBox.saved, 'search cleared');
+  assert.equal(nextUi11.search.escBox.radarTab, 'tune');
+  assert.equal(nextUi11.search.tabSwitch.flag, '');
+  assert.equal(nextUi11.search.tabSwitch.tab, 'stats');
+  assert.equal(nextUi11.search.tabSwitch.zoomTab, 'tune');
+  assert.equal(nextUi11.search.slash, true, 'slash focuses the search box');
+  assert.equal(nextUi11.search.ctrlK, true, 'Ctrl+K focuses the search box');
+  assert.equal(nextUi11.search.escPanel, 'none', 'Escape closes the panel');
+  assert.equal(nextUi11.search.f7, 'block', 'F7 opens it again');
+  assert.equal(nextUi11.search.simple.mode, 'simple');
+  assert.equal(nextUi11.search.simple.rowVis, 'none', 'simple mode hides the search row');
+  assert.equal(nextUi11.search.advAgain.mode, 'advanced');
+  assert.notEqual(nextUi11.search.advAgain.rowVis, 'none');
+  assert.equal(nextUi11.backup.hasRow, true, 'the backup row sits in the config card');
+  assert.equal(nextUi11.backup.inSec, true);
+  assert.equal(nextUi11.backup.hasBackup, true);
+  assert.equal(nextUi11.backup.hasRestore, true);
+  assert.match(nextUi11.backup.backupTitle, /slither-backup\.json/);
+  assert.match(nextUi11.backup.restoreTitle, /backup JSON/);
+  assert.equal(nextUi11.backup.name, 'slither-backup.json');
+  assert.equal(nextUi11.backup.type, 'application/json');
+  assert.equal(nextUi11.backup.saved, 'backup saved');
+  assert.equal(nextUi11.backup.cfgTab, 10, 'the backup row adds no body child');
+  assert.equal(nextUi11.backup.app, 'slither-wraith');
+  assert.equal(nextUi11.backup.version, PKG_VERSION);
+  assert.deepEqual(nextUi11.backup.keys, ['sl.champ', 'sl.daily', 'sl.goalhist', 'sl.life', 'sl.name', 'sl.names', 'sl.pace', 'sl.panel', 'sl.runs', 'sl.sess', 'sl.srv', 'sl.ui']);
+  assert.equal(nextUi11.backup.boxApp, 'slither-wraith');
+  assert.equal(nextUi11.restore.armedText, 'press again');
+  assert.equal(nextUi11.restore.armedClass, 'sob-mini on');
+  assert.equal(nextUi11.restore.armedSaved, 'press again to restore');
+  assert.equal(nextUi11.restore.zoomArmed, 1.3, 'the first click changes nothing');
+  assert.equal(nextUi11.restore.runsArmed, '[]');
+  assert.equal(nextUi11.restore.done.saved, 'restored');
+  assert.equal(nextUi11.restore.done.text, 'restore');
+  assert.equal(nextUi11.restore.done.cls, 'sob-mini');
+  assert.equal(nextUi11.restore.done.zoom, nextUi11.prev.zoom, 'the restored settings come back');
+  assert.equal(nextUi11.restore.done.enabled, false, 'a restore never flips the run switch');
+  assert.equal(nextUi11.restore.done.savedEnabled, false, 'the kept run switch is saved');
+  assert.equal(nextUi11.restore.done.runs, 1);
+  assert.equal(nextUi11.restore.done.runLen, 777);
+  assert.equal(nextUi11.restore.done.lifeRuns, 4);
+  assert.equal(nextUi11.restore.done.dayRuns, 2);
+  assert.equal(nextUi11.restore.done.champWins, 2);
+  assert.equal(nextUi11.restore.done.paceLen, 777);
+  assert.equal(nextUi11.restore.done.name, 'bo');
+  assert.equal(nextUi11.restore.done.names, '["bo"]');
+  assert.equal(nextUi11.restore.done.goalhist, '{"count":3,"lastAt":123,"lastMode":"kills","lastTarget":4}');
+  assert.equal(nextUi11.restore.done.srv, '["5.6.7.8:443"]');
+  assert.equal(nextUi11.restore.done.nameBox, 'bo', 'the name box follows the restored name');
+  assert.equal(nextUi11.restore.done.panelLeft, '40px', 'the saved panel position comes back');
+  assert.ok(nextUi11.restore.done.budgetLeft > 3400000 && nextUi11.restore.done.budgetLeft <= 3540000, 'the budget left follows the restored session');
+  assert.equal(nextUi11.restore.useRestore.saved, 'use restore', 'a backup pasted into the box is not imported as a config');
+  assert.equal(nextUi11.restore.useRestore.zoom, nextUi11.prev.zoom);
+  assert.equal(nextUi11.restore.bad.saved, 'bad backup');
+  assert.equal(nextUi11.restore.bad.zoom, nextUi11.prev.zoom);
+  assert.equal(nextUi11.restore.disarm.text, 'restore');
+  assert.equal(nextUi11.restore.disarm.cls, 'sob-mini');
+  assert.equal(nextUi11.wheel.small7.zoom, 1, 'seven small trackpad events do not step yet');
+  assert.equal(nextUi11.wheel.small7.acc, -56);
+  assert.equal(nextUi11.wheel.small8.zoom, 1.05, 'the eighth small event zooms once');
+  assert.equal(nextUi11.wheel.small8.acc, 0);
+  assert.equal(nextUi11.wheel.notchOut, 1, 'a mouse wheel notch zooms out at once');
+  assert.equal(nextUi11.wheel.notchIn, 1.05, 'a mouse wheel notch zooms in at once');
+  assert.equal(nextUi11.reset.has, true, 'the reset defaults button exists');
+  assert.equal(nextUi11.reset.enabled, false, 'a stopped bot stays stopped after reset defaults');
+  assert.equal(nextUi11.reset.savedEnabled, false, 'the kept run switch is saved');
+  assert.equal(nextUi11.reset.zoom, 1, 'the other settings go back to defaults');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
 
   // 1. Dark default.
@@ -5704,7 +6100,7 @@ async function main() {
   assert.equal(realUi.back.line, 'background game');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, kills goal, close warning, HUD kills line, name chips, server id refresh, join wait, wake wait, radar range, daily budget, config download, minimap death mark, skin picker zoom fix, name line fix, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, kills goal, close warning, HUD kills line, name chips, server id refresh, join wait, wake wait, radar range, daily budget, config download, minimap death mark, skin picker zoom fix, name line fix, settings search, backup and restore, trackpad wheel step, Escape close, reset defaults run switch, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();
