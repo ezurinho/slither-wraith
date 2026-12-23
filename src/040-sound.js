@@ -457,6 +457,7 @@
     c.sound = c.sound === true;
     num("soundVol", 0, 1);
     num("zoom", 0.5, 1.5);
+    num("uiScale", 0.8, 1.4);
     c.wheelZoom = c.wheelZoom !== false;
     c.autoShot = c.autoShot === true;
     c.autoShotKill = c.autoShotKill === true;

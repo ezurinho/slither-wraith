@@ -64,9 +64,11 @@
     }
   }
 
-  // View zoom: the game reads gsc (and desired_gsc) as its scale. 1.00 leaves
+  // View zoom: the game reads gsc (and desired_gsc) as its scale and moves it
+  // toward its own target zoom for the current length. The slider is relative
+  // to that target, so 1.00x is the game default at any length. 1.00 leaves
   // the game alone; any other value is written every frame so the game cannot
-  // reset it. Back at 1.00 the scale is restored once.
+  // reset it. Back at 1.00 the scale snaps to the game target once.
   const ZOOM_MIN = 0.5;
   const ZOOM_MAX = 1.5;
   const ZOOM_STEP = 0.05;
@@ -77,9 +79,17 @@
   function applyZoom() {
     const z = zoomValue(CFG.zoom);
     if (z === 1 && !S.zoomApplied) return;
-    window.gsc = z;
-    window.desired_gsc = z;
-    S.zoomApplied = z !== 1;
+    const base = gameZoom(window);
+    if (z === 1) {
+      window.gsc = base;
+      window.desired_gsc = base;
+      S.zoomApplied = false;
+      return;
+    }
+    const v = Math.round(z * base * 10000) / 10000;
+    window.gsc = v;
+    window.desired_gsc = v;
+    S.zoomApplied = true;
   }
 
   // Low graphics: use the game's own quality flag. Off leaves the game alone

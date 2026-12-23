@@ -198,6 +198,9 @@
     });
     sTiltMax._input.value = String(sTiltMax._get());
     sTiltMax._val.textContent = sTiltMax._fmt(sTiltMax._get());
+    sUiScale._input.value = String(sUiScale._get());
+    sUiScale._val.textContent = sUiScale._fmt(sUiScale._get());
+    applyUiScale();
     ["safe", "normal", "aggro"].forEach(function (n) {
       segBtns[n].className = CFG.preset === n ? "on" : "";
     });
@@ -211,6 +214,18 @@
       if (S.rebind !== a) keyBtns[a].textContent = keyLabel(keyFor(a));
     });
     if (keyHelp) keyHelp.innerHTML = keyHelpHtml();
+  }
+
+  // UI scale: the panel, HUD, stats strip, chip, recap and goal toast share
+  // one zoom factor. 1.00 leaves the styles alone; lower fits small screens.
+  function applyUiScale() {
+    const n = Number(CFG.uiScale);
+    const s = Number.isFinite(n) ? Math.round(clamp(n, 0.8, 1.4) * 100) / 100 : 1;
+    const v = s === 1 ? "" : String(s);
+    [hud, panel, chip, stats, recap, goalToast].forEach(function (el) {
+      if (el && el.style) el.style.zoom = v;
+    });
+    return s;
   }
 
   function applyVisibility() {

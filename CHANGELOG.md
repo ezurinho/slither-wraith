@@ -1,5 +1,17 @@
 # Changelog
 
+## 6.58.0 - 2026-12-23
+
+- **Fix: real game fps.** The game counts redraw calls in `window.fps` and resets the count every second at `window.lrd_mtm`. New `gameFps(win, nowMs)` returns the game rate since the last reset. The stats strip, health card, fps pill and lag guard use it when it is present, and fall back to the script frame count. The fps cell title says `Game fps from the game loop` or `Script frame rate`.
+- **Game lag pill.** New `gameLag(win)` reads `window.lagging` and `window.lag_mult`. A `game lag` diagnostics pill shows while the game itself reports lag, with `· x0.6` when the game slows the simulation.
+- **Fix: relative zoom.** The game moves `gsc` toward its own target zoom for the current length (`0.64285 + 0.514285714 / max(1, (sct + 16) / 36)`). New `gameZoom(win)` returns that target. The zoom slider is now relative to it, so 1.00x is the game default at any length and 1.00x snaps back to the game target instead of drifting slowly.
+- **Server id.** New `serverId(win)` reads `window.real_sid`. The server pill and server card add `· #N`, like the game's own `server N` label.
+- **Live nick.** New `liveNick(win)` and `nameNowText()` read `window.my_nick`. The name card adds a `name <saved> · live <nick>` line.
+- **UI scale.** New `ui scale` slider in tuning (`uiScale`, 0.80x-1.40x, default 1.00x) scales the panel, HUD, stats strip, chip, death recap and goal toast. Saved in `sl.ui` and carried by export/import.
+- **Biggest lobby.** The rank title adds `· biggest N` from `window.biggest_slither_count` when it is larger than the current lobby.
+- Research note `docs/research/round-6.58.0.md` lists the sources (current slither.io game script, NTL MOD help page, DXXTHLY SlitherModMenu, 143X mod menu, SlitherPlus, Slither.io auto respawn, slitherio-bot game variables docs).
+- Tests: `tests/features658.test.js` (13 checks) and `tools/browser-e2e.js` block 10ab (real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby); 397 unit tests. Version bumped to 6.58.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.57.0 - 2026-12-23
 
 - **Fix: real length.** The game shows `Math.floor((fpsls[sct + rsc] + fam / fmlts[sct + rsc] - 1) * 15 - 5)`, not `sct * 10`. New `lengthOf(self, win)` reads the game `fpsls` and `fmlts` tables, `sct`, `rsc` and `fam` and returns the same number the game shows. The stats strip, peak, best run, goals, history, records, recap, HUD and pace now use the real length. Pages without the tables keep the old fallback. The HUD big number is labelled `length`.
