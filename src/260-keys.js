@@ -1,28 +1,50 @@
   /* ---------------- keys ---------------- */
 
+  function keyName(e) {
+    const raw = String(e && e.key != null ? e.key : "");
+    if (!raw) return "";
+    if (raw === " ") return "Space";
+    if (raw.length === 1) return raw.toLowerCase();
+    if (/^f([1-9]|1[0-2])$/i.test(raw)) return raw.toUpperCase();
+    return raw;
+  }
+
   function onKeyDown(e) {
     if (!e || e.ctrlKey || e.metaKey || e.altKey) return;
     if (typingTarget(e)) return;
-    const key = String(e.key || "");
-    const low = key.toLowerCase();
-    if (e.repeat && low !== "z" && low !== "x") return;
+    const key = keyName(e);
+    if (S.rebind) {
+      if (e.repeat) return;
+      if (key === "Escape") {
+        cancelRebind();
+        e.preventDefault();
+        return;
+      }
+      if (/^(Shift|Control|Alt|Meta|CapsLock)$/.test(key)) return;
+      finishRebind(key);
+      e.preventDefault();
+      return;
+    }
+    const action = keyAction(key);
+    if (!action) return;
+    if (e.repeat && action !== "zoomIn" && action !== "zoomOut") return;
 
-    if (key === "F7") {
+    if (action === "panel") {
       togglePanel();
       e.preventDefault();
-    } else if (key === "F8") {
+    } else if (action === "bot") {
       toggleBot();
       e.preventDefault();
-    } else if (key === "F9") {
+    } else if (action === "boost") {
       CFG.boost = !CFG.boost;
       saveCfg();
       syncPanel();
       paint();
       e.preventDefault();
-    } else if (key === "F10") {
+    } else if (action === "stop") {
       panic();
       e.preventDefault();
-    } else if (key === "F6") {
+    } else if (action === "log") {
       try {
         const blob = new Blob([JSON.stringify(S.log)], { type: "application/json" });
         const a = document.createElement("a");
@@ -32,16 +54,16 @@
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       } catch (err) {}
       e.preventDefault();
-    } else if (low === "z") {
+    } else if (action === "zoomIn") {
       zoomStep(ZOOM_STEP);
       e.preventDefault();
-    } else if (low === "x") {
+    } else if (action === "zoomOut") {
       zoomStep(-ZOOM_STEP);
       e.preventDefault();
-    } else if (low === "c") {
+    } else if (action === "zoomReset") {
       resetZoom();
       e.preventDefault();
-    } else if (low === "p") {
+    } else if (action === "shot") {
       flashSaved(takeScreenshot() ? "screenshot" : "no screenshot");
       e.preventDefault();
     }

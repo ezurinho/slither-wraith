@@ -45,6 +45,8 @@
     reconnectGaveUp: false,
     reconnectBack: false,
     zoomApplied: false,
+    lowApplied: false,
+    rebind: "",
     forcedServer: "",
     skinRolled: false,
     errCount: 0,

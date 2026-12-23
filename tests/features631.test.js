@@ -21,9 +21,9 @@ const recordsOf = grab('recordsOf');
 const commas = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const recordsLine = (rec) => new Function('commas', grab('recordsLine') + '\nreturn recordsLine;')(commas)(rec);
 
-test('the userscript carries 6.51.0 and exposes the records helpers', () => {
-  assert.match(source, /\/\/ @version\s+6.51.0/);
-  assert.match(source, /const VERSION = "6.51.0";/);
+test('the userscript carries 6.52.0 and exposes the records helpers', () => {
+  assert.match(source, /\/\/ @version\s+6.52.0/);
+  assert.match(source, /const VERSION = "6.52.0";/);
   assert.match(source, /recordsOf: recordsOf, recordsLine: recordsLine/);
   assert.match(source, /node\("div", "sob-sec", "records"\)/);
 });

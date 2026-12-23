@@ -153,8 +153,8 @@ function walk(rootEl, cls, out) {
 }
 
 test('6.28 source contract: survival helpers, session line and reduced motion', () => {
-  assert.match(source, /\/\/ @version\s+6.51.0/);
-  assert.match(source, /const VERSION = "6.51.0";/);
+  assert.match(source, /\/\/ @version\s+6.52.0/);
+  assert.match(source, /const VERSION = "6.52.0";/);
   assert.match(source, /function bestTimeLine\(ms\) \{/);
   assert.match(source, /function surviveStats\(log\) \{/);
   assert.match(source, /function surviveLine\(log\) \{/);

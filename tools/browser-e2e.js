@@ -1022,6 +1022,11 @@ async function main() {
     await sleep(160);
     await openTab('config');
     await shot('panel-config-1920x1080-carbon.png');
+    await evaluate(`(() => { const b = document.querySelector('.sob-key-btn'); if (b) b.click(); const s = [...document.querySelectorAll('.sob-sec')].find((x) => x.textContent.trim() === 'keys'); const body = document.querySelector('.sob-body'); if (s) body.scrollTop = Math.max(0, s.offsetTop - body.offsetTop - 8); })()`);
+    await sleep(220);
+    await shot('panel-keys-1920x1080-carbon.png');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (h && h.dbg && h.dbg.cancelRebind) h.dbg.cancelRebind(); document.querySelector('.sob-body').scrollTop = 0; })()`);
+    await sleep(160);
     await openTab('tune');
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (h) { h.dbg.plan(); h.dbg.paint(); } })()`);
     await scrollToSec('/^steer trace/');
@@ -2737,8 +2742,152 @@ async function main() {
   assert.equal(pickUi.freshF8, false, 'a fresh F8 toggles the bot');
   assert.equal(pickUi.freshF9, false, 'a fresh F9 toggles boost');
 
+  // 10v. Keybind remap, low graphics, best server and shot on kill (6.52.0).
+  // The screenshot uses a stub canvas and anchor so no file is written.
+  const keysUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const CFG = h.CFG; const S = h.S;
+    const prev = {
+      keys: JSON.parse(JSON.stringify(CFG.keys || {})),
+      lowGraphics: CFG.lowGraphics, autoShotKill: CFG.autoShotKill, preset: CFG.preset,
+      rebind: S.rebind, lowApplied: S.lowApplied,
+      qual: localStorage.getItem('qual'), wantQuality: window.want_quality, highQuality: window.high_quality,
+      sos: window.sos, bso: window.bso, playing: window.playing, forceOnce: window.forceOnce, connect: window.connect,
+      kills: S.kills, killSession: S.killSession, life: JSON.parse(JSON.stringify(S.life)), lifeStore: localStorage.getItem('sl.life'),
+      mc: window.mc, panelDisplay: document.querySelector('.sob-panel').style.display,
+    };
+    const modeBtn = document.querySelector('.sob-mode');
+    if (modeBtn && modeBtn.textContent === 'simple') modeBtn.click();
+    const cfgTab = [...document.querySelectorAll('.sob-tab')].find((b) => b.textContent === 'config');
+    if (cfgTab) cfgTab.click();
+    const keysSec = [...document.querySelectorAll('.sob-sec')].find((s) => s.textContent.trim() === 'keys');
+    const keyBtns = [...document.querySelectorAll('.sob-key-btn')];
+    const panelBtn = keyBtns.find((b) => b.textContent === 'f7');
+    panelBtn.click();
+    const waiting = { rebind: S.rebind, text: panelBtn.textContent, wait: panelBtn.className.includes('wait') };
+    const key = (k) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    key('q');
+    const keysLine = document.querySelector('.sob-keys');
+    const keyHelp = document.getElementById('sob-keyhelp');
+    const rebound = { panel: CFG.keys.panel, rebind: S.rebind, text: panelBtn.textContent, line: keysLine ? keysLine.textContent : '', help: keyHelp ? keyHelp.innerHTML : '' };
+    const before = document.querySelector('.sob-panel').style.display;
+    key('q');
+    const toggled = document.querySelector('.sob-panel').style.display;
+    key('F7');
+    const oldKey = document.querySelector('.sob-panel').style.display;
+    key('q');
+    const back = document.querySelector('.sob-panel').style.display;
+    const botBtn = keyBtns.find((b) => b.textContent === 'f8');
+    botBtn.click();
+    key('Escape');
+    const cancel = { rebind: S.rebind, bot: CFG.keys.bot, text: botBtn.textContent };
+    const resetBtn = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'reset keys');
+    resetBtn.click();
+    const reset = { panel: CFG.keys.panel, line: keysLine ? keysLine.textContent : '', help: keyHelp ? keyHelp.innerHTML : '' };
+
+    const lowRow = [...document.querySelectorAll('.sob-row')].find((r) => /^low graphics$/i.test(r.textContent.trim()));
+    const lowBox = lowRow.querySelector('input');
+    CFG.preset = 'normal';
+    lowBox.click();
+    h.dbg.paint();
+    const lowOn = { cfg: CFG.lowGraphics, qual: localStorage.getItem('qual'), want: window.want_quality, high: window.high_quality, preset: CFG.preset };
+    const lowPill = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'low graphics');
+    const lowPillOn = lowPill ? getComputedStyle(lowPill).display : null;
+    lowBox.click();
+    h.dbg.paint();
+    const lowOff = { cfg: CFG.lowGraphics, qual: localStorage.getItem('qual'), want: window.want_quality, high: window.high_quality, preset: CFG.preset };
+    const lowPillOff = lowPill ? getComputedStyle(lowPill).display : null;
+
+    const once = [];
+    let connects = 0;
+    window.sos = [
+      { ip: '1.2.3.4', po: 443, ptm: 42, ac: 120, active: true },
+      { ip: '5.6.7.8', po: 444, ptm: 88, ac: 64, active: true },
+      { ip: '9.9.9.9', po: 443, ptm: 1, ac: 999, active: false },
+    ];
+    window.playing = false;
+    delete window.bso;
+    window.forceOnce = (ip, po, aa) => once.push([ip, po, aa]);
+    window.connect = () => { connects += 1; };
+    const bestBtn = [...document.querySelectorAll('.sob-srv-row .sob-mini')].find((b) => b.textContent === 'best');
+    bestBtn.click();
+    const best = { once: once.slice(), connects: connects, forced: S.forcedServer, line: document.querySelector('.sob-server-now') ? document.querySelector('.sob-server-now').textContent : '', saved: document.querySelector('.sob-saved') ? document.querySelector('.sob-saved').textContent : '' };
+
+    const shotKillRow = [...document.querySelectorAll('.sob-row')].find((r) => /^shot on kill$/i.test(r.textContent.trim()));
+    const shotKillBox = shotKillRow.querySelector('input');
+    shotKillBox.click();
+    const origCreate = document.createElement.bind(document);
+    let anchor = null;
+    window.mc = { toDataURL: () => 'data:image/png;base64,AA==' };
+    document.createElement = function (tag) {
+      const el = origCreate(tag);
+      if (String(tag).toLowerCase() === 'a') el.click = function () { anchor = el; };
+      return el;
+    };
+    h.dbg.recordKill(performance.now());
+    const shotKill = { on: CFG.autoShotKill, name: anchor ? anchor.download : '', href: anchor ? anchor.href : '' };
+    shotKillBox.click();
+    document.createElement = origCreate;
+    window.mc = prev.mc;
+
+    if (prev.sos === undefined) delete window.sos; else window.sos = prev.sos;
+    if (prev.bso === undefined) delete window.bso; else window.bso = prev.bso;
+    if (prev.playing === undefined) delete window.playing; else window.playing = prev.playing;
+    if (prev.forceOnce === undefined) delete window.forceOnce; else window.forceOnce = prev.forceOnce;
+    if (prev.connect === undefined) delete window.connect; else window.connect = prev.connect;
+    if (prev.mc === undefined) delete window.mc; else window.mc = prev.mc;
+    if (prev.qual === null) localStorage.removeItem('qual'); else localStorage.setItem('qual', prev.qual);
+    if (prev.wantQuality === undefined) delete window.want_quality; else window.want_quality = prev.wantQuality;
+    if (prev.highQuality === undefined) delete window.high_quality; else window.high_quality = prev.highQuality;
+    CFG.keys = prev.keys; CFG.lowGraphics = prev.lowGraphics; CFG.autoShotKill = prev.autoShotKill; CFG.preset = prev.preset;
+    S.rebind = prev.rebind; S.lowApplied = prev.lowApplied; S.forcedServer = '';
+    S.kills = prev.kills; S.killSession = prev.killSession; S.life = prev.life;
+    if (prev.lifeStore === null) localStorage.removeItem('sl.life'); else localStorage.setItem('sl.life', prev.lifeStore);
+    document.querySelector('.sob-panel').style.display = prev.panelDisplay;
+    h.save();
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    return { waiting, rebound, before, toggled, oldKey, back, cancel, reset, lowOn, lowOff, lowPillOn, lowPillOff, best, shotKill, keysSec: !!keysSec, keyCount: keyBtns.length };
+  })()`);
+  assert.equal(keysUi.keysSec, true, 'the keys card exists');
+  assert.equal(keysUi.keyCount, 9, 'nine keys can be changed');
+  assert.deepEqual(keysUi.waiting, { rebind: 'panel', text: 'press a key', wait: true });
+  assert.equal(keysUi.rebound.panel, 'q', 'the new key is saved');
+  assert.equal(keysUi.rebound.rebind, '');
+  assert.equal(keysUi.rebound.text, 'q');
+  assert.match(keysUi.rebound.line, /q panel/, 'the keys line follows the new key');
+  assert.match(keysUi.rebound.help, /<b>q<\/b> panel/, 'the footer follows the new key');
+  assert.notEqual(keysUi.toggled, keysUi.before, 'the new key toggles the panel');
+  assert.equal(keysUi.oldKey, keysUi.toggled, 'the old key no longer toggles the panel');
+  assert.equal(keysUi.back, keysUi.before, 'the new key toggles it back');
+  assert.equal(keysUi.cancel.rebind, '');
+  assert.equal(keysUi.cancel.bot, 'F8', 'Escape cancels a rebind');
+  assert.equal(keysUi.cancel.text, 'f8');
+  assert.equal(keysUi.reset.panel, 'F7', 'reset keys restores the defaults');
+  assert.match(keysUi.reset.line, /f7 panel/);
+  assert.match(keysUi.reset.help, /<b>f7<\/b> panel/);
+  assert.equal(keysUi.lowOn.cfg, true, 'low graphics turns on');
+  assert.equal(keysUi.lowOn.qual, '0');
+  assert.equal(keysUi.lowOn.want, 0);
+  assert.equal(keysUi.lowOn.high, false);
+  assert.equal(keysUi.lowOn.preset, 'normal', 'low graphics keeps the preset');
+  assert.notEqual(keysUi.lowPillOn, 'none', 'the low graphics pill shows');
+  assert.equal(keysUi.lowOff.cfg, false, 'low graphics turns off');
+  assert.equal(keysUi.lowOff.qual, '1');
+  assert.equal(keysUi.lowOff.want, 1);
+  assert.equal(keysUi.lowOff.high, true);
+  assert.equal(keysUi.lowOff.preset, 'normal');
+  assert.equal(keysUi.lowPillOff, 'none', 'the low graphics pill hides');
+  assert.deepEqual(keysUi.best.once, [['1.2.3.4', 443, null]], 'best joins the lowest ping active server');
+  assert.equal(keysUi.best.forced, '1.2.3.4:443');
+  assert.equal(keysUi.best.line, 'server set 1.2.3.4:443 \u00b7 next join');
+  assert.match(keysUi.best.saved, /connecting|server set/);
+  assert.equal(keysUi.shotKill.on, true, 'shot on kill turns on');
+  assert.match(keysUi.shotKill.name, /^slither-\d+\.png$/, 'a kill saves a PNG');
+  assert.equal(keysUi.shotKill.href, 'data:image/png;base64,AA==');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

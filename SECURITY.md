@@ -23,19 +23,25 @@ Do not open a public issue for a vulnerability.
   own `localStorage` keys (`sl.ui`, `sl.sess`, `sl.runs`, `sl.life`,
   `sl.daily`, `sl.goalhist`, `sl.panel`, `sl.pace`, `sl.upd.at`, `sl.upd.stage`,
   `sl.upd.failed`, `sl.upd.last`).
-- It installs key listeners for `F6` to `F10`, `z` / `x` / `c` for zoom and
-  `p` for a screenshot, a wheel listener for the view zoom, and a pointerdown
-  listener that only pauses takeover after a real mouse press. Hotkeys and the
-  wheel zoom are ignored while typing in a form control. Held keys do not
-  repeat F6-F10, `p` or `c`; only `z` and `x` repeat.
+- It installs key listeners for the rebindable actions (defaults: `F6` to
+  `F10`, `z` / `x` / `c` for zoom and `p` for a screenshot), a wheel listener
+  for the view zoom, and a pointerdown listener that only pauses takeover after
+  a real mouse press. Hotkeys and the wheel zoom are ignored while typing in a
+  form control. Held keys do not repeat actions; only zoom in and zoom out
+  repeat. The keys card listens for one key while a rebind is waiting and
+  cancels on Escape. The key map is saved in `sl.ui`.
 - It asks for a screen wake lock only when the **keep awake** row is on. The
   lock is released when the tab is hidden, the bot stops or the row is off.
 - It writes the game view scale (`window.gsc` and `window.desired_gsc`) only
   when the **zoom** slider, wheel or keys are not 1.00x, and restores 1.00x
   when it is back.
-- The screenshot button, the `p` key and the **shot on death** row read the
-  game canvas and save a local PNG file (`slither-<time>.png`). Nothing is
-  uploaded.
+- The screenshot button, the `p` key, the **shot on death** row and the **shot
+  on kill** row read the game canvas and save a local PNG file
+  (`slither-<time>.png`). Nothing is uploaded.
+- The **low graphics** row writes the game's own `localStorage.qual` key and
+  the game's `window.want_quality` and `window.high_quality` flags. When the
+  row is off and was never turned on, the script leaves the game quality
+  alone.
 - The server pill reads the game's own `window.bso` (or `window.server_ip`)
   and shows it in the local diagnostics row only.
 - The server picker reads the game's own `window.sos` list and calls the game

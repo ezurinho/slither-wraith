@@ -458,7 +458,9 @@
     num("zoom", 0.5, 1.5);
     c.wheelZoom = c.wheelZoom !== false;
     c.autoShot = c.autoShot === true;
+    c.autoShotKill = c.autoShotKill === true;
     c.skinRandom = c.skinRandom === true;
+    c.lowGraphics = c.lowGraphics === true;
     c.warnAlert = c.warnAlert !== false;
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;
@@ -520,6 +522,33 @@
     h.stealth = !!h.stealth;
     h.fatigue = !!h.fatigue;
     c.human = h;
+
+    const rawKeys = c.keys && typeof c.keys === "object" ? c.keys : {};
+    const keys = {};
+    const used = {};
+    const keyNames = Object.keys(KEY_DEFAULTS);
+    for (let i = 0; i < keyNames.length; i += 1) {
+      const a = keyNames[i];
+      let k = normKey(rawKeys[a]) || KEY_DEFAULTS[a];
+      if (used[k]) {
+        const alt = KEY_DEFAULTS[a];
+        if (!used[alt]) k = alt;
+        else {
+          let free = "";
+          for (let j = 0; j < keyNames.length; j += 1) {
+            const d = KEY_DEFAULTS[keyNames[j]];
+            if (!used[d]) {
+              free = d;
+              break;
+            }
+          }
+          k = free || alt;
+        }
+      }
+      keys[a] = k;
+      used[k] = true;
+    }
+    c.keys = keys;
   }
 
   sanitizeCfg(CFG);

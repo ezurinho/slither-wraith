@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.52.0 - 2026-12-22
+
+- **Keybind remap.** New `keys` card in the advanced config tab. Nine actions can be rebound: log, panel, start/stop, boost, stop now, screenshot, zoom in, zoom out and zoom reset. Click a key button, then press the new key. Escape cancels. A key already in use swaps with the old key. `reset keys` puts every key back. The keys line and the footer key help follow the current keys. The key map is saved in `sl.ui`, carried by export/import and sanitized on load.
+- **Low graphics.** New `low graphics` row in the advanced play tab uses the game's own low quality mode (`localStorage.qual`, `window.want_quality` and `window.high_quality`) to raise fps. Off leaves the game quality alone. A `low graphics` diagnostics pill shows while it is on.
+- **Best server.** New `best` button in the server card joins the active server with the lowest ping.
+- **Shot on kill.** New `shot on kill` row saves a PNG of the game canvas when a kill is recorded.
+- **Fix: non-steering rows keep the preset.** Toggling hud, sound, shots, low graphics, zoom, safety and loop rows no longer switches the preset to `custom`. The boost, boost guard, farm boost and hunt rows still mark it `custom`.
+- **UX:** the config tab adds the keys card, the footer key help updates with the current keys, and the server row adds the `best` button.
+- Research note `docs/research/round-6.52.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io listing, Best Slither.io Mod Menu + Bot by Cat, 143X mod menu, NTL MOD, Slither.io Server Picker, Slither.io skin rotator, Slither.io Lag Reducer, Enhanced Slither.io Leaderboard, Slither.io Autoplay Bot, Hoobs Slither Mod 2, Slither.io Excalibur Mod Menu V6, Slither.io Zoom Control, slitherio-bot game variables docs, SlitherNuker, HTML5GameDevs forum, Reddit low graphics thread).
+- Tests: `tests/features652.test.js` (14 checks: version pins and helpers, normKey and keyLabel, setKey swap and reset, config key sanitize, keys card rebind and Escape, key repeat, low graphics on/off and leave alone, low graphics load and sanitize, bestServer, best button, shot on kill, non-steering rows keep preset, keys card and rows in tabs, config export/import/reset) and `tools/browser-e2e.js` block 10v (keys card rebind, Escape cancel, reset keys, low graphics pill, best server, shot on kill); 320 unit tests. Version bumped to 6.52.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.51.0 - 2026-12-22
 
 - **Server picker.** New `server` card in the advanced play tab. It shows the current server, a server set for the next join, or `server auto`. The list reads the game's own `window.sos` list (active servers only, sorted by ping then players) and each button joins that server. The `ip:port` input with `join` and `auto` buttons joins a custom server or clears the forced one. While a race is live, `join` sets the server for the next join and does not cut the current race. It calls the game's `forceOnce` (or old `forceServer`) and clears `forcing` / `fobso` on auto.
