@@ -728,7 +728,7 @@
 
   function paintGoal() {
     const wall = Date.now();
-    const mode = CFG.goalMode === "time" ? "time" : "length";
+    const mode = CFG.goalMode === "time" ? "time" : CFG.goalMode === "kills" ? "kills" : "length";
     const on = CFG.sessionGoal !== false;
     if (on && mode === "length") {
       S.goalMax = Math.max(Number(S.goalMax) || 0, Math.round(Number(S.size) || 0), Math.round(Number(S.peak) || 0));
@@ -736,7 +736,9 @@
     const target = goalTarget();
     const current = !on ? 0 : mode === "time"
       ? Math.max(0, wall - S.goalStartAt)
-      : Math.max(0, Math.round((Number(S.goalMax) || 0) - (Number(S.goalBase) || 0)));
+      : mode === "kills"
+        ? Math.max(0, Math.round((Number(S.killSession) || 0) - (Number(S.goalKillBase) || 0)))
+        : Math.max(0, Math.round((Number(S.goalMax) || 0) - (Number(S.goalBase) || 0)));
     const reached = on && current >= target;
     if (reached && !S.goalHit) {
       S.goalHit = true;
@@ -759,7 +761,9 @@
       ? "goal off"
       : mode === "time"
         ? clock(current) + " / " + clock(target)
-        : commas(Math.round(current)) + " / " + commas(target);
+        : mode === "kills"
+          ? Math.round(current) + " / " + target
+          : commas(Math.round(current)) + " / " + commas(target);
     sessGoalEta.textContent = !on ? "eta \u2014" : goalEta(S.hist, target, current, mode);
     const ghist = readGoalHist();
     sessGoalBox.setAttribute("data-goal-done", String(ghist.count));
@@ -807,11 +811,12 @@
     if (S.halted) return (S.state === "GOAL" ? "goal done" : "stopped") + base;
     if (window.playing === false) return "menu" + base;
     const goalOn = CFG.sessionGoal !== false;
-    const mode = CFG.goalMode === "time" ? "time" : "length";
+    const mode = CFG.goalMode === "time" ? "time" : CFG.goalMode === "kills" ? "kills" : "length";
     const target = goalTarget();
     const cur = goalOn ? goalCurrent(Date.now()) : 0;
     if (!goalOn) return commas(S.size) + base;
     if (mode === "time") return clock(cur) + " / " + clock(target) + base;
+    if (mode === "kills") return cur + " / " + target + (cur >= target ? " done" : "") + base;
     return commas(cur) + " / " + commas(target) + (cur >= target ? " done" : "") + base;
   }
   function paintTabTitle() {
@@ -891,15 +896,20 @@
     gSess.textContent =
       clock(Math.max(0, S.sessionEnd - Date.now())) + " / " + Math.round(S.budgetLeft / 60000) + "m";
     const goalOn = CFG.sessionGoal !== false;
-    const goalMode = CFG.goalMode === "time" ? "time" : "length";
+    const goalMode = CFG.goalMode === "time" ? "time" : CFG.goalMode === "kills" ? "kills" : "length";
     const goalT = goalTarget();
     const goalC = goalOn ? goalCurrent(Date.now()) : 0;
     gGoal.textContent = !goalOn
       ? "goal off"
       : goalMode === "time"
         ? clock(goalC) + " / " + clock(goalT)
-        : commas(goalC) + " / " + commas(goalT) + (goalC >= goalT ? " done" : "");
+        : goalMode === "kills"
+          ? goalC + " / " + goalT + (goalC >= goalT ? " done" : "")
+          : commas(goalC) + " / " + commas(goalT) + (goalC >= goalT ? " done" : "");
     lineGoal.className = "sob-hline" + (goalOn && goalC >= goalT ? " done" : "");
+    const kElapsedHud = S.sessionStart ? Math.max(0, Date.now() - S.sessionStart) : 0;
+    const kRateHud = kpm(S.killSession, kElapsedHud);
+    gKills.textContent = (Number(S.killSession) || 0) > 0 ? S.killSession + (kRateHud > 0 ? " \u00b7 " + fmtKpm(kRateHud) + "/min" : "") : "0";
 
     if (S.hist.length >= 4) {
       const old = S.hist[0];

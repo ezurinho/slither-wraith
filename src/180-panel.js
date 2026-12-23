@@ -310,6 +310,8 @@
   rShotGoal.title = "Save a PNG of the game canvas when the session goal is reached";
   const rTabTitle = checkRow("tab title", () => CFG.tabTitle === true, (v) => (CFG.tabTitle = v));
   rTabTitle.title = "Show length and goal progress in the browser tab title";
+  const rCloseWarn = checkRow("close warning", () => CFG.closeWarn === true, (v) => (CFG.closeWarn = v));
+  rCloseWarn.title = "Ask before closing or reloading the tab while a race is live";
   const serverNow = node("div", "sob-srv-now sob-server-now", "server auto");
   serverNow.title = "Current server, a forced server for the next join, or auto";
   const serverBox = node("div", "sob-srv-box");
@@ -609,7 +611,7 @@
     if (!force && t - srvAt < 2000) return;
     srvAt = t;
     const list = serverList(window, 4, CFG.serverSortPlayers === true);
-    const sig = list.map(function (s) { return s.label + ":" + s.ptm + ":" + s.ac; }).join("|");
+    const sig = list.map(function (s) { return s.label + ":" + s.ptm + ":" + s.ac + ":" + s.sid; }).join("|");
     if (!force && sig === srvSig) return;
     srvSig = sig;
     if (typeof serverBox.replaceChildren === "function") serverBox.replaceChildren();
@@ -1109,7 +1111,7 @@
   sessGoalReset.title = "Clear progress and arm the session goal again";
   sessGoalSec.appendChild(sessGoalReset);
   const sessGoalBox = node("div", "sob-sgoal");
-  sessGoalBox.setAttribute("data-mode", CFG.goalMode === "time" ? "time" : "length");
+  sessGoalBox.setAttribute("data-mode", CFG.goalMode === "time" ? "time" : CFG.goalMode === "kills" ? "kills" : "length");
   sessGoalBox.setAttribute("data-current", "0");
   sessGoalBox.setAttribute("data-target", "5000");
   sessGoalBox.setAttribute("data-progress", "0");
@@ -1117,12 +1119,12 @@
   const sessGoalTop = node("div", "sob-sgoal-top");
   const sessGoalModes = node("div", "sob-sgoal-modes");
   const sessGoalModeBtns = {};
-  ["length", "time"].forEach(function (mode) {
+  ["length", "time", "kills"].forEach(function (mode) {
     const b = node("button", "sob-sgoal-mode", mode);
     b.type = "button";
     b.setAttribute("data-mode", mode);
     b.setAttribute("aria-pressed", "false");
-    b.title = mode === "time" ? "Session goal measured in minutes" : "Session goal measured in peak length";
+    b.title = mode === "time" ? "Session goal measured in minutes" : mode === "kills" ? "Session goal measured in kills this session" : "Session goal measured in peak length";
     b.addEventListener("click", function () {
       if (CFG.goalMode === mode) return;
       CFG.goalMode = mode;
@@ -1142,11 +1144,13 @@
   sessGoalInput.type = "number";
   sessGoalInput.className = "sob-sgoal-input";
   sessGoalInput.setAttribute("aria-label", "Session goal target");
-  sessGoalInput.value = String(CFG.goalMode === "time" ? CFG.goalTimeMin : CFG.goalLen);
+  sessGoalInput.value = String(CFG.goalMode === "time" ? CFG.goalTimeMin : CFG.goalMode === "kills" ? CFG.goalKills : CFG.goalLen);
   function applyGoalInput() {
     const raw = parseFloat(sessGoalInput.value);
     if (CFG.goalMode === "time") {
       CFG.goalTimeMin = clamp(Number.isFinite(raw) ? Math.round(raw) : DEFAULTS.goalTimeMin, 1, 240);
+    } else if (CFG.goalMode === "kills") {
+      CFG.goalKills = clamp(Number.isFinite(raw) ? Math.round(raw) : DEFAULTS.goalKills, 1, 50);
     } else {
       CFG.goalLen = Math.round(clamp(Number.isFinite(raw) ? raw : DEFAULTS.goalLen, 500, 100000) / 100) * 100;
     }
@@ -1296,12 +1300,39 @@
   nameRow.appendChild(nameInput);
   nameRow.appendChild(nameSet);
   nameRow.appendChild(nameClear);
+  const nameHist = node("div", "sob-name-hist");
+  nameRow.appendChild(nameHist);
+  function refreshNameHist() {
+    const list = readNames();
+    if (typeof nameHist.replaceChildren === "function") nameHist.replaceChildren();
+    else {
+      nameHist.children = [];
+      nameHist.innerHTML = "";
+    }
+    nameHist.style.display = list.length ? "" : "none";
+    list.forEach(function (n) {
+      const b = node("button", "sob-name-chip", n);
+      b.type = "button";
+      b.title = "Use saved name " + n;
+      b.addEventListener("click", function () {
+        nameInput.value = n;
+        const s = writeName(n);
+        nameInput.value = s;
+        applyName();
+        syncPanel();
+        paint();
+        flashSaved("name " + s);
+      });
+      nameHist.appendChild(b);
+    });
+  }
   const nameNow = node("div", "sob-name-now", "name \u2014");
   nameNow.title = "Saved player name and the name the game sent on connect";
   nameSet.addEventListener("click", function () {
     const s = writeName(nameInput.value);
     nameInput.value = s;
     applyName();
+    syncPanel();
     flashSaved(s ? "name saved" : "name cleared");
   });
   nameClear.addEventListener("click", function () {
@@ -1461,6 +1492,7 @@
   body.appendChild(rShotChampion);
   body.appendChild(rShotGoal);
   body.appendChild(rTabTitle);
+  body.appendChild(rCloseWarn);
   body.appendChild(subServer);
   body.appendChild(serverNow);
   body.appendChild(serverBox);
@@ -1569,7 +1601,7 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, rMoving, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rChampion, rChampionMsg, rBg, rAwake, subSafe, rEdge, rLag, rLow, rAutoLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, rStopGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, rCosmetic, subBg, bgNow, bgBtns, bgPickRow],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, rMoving, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rChampion, rChampionMsg, rBg, rAwake, subSafe, rEdge, rLag, rLow, rAutoLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, rStopGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rCloseWarn, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, rCosmetic, subBg, bgNow, bgBtns, bgPickRow],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, runBudget, sessCard, lbSec, lbBox, lbLine, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, sUiScale, sMinimapSize, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, nameSec, nameRow, nameNow, keysSec, keysBox, keysLine, resetBtn, resetPanel],
@@ -1583,7 +1615,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, subBg, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rMoving, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rStats, rHud, rJoin, rRestart, rChampionMsg, rRadar, rMinimap, rWarn, rSessGoal, rStopGoal, rEdge, rLag, rLow, rAutoLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverCopy, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, rCosmetic, bgNow, bgBtns, bgBtnMap.game, bgBtnMap.black, bgBtnMap.slate, bgBtnMap.navy, bgBtnMap.moss, bgPickRow, bgPick, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, sUiScale, sMinimapSize, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameNow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn, resetPanel].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, subBg, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rMoving, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rCloseWarn, rStats, rHud, rJoin, rRestart, rChampionMsg, rRadar, rMinimap, rWarn, rSessGoal, rStopGoal, rEdge, rLag, rLow, rAutoLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverCopy, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, rCosmetic, bgNow, bgBtns, bgBtnMap.game, bgBtnMap.black, bgBtnMap.slate, bgBtnMap.navy, bgBtnMap.moss, bgPickRow, bgPick, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, sUiScale, sMinimapSize, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameNow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn, resetPanel].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 

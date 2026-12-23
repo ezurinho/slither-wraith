@@ -167,6 +167,7 @@
     startedAt: Date.now(),
     goalMax: 0,
     goalBase: 0,
+    goalKillBase: 0,
     goalStartAt: Date.now(),
     goalHit: false,
     goalAlert: false,

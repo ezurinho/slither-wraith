@@ -453,6 +453,11 @@
   .sob-srv-row input:focus-visible,.sob-name-row input:focus-visible,.sob-champ-row input:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
   .sob-srv-row .sob-mini,.sob-name-row .sob-mini,.sob-champ-row .sob-mini{flex:0 0 auto}
   .sob-name-now{font-size:10px;color:var(--dim);margin:2px 0 6px}
+  .sob-name-row{flex-wrap:wrap}
+  .sob-name-hist{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+  .sob-name-chip{cursor:pointer;font:inherit;font-size:9.5px;color:var(--mut);background:var(--raise);border:1px solid var(--line);border-radius:999px;padding:2px 8px;transition:transform 160ms ease,color 160ms ease}
+  .sob-name-chip:hover{color:var(--ink);border-color:var(--line-2)}
+  .sob-name-chip:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
   .sob-champ-msg{margin:6px 0 2px}
   .sob-champ-lab{font-size:10px;color:var(--dim);margin-bottom:2px}
   .sob-champ-line{font-size:10px;color:var(--dim);margin-top:4px}

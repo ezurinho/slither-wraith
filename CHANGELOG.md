@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.66.0 - 2026-12-23
+
+- **Kills goal.** The session goal card adds a third mode `kills` next to `length` and `time` (`goalKills`, default 3, 1-50). The goal counts kills since the last reset, shows `1 / 3` in the card, the HUD goal line and the tab title, and the goal toast says `kill goal · 3 kills reached`. The goal history line reads `done 1 · last kills 3 · 12:34`. The kills ETA stays `eta —`.
+- **Close warning.** New `close warning` row in the play tab (`closeWarn`, off by default). When it is on, the bot is on and a race is open, the browser asks before closing or reloading the tab. The menu, a stopped bot and a halted bot never ask.
+- **HUD kills line.** The HUD adds a `kills` line with the session kill count and the kills per minute (`3 · 1.5/min`), or `0` before the first kill.
+- **Name chips.** The name card keeps the last five saved names in `sl.names`, newest first, and shows them as one-click chips under the name box. A click fills the box, saves the name and moves it to the front. Clearing the name keeps the history.
+- **Fix: server id refresh.** The server list signature now includes the server id, so a new `sid` from the game list refreshes the `server #N` row title even when the ping and player count stay the same.
+- Research note `docs/research/round-6.66.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io list, Slither.io auto respawn evergreen, SLITHER.IO MOD MENU 143X, Slither.io Autoplay Bot, Best Slither.io Mod Menu + Bot by Cat, Hoobs Slither Mod, NTL MOD and SlitherPlus).
+- Tests: `tests/features666.test.js` (8 checks) and `tools/browser-e2e.js` block 10aj (kills goal card, HUD line, tab title and history, close warning row and beforeunload guard, HUD kills line, name chips, server id refresh); 487 unit tests. Version bumped to 6.66.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.65.0 - 2026-12-23
 
 - **Panel scroll memory.** Advanced tabs remember their own scroll position while the page is open. Switching tabs saves the old position and restores the new one; clicking the current tab keeps it.
