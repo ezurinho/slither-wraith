@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.64.0 - 2026-12-23
+
+- **Auto low graphics.** New `auto low graphics` row in the play tab (`autoLowGraphics`, off by default) and `autoLowTick()` helper. When fps stays below `lagMinFps` for `lagHoldMs`, the script turns low graphics on by itself, logs `auto low graphics: <fps> fps for <s> s`, and turns the `low graphics` row on so the choice is saved. It works even with the lag guard row off and ignores a shorter dip.
+- **Sort server list by players.** New `sort by players` row (`serverSortPlayers`, off by default) in the server card and a third sort mode on `serverList`. On, the list box sorts by player count with ping as the tie breaker; off keeps ping then players. Best server stays on lowest ping.
+- **Shot on goal.** New `shot on goal` row (`autoShotGoal`, off by default): saves one PNG when the session goal is reached, like the shot on champion row.
+- **Enter applies text boxes.** Pressing Enter in the server `ip:port`, skin, name and session goal boxes now runs the same action as their button (join, set, set and apply). The champion message box already did this.
+- **Reconnect sound cue.** New short rising `reconnect` cue plays when auto reconnect is back in the game. The sound cues row title names it too.
+- **Fix: best on join box sync.** `syncPanel` now updates the `best on join` checkbox after reset defaults or config import, like the other rows.
+- Research note `docs/research/round-6.64.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io list, Slither.io Autoplay Bot, Best Slither.io Mod Menu + Bot by Cat, Slither.io Excalibur Mod Menu V6, auto respawn evergreen, NTL MOD help page, Slitherio-Org mod list, Free Slither.io Cosmetics, SlitherPlus and FPS Booster).
+- Tests: `tests/features664.test.js` (11 checks) and `tools/browser-e2e.js` block 10ah (auto low graphics, server list sort by players, shot on goal, Enter to apply, reconnect cue); 472 unit tests. Version bumped to 6.64.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.63.0 - 2026-12-23
 
 - **Full low graphics.** The `low graphics` row now sets the whole game low quality state at once: `localStorage.qual` `0`, `window.want_quality` `0`, `window.high_quality` false, `window.gla` `0`, `window.qsm` `1.7` and `window.wdfg` `0`. The game uses the same values when a low quality session starts, so the view turns simple without a long wait. Turning the row off puts the values back and leaves the game quality alone when it was never on.

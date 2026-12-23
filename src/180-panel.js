@@ -290,7 +290,7 @@
   const rMoving = checkRow("moving food", () => CFG.movingFood !== false, (v) => (CFG.movingFood = v));
   rMoving.title = "Chase moving food orbs from the game prey list; they are worth more than pellets";
   const rSound = checkRow("sound cues", () => CFG.sound, (v) => (CFG.sound = v));
-  rSound.title = "Short synthesized tones when a run ends, a kill lands, the session goal is reached, a champion screen opens, or an enemy closes in";
+  rSound.title = "Short synthesized tones when a run ends, a kill lands, the session goal is reached, a champion screen opens, an enemy closes in, or auto reconnect is back in game";
   const rBreaks = checkRow("break timer", () => CFG.breaks, (v) => (CFG.breaks = v));
   const rShot = checkRow("shot on death", () => CFG.autoShot === true, (v) => (CFG.autoShot = v));
   rShot.title = "Save a PNG of the game canvas when a run ends (not on the menu or an empty run)";
@@ -300,6 +300,8 @@
   rShotBest.title = "Save a PNG of the game canvas when a run beats your saved best";
   const rShotChampion = checkRow("shot on champion", () => CFG.autoShotChampion === true, (v) => (CFG.autoShotChampion = v));
   rShotChampion.title = "Save a PNG of the game canvas when you are the new champion";
+  const rShotGoal = checkRow("shot on goal", () => CFG.autoShotGoal === true, (v) => (CFG.autoShotGoal = v));
+  rShotGoal.title = "Save a PNG of the game canvas when the session goal is reached";
   const serverNow = node("div", "sob-srv-now sob-server-now", "server auto");
   serverNow.title = "Current server, a forced server for the next join, or auto";
   const serverBox = node("div", "sob-srv-box");
@@ -341,7 +343,12 @@
   serverSavedRow.appendChild(serverCopy);
   const serverSavedBox = node("div", "sob-srv-saved");
   const rBestJoin = checkRow("best on join", () => CFG.autoBestServer === true, (v) => (CFG.autoBestServer = v));
-  rBestJoin.title = "Before each auto join, pick the active server with the lowest ping";
+  rBestJoin.title = "Before each auto join, auto restart or auto reconnect, pick the active server with the lowest ping";
+  const rSortPlayers = checkRow("sort by players", () => CFG.serverSortPlayers === true, (v) => {
+    CFG.serverSortPlayers = v;
+    refreshServerList(true);
+  });
+  rSortPlayers.title = "Sort the server list by players instead of ping";
   function refreshSavedServers() {
     const list = readSavedServers();
     if (typeof serverSavedBox.replaceChildren === "function") serverSavedBox.replaceChildren();
@@ -437,6 +444,12 @@
     syncPanel();
     paint();
   });
+  serverInput.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      serverJoin.click();
+    }
+  });
   serverAuto.addEventListener("click", function () {
     clearServer();
     flashSaved("server auto");
@@ -490,6 +503,12 @@
     flashSaved(n >= 0 ? "skin " + n : "bad skin");
     syncPanel();
     paint();
+  });
+  skinInput.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      skinSetBtn.click();
+    }
   });
   const skinSetRow = node("div", "sob-srv-row");
   skinSetRow.appendChild(skinInput);
@@ -578,7 +597,7 @@
     const t = now();
     if (!force && t - srvAt < 2000) return;
     srvAt = t;
-    const list = serverList(window, 4);
+    const list = serverList(window, 4, CFG.serverSortPlayers === true);
     const sig = list.map(function (s) { return s.label + ":" + s.ptm + ":" + s.ac; }).join("|");
     if (!force && sig === srvSig) return;
     srvSig = sig;
@@ -704,6 +723,8 @@
     applyLowGraphics(v, true);
   });
   rLow.title = "Use the game's own low quality mode to raise fps";
+  const rAutoLow = checkRow("auto low graphics", () => CFG.autoLowGraphics === true, (v) => (CFG.autoLowGraphics = v));
+  rAutoLow.title = "Turn low graphics on when the frame rate stays below " + CFG.lagMinFps + " fps for " + (CFG.lagHoldMs / 1000).toFixed(1) + " s";
   const rNet = checkRow("net guard", () => CFG.netGuard !== false, (v) => (CFG.netGuard = v));
   rNet.title = "When game data stops arriving for 0.25 s, keep more distance, stop boost and skip hunts for 15 s";
   const rStuck = checkRow("anti-stuck", () => CFG.antiStuck, (v) => (CFG.antiStuck = v));
@@ -1105,7 +1126,7 @@
   sessGoalInput.className = "sob-sgoal-input";
   sessGoalInput.setAttribute("aria-label", "Session goal target");
   sessGoalInput.value = String(CFG.goalMode === "time" ? CFG.goalTimeMin : CFG.goalLen);
-  sessGoalInput.addEventListener("change", function () {
+  function applyGoalInput() {
     const raw = parseFloat(sessGoalInput.value);
     if (CFG.goalMode === "time") {
       CFG.goalTimeMin = clamp(Number.isFinite(raw) ? Math.round(raw) : DEFAULTS.goalTimeMin, 1, 240);
@@ -1118,6 +1139,13 @@
     syncPanel();
     flashSaved();
     paint();
+  }
+  sessGoalInput.addEventListener("change", applyGoalInput);
+  sessGoalInput.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      applyGoalInput();
+    }
   });
   const sessGoalUnit = node("span", "sob-sgoal-unit", "length");
   sessGoalEdit.appendChild(sessGoalInput);
@@ -1264,6 +1292,12 @@
     nameInput.value = "";
     flashSaved("name cleared");
   });
+  nameInput.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      nameSet.click();
+    }
+  });
 
   const keysSec = node("div", "sob-sec", "keys");
   const keysBox = node("div", "sob-keybox");
@@ -1389,6 +1423,7 @@
   body.appendChild(rEdge);
   body.appendChild(rLag);
   body.appendChild(rLow);
+  body.appendChild(rAutoLow);
   body.appendChild(rNet);
   body.appendChild(rStuck);
   body.appendChild(rCluster);
@@ -1407,6 +1442,7 @@
   body.appendChild(rShotKill);
   body.appendChild(rShotBest);
   body.appendChild(rShotChampion);
+  body.appendChild(rShotGoal);
   body.appendChild(subServer);
   body.appendChild(serverNow);
   body.appendChild(serverBox);
@@ -1414,6 +1450,7 @@
   body.appendChild(serverSavedRow);
   body.appendChild(serverSavedBox);
   body.appendChild(rBestJoin);
+  body.appendChild(rSortPlayers);
   body.appendChild(subSkin);
   body.appendChild(skinNow);
   body.appendChild(skinBtns);
@@ -1513,7 +1550,7 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, rMoving, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rChampion, rChampionMsg, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, rStopGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, rCosmetic, subBg, bgNow, bgBtns, bgPickRow],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, rMoving, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rChampion, rChampionMsg, rBg, rAwake, subSafe, rEdge, rLag, rLow, rAutoLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, rStopGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, rCosmetic, subBg, bgNow, bgBtns, bgPickRow],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, lbSec, lbBox, lbLine, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, sUiScale, sMinimapSize, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, nameSec, nameRow, nameNow, keysSec, keysBox, keysLine, resetBtn, resetPanel],
@@ -1527,7 +1564,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, subBg, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rMoving, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rStats, rHud, rJoin, rRestart, rChampionMsg, rRadar, rMinimap, rWarn, rSessGoal, rStopGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverCopy, serverSavedRow, serverSavedBox, rBestJoin, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, rCosmetic, bgNow, bgBtns, bgBtnMap.game, bgBtnMap.black, bgBtnMap.slate, bgBtnMap.navy, bgBtnMap.moss, bgPickRow, bgPick, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, sUiScale, sMinimapSize, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameNow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn, resetPanel].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, subBg, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rMoving, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rStats, rHud, rJoin, rRestart, rChampionMsg, rRadar, rMinimap, rWarn, rSessGoal, rStopGoal, rEdge, rLag, rLow, rAutoLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverCopy, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, rCosmetic, bgNow, bgBtns, bgBtnMap.game, bgBtnMap.black, bgBtnMap.slate, bgBtnMap.navy, bgBtnMap.moss, bgPickRow, bgPick, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, sUiScale, sMinimapSize, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameNow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn, resetPanel].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 

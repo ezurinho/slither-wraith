@@ -1362,6 +1362,251 @@ async function main() {
   assert.deepEqual(nextUi6.recOff.forced, [], 'best on join off leaves the server alone');
   assert.equal(nextUi6.recOff.server, '');
 
+  // 10ah. Auto low graphics, sort by players, shot on goal, Enter to apply and reconnect cue (6.64.0).
+  const nextUi7 = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const out = {};
+    const restoreKey = (obj, key, val) => {
+      if (val === undefined) delete obj[key];
+      else obj[key] = val;
+    };
+    const savedEl = () => (document.querySelector('.sob-saved') ? document.querySelector('.sob-saved').textContent : '');
+    const rows = () => [...document.querySelectorAll('.sob-row')];
+    const rowByText = (text) => rows().find((r) => r.textContent.trim().toLowerCase() === text);
+    const origUi = localStorage.getItem('sl.ui');
+
+    // Auto low graphics.
+    const prevLow = {
+      auto: CFG.autoLowGraphics, low: CFG.lowGraphics, lag: CFG.lagGuard,
+      fps: S.fps, lowMs: S.lowFpsMs, lowApplied: S.lowApplied,
+      qual: localStorage.getItem('qual'), want: window.want_quality, high: window.high_quality,
+      gla: window.gla, qsm: window.qsm, wdfg: window.wdfg,
+      logLen: Array.isArray(S.log) ? S.log.length : 0,
+    };
+    const lowRow = rowByText('auto low graphics');
+    window.want_quality = 1; window.high_quality = true; window.gla = 1; window.qsm = 1; window.wdfg = 3;
+    localStorage.setItem('qual', '1');
+    CFG.autoLowGraphics = true; CFG.lowGraphics = false; CFG.lagGuard = false;
+    S.fps = 18; S.lowFpsMs = 3000; S.lowApplied = false;
+    const lowFired = h.dbg.autoLowTick();
+    out.autoLow = {
+      fired: lowFired,
+      row: lowRow ? { tab: lowRow.getAttribute('data-tab'), adv: lowRow.getAttribute('data-adv'), checked: lowRow.querySelector('input').checked, title: lowRow.title } : null,
+      cfgLow: CFG.lowGraphics === true, applied: S.lowApplied === true,
+      qual: localStorage.getItem('qual'), want: window.want_quality, high: window.high_quality,
+      gla: window.gla, qsm: window.qsm, wdfg: window.wdfg,
+      logged: Array.isArray(S.log) && S.log.some((e) => String(e && e.msg).indexOf('auto low graphics: 18 fps for 3.0 s') >= 0),
+      again: h.dbg.autoLowTick(),
+    };
+    restoreKey(window, 'want_quality', prevLow.want);
+    restoreKey(window, 'high_quality', prevLow.high);
+    restoreKey(window, 'gla', prevLow.gla);
+    restoreKey(window, 'qsm', prevLow.qsm);
+    restoreKey(window, 'wdfg', prevLow.wdfg);
+    if (prevLow.qual === null) localStorage.removeItem('qual'); else localStorage.setItem('qual', prevLow.qual);
+    CFG.autoLowGraphics = prevLow.auto; CFG.lowGraphics = prevLow.low; CFG.lagGuard = prevLow.lag;
+    S.fps = prevLow.fps; S.lowFpsMs = prevLow.lowMs; S.lowApplied = prevLow.lowApplied;
+    if (Array.isArray(S.log)) S.log.length = prevLow.logLen;
+    h.dbg.syncPanel();
+
+    // Sort server list by players.
+    const prevSort = { sos: window.sos, sort: CFG.serverSortPlayers, ui: localStorage.getItem('sl.ui') };
+    window.sos = [
+      { ip: '1.1.1.1', po: 443, ptm: 10, ac: 5, active: true },
+      { ip: '2.2.2.2', po: 444, ptm: 80, ac: 200, active: true },
+      { ip: '4.4.4.4', po: 446, ptm: 120, ac: 100, active: true },
+    ];
+    CFG.serverSortPlayers = false;
+    h.dbg.syncPanel();
+    h.dbg.refreshServerList(true);
+    const boxLabels = () => [...document.querySelectorAll('.sob-srv-box .sob-srv')].map((b) => { const e = b.querySelector('b'); return e ? e.textContent : b.textContent; });
+    const sortRow = rowByText('sort by players');
+    const sortCheck = sortRow ? sortRow.querySelector('input') : null;
+    const beforeSort = boxLabels();
+    if (sortCheck) sortCheck.click();
+    out.sort = {
+      row: sortRow ? { tab: sortRow.getAttribute('data-tab'), adv: sortRow.getAttribute('data-adv'), title: sortRow.title, checked: sortCheck.checked } : null,
+      before: beforeSort,
+      after: boxLabels(),
+      cfg: CFG.serverSortPlayers === true,
+      saved: JSON.parse(localStorage.getItem('sl.ui') || '{}').serverSortPlayers === true,
+    };
+    restoreKey(window, 'sos', prevSort.sos);
+    CFG.serverSortPlayers = prevSort.sort;
+    if (prevSort.ui === null) localStorage.removeItem('sl.ui'); else localStorage.setItem('sl.ui', prevSort.ui);
+    h.dbg.syncPanel();
+    h.dbg.refreshServerList(true);
+
+    // Shot on goal.
+    const prevShot = { goalRow: rowByText('shot on goal'), goal: CFG.autoShotGoal, stop: CFG.stopAtGoal, sound: CFG.sound, mc: window.mc, create: document.createElement, goalAlert: S.goalAlert };
+    const shots = [];
+    document.createElement = function (tag) {
+      const el = prevShot.create.call(document, tag);
+      if (String(tag).toLowerCase() === 'a') el.click = function () { shots.push(el.download); };
+      return el;
+    };
+    window.mc = { toDataURL: () => 'data:image/png;base64,AAA' };
+    CFG.autoShotGoal = true; CFG.stopAtGoal = false; CFG.sound = false;
+    h.dbg.showGoalAlert();
+    out.shot = {
+      row: prevShot.goalRow ? { tab: prevShot.goalRow.getAttribute('data-tab'), adv: prevShot.goalRow.getAttribute('data-adv'), title: prevShot.goalRow.title } : null,
+      shots: shots.slice(),
+      saved: savedEl(),
+    };
+    h.dbg.hideGoalAlert();
+    S.goalAlert = prevShot.goalAlert === true;
+    document.createElement = prevShot.create;
+    restoreKey(window, 'mc', prevShot.mc);
+    CFG.autoShotGoal = prevShot.goal; CFG.stopAtGoal = prevShot.stop; CFG.sound = prevShot.sound;
+
+    // Enter in the text boxes.
+    const inputs = [...document.querySelectorAll('input')];
+    const byTitle = (text) => inputs.find((el) => String(el.title).indexOf(text) >= 0);
+    const serverInput = byTitle('Server address');
+    const skinInput = byTitle('Skin number');
+    const nameInput = document.querySelector('.sob-name-input');
+    const goalInput = document.querySelector('.sob-sgoal-input');
+    const press = (el, key) => { el.dispatchEvent(new KeyboardEvent('keydown', { key: key || 'Enter', bubbles: true, cancelable: true })); };
+    const forced = [];
+    const prevEnter = {
+      forceOnce: window.forceOnce, connect: window.connect, playBtn: window.play_btn,
+      btnDisabled: document.getElementById('btn-play') ? document.getElementById('btn-play').disabled : null,
+      forcedServer: S.forcedServer, serverVal: serverInput ? serverInput.value : '',
+      setSkin: window.setSkin, rcv: window.slither ? window.slither.rcv : undefined,
+      snakercv: localStorage.getItem('snakercv'), wantSkin: localStorage.getItem('want_custom_skin'),
+      skinVal: skinInput ? skinInput.value : '',
+      name: localStorage.getItem('sl.name'), nick: document.getElementById('nick') ? document.getElementById('nick').value : '',
+      nameVal: nameInput ? nameInput.value : '',
+      goalMode: CFG.goalMode, goalLen: CFG.goalLen, preset: CFG.preset,
+      goalMax: S.goalMax, goalBase: S.goalBase, goalStartAt: S.goalStartAt, goalHit: S.goalHit, goalAlert: S.goalAlert,
+      goalVal: goalInput ? goalInput.value : '', ui: localStorage.getItem('sl.ui'),
+    };
+    window.play_btn = { elem: document.getElementById('btn-play'), disabled: true };
+    window.forceOnce = (ip, po) => forced.push(String(ip) + ':' + String(po));
+    delete window.connect;
+    const prevPlaying = window.playing;
+    window.playing = false;
+    serverInput.value = '1.2.3.4:443';
+    press(serverInput);
+    const enterServer = { forced: forced.slice(), server: S.forcedServer, saved: savedEl() };
+    window.setSkin = function () {};
+    skinInput.value = '12';
+    press(skinInput);
+    const enterSkin = { saved: localStorage.getItem('snakercv'), footer: savedEl() };
+    nameInput.value = 'capy';
+    press(nameInput);
+    const enterName = {
+      saved: localStorage.getItem('sl.name'),
+      nick: document.getElementById('nick') ? document.getElementById('nick').value : '',
+      footer: savedEl(),
+    };
+    CFG.goalMode = 'length';
+    goalInput.value = '700';
+    press(goalInput);
+    const enterGoal = { goalLen: CFG.goalLen, saved: JSON.parse(localStorage.getItem('sl.ui') || '{}').goalLen };
+    out.enter = { has: !!(serverInput && skinInput && nameInput && goalInput), server: enterServer, skin: enterSkin, name: enterName, goal: enterGoal };
+    restoreKey(window, 'forceOnce', prevEnter.forceOnce);
+    restoreKey(window, 'connect', prevEnter.connect);
+    window.playing = prevPlaying;
+    restoreKey(window, 'play_btn', prevEnter.playBtn);
+    const playEl = document.getElementById('btn-play');
+    if (playEl && prevEnter.btnDisabled !== null) playEl.disabled = prevEnter.btnDisabled;
+    S.forcedServer = prevEnter.forcedServer;
+    if (serverInput) serverInput.value = prevEnter.serverVal;
+    restoreKey(window, 'setSkin', prevEnter.setSkin);
+    if (window.slither && prevEnter.rcv !== undefined) window.slither.rcv = prevEnter.rcv;
+    if (prevEnter.snakercv === null) localStorage.removeItem('snakercv'); else localStorage.setItem('snakercv', prevEnter.snakercv);
+    if (prevEnter.wantSkin === null) localStorage.removeItem('want_custom_skin'); else localStorage.setItem('want_custom_skin', prevEnter.wantSkin);
+    if (skinInput) skinInput.value = prevEnter.skinVal;
+    if (prevEnter.name === null) localStorage.removeItem('sl.name'); else localStorage.setItem('sl.name', prevEnter.name);
+    const nickEl = document.getElementById('nick');
+    if (nickEl) nickEl.value = prevEnter.nick;
+    if (nameInput) nameInput.value = prevEnter.nameVal;
+    CFG.goalMode = prevEnter.goalMode; CFG.goalLen = prevEnter.goalLen; CFG.preset = prevEnter.preset;
+    S.goalMax = prevEnter.goalMax; S.goalBase = prevEnter.goalBase; S.goalStartAt = prevEnter.goalStartAt;
+    S.goalHit = prevEnter.goalHit; S.goalAlert = prevEnter.goalAlert;
+    if (goalInput) goalInput.value = prevEnter.goalVal;
+    if (prevEnter.ui === null) localStorage.removeItem('sl.ui'); else localStorage.setItem('sl.ui', prevEnter.ui);
+    h.dbg.hideGoalAlert();
+
+    // Reconnect cue.
+    const prevCue = {
+      sound: CFG.sound, enabled: CFG.enabled, autoReconnect: CFG.autoReconnect, halted: S.halted,
+      playing: window.playing, everLive: S.everLive, wsClosed: S.wsClosed,
+      reconnectDoneAt: S.reconnectDoneAt, reconnectBack: S.reconnectBack, reconnectAt: S.reconnectAt,
+      reconnectTries: S.reconnectTries, reconnectWindowAt: S.reconnectWindowAt, reconnectGaveUp: S.reconnectGaveUp,
+      logLen: Array.isArray(S.log) ? S.log.length : 0, cueAt: S.cueAt ? S.cueAt.reconnect : undefined,
+    };
+    const t = performance.now();
+    CFG.sound = true; CFG.enabled = true; CFG.autoReconnect = true; S.halted = false;
+    window.playing = true;
+    S.everLive = true; S.wsClosed = true;
+    S.reconnectDoneAt = t - 1000; S.reconnectBack = false;
+    S.reconnectAt = 0; S.reconnectTries = 0; S.reconnectWindowAt = 0; S.reconnectGaveUp = false;
+    h.dbg.reconnectTick(t);
+    out.cue = {
+      tones: h.dbg.cueTones('reconnect'),
+      back: S.reconnectBack === true,
+      cue: !!(S.cueAt && S.cueAt.reconnect),
+      logged: Array.isArray(S.log) && S.log.some((e) => String(e && e.msg).indexOf('auto reconnect: back in game') >= 0),
+    };
+    CFG.sound = prevCue.sound; CFG.enabled = prevCue.enabled; CFG.autoReconnect = prevCue.autoReconnect; S.halted = prevCue.halted;
+    restoreKey(window, 'playing', prevCue.playing);
+    S.everLive = prevCue.everLive; S.wsClosed = prevCue.wsClosed;
+    S.reconnectDoneAt = prevCue.reconnectDoneAt; S.reconnectBack = prevCue.reconnectBack;
+    S.reconnectAt = prevCue.reconnectAt; S.reconnectTries = prevCue.reconnectTries;
+    S.reconnectWindowAt = prevCue.reconnectWindowAt; S.reconnectGaveUp = prevCue.reconnectGaveUp;
+    if (S.cueAt) {
+      if (prevCue.cueAt === undefined) delete S.cueAt.reconnect;
+      else S.cueAt.reconnect = prevCue.cueAt;
+    }
+    if (Array.isArray(S.log)) S.log.length = prevCue.logLen;
+
+    if (origUi === null) localStorage.removeItem('sl.ui'); else localStorage.setItem('sl.ui', origUi);
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    return out;
+  })()`);
+  assert.ok(nextUi7.autoLow, 'the auto low graphics result exists');
+  assert.ok(nextUi7.autoLow.row, 'the auto low graphics row exists');
+  assert.equal(nextUi7.autoLow.row.tab, 'play');
+  assert.equal(nextUi7.autoLow.row.adv, '1');
+  assert.equal(nextUi7.autoLow.row.checked, true, 'the auto low graphics row is checked after it fires');
+  assert.equal(nextUi7.autoLow.fired, true, 'auto low graphics fires on a long low fps stretch');
+  assert.equal(nextUi7.autoLow.cfgLow, true);
+  assert.equal(nextUi7.autoLow.applied, true);
+  assert.deepEqual({ qual: nextUi7.autoLow.qual, want: nextUi7.autoLow.want, high: nextUi7.autoLow.high, gla: nextUi7.autoLow.gla, qsm: nextUi7.autoLow.qsm, wdfg: nextUi7.autoLow.wdfg }, { qual: '0', want: 0, high: false, gla: 0, qsm: 1.7, wdfg: 0 }, 'auto low graphics sets the full low quality state');
+  assert.equal(nextUi7.autoLow.logged, true, 'auto low graphics logs the fps stretch');
+  assert.equal(nextUi7.autoLow.again, false, 'auto low graphics fires once');
+  assert.ok(nextUi7.sort.row, 'the sort by players row exists');
+  assert.equal(nextUi7.sort.row.tab, 'play');
+  assert.equal(nextUi7.sort.row.adv, '1');
+  assert.match(nextUi7.sort.row.title, /players/);
+  assert.deepEqual(nextUi7.sort.before, ['1.1.1.1:443', '2.2.2.2:444', '4.4.4.4:446'], 'the server list starts on ping order');
+  assert.deepEqual(nextUi7.sort.after, ['2.2.2.2:444', '4.4.4.4:446', '1.1.1.1:443'], 'sort by players reorders the server list');
+  assert.equal(nextUi7.sort.cfg, true, 'the sort row saves');
+  assert.equal(nextUi7.sort.saved, true);
+  assert.ok(nextUi7.shot.row, 'the shot on goal row exists');
+  assert.equal(nextUi7.shot.row.tab, 'play');
+  assert.equal(nextUi7.shot.row.adv, '1');
+  assert.match(nextUi7.shot.row.title, /goal/);
+  assert.equal(nextUi7.shot.shots.length, 1, 'shot on goal saves one PNG');
+  assert.match(nextUi7.shot.shots[0], /^slither-\d+\.png$/);
+  assert.equal(nextUi7.shot.saved, 'screenshot');
+  assert.equal(nextUi7.enter.has, true, 'the text boxes exist');
+  assert.deepEqual(nextUi7.enter.server.forced, ['1.2.3.4:443'], 'Enter joins the typed server');
+  assert.equal(nextUi7.enter.server.server, '1.2.3.4:443');
+  assert.equal(nextUi7.enter.server.saved, 'server set');
+  assert.deepEqual(nextUi7.enter.skin, { saved: '12', footer: 'skin 12' }, 'Enter sets the skin');
+  assert.deepEqual(nextUi7.enter.name, { saved: 'capy', nick: 'capy', footer: 'name saved' }, 'Enter saves the name and fills the game box');
+  assert.deepEqual(nextUi7.enter.goal, { goalLen: 700, saved: 700 }, 'Enter applies the session goal');
+  assert.deepEqual(nextUi7.cue.tones, [[640, 0, 0.08], [860, 0.08, 0.14]], 'the reconnect cue has its own tones');
+  assert.equal(nextUi7.cue.back, true, 'the reconnect completes');
+  assert.equal(nextUi7.cue.cue, true, 'the reconnect cue plays');
+  assert.equal(nextUi7.cue.logged, true, 'the reconnect log is written');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
 
   // 1. Dark default.
@@ -4652,7 +4897,7 @@ async function main() {
   assert.equal(realUi.back.line, 'background game');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

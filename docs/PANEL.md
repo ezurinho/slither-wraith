@@ -116,12 +116,12 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    `hunt small snakes`, `hunt assist` (off), `value food` (on), `moving food`
    (on), `sound cues`
    (off), `break timer`, `shot on death` (off), `shot on kill` (off),
-   `shot on best` (off), `shot on champion` (off),
+   `shot on best` (off), `shot on champion` (off), `shot on goal` (off, `CFG.autoShotGoal`),
    `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
    `auto join`, `auto restart`, `champion continue` (on), `champion message` row (advanced: `.sob-champ-msg` with `.sob-champ-input`, `save message` and `clear message`; saves `championMsg` and fills `#victory` / `window.victory` on a win; when empty, text typed by hand in the box is kept), `auto reconnect` (on), `background play` (on),
    `keep awake` (off), `hud` (on), `radar`, `minimap`,
    `danger alert` (on), `session goal` (on), `stop at goal` (off, `CFG.stopAtGoal`), `edge guard`, `lag guard`,
-   `low graphics` (off, writes `qual`, `want_quality`, `high_quality`, `gla`, `qsm` and `wdfg`), `net guard` (on), `anti-stuck`, `food cluster`,
+   `low graphics` (off, writes `qual`, `want_quality`, `high_quality`, `gla`, `qsm` and `wdfg`), `auto low graphics` (off, `CFG.autoLowGraphics`: turns low graphics on after `lagHoldMs` under `lagMinFps` fps, even with the lag guard row off), `net guard` (on), `anti-stuck`, `food cluster`,
    `spawn shield`. Toggling a non-steering row keeps the play preset; the
    boost, boost guard, farm boost and hunt rows still mark it `custom`. The play
    header carries the **test sound**
@@ -134,7 +134,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    The list reads `window.sos` (active, non-tainted servers only, sorted by
    ping then players) and each `.sob-srv` button joins that server. The `ip:port` input
    with `join`, `auto` and `best` buttons joins a custom server, clears the
-   forced one, or joins the active server with the lowest ping. While a race is
+   forced one, or joins the active server with the lowest ping. Pressing Enter
+   in the input runs `join`. While a race is
    live, `join` sets the server for the next join and does not cut the current
    race. The `save` button saves the typed server, or the current or forced
    server when the box is empty, to `sl.srv` (up to 8) and clears the box.
@@ -146,12 +147,14 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    each saved row (`.sob-srv-saved`) joins or removes one server. The
    **best on join** row picks the active, non-tainted server with the lowest
    ping before each auto join, auto restart or auto reconnect; a server picked
-   by hand is kept. IPv6
+   by hand is kept. The **sort by players** row (`serverSortPlayers`, off by
+   default) sorts the server list box by players, with ping as the tie breaker,
+   and saves in `sl.ui`. IPv6
    servers show with brackets, like `[2001:db8::1]:443`, in the pill, list,
    forced line and saved list. The **skin** card
    (`.sob-skin-now`) shows the current skin, the `prev skin` and `next skin`
    buttons skip skin 42 and wrap at `max_skin_cv`, the `skin` input with `set`
-   jumps to a skin number, and the `random skin` row picks a random skin
+   (or Enter) jumps to a skin number, and the `random skin` row picks a random skin
    before each run. Skin changes write the game's `localStorage.snakercv` and
    `want_custom_skin` keys and call `setSkin` while live. The **cosmetic**
    card (`.sob-sub` `cosmetic`, `.sob-skin-now`) shows the current accessory
@@ -168,8 +171,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    game background pattern through `window.bgp2`; `game` restores the saved
    pattern. The active button has class `on`.
    The **name** card (`.sob-sec` `name`, `.sob-name-row`, `.sob-name-input`,
-   `.sob-name-now`) sits on the config tab. `set` saves the trimmed name in
-   `sl.name` (up to 24 chars) and fills the game `#nick` box; `clear` forgets
+   `.sob-name-now`) sits on the config tab. `set` (or Enter) saves the trimmed
+   name in `sl.name` (up to 24 chars) and fills the game `#nick` box; `clear` forgets
    the name and empties the box. The `.sob-name-now` line reads `name <saved>`
    and adds `· live <nick>` when `window.my_nick` differs. The **keys** card (`.sob-keybox`, `.sob-key-row`, `.sob-key-btn`)
    sits on the config tab with one button per action: log, panel, start/stop,
@@ -286,7 +289,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `netGuard` | `true` | game socket quiet for more than 250 ms: pad grows 25%, boost stops, hunts and clusters are skipped for 15 s |
 | `bgPlay` | `true` | hidden tab keeps playing: a worker (or game socket) pumps `oef` with `no_raf` and ticks the bot |
 | `autoReconnect` | `true` | when the game socket drops while live, call the game `connect()` again after 1.5-3 s, at most 3 tries in 60 s, then try again in the next minute |
-| `autoBestServer` | `false` | before each auto join, auto restart or auto reconnect, force the active server with the lowest ping from `window.sos`; a forced server is kept |
+| `autoBestServer` | `false` | before each auto join, auto restart or auto reconnect, force the active server with the lowest ping from `window.sos`; a forced server is kept; reset defaults and import sync the row box |
 | `autoChampion` | `true` | on the champion screen, press the game's Save Message button after 1.2-2.4 s so full auto keeps going; off leaves the screen alone; only `false` turns it off |
 | `championMsg` | `""` | short message (single line, up to 140 chars, control chars and extra spaces cleaned) filled into the game Save Message box (`#victory` / `window.victory`) on a win; when empty, text typed by hand in the box is kept when Save Message is pressed; reset defaults clears it |
 | `keepAwake` | `false` | hold a screen wake lock while the bot runs (needs HTTPS and a visible tab) |
@@ -299,15 +302,18 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `autoShotKill` | `false` | save a PNG when a kill is recorded |
 | `autoShotBest` | `false` | save one PNG when a run beats the saved best (shares the shot with `autoShot`) |
 | `autoShotChampion` | `false` | save one PNG when the champion screen shows (one shot per win); only `true` turns it on |
+| `autoShotGoal` | `false` | save one PNG when the session goal is reached; only `true` turns it on |
 | `bg` | `game` | `game` keeps the game background pattern; `black`, `slate`, `navy`, `moss` or `#rrggbb` paint the game view through `window.bgp2` |
 | `skinRandom` | `false` | pick a random skin before each run |
 | `cosmeticRandom` | `false` | pick a random unlocked cosmetic before each run (`window.actco` list) |
 | `lowGraphics` | `false` | use the game's own low quality mode (`localStorage.qual`, `window.want_quality`, `window.high_quality`, `window.gla`, `window.qsm`, `window.wdfg`); turning it off puts the quality values back and leaves the game quality alone when it was never on |
+| `autoLowGraphics` | `false` | turn `lowGraphics` on when fps stays below `lagMinFps` for `lagHoldMs`; logs `auto low graphics` and saves the row on |
+| `serverSortPlayers` | `false` | sort the server list box by players (ping breaks ties); off sorts by ping then players |
 | `keys` | defaults | map of action to key: `log` F6, `panel` F7, `bot` F8, `boost` F9, `stop` F10, `shot` p, `zoomIn` z, `zoomOut` x, `zoomReset` c |
 | `hud` | `true` | show the HUD; off hides only the HUD, never the stats strip or the radar/minimap switches |
 | `antiStuck` / `stuckMs` / `stuckHoldMs` | `true` / `1200` / `1800` | no net progress past `stuckMs` locks one escape heading for `stuckHoldMs` and stops boost |
 | `radar`, `stats`, `autoJoin`, `boost`, `hunt`, `breaks`, `assist`, `encircle` | on except `Hunt` and `assist` | behaviour toggles; `stats` hides only the stats strip, never the HUD or radar |
-| `sound` / `soundVol` | `false` / `0.5` | sound cues for death, kill, goal, champion and closing danger; volume 0-1 (slider 0-100%) |
+| `sound` / `soundVol` | `false` / `0.5` | sound cues for death, kill, goal, champion, reconnect and closing danger; volume 0-1 (slider 0-100%) |
 | `padExtra` | `26` | extra clearance pad around the head (0-240 px, the `clearance` slider); the turn radius still wins when larger |
 | `warnAlert` / `warnDist` | `true` / `300` | HUD/radar/diagnostics danger alert for the nearest enemy head; distance slider 100-600 px; closing means the gap shrinks faster than 20 px/s |
 | `goalRuns` / `goalBest` / `goalMin` | `10` / `8000` / `20` | daily goals for runs, best length and play minutes shown in the today card |
@@ -339,7 +345,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 461 unit tests
+npm run check          # syntax, version sync, 472 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -366,8 +372,9 @@ button, the joining state, the code entry guard, the champion message, the
 champion win record, the champion cue, the reset row, stop at goal, the copy
 server button, the kill cue, the real server list refresh and the stale
 champion message fix. It also checks the full low graphics state (`gla`,
-`qsm` and `wdfg`), the hand typed champion message, the random cosmetic row
-and the best server before an auto reconnect.
+`qsm` and `wdfg`), the hand typed champion message, the random cosmetic row,
+the best server before an auto reconnect, auto low graphics, the server list
+sort by players, shot on goal, Enter in the text boxes and the reconnect cue.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

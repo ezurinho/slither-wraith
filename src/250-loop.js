@@ -98,6 +98,18 @@
     safeTick();
   }
 
+  function autoLowTick() {
+    if (CFG.autoLowGraphics !== true || CFG.lowGraphics === true) return false;
+    if (!(S.fps > 0) || S.fps >= CFG.lagMinFps) return false;
+    if (S.lowFpsMs < CFG.lagHoldMs) return false;
+    CFG.lowGraphics = true;
+    applyLowGraphics(true, true);
+    saveCfg();
+    syncPanel();
+    if (typeof log === "function") log("auto low graphics: " + S.fps + " fps for " + (S.lowFpsMs / 1000).toFixed(1) + " s");
+    return true;
+  }
+
   function tick() {
     S.frames++;
     const t = now();
@@ -131,13 +143,16 @@
       S.lagging = CFG.lagGuard && S.fps > 0 && S.fps < CFG.lagMinFps;
       // Sustained low frame rate: after lagHoldMs below lagMinFps the think,
       // perceive and steer intervals grow by lagBackoffFactor until fps recovers.
-      if (CFG.lagGuard && S.fps > 0 && S.fps < CFG.lagMinFps) {
+      if (S.fps > 0 && S.fps < CFG.lagMinFps) {
         if (!S.lowFpsSince) S.lowFpsSince = t;
         S.lowFpsMs = Math.max(0, t - S.lowFpsSince);
-        if (S.lowFpsMs >= CFG.lagHoldMs && !S.lagBackoff) {
-          S.lagBackoff = true;
-          if (typeof log === "function") log("lag guard: " + S.fps + " fps for " + (S.lowFpsMs / 1000).toFixed(1) + " s, input rate backed off x" + CFG.lagBackoffFactor);
+        if (CFG.lagGuard) {
+          if (S.lowFpsMs >= CFG.lagHoldMs && !S.lagBackoff) {
+            S.lagBackoff = true;
+            if (typeof log === "function") log("lag guard: " + S.fps + " fps for " + (S.lowFpsMs / 1000).toFixed(1) + " s, input rate backed off x" + CFG.lagBackoffFactor);
+          }
         }
+        autoLowTick();
       } else {
         if (S.lagBackoff && typeof log === "function") log("lag guard: fps back to " + S.fps + ", input rate normal");
         S.lowFpsSince = 0;

@@ -136,6 +136,7 @@
       S.everLive = true;
       if (S.reconnectDoneAt && t - S.reconnectDoneAt < RECONNECT_PILL_MS && !S.reconnectBack) {
         S.reconnectBack = true;
+        playCue("reconnect");
         log("auto reconnect: back in game");
       }
       S.reconnectAt = 0;

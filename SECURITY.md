@@ -36,8 +36,12 @@ Do not open a public issue for a vulnerability.
   when the **zoom** slider, wheel or keys are not 1.00x, and restores 1.00x
   when it is back.
 - The screenshot button, the `p` key, the **shot on death** row, the **shot
-  on kill** row and the **shot on best** row read the game canvas and save a
-  local PNG file (`slither-<time>.png`). Nothing is uploaded.
+  on kill** row, the **shot on best** row and the **shot on goal** row
+  (`autoShotGoal`) read the game canvas and save a local PNG file
+  (`slither-<time>.png`). Nothing is uploaded.
+- Sound cues are short Web Audio tones made in the page. The new reconnect cue
+  plays only when auto reconnect is back in the game. No audio file, network
+  request or page value is used.
 - The wall model reads the game's own `window.grd`, `window.flux_grd` and
   `window.real_flux_grd` values to find the arena center and the current
   border radius. The border pill shows the same values in the local
@@ -62,8 +66,10 @@ Do not open a public issue for a vulnerability.
 - The **low graphics** row writes the game's own `localStorage.qual` key and
   the game's `window.want_quality`, `window.high_quality`, `window.gla`,
   `window.qsm` and `window.wdfg` values. Turning it off restores the quality
-  values and leaves `wdfg` at `0`. When the row is off and was never turned
-  on, the script leaves the game quality alone.
+  values and leaves `wdfg` at `0`. The **auto low graphics** row
+  (`autoLowGraphics`) writes the same values and turns the row on only after
+  fps stays under the lag floor for the hold time. When both rows are off and
+  never turned on, the script leaves the game quality alone.
 - The server pill reads the game's own `window.bso` (or `window.server_ip`)
   and `window.real_sid` and shows them in the local diagnostics row only.
 - The server picker reads the game's own `window.sos` list, skips servers the
@@ -73,7 +79,9 @@ Do not open a public issue for a vulnerability.
   leaves the page. The `best on join` row (`autoBestServer`) reads the same
   `window.sos` list, skips tainted servers, and calls the same `forceOnce` /
   `forceServer` functions before an auto join, an auto restart or an auto
-  reconnect. It never forces a server the player set by hand.
+  reconnect. It never forces a server the player set by hand. The `sort by
+  players` row (`serverSortPlayers`) only reorders the same list and saves the
+  choice in `sl.ui`.
 - The `refresh` button in the server card calls `requestServerList`, which
   uses the page own `getData` and `loadSos` hooks to read
   `https://slither.io/i80124.txt`, the same server list file the game itself
