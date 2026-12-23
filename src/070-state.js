@@ -74,6 +74,7 @@
     huntTip: null,
     runsLog: readRuns(),
     life: readLife(),
+    champ: readChamp(),
     daily: readDaily(),
     pace: readPace(),
     pacePts: [],

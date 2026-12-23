@@ -7,6 +7,7 @@
     death: [[440, 0, 0.16], [300, 0.15, 0.22]],
     goal: [[520, 0, 0.1], [780, 0.1, 0.18]],
     danger: [[680, 0, 0.06]],
+    champion: [[660, 0, 0.1], [880, 0.1, 0.1], [1100, 0.2, 0.24]],
   };
   function cueTones(name) {
     const c = SOUND_CUES[name];
@@ -87,6 +88,27 @@
   function writeLife() {
     try {
       localStorage.setItem(LIFE_KEY, JSON.stringify(S.life));
+    } catch (e) {}
+  }
+  // Champion wins: how many champion screens you saw and the best score.
+  function emptyChamp() {
+    return { wins: 0, best: 0 };
+  }
+  function readChamp() {
+    try {
+      const o = JSON.parse(localStorage.getItem(CHAMP_KEY) || "null");
+      if (!o || typeof o !== "object") return emptyChamp();
+      return {
+        wins: Math.max(0, Math.round(Number(o.wins) || 0)),
+        best: Math.max(0, Math.round(Number(o.best) || 0)),
+      };
+    } catch (e) {
+      return emptyChamp();
+    }
+  }
+  function writeChamp() {
+    try {
+      localStorage.setItem(CHAMP_KEY, JSON.stringify(S.champ));
     } catch (e) {}
   }
 
@@ -479,6 +501,7 @@
     c.autoReconnect = c.autoReconnect !== false;
     c.autoBestServer = c.autoBestServer === true;
     c.autoChampion = c.autoChampion !== false;
+    c.championMsg = normChampionMsg(c.championMsg);
     c.minimap = c.minimap !== false;
     c.bgPlay = c.bgPlay !== false;
     c.keepAwake = c.keepAwake === true;

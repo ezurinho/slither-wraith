@@ -41,7 +41,9 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 1. **header**: status dot (pulses while running), `autopilot`, theme button
    (shows the current skin; opens the picker), mode button (`.sob-mode`:
    `simple` / `advanced`), close button (`.sob-x`, `aria-label="Close the panel"`),
-   and the state tag (`.sob-state-tag`: `live` / `menu` / `off` / `halted`).
+   and the state tag (`.sob-state-tag`: `live` / `joining` / `menu` / `off` /
+   `halted`). `joining` shows while the game sets `window.want_play` or
+   `window.connecting` (Play was pressed and the next race is loading).
    Simple is the default and hides every node marked `data-adv` (the tab bar,
    play toggles, lifetime, run history, insights, session goal, health, steer
    trace, tuning, kill, config, reset). Advanced shows all of them in four
@@ -72,13 +74,15 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    - `tune`: tuning sliders (including `zoom` 0.50x-1.50x), `wheel zoom` row,
      `reset zoom` button, kill, health, steer trace.
    - `config`: config export/import box, `keys` card, keys line, reset
-     defaults and the `reset panel` button (docks the panel back to the top
-     right and clears `sl.panel`).
+     defaults and the `reset panel` button side by side (docks the panel back
+     to the top right and clears `sl.panel`).
 4. **presets**: `safe`, `normal`, `aggro` (caution, look-ahead, turn weight, boost duty).
 5. **assist**: `assist off` / `assist on`; only moves the cursor toward the escape
    heading while the autopilot is off, never presses a button or boosts.
-6. **diagnostics** (`.sob-diag`): `game menu/live/waiting` (the menu pill adds
-   `· join N.Ns` while full auto or auto restart waits), `inject ok`, `run ok` or
+6. **diagnostics** (`.sob-diag`): `game joining/menu/live/waiting` (while
+   `window.want_play` or `window.connecting` is true the pill reads `game
+   joining`; the menu pill adds `· join N.Ns` while full auto or auto restart
+   waits), `inject ok`, `run ok` or
    `halted`, `server <ip:port>` while live (plus `· #N` from `window.real_sid`
    when known), `wall <dist>` (distance to the real
    arena border), `border <r>` / `border <r> · shrink` while the dynamic border
@@ -97,21 +101,24 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    reconnect, `awake` / `awake denied` / `awake unsupported` for keep awake,
    `champion` / `champion · <score>` while the game shows the victory screen
    (`want_victory_message`, score from `window.victory_score`), `menu open ·
-   skin` / `menu open · server` / `menu open · cosmetic` while `menuOpen(win)`
-   names a game menu (the skin picker `choosing_skin`, the server picker
-   `choosing_server`, the cosmetic picker `selecting_cosmetic`; the champion
-   screen wins over the others), `team <a> · <b>` / `team mode` from
-   `teamInfo(win)` while `window.team_mode` is on, and `script error · N` for a
-   minute after a caught frame or paint error. While `menuOpen(win)` is truthy
-   or the champion screen is up, auto join and auto restart wait and schedule
-   nothing.
+   skin` / `menu open · server` / `menu open · cosmetic` / `menu open · code`
+   while `menuOpen(win)` names a game menu (the skin picker `choosing_skin` or
+   the skin builder `building_skin`, the server picker `choosing_server`, the
+   cosmetic picker `selecting_cosmetic`, the code entry box `entering_code`;
+   the champion screen wins over the others), `team <a> · <b>` / `team mode`
+   from `teamInfo(win)` while `window.team_mode` is on, and `script error · N`
+   for a minute after a caught frame or paint error. While `menuOpen(win)` is
+   truthy, the champion screen is up, or `window.want_play` is true, auto join
+   and auto restart wait and schedule nothing; the Play button comes from the
+   game `window.play_btn` object (`elem`, `disabled`) and a disabled button is
+   never clicked.
 7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
    `hunt small snakes`, `hunt assist` (off), `value food` (on), `moving food`
    (on), `sound cues`
    (off), `break timer`, `shot on death` (off), `shot on kill` (off),
    `shot on best` (off), `shot on champion` (off),
    `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
-   `auto join`, `auto restart`, `champion continue` (on), `auto reconnect` (on), `background play` (on),
+   `auto join`, `auto restart`, `champion continue` (on), `champion message` row (advanced: `.sob-champ-msg` with `.sob-champ-input`, `save message` and `clear message`; saves `championMsg` and fills `#victory` / `window.victory` on a win), `auto reconnect` (on), `background play` (on),
    `keep awake` (off), `hud` (on), `radar`, `minimap`,
    `danger alert` (on), `session goal` (on), `edge guard`, `lag guard`,
    `low graphics` (off), `net guard` (on), `anti-stuck`, `food cluster`,
@@ -168,7 +175,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
     The line reads `top 5 · you #3` or `leaderboard — no data`.
 9. **lifetime**: `best ever`, `total runs`, `played`, `kills` (persisted in `sl.life`) and
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
-   `enemy` and `menu`.
+   `enemy` and `menu`; a `.sob-champ-line` reads `champion wins N · best X`
+   (or `champion wins —`) from `sl.champ`; reset lifetime clears it.
 10. **today**: `runs`, `best` and `play` goals (`goalRuns` / `goalBest` /
     `goalMin`) with flat bars, `reset today`, and seven `.sob-bday` columns for
     the last seven local days (height is runs against `goalRuns`, today has
@@ -272,6 +280,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `autoReconnect` | `true` | when the game socket drops while live, call the game `connect()` again after 1.5-3 s, at most 3 tries in 60 s, then try again in the next minute |
 | `autoBestServer` | `false` | before each auto join or auto restart, force the active server with the lowest ping from `window.sos`; a forced server is kept |
 | `autoChampion` | `true` | on the champion screen, press the game's Save Message button after 1.2-2.4 s so full auto keeps going; off leaves the screen alone; only `false` turns it off |
+| `championMsg` | `""` | short message (single line, up to 140 chars, control chars and extra spaces cleaned) filled into the game Save Message box (`#victory` / `window.victory`) on a win; reset defaults clears it |
 | `keepAwake` | `false` | hold a screen wake lock while the bot runs (needs HTTPS and a visible tab) |
 | `zoom` | `1` | game view scale 0.5-1.5 relative to the game zoom for the current length (slider 0.50x-1.50x, wheel, `z` / `x` / `c`); 1 leaves the game scale alone and snaps back to the game target, any other value writes `window.gsc` and `window.desired_gsc` every frame |
 | `uiScale` | `1` | scale 0.8-1.4 for the panel, HUD, stats strip, chip, recap and goal toast (slider 0.80x-1.40x); 1 leaves the styles alone |
@@ -306,6 +315,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `sl.sess` | `{ d: yyyymmdd, ms, cap }` daily play budget |
 | `sl.runs` | array of up to 10 `{ len, peak, ms, cause, at }`; cause is `wall`, `enemy` or `menu` |
 | `sl.life` | `{ runs, best, ms, kills, causes: { wall, enemy, menu } }` totals across page loads |
+| `sl.champ` | `{ wins, best }` champion screens seen and the best champion score across page loads; junk reads as zero; reset lifetime clears it |
 | `sl.daily` | `{ days: { "YYYY-MM-DD": { runs, best, ms, last } } }` last 60 local days kept (the strip shows 14) for the today card, the fourteen-day strip and the best streak; `last` is the newest run of that day (absent on old days) |
 | `sl.goalhist` | `{ count, lastAt, lastMode, lastTarget }` reached session goals across reloads; junk reads as zero |
 | `sl.panel` | `{ left, top }` saved panel drop position; restored clamped, junk falls back to the default dock |
@@ -319,7 +329,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 425 unit tests
+npm run check          # syntax, version sync, 437 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -341,7 +351,9 @@ background picker, real length, real kills, tainted servers, game ping, best
 rank, moving food, custom background, real game fps, game lag pill, relative
 zoom, server id, live nick, ui scale, biggest lobby, real turn rate and
 heading, minimap size, custom accent color, the saved panel position, the menu
-guard, the champion screen, team mode and the reset panel button.
+guard, the champion screen, team mode, the reset panel button, the real Play
+button, the joining state, the code entry guard, the champion message, the
+champion win record, the champion cue and the reset row.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

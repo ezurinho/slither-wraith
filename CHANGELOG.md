@@ -1,5 +1,17 @@
 # Changelog
 
+## 6.61.0 - 2026-12-23
+
+- **Fix: real Play button.** New `playButton()` reads the game's own `window.play_btn` object (`elem`, `disabled`) first and never clicks a disabled Play button. The DOM fallback stays for old pages. Auto join and auto restart also wait while `window.want_play` is true (Play was pressed and the next race is loading), so a slow join cannot cause extra clicks or extra loop counts.
+- **Joining state.** New `gameJoining(win)` reads `window.want_play` and `window.connecting`. The header tag shows `joining` and the diagnostics pill `game joining` while the next race loads, instead of `menu`.
+- **Menu guard covers code entry and the skin builder.** `menuOpen(win)` adds `building_skin` -> `skin` and `entering_code` -> `code`; the diagnostics row shows `menu open · code`. Auto join and auto restart wait on both.
+- **Champion message and win record.** New `championMsg` config (single line, up to 140 chars) and a `champion message` row in the loop section (advanced) with `save message` and `clear message` buttons. On a win the script fills the game Save Message box (`#victory` / `window.victory`) before pressing Save Message. New `sl.champ` `{ wins, best }` records champion screens and the best champion score; the lifetime card shows `champion wins N · best X`; reset lifetime clears it.
+- **Champion sound cue.** New `champion` cue (rising three-tone) plays when the win screen opens if sound cues are on.
+- **Boost fallback.** `setBoost` writes `slither.wmd` directly when the page has no `setAcceleration`, so boost still works.
+- **UX: reset row.** `reset defaults` and `reset panel` now share one row so both fit on screen without scrolling.
+- Research note `docs/research/round-6.61.0.md` lists the sources (current slither.io game script, NTL MOD help page, DXXTHLY SlitherModMenu, 143X mod menu, Hoobs Slither Mod 2, Slither Pro, Slither.io Excalibur Mod Menu V6, SlitherNuker, SLITio by szymy, Slither.io Autoplay Bot, slitherify, slithermind, slitherbot).
+- Tests: `tests/features661.test.js` (12 checks) and `tools/browser-e2e.js` block 10ae (real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row); 437 unit tests. Version bumped to 6.61.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.60.0 - 2026-12-23
 
 - **Fix: menu guard.** Auto join and auto restart now wait while the game shows the skin picker (`choosing_skin`), server picker (`choosing_server`), cosmetic picker (`selecting_cosmetic`) or the champion screen (`want_victory_message`). Before this, the bot could press Play over an open menu. New `menuOpen(win)` names the open menu and the diagnostics row shows `menu open · skin`, `menu open · server` or `menu open · cosmetic`.

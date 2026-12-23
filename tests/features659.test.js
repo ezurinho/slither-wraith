@@ -205,11 +205,11 @@ function roots(app) {
   return [app.panel, app.hud, app.chip, app.stats, app.recap].filter(Boolean);
 }
 
-test('the userscript carries 6.60.0 and exposes the round 12 helpers', () => {
-  assert.equal(VERSION, '6.60.0');
-  assert.ok(source.includes('// @version      6.60.0'));
-  assert.ok(source.includes('const VERSION = "6.60.0";'));
-  assert.ok(meta.includes('// @version      6.60.0'));
+test('the userscript carries 6.61.0 and exposes the round 12 helpers', () => {
+  assert.equal(VERSION, '6.61.0');
+  assert.ok(source.includes('// @version      6.61.0'));
+  assert.ok(source.includes('const VERSION = "6.61.0";'));
+  assert.ok(meta.includes('// @version      6.61.0'));
   const app = boot();
   for (const name of ['gameTurnRate', 'normAccent', 'accentVars', 'themeAccent']) {
     assert.equal(typeof app.hook.dbg[name], 'function', name + ' is exposed');
@@ -471,12 +471,12 @@ test('the theme picker keeps the six theme chips and the accent row', () => {
   }
 });
 
-test('the docs describe the 6.60.0 hooks in simple English', () => {
+test('the docs describe the 6.61.0 hooks in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  assert.ok(readme.includes('6.60.0'), 'README names 6.60.0');
+  assert.ok(readme.includes('6.61.0'), 'README names 6.61.0');
   assert.ok(readme.includes('turn rate'), 'README mentions the real turn rate');
   assert.ok(readme.includes('heading'), 'README mentions the real heading');
   assert.ok(readme.includes('minimap size'), 'README mentions the minimap size slider');
@@ -488,5 +488,5 @@ test('the docs describe the 6.60.0 hooks in simple English', () => {
   assert.ok(security.includes('spang'), 'SECURITY lists the spang hook');
   assert.ok(security.includes('mamu'), 'SECURITY lists the mamu hook');
   assert.ok(security.includes('slither.ang'), 'SECURITY lists the body heading hook');
-  assert.ok(changelog.includes('## 6.60.0'), 'CHANGELOG has the 6.60.0 entry');
+  assert.ok(changelog.includes('## 6.61.0'), 'CHANGELOG has the 6.61.0 entry');
 });

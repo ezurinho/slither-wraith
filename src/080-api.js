@@ -143,10 +143,18 @@
     const w = win || window;
     if (!w) return null;
     if (w.want_victory_message === true) return "champion";
-    if (w.choosing_skin === true) return "skin";
+    if (w.choosing_skin === true || w.building_skin === true) return "skin";
     if (w.choosing_server === true) return "server";
     if (w.selecting_cosmetic === true) return "cosmetic";
+    if (w.entering_code === true) return "code";
     return null;
+  }
+
+  // Joining: the game sets want_play when Play was pressed and connecting
+  // while the socket is opening. Both mean the next game is on its way.
+  function gameJoining(win) {
+    const w = win || window;
+    return !!w && (w.want_play === true || w.connecting === true);
   }
 
   // Champion screen: the game shows it when you are the new champion. The
@@ -160,6 +168,35 @@
       nick: nick,
       score: Number.isFinite(score) && score > 0 ? Math.round(score) : 0,
     };
+  }
+
+  // The game Save Message text box on the champion screen. The global
+  // window.victory points at #victory; the DOM query is the fallback.
+  function championInput(win) {
+    const w = win || window;
+    try {
+      if (w && w.victory && typeof w.victory === "object" && "value" in w.victory) return w.victory;
+    } catch (e) {}
+    try {
+      return document.getElementById ? document.getElementById("victory") : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Fill the champion message into the Save Message box. Returns the text
+  // written, or an empty string when the setting or the box is missing.
+  function applyChampionMsg(win) {
+    const msg = normChampionMsg(CFG.championMsg);
+    if (!msg) return "";
+    const el = championInput(win);
+    if (!el) return "";
+    try {
+      if (el.value !== msg) el.value = msg;
+      return msg;
+    } catch (e) {
+      return "";
+    }
   }
 
   // Team mode: the game sets team_mode and the two team scores while a team

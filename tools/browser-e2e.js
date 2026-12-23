@@ -624,6 +624,213 @@ async function main() {
   assert.equal(nextUi3.resetDone.right, '');
   assert.equal(nextUi3.resetDone.saved, 'panel reset');
 
+  // 10ae. Real Play button, joining state, code entry guard, champion message, champion wins, champion cue and reset row (6.61.0).
+  const nextUi4 = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const pills = () => [...document.querySelectorAll('.sob-diag span')];
+    const pill = (text) => pills().find((el) => el.textContent === text || el.textContent.startsWith(text + ' '));
+    const panel = document.querySelector('.sob-panel');
+    const bodyEl = document.querySelector('.sob-body');
+    const tag = document.querySelector('.sob-state-tag');
+    const prev = {
+      playing: window.playing, victory: window.victory, saveBtn: window.save_btn, winMsg: window.want_victory_message,
+      winScore: window.victory_score, winNick: window.victory_nick,
+      autoChampion: CFG.autoChampion, autoShotChampion: CFG.autoShotChampion, championMsg: CFG.championMsg,
+      joinAt: S.joinAt, restartAt: S.restartAt, wasLive: S.wasLive, halted: S.halted,
+      champ: JSON.parse(JSON.stringify(S.champ || { wins: 0, best: 0 })), champSeen: S.champSeen,
+      champAt: S.champAt, champShot: S.champShot, champStore: localStorage.getItem('sl.champ'),
+      ui: localStorage.getItem('sl.ui'),
+    };
+    // Real play button and joining helpers.
+    const fakePlay = document.createElement('button');
+    fakePlay.textContent = 'fake play';
+    window.play_btn = { elem: fakePlay, disabled: false };
+    const playOn = h.dbg.playButton() === fakePlay;
+    window.play_btn.disabled = true;
+    const playOff = h.dbg.playButton();
+    delete window.play_btn;
+    const joinStates = {
+      none: h.dbg.gameJoining(window),
+      want: h.dbg.gameJoining({ want_play: true }),
+      conn: h.dbg.gameJoining({ connecting: true }),
+      code: h.dbg.menuOpen({ entering_code: true }),
+      builder: h.dbg.menuOpen({ building_skin: true }),
+      cue: h.dbg.cueTones('champion'),
+    };
+    // Auto join waits while want_play is true or a code box / skin builder is open.
+    window.playing = false;
+    CFG.enabled = true;
+    CFG.fullAuto = false;
+    CFG.autoJoin = true;
+    CFG.autoRestart = false;
+    S.halted = false;
+    S.wasLive = true;
+    window.want_play = true;
+    S.joinAt = 0;
+    const waitJoin = { ret: h.dbg.autoJoin(5000), joinAt: S.joinAt };
+    delete window.want_play;
+    window.entering_code = true;
+    S.joinAt = 0;
+    const waitCode = { ret: h.dbg.autoJoin(5000), joinAt: S.joinAt };
+    delete window.entering_code;
+    window.building_skin = true;
+    S.joinAt = 0;
+    const waitBuilder = { ret: h.dbg.autoJoin(5000), joinAt: S.joinAt };
+    delete window.building_skin;
+    S.joinAt = 0;
+    // State tag and game pill while connecting.
+    window.playing = false;
+    window.connecting = true;
+    h.dbg.paint();
+    const tagJoin = { text: tag.textContent, cls: tag.className };
+    const joinPill = pill('game');
+    const joinPillText = joinPill ? joinPill.textContent : '';
+    window.connecting = false;
+    window.want_play = true;
+    h.dbg.paint();
+    const tagWant = tag.textContent;
+    delete window.want_play;
+    h.dbg.paint();
+    const tagMenu = tag.textContent;
+    // Reset row shares one line on the config tab.
+    bodyEl.scrollTop = 0;
+    const modeBtn = document.querySelector('.sob-mode');
+    modeBtn.click();
+    const configTab = [...document.querySelectorAll('.sob-tab')].find((b) => b.textContent === 'config');
+    configTab.click();
+    const resetDefaults = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'reset defaults');
+    const resetPanel = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'reset panel');
+    const r1 = resetDefaults.getBoundingClientRect();
+    const r2 = resetPanel.getBoundingClientRect();
+    const bodyBox = bodyEl.getBoundingClientRect();
+    const resetRow = { sameTop: Math.abs(r1.top - r2.top) < 2, leftFirst: r1.left < r2.left, w1: Math.round(r1.width), w2: Math.round(r2.width), inView: r2.bottom <= bodyBox.bottom + 1 && r2.top >= bodyBox.top - 1, tab: resetPanel.getAttribute('data-tab'), adv: resetPanel.getAttribute('data-adv') };
+    const playTab = [...document.querySelectorAll('.sob-tab')].find((b) => b.textContent === 'play');
+    playTab.click();
+    modeBtn.click();
+    const modeAfter = panel.dataset.mode;
+    const tabAfter = bodyEl.dataset.tab;
+    // Champion message input row.
+    const msgRow = document.querySelector('.sob-champ-msg');
+    const msgInput = document.querySelector('.sob-champ-input');
+    const msgSet = [...msgRow.querySelectorAll('button')].find((b) => b.textContent === 'save message');
+    const msgClear = [...msgRow.querySelectorAll('button')].find((b) => b.textContent === 'clear message');
+    msgInput.value = '  gg wp  ';
+    msgSet.click();
+    const msgSaved = { cfg: CFG.championMsg, val: msgInput.value, stored: JSON.parse(localStorage.getItem('sl.ui')).championMsg };
+    msgClear.click();
+    const msgCleared = { cfg: CFG.championMsg, val: msgInput.value };
+    msgInput.value = 'gg wp';
+    msgSet.click();
+    const msgInfo = { tab: msgRow.getAttribute('data-tab'), adv: msgRow.getAttribute('data-adv'), placeholder: msgInput.placeholder, max: msgInput.maxLength };
+    // Champion screen: message fill, wins record and cue.
+    const victoryBox = document.createElement('input');
+    victoryBox.id = 'victory';
+    victoryBox.type = 'text';
+    document.body.appendChild(victoryBox);
+    window.victory = victoryBox;
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'btnt';
+    saveBtn.textContent = 'Save Message';
+    document.body.appendChild(saveBtn);
+    let saveClicks = 0;
+    let clickSaw = '';
+    saveBtn.addEventListener('click', () => { saveClicks += 1; clickSaw = victoryBox.value; });
+    window.save_btn = { elem: saveBtn, disabled: false };
+    window.want_victory_message = true;
+    window.victory_score = 54321;
+    window.victory_nick = 'me';
+    window.playing = false;
+    CFG.autoChampion = true;
+    CFG.autoShotChampion = false;
+    S.champSeen = false; S.champAt = 0; S.champShot = false;
+    const chOpen = { info: h.dbg.championInfo(window), input: h.dbg.championInput(window) === victoryBox };
+    h.dbg.championTick(7000);
+    h.dbg.paint();
+    const lineEl = document.querySelector('.sob-champ-line');
+    const firstAt = S.champAt;
+    const champFirst = { msg: victoryBox.value, wins: S.champ.wins, best: S.champ.best, stored: JSON.parse(localStorage.getItem('sl.champ')), line: lineEl ? lineEl.textContent : '', armed: S.champAt > 7000, clicks: saveClicks };
+    victoryBox.value = 'typed by hand';
+    h.dbg.championTick(S.champAt);
+    const champClick = { clicks: saveClicks, saw: clickSaw, next: S.champAt, firstAt: firstAt };
+    h.dbg.championTick(S.champAt - 1);
+    const champOnce = saveClicks;
+    delete window.want_victory_message;
+    h.dbg.championTick(9000);
+    // Cleanup.
+    victoryBox.remove();
+    saveBtn.remove();
+    delete window.victory;
+    delete window.save_btn;
+    delete window.want_victory_message;
+    delete window.want_play;
+    delete window.connecting;
+    delete window.entering_code;
+    delete window.building_skin;
+    delete window.play_btn;
+    CFG.autoChampion = prev.autoChampion;
+    CFG.autoShotChampion = prev.autoShotChampion;
+    CFG.championMsg = prev.championMsg;
+    S.joinAt = prev.joinAt;
+    S.restartAt = prev.restartAt;
+    S.wasLive = prev.wasLive;
+    S.halted = prev.halted;
+    S.champ = prev.champ;
+    S.champSeen = prev.champSeen;
+    S.champAt = prev.champAt;
+    S.champShot = prev.champShot;
+    if (prev.champStore === null) localStorage.removeItem('sl.champ'); else localStorage.setItem('sl.champ', prev.champStore);
+    if (prev.ui === null) localStorage.removeItem('sl.ui'); else localStorage.setItem('sl.ui', prev.ui);
+    window.playing = prev.playing;
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    return { playOn, playOff, joinStates, waitJoin, waitCode, waitBuilder, tagJoin, tagWant, tagMenu, joinPillText, resetRow, modeAfter, tabAfter, msgSaved, msgCleared, msgInfo, chOpen, champFirst, champClick, champOnce, beforeWins: prev.champ.wins, beforeBest: prev.champ.best };
+  })()`);
+  assert.equal(nextUi4.playOn, true, 'playButton returns the real play_btn element');
+  assert.equal(nextUi4.playOff, null, 'a disabled play_btn is skipped');
+  assert.equal(nextUi4.joinStates.none, false);
+  assert.equal(nextUi4.joinStates.want, true, 'want_play means joining');
+  assert.equal(nextUi4.joinStates.conn, true, 'connecting means joining');
+  assert.equal(nextUi4.joinStates.code, 'code', 'menuOpen names the code box');
+  assert.equal(nextUi4.joinStates.builder, 'skin', 'menuOpen names the skin builder');
+  assert.deepEqual(nextUi4.joinStates.cue, [[660, 0, 0.1], [880, 0.1, 0.1], [1100, 0.2, 0.24]]);
+  assert.equal(nextUi4.waitJoin.ret, false);
+  assert.equal(nextUi4.waitJoin.joinAt, 0, 'auto join waits while want_play is true');
+  assert.equal(nextUi4.waitCode.ret, false);
+  assert.equal(nextUi4.waitCode.joinAt, 0, 'auto join waits on the code box');
+  assert.equal(nextUi4.waitBuilder.ret, false);
+  assert.equal(nextUi4.waitBuilder.joinAt, 0, 'auto join waits on the skin builder');
+  assert.deepEqual(nextUi4.tagJoin, { text: 'joining', cls: 'sob-state-tag warn' });
+  assert.equal(nextUi4.tagWant, 'joining');
+  assert.equal(nextUi4.tagMenu, 'menu');
+  assert.equal(nextUi4.joinPillText, 'game joining');
+  assert.equal(nextUi4.resetRow.sameTop, true, 'reset defaults and reset panel share one row');
+  assert.equal(nextUi4.resetRow.leftFirst, true);
+  assert.ok(nextUi4.resetRow.w1 > 60 && nextUi4.resetRow.w2 > 60, 'both reset buttons have real width');
+  assert.equal(nextUi4.resetRow.inView, true, 'the reset row fits on screen');
+  assert.equal(nextUi4.resetRow.tab, 'config');
+  assert.equal(nextUi4.resetRow.adv, '1');
+  assert.equal(nextUi4.modeAfter, 'simple');
+  assert.equal(nextUi4.tabAfter, 'play');
+  assert.deepEqual(nextUi4.msgSaved, { cfg: 'gg wp', val: 'gg wp', stored: 'gg wp' });
+  assert.deepEqual(nextUi4.msgCleared, { cfg: '', val: '' });
+  assert.deepEqual(nextUi4.msgInfo, { tab: 'play', adv: '1', placeholder: 'save message', max: 140 });
+  assert.equal(nextUi4.chOpen.input, true, 'championInput finds window.victory');
+  assert.deepEqual(nextUi4.chOpen.info, { nick: 'me', score: 54321 });
+  assert.equal(nextUi4.champFirst.msg, 'gg wp', 'the champion message fills the victory box');
+  assert.equal(nextUi4.champFirst.wins, nextUi4.beforeWins + 1, 'one champion win is recorded');
+  assert.equal(nextUi4.champFirst.best, 54321);
+  assert.equal(nextUi4.champFirst.stored.wins, nextUi4.beforeWins + 1);
+  assert.equal(nextUi4.champFirst.stored.best, 54321);
+  assert.equal(nextUi4.champFirst.line, 'champion wins ' + (nextUi4.beforeWins + 1) + ' \u00b7 best 54,321');
+  assert.equal(nextUi4.champFirst.armed, true);
+  assert.equal(nextUi4.champFirst.clicks, 0, 'no Save Message before the wait ends');
+  assert.equal(nextUi4.champClick.clicks, 1, 'Save Message is pressed once');
+  assert.equal(nextUi4.champClick.saw, 'gg wp', 'the saved message is written before the click');
+  assert.equal(nextUi4.champClick.next, nextUi4.champClick.firstAt + 3000);
+  assert.equal(nextUi4.champOnce, 1, 'no double click');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
 
   // 1. Dark default.
@@ -3914,7 +4121,7 @@ async function main() {
   assert.equal(realUi.back.line, 'background game');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

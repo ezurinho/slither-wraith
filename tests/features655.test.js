@@ -194,10 +194,10 @@ function button(app, label) {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the server, name and cosmetic helpers', () => {
-  assert.equal(VERSION, '6.60.0');
-  assert.ok(source.includes('// @version      6.60.0'));
-  assert.ok(source.includes('const VERSION = "6.60.0";'));
-  assert.ok(meta.includes('// @version      6.60.0'));
+  assert.equal(VERSION, '6.61.0');
+  assert.ok(source.includes('// @version      6.61.0'));
+  assert.ok(source.includes('const VERSION = "6.61.0";'));
+  assert.ok(meta.includes('// @version      6.61.0'));
   const app = boot();
   for (const name of [
     'serverAddr', 'readName', 'writeName', 'applyName', 'clearName',

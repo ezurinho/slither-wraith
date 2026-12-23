@@ -43,6 +43,8 @@
 
     if (typeof window.setAcceleration === "function") {
       window.setAcceleration(on ? 1 : 0);
+    } else if (window.slither && typeof window.slither === "object") {
+      try { window.slither.wmd = !!on; } catch (e) {}
     } else {
       const cv = window.mc || document.querySelector("canvas") || document;
       cv.dispatchEvent(
