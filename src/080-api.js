@@ -169,10 +169,20 @@
     return ok;
   }
 
+  function applyBestServer() {
+    if (S.forcedServer) return null;
+    const s = bestServer(window);
+    if (!s) return null;
+    if (!setServer(s.ip, s.po)) return null;
+    S.forcedServer = s.label;
+    return s;
+  }
+
   function serverNowText() {
     const cur = serverLabel(window);
     if (cur) return "server " + cur;
     if (S.forcedServer) return "server set " + S.forcedServer + " \u00b7 next join";
+    if (CFG.autoBestServer === true) return "server auto \u00b7 best on join";
     return "server auto";
   }
 
@@ -309,4 +319,44 @@
   function skinLabel() {
     const cv = skinCurrent();
     return cv >= 0 ? "skin " + cv : "skin \u2014";
+  }
+
+  // Live leaderboard: the game writes three divs (lbs ranks, lbn names, lbp
+  // scores) with one span per row. The self row is bold in lbn.
+  function leaderboardRows(win, limit) {
+    const w = win || window;
+    const n = Math.max(1, Math.round(Number(limit) || 5));
+    const spans = function (el) {
+      if (!el || typeof el.querySelectorAll !== "function") return [];
+      try {
+        return Array.prototype.slice.call(el.querySelectorAll("span"));
+      } catch (e) {
+        return [];
+      }
+    };
+    const names = spans(w.lbn);
+    const scores = spans(w.lbp);
+    const ranks = spans(w.lbs);
+    const out = [];
+    for (let i = 0; i < names.length && out.length < n; i += 1) {
+      const name = String(names[i].textContent == null ? "" : names[i].textContent).trim();
+      if (!name) continue;
+      const score = scores[i] ? String(scores[i].textContent == null ? "" : scores[i].textContent).trim() : "";
+      const rank = ranks[i] ? String(ranks[i].textContent == null ? "" : ranks[i].textContent).trim() : "#" + (i + 1);
+      const st = names[i].style || {};
+      const attr = names[i].getAttribute ? String(names[i].getAttribute("style") || "") : "";
+      const self = String(st.fontWeight || "").toLowerCase() === "bold" || /font-weight\s*:\s*bold/i.test(attr);
+      out.push({ rank: rank, name: name, score: score, self: self });
+    }
+    return out;
+  }
+
+  function leaderboardLine(rows) {
+    const arr = Array.isArray(rows) ? rows : [];
+    if (!arr.length) return "leaderboard \u2014 no data";
+    let self = "";
+    for (let i = 0; i < arr.length; i += 1) {
+      if (arr[i] && arr[i].self) self = arr[i].rank;
+    }
+    return "top " + arr.length + (self ? " \u00b7 you " + self : "");
   }

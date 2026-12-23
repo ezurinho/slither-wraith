@@ -48,7 +48,12 @@ Do not open a public issue for a vulnerability.
   `forceOnce` / `forceServer` functions when you pick a server. It sends no
   network request of its own. Saved servers are stored in `sl.srv` as up to 8
   `ip:port` labels; junk entries are dropped on load and nothing leaves the
-  page.
+  page. The `best on join` row reads the same `window.sos` list and calls the
+  same `forceOnce` / `forceServer` functions before an auto join or auto
+  restart.
+- The leaderboard card reads the game's own `lbn`, `lbp` and `lbs` page
+  elements (names, scores and ranks). It sends no network request and writes
+  nothing.
 - The skin card reads and writes the game's own `localStorage.snakercv` and
   `want_custom_skin` keys and calls the game `setSkin` function while live.
   The `prev skin`, `next skin` and `skin` input with `set` use the same keys

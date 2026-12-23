@@ -263,6 +263,9 @@
   const serverClearSaved = node("button", "sob-mini", "clear saved");
   serverClearSaved.type = "button";
   serverClearSaved.title = "Remove every saved server";
+  const serverRefresh = node("button", "sob-mini", "refresh");
+  serverRefresh.type = "button";
+  serverRefresh.title = "Read the game server list again";
   const serverRow = node("div", "sob-srv-row");
   serverRow.appendChild(serverInput);
   serverRow.appendChild(serverJoin);
@@ -271,7 +274,10 @@
   const serverSavedRow = node("div", "sob-srv-row");
   serverSavedRow.appendChild(serverSave);
   serverSavedRow.appendChild(serverClearSaved);
+  serverSavedRow.appendChild(serverRefresh);
   const serverSavedBox = node("div", "sob-srv-saved");
+  const rBestJoin = checkRow("best on join", () => CFG.autoBestServer === true, (v) => (CFG.autoBestServer = v));
+  rBestJoin.title = "Before each auto join, pick the active server with the lowest ping";
   function refreshSavedServers() {
     const list = readSavedServers();
     if (typeof serverSavedBox.replaceChildren === "function") serverSavedBox.replaceChildren();
@@ -308,15 +314,19 @@
   }
   serverSave.addEventListener("click", function () {
     let parsed = null;
-    const cur = serverLabel(window);
-    if (cur) parsed = parseServer(cur);
-    if (!parsed && S.forcedServer) parsed = parseServer(S.forcedServer);
-    if (!parsed) parsed = parseServer(serverInput.value);
+    const typed = String(serverInput.value == null ? "" : serverInput.value).trim();
+    if (typed) parsed = parseServer(typed);
+    if (!parsed) {
+      const cur = serverLabel(window);
+      if (cur) parsed = parseServer(cur);
+      if (!parsed && S.forcedServer) parsed = parseServer(S.forcedServer);
+    }
     if (!parsed) {
       flashSaved("no server");
       return;
     }
     if (saveServer(parsed.ip, parsed.po)) {
+      serverInput.value = "";
       refreshSavedServers();
       flashSaved("server saved");
     } else {
@@ -327,6 +337,13 @@
     clearSavedServers();
     refreshSavedServers();
     flashSaved("saved cleared");
+  });
+  serverRefresh.addEventListener("click", function () {
+    refreshServerList(true);
+    const n = serverList(window, 64).length;
+    flashSaved(n ? "servers " + n : "no servers");
+    syncPanel();
+    paint();
   });
   serverJoin.addEventListener("click", function () {
     const parsed = parseServer(serverInput.value);
@@ -406,7 +423,7 @@
     srvAt = t;
     const list = serverList(window, 4);
     const sig = list.map(function (s) { return s.label + ":" + s.ptm + ":" + s.ac; }).join("|");
-    if (sig === srvSig) return;
+    if (!force && sig === srvSig) return;
     srvSig = sig;
     if (typeof serverBox.replaceChildren === "function") serverBox.replaceChildren();
     else {
@@ -571,6 +588,12 @@
     paint();
     flashSaved();
   });
+
+  const lbSec = node("div", "sob-sec", "leaderboard");
+  const lbBox = node("div", "sob-lb");
+  const lbLine = node("div", "sob-lb-line", "leaderboard \u2014 no data");
+  lbLine.title = "Live top players from the game leaderboard";
+  let lbSig = "";
 
   // Lifetime totals and the last ten runs survive reloads; the session cells
   // above stay per page load, these two cards are the long memory.
@@ -1136,6 +1159,7 @@
   body.appendChild(serverRow);
   body.appendChild(serverSavedRow);
   body.appendChild(serverSavedBox);
+  body.appendChild(rBestJoin);
   body.appendChild(subSkin);
   body.appendChild(skinNow);
   body.appendChild(skinBtns);
@@ -1153,6 +1177,9 @@
   body.appendChild(runTilt);
   body.appendChild(runPace);
   body.appendChild(sessCard);
+  body.appendChild(lbSec);
+  body.appendChild(lbBox);
+  body.appendChild(lbLine);
   body.appendChild(daySec);
   body.appendChild(goalsBox);
   body.appendChild(dayBars);
@@ -1218,8 +1245,8 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, subSkin, skinNow, skinBtns, skinSetRow, rSkin],
-    stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, subSkin, skinNow, skinBtns, skinSetRow, rSkin],
+    stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, lbSec, lbBox, lbLine, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, keysSec, keysBox, keysLine, resetBtn],
   };
@@ -1232,7 +1259,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rShotKill, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverSavedRow, serverSavedBox, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rShotKill, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverSavedRow, serverSavedBox, rBestJoin, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 

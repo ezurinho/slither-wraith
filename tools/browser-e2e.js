@@ -95,6 +95,30 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%}
   }
   window.foods_c = window.foods.length;
   window.mc = g;
+  window.__setLb = function(rows){
+    function fill(el, vals, boldIdx){
+      el.innerHTML = '';
+      vals.forEach(function(v, i){
+        var s = document.createElement('span');
+        s.textContent = v;
+        if (i === boldIdx) s.style.fontWeight = 'bold';
+        el.appendChild(s);
+      });
+    }
+    window.lbs = document.createElement('div');
+    window.lbn = document.createElement('div');
+    window.lbp = document.createElement('div');
+    fill(window.lbs, rows.map(function(r){ return r[0]; }), -1);
+    fill(window.lbn, rows.map(function(r){ return r[1]; }), rows.findIndex(function(r){ return r[3]; }));
+    fill(window.lbp, rows.map(function(r){ return r[2]; }), -1);
+  };
+  window.__setLb([
+    ['#1', 'alpha', '12,000', false],
+    ['#2', 'bravo', '9,500', false],
+    ['#3', 'you', '8,100', true],
+    ['#4', 'delta', '7,200', false],
+    ['#5', 'echo', '6,300', false],
+  ]);
   document.getElementById('btn-play').addEventListener('click', function(){
     window.__plays += 1;
     window.playing = true;
@@ -1018,6 +1042,12 @@ async function main() {
     await sleep(200);
     await openTab('stats');
     await shot('panel-stats-1920x1080-carbon.png');
+    await scrollToSec('/^leaderboard/');
+    await evaluate(`(() => { const b = document.querySelector('.sob-body'); b.scrollTop = Math.max(0, b.scrollTop - 72); const rc = document.querySelector('.sob-recap'); if (rc) { window.__prevRecap = rc.classList.contains('on'); rc.classList.remove('on'); } })()`);
+    await sleep(180);
+    await shot('panel-leaderboard-1920x1080-carbon.png');
+    await evaluate(`(() => { const rc = document.querySelector('.sob-recap'); if (rc && window.__prevRecap) rc.classList.add('on'); delete window.__prevRecap; document.querySelector('.sob-body').scrollTop = 0; })()`);
+    await sleep(160);
     await openTab('tune');
     await shot('panel-tune-1920x1080-carbon.png');
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; window.bso = { ip: '1.2.3.4', po: '443' }; h.dbg.zoomStep(-0.15); h.dbg.paint(); })()`);
@@ -3006,8 +3036,91 @@ async function main() {
   assert.equal(savedUi.skinBad.text, 'bad skin');
   assert.equal(savedUi.skinBad.line, 'skin 30');
 
+  // 10x. Best on join, server refresh and the leaderboard card (6.54.0).
+  const bestUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const prev = {
+      sos: window.sos, bso: window.bso, playing: window.playing, forceOnce: window.forceOnce,
+      connect: window.connect, autoBest: h.CFG.autoBestServer, forcedServer: S.forcedServer,
+      lbn: window.lbn, lbp: window.lbp, lbs: window.lbs, setLb: window.__setLb,
+    };
+    const playTab = [...document.querySelectorAll('.sob-tab')].find((b) => b.textContent === 'play');
+    if (playTab) playTab.click();
+    const calls = [];
+    window.playing = false;
+    window.sos = [
+      { ip: '1.2.3.4', po: 443, ptm: 42, ac: 120, active: true },
+      { ip: '5.6.7.8', po: 444, ptm: 88, ac: 64, active: true },
+    ];
+    delete window.bso;
+    window.forceOnce = (ip, po, aa) => calls.push([ip, po, aa]);
+    S.forcedServer = '';
+    const savedText = () => document.querySelector('.sob-saved') ? document.querySelector('.sob-saved').textContent : '';
+    const refreshBtn = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'refresh');
+    refreshBtn.click();
+    const refreshed = { text: savedText(), rows: document.querySelectorAll('.sob-srv-box .sob-srv').length };
+    const bestRow = [...document.querySelectorAll('.sob-row')].find((r) => r.textContent.includes('best on join'));
+    const bestCheck = bestRow ? bestRow.querySelector('input') : null;
+    if (bestCheck) bestCheck.click();
+    const bestOn = { cfg: h.CFG.autoBestServer, line: document.querySelector('.sob-srv-now') ? document.querySelector('.sob-srv-now').textContent : '' };
+    const best = h.dbg.applyBestServer();
+    h.dbg.paint();
+    const bestPick = { label: best ? best.label : '', calls: calls.slice(), forced: S.forcedServer, line: document.querySelector('.sob-srv-now') ? document.querySelector('.sob-srv-now').textContent : '' };
+    if (bestCheck) bestCheck.click();
+    const bestOff = { cfg: h.CFG.autoBestServer };
+    window.__setLb([
+      ['#1', 'alpha', '12,000', false],
+      ['#2', 'bravo', '9,500', false],
+      ['#3', 'you', '8,100', true],
+      ['#4', 'delta', '7,200', false],
+      ['#5', 'echo', '6,300', false],
+    ]);
+    const statsTab = [...document.querySelectorAll('.sob-tab')].find((b) => b.textContent === 'stats');
+    if (statsTab) statsTab.click();
+    h.dbg.paint();
+    const lbBox = document.querySelector('.sob-lb');
+    const lbLine = document.querySelector('.sob-lb-line');
+    const lbRows = lbBox ? [...lbBox.querySelectorAll('.sob-lb-row')] : [];
+    const lb = { rows: lbRows.length, first: lbRows[0] ? lbRows[0].textContent : '', self: lbRows[2] ? lbRows[2].className : '', line: lbLine ? lbLine.textContent : '' };
+    window.__setLb([['#1', 'zulu', '20,000', false]]);
+    h.dbg.paint();
+    const lb2 = { rows: lbBox ? lbBox.querySelectorAll('.sob-lb-row').length : 0, first: lbBox && lbBox.querySelector('.sob-lb-row') ? lbBox.querySelector('.sob-lb-row').textContent : '', line: lbLine ? lbLine.textContent : '' };
+    if (prev.sos === undefined) delete window.sos; else window.sos = prev.sos;
+    if (prev.bso === undefined) delete window.bso; else window.bso = prev.bso;
+    if (prev.playing === undefined) delete window.playing; else window.playing = prev.playing;
+    if (prev.forceOnce === undefined) delete window.forceOnce; else window.forceOnce = prev.forceOnce;
+    if (prev.connect === undefined) delete window.connect; else window.connect = prev.connect;
+    h.CFG.autoBestServer = prev.autoBest === true;
+    S.forcedServer = prev.forcedServer;
+    if (prev.setLb === undefined) delete window.__setLb; else window.__setLb = prev.setLb;
+    if (prev.lbn === undefined) delete window.lbn; else window.lbn = prev.lbn;
+    if (prev.lbp === undefined) delete window.lbp; else window.lbp = prev.lbp;
+    if (prev.lbs === undefined) delete window.lbs; else window.lbs = prev.lbs;
+    h.save();
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    return { refreshed, bestOn, bestPick, bestOff, lb, lb2 };
+  })()`);
+  assert.equal(bestUi.refreshed.text, 'servers 2', 'refresh flashes the server count');
+  assert.equal(bestUi.refreshed.rows, 2, 'refresh rebuilds the server list');
+  assert.equal(bestUi.bestOn.cfg, true, 'best on join turns on');
+  assert.equal(bestUi.bestOn.line, 'server auto \u00b7 best on join');
+  assert.equal(bestUi.bestPick.label, '1.2.3.4:443', 'best on join picks the lowest ping server');
+  assert.deepEqual(bestUi.bestPick.calls, [['1.2.3.4', 443, null]]);
+  assert.equal(bestUi.bestPick.forced, '1.2.3.4:443');
+  assert.equal(bestUi.bestPick.line, 'server set 1.2.3.4:443 \u00b7 next join');
+  assert.equal(bestUi.bestOff.cfg, false, 'best on join turns off');
+  assert.equal(bestUi.lb.rows, 5, 'the leaderboard card shows five rows');
+  assert.match(bestUi.lb.first, /#1alpha12,000/);
+  assert.equal(bestUi.lb.self, 'sob-lb-row self', 'the self row is marked');
+  assert.equal(bestUi.lb.line, 'top 5 \u00b7 you #3');
+  assert.equal(bestUi.lb2.rows, 1, 'the leaderboard card updates');
+  assert.match(bestUi.lb2.first, /#1zulu20,000/);
+  assert.equal(bestUi.lb2.line, 'top 1');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

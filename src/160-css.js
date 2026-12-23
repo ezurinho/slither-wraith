@@ -449,6 +449,14 @@
   .sob-srv-row .sob-mini{flex:0 0 auto}
   .sob-srv-row .sob-srv{flex:1;width:auto}
   .sob-srv-saved{margin:2px 0 4px}
+  .sob-lb{margin:2px 0 4px}
+  .sob-lb-row{display:flex;align-items:center;gap:6px;padding:2px 0;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .sob-lb-row.self{color:var(--ink)}
+  .sob-lb-rank{flex:0 0 22px;color:var(--dim)}
+  .sob-lb-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-weight:600}
+  .sob-lb-score{flex:0 0 auto;color:var(--dim)}
+  .sob-lb-row.self .sob-lb-name{color:var(--acc)}
+  .sob-lb-line{margin:2px 0 4px;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
   .sob-keybox{margin:2px 0 6px}
   .sob-key-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:3px 0;font-size:10px;color:var(--mut)}
   .sob-key-row span{color:var(--mut)}
