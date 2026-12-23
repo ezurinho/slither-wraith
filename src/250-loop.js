@@ -80,14 +80,23 @@
     pointCursor(wrap(S.escDir !== null ? S.escDir : S.want));
   }
 
+  function safeTick() {
+    try {
+      tick();
+    } catch (err) {
+      noteError("tick", err);
+    }
+  }
+
   function frame() {
     requestAnimationFrame(frame);
-    tick();
+    safeTick();
   }
 
   function tick() {
     S.frames++;
     const t = now();
+    applyZoom();
     hookSocket(t);
     const reconnecting = reconnectTick(t);
     if (t - S.fpsAt >= 1000) {

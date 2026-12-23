@@ -26,13 +26,13 @@ const cap = build(['loopCapReached', 'loopCapLabel']);
 const loopCapReached = cap.loopCapReached;
 const loopCapLabel = cap.loopCapLabel;
 
-test('the userscript carries 6.48.0 and exposes the loop cap helpers', () => {
-  assert.match(source, /\/\/ @version\s+6.48.0/);
-  assert.match(source, /const VERSION = "6.48.0";/);
+test('the userscript carries 6.49.0 and exposes the loop cap helpers', () => {
+  assert.match(source, /\/\/ @version\s+6.49.0/);
+  assert.match(source, /const VERSION = "6.49.0";/);
   assert.match(source, /dbg: \{ loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState,/);
   assert.match(source, /const sLoopCap = slider\("loop cap", 0, 50, 1, \(\) => CFG\.fullAutoMaxLoops, \(v\) => \(CFG\.fullAutoMaxLoops = Math\.round\(v\)\), \(v\) => loopCapLabel\(v\)\);/);
   assert.match(source, /body\.appendChild\(rFull\);\n  body\.appendChild\(sLoopCap\);\n  body\.appendChild\(rJoin\);/);
-  assert.match(source, /\[sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sLoopCap\]\.forEach/);
+  assert.match(source, /\[sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sLoopCap, sZoom\]\.forEach/);
   assert.match(source, /function loopCapHit\(\) \{\n    return loopCapReached\(S\.loops, CFG\.fullAutoMaxLoops\);/);
 });
 

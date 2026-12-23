@@ -64,6 +64,7 @@
     fullAutoMaxLoops: 0,
     bgPlay: true,
     keepAwake: false,
+    zoom: 1,
     tiltGuard: true,
     tiltMax: 4,
     tiltMinLen: 1000,

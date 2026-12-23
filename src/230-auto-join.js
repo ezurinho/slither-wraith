@@ -152,10 +152,16 @@
       S.joinAt = 0;
       return false;
     }
-    if (!CFG.autoJoin || S.halted) return false;
+    if (!CFG.autoJoin || S.halted) {
+      S.joinAt = 0;
+      return false;
+    }
     // Full auto starts the first game from the menu too: auto join no longer
     // waits for a live race first.
-    if (!S.wasLive && !CFG.fullAuto) return false;
+    if (!S.wasLive && !CFG.fullAuto) {
+      S.joinAt = 0;
+      return false;
+    }
     if (CFG.fullAuto && loopCapHit()) {
       haltForLoops();
       return false;

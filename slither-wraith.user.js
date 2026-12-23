@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.48.0
+// @version      6.49.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.48.0";
+  const VERSION = "6.49.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -115,6 +115,7 @@
     fullAutoMaxLoops: 0,
     bgPlay: true,
     keepAwake: false,
+    zoom: 1,
     tiltGuard: true,
     tiltMax: 4,
     tiltMinLen: 1000,
@@ -288,6 +289,16 @@
       S.log.push({ t: Math.round(now()), msg: String(msg) });
       if (S.log.length > 480) S.log.shift();
     } catch (e) {}
+  }
+
+  // Script error guard: one bad frame must not stop the loop. The error goes
+  // into the F6 log and the diagnostics row shows a short pill for a minute.
+  function noteError(where, err) {
+    const msg = err && err.message ? err.message : String(err);
+    S.errCount = (S.errCount || 0) + 1;
+    S.lastErr = String(where || "script") + ": " + msg;
+    S.errAt = now();
+    log("script error: " + S.lastErr);
   }
 
   function node(tag, cls, text) {
@@ -1366,6 +1377,7 @@
     c.radar = c.radar !== false;
     c.sound = c.sound === true;
     num("soundVol", 0, 1);
+    num("zoom", 0.5, 1.5);
     c.warnAlert = c.warnAlert !== false;
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;
@@ -1507,7 +1519,7 @@
       }
     };
     const close = function () {
-      if (S.wsLive) {
+      if (S.wsLive || S.wasLive) {
         S.wsLive = false;
         S.wsClosed = true;
       }
@@ -1582,7 +1594,12 @@
       S.reconnectAt = 0;
       return false;
     }
-    if (S.reconnectGaveUp) return false;
+    if (S.reconnectGaveUp) {
+      if (!S.reconnectWindowAt || t - S.reconnectWindowAt <= RECONNECT_WINDOW_MS) return false;
+      S.reconnectGaveUp = false;
+      S.reconnectTries = 0;
+      S.reconnectWindowAt = 0;
+    }
     if (!S.reconnectAt) {
       if (!S.reconnectWindowAt || t - S.reconnectWindowAt > RECONNECT_WINDOW_MS) {
         S.reconnectWindowAt = t;
@@ -1602,17 +1619,23 @@
       return true;
     }
     if (t < S.reconnectAt) return true;
+    if (S.reconnectTries >= RECONNECT_MAX_TRIES) {
+      S.reconnectGaveUp = true;
+      S.reconnectAt = 0;
+      log("auto reconnect: giving up after " + S.reconnectTries + " tries");
+      return false;
+    }
     S.reconnectAt = 0;
     S.reconnectTries += 1;
     S.reconnectCount = (S.reconnectCount || 0) + 1;
     S.reconnectDoneAt = t;
     S.reconnectBack = false;
-    S.wsClosed = false;
     try {
       win.connect();
       log("auto reconnect: called connect (try " + S.reconnectTries + ")");
     } catch (e) {
       log("auto reconnect: connect failed");
+      S.wsClosed = true;
       S.reconnectAt = t + 5000;
     }
     return true;
@@ -1679,7 +1702,7 @@
     if (!bgPump(window)) return false;
     S.bgFrames += 1;
     S.bgAt = t;
-    tick();
+    safeTick();
     return true;
   }
 
@@ -1851,6 +1874,10 @@
     reconnectCount: 0,
     reconnectGaveUp: false,
     reconnectBack: false,
+    zoomApplied: false,
+    errCount: 0,
+    lastErr: "",
+    errAt: 0,
     bgFrames: 0,
     bgAt: 0,
     bgLast: 0,
@@ -2684,6 +2711,12 @@
     return clamp(n, 6, 24);
   }
 
+  // Turn cap for one simulation step. turnRate is rad/s and stepMs is ms, so
+  // the human model gets stepMs / 1000 seconds to turn.
+  function simTurnCap(stepMs) {
+    return Math.min(CFG.turnStep, CFG.human.turnRate * (stepMs / 1000));
+  }
+
   function simulate(targetDir, speed) {
     let x = S.x;
     let y = S.y;
@@ -2698,7 +2731,7 @@
     const lim = CFG.wallRadius * CFG.wallSoft;
     const steps = simSteps(speed);
     const stepMs = CFG.horizonMs / steps;
-    const maxTurn = Math.min(CFG.turnStep, CFG.human.turnRate * stepMs);
+    const maxTurn = simTurnCap(stepMs);
     const headReach = Math.max(CFG.headReach, speed * CFG.horizonMs * 0.95);
 
     for (let i = 1; i <= steps; i++) {
@@ -3138,7 +3171,7 @@
     const activeGap = CFG.boostGuard && near != null && near < CFG.boostSafe * 0.6;
 
     if (S.boosting) {
-      if (!budgetOk || walled || t >= S.burstEnd) {
+      if (!CFG.boost || !budgetOk || walled || t >= S.burstEnd) {
         setBoost(false);
         return;
       }
@@ -3232,6 +3265,17 @@
       const last = S.boostLog[S.boostLog.length - 1];
       if (last && !last.off) last.off = now();
     }
+  }
+
+  // View zoom: the game reads gsc (and desired_gsc) as its scale. 1.00 leaves
+  // the game alone; any other value is written every frame so the game cannot
+  // reset it. Back at 1.00 the scale is restored once.
+  function applyZoom() {
+    const z = clamp(Number(CFG.zoom) || 1, 0.5, 1.5);
+    if (z === 1 && !S.zoomApplied) return;
+    window.gsc = z;
+    window.desired_gsc = z;
+    S.zoomApplied = z !== 1;
   }
 
   /* ---------------- human model ---------------- */
@@ -4180,6 +4224,10 @@
   dBg.style.display = "none";
   dBg.title = "Background play: game frames pumped while the tab was hidden";
   diag.appendChild(dBg);
+  const dErr = node("span", "", "script error");
+  dErr.style.display = "none";
+  dErr.title = "Last script error";
+  diag.appendChild(dErr);
 
   const playSec = node("div", "sob-sec", "play");
   const soundTest = node("button", "sob-mini", "test sound");
@@ -4684,6 +4732,8 @@
   const sTurn = slider("turn cost", 0.5, 6, 0.1, () => CFG.turnW, (v) => (CFG.turnW = v), (v) => v.toFixed(1));
   const sClear = slider("clearance", 0, 240, 1, () => CFG.padExtra, (v) => (CFG.padExtra = v), (v) => "+" + Math.round(v) + " px");
   sClear.title = "Extra pad around the head in the body and wall model; the turn radius still wins when it is larger";
+  const sZoom = slider("zoom", 0.5, 1.5, 0.05, () => CFG.zoom, (v) => (CFG.zoom = v), (v) => v.toFixed(2) + "x");
+  sZoom.title = "Game view zoom: 1.00x is the game default; lower sees more, higher sees closer";
   const sBoostGap = slider("boost gap", 100, 600, 10, () => CFG.boostSafe, (v) => (CFG.boostSafe = v), (v) => Math.round(v) + " px");
   sBoostGap.title = "Nearest enemy head distance below which boost guard holds a boost back";
   const sBoostDuty = slider("boost duty", 5, 100, 1, () => CFG.boostDuty * 100, (v) => (CFG.boostDuty = v / 100), (v) => Math.round(v) + "%");
@@ -4840,6 +4890,7 @@
   body.appendChild(sLook);
   body.appendChild(sTurn);
   body.appendChild(sClear);
+  body.appendChild(sZoom);
   body.appendChild(sBoostGap);
   body.appendChild(sBoostDuty);
   body.appendChild(sBoostMin);
@@ -4869,9 +4920,9 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rBg, subSafe, rEdge, rLag, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rRadar, rMinimap, rStats, rSound, rBreaks],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rRadar, rMinimap, rStats, rSound, rBreaks],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
-    tune: [tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
+    tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, resetBtn],
   };
   Object.keys(TAB_OF).forEach(function (id) {
@@ -4883,7 +4934,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, resetBtn].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 
@@ -5145,7 +5196,7 @@
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });
-    [sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sLoopCap].forEach(function (s) {
+    [sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sLoopCap, sZoom].forEach(function (s) {
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });
@@ -5162,9 +5213,10 @@
   function applyVisibility() {
     const show = panel.style.display !== "none";
     panel.style.display = show ? "block" : "none";
-    // The HUD and the stats strip are their own switch: closing the panel must
-    // not hide the live numbers, and the chip is the way back in.
-    hud.style.display = CFG.stats ? "block" : "none";
+    // The HUD has its own switches (radar, minimap, gauges). The stats strip
+    // toggle only hides the strip; closing the panel must not hide the live
+    // numbers, and the chip is the way back in.
+    hud.style.display = "block";
     radar.style.display = CFG.radar ? "block" : "none";
     stats.style.display = CFG.stats ? "flex" : "none";
     chip.style.display = show ? "none" : "flex";
@@ -6229,6 +6281,14 @@
     } else {
       dGoal.style.display = "none";
     }
+    if (S.errCount > 0 && now() - S.errAt < 60000) {
+      dErr.textContent = "script error \u00b7 " + S.errCount;
+      dErr.title = S.lastErr || "script error";
+      dErr.style.display = "";
+      dErr.className = "bad";
+    } else {
+      dErr.style.display = "none";
+    }
 
     const inMenu = window.playing === false;
     dGame.textContent = "game " + (inMenu ? "menu" : window.slither ? "live" : "waiting");
@@ -6480,10 +6540,16 @@
       S.joinAt = 0;
       return false;
     }
-    if (!CFG.autoJoin || S.halted) return false;
+    if (!CFG.autoJoin || S.halted) {
+      S.joinAt = 0;
+      return false;
+    }
     // Full auto starts the first game from the menu too: auto join no longer
     // waits for a live race first.
-    if (!S.wasLive && !CFG.fullAuto) return false;
+    if (!S.wasLive && !CFG.fullAuto) {
+      S.joinAt = 0;
+      return false;
+    }
     if (CFG.fullAuto && loopCapHit()) {
       haltForLoops();
       return false;
@@ -6655,14 +6721,23 @@
     pointCursor(wrap(S.escDir !== null ? S.escDir : S.want));
   }
 
+  function safeTick() {
+    try {
+      tick();
+    } catch (err) {
+      noteError("tick", err);
+    }
+  }
+
   function frame() {
     requestAnimationFrame(frame);
-    tick();
+    safeTick();
   }
 
   function tick() {
     S.frames++;
     const t = now();
+    applyZoom();
     hookSocket(t);
     const reconnecting = reconnectTick(t);
     if (t - S.fpsAt >= 1000) {
@@ -7382,10 +7457,12 @@
       try { bytes = await downloadBytes(urls[i], 2); } catch (_) { bytes = null; }
     }
     if (!bytes) return { ok: false, reason: "download failed" };
+    if (bytes.length > MAX_STAGE_BYTES * 3) return { ok: false, reason: "too large" };
     const expected = await expectedHashes(tag, (info && info.digest) || "", (info && info.sumsUrl) || "");
     const bad = verifyBytes(bytes, tag, expected);
     if (bad) return { ok: false, reason: bad };
     const code = utf8Text(bytes);
+    if (code.length > MAX_STAGE_BYTES) return { ok: false, reason: "too large" };
     const codeSha = sha256Hex(utf8Bytes(code));
     const failed = readFailedUpdate();
     if (failed && failed.v === tag && failed.sha256 === codeSha) return { ok: false, reason: "boot failed before" };
@@ -7625,12 +7702,18 @@
     chip.textContent = "\u00b7";
   }
 
-  setInterval(paint, 250);
+  setInterval(function () {
+    try {
+      paint();
+    } catch (err) {
+      noteError("paint", err);
+    }
+  }, 250);
   document[Symbol.for("f7a2")] = {
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, wakeSupported: wakeSupported, wakeWanted: wakeWanted, wakeHeld: wakeHeld, wakeState: wakeState, syncWake: syncWake, releaseWake: releaseWake, toggleBot: toggleBot, netOutage: netOutage, netGuardStep: netGuardStep, reconnectNeeded: reconnectNeeded, reconnectState: reconnectState, reconnectTick: reconnectTick, readBudget: readBudget, flushBudget: flushBudget, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
+    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, simTurnCap: simTurnCap, applyZoom: applyZoom, safeTick: safeTick, noteError: noteError, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, wakeSupported: wakeSupported, wakeWanted: wakeWanted, wakeHeld: wakeHeld, wakeState: wakeState, syncWake: syncWake, releaseWake: releaseWake, toggleBot: toggleBot, netOutage: netOutage, netGuardStep: netGuardStep, reconnectNeeded: reconnectNeeded, reconnectState: reconnectState, reconnectTick: reconnectTick, readBudget: readBudget, flushBudget: flushBudget, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; } },
   };
 
   paint();

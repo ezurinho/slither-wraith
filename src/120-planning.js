@@ -7,6 +7,12 @@
     return clamp(n, 6, 24);
   }
 
+  // Turn cap for one simulation step. turnRate is rad/s and stepMs is ms, so
+  // the human model gets stepMs / 1000 seconds to turn.
+  function simTurnCap(stepMs) {
+    return Math.min(CFG.turnStep, CFG.human.turnRate * (stepMs / 1000));
+  }
+
   function simulate(targetDir, speed) {
     let x = S.x;
     let y = S.y;
@@ -21,7 +27,7 @@
     const lim = CFG.wallRadius * CFG.wallSoft;
     const steps = simSteps(speed);
     const stepMs = CFG.horizonMs / steps;
-    const maxTurn = Math.min(CFG.turnStep, CFG.human.turnRate * stepMs);
+    const maxTurn = simTurnCap(stepMs);
     const headReach = Math.max(CFG.headReach, speed * CFG.horizonMs * 0.95);
 
     for (let i = 1; i <= steps; i++) {

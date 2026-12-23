@@ -53,7 +53,7 @@ dot pulse stops too, including on pseudo-elements).
      `hunting`, `loop`, `safety`, `hud and sound` over the behaviour toggles.
    - `stats`: session, today, run history, insights, weekly recap, records,
      last 14 days, lifetime, session goal.
-   - `tune`: tuning sliders, kill, health, steer trace.
+   - `tune`: tuning sliders (including `zoom` 0.50x-1.50x), kill, health, steer trace.
    - `config`: config export/import box and reset defaults.
 4. **presets**: `safe`, `normal`, `aggro` (caution, look-ahead, turn weight, boost duty).
 5. **assist**: `assist off` / `assist on`; only moves the cursor toward the escape
@@ -66,7 +66,8 @@ dot pulse stops too, including on pseudo-elements).
    head is inside `warnDist`, `goal done` while the session goal is reached,
    `bg play · N` for 30 s after the last game frame pumped in a hidden tab,
    `reconnect in N.Ns` / `reconnect try N` / `reconnect failed` for auto
-   reconnect, and `awake` / `awake denied` / `awake unsupported` for keep awake.
+   reconnect, `awake` / `awake denied` / `awake unsupported` for keep awake,
+   and `script error · N` for a minute after a caught frame or paint error.
 7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
    `hunt small snakes`, `hunt assist` (off), `value food` (on), `sound cues`
    (off), `break timer`, `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
@@ -177,10 +178,11 @@ dot pulse stops too, including on pseudo-elements).
 | `lagGuard` / `lagMinFps` | `true` / `24` | low fps stops boost and grows the safety pad by 25% |
 | `netGuard` | `true` | game socket quiet for more than 250 ms: pad grows 25%, boost stops, hunts and clusters are skipped for 15 s |
 | `bgPlay` | `true` | hidden tab keeps playing: a worker (or game socket) pumps `oef` with `no_raf` and ticks the bot |
-| `autoReconnect` | `true` | when the game socket drops while live, call the game `connect()` again after 1.5-3 s, at most 3 tries in 60 s |
+| `autoReconnect` | `true` | when the game socket drops while live, call the game `connect()` again after 1.5-3 s, at most 3 tries in 60 s, then try again in the next minute |
 | `keepAwake` | `false` | hold a screen wake lock while the bot runs (needs HTTPS and a visible tab) |
+| `zoom` | `1` | game view scale 0.5-1.5 (slider 0.50x-1.50x); 1 leaves the game scale alone, any other value writes `window.gsc` and `window.desired_gsc` every frame |
 | `antiStuck` / `stuckMs` / `stuckHoldMs` | `true` / `1200` / `1800` | no net progress past `stuckMs` locks one escape heading for `stuckHoldMs` and stops boost |
-| `radar`, `stats`, `autoJoin`, `boost`, `hunt`, `breaks`, `assist`, `encircle` | on except `Hunt` and `assist` | behaviour toggles |
+| `radar`, `stats`, `autoJoin`, `boost`, `hunt`, `breaks`, `assist`, `encircle` | on except `Hunt` and `assist` | behaviour toggles; `stats` hides only the stats strip, never the HUD or radar |
 | `sound` / `soundVol` | `false` / `0.5` | sound cues for death, goal and closing danger; volume 0-1 (slider 0-100%) |
 | `padExtra` | `26` | extra clearance pad around the head (0-240 px, the `clearance` slider); the turn radius still wins when larger |
 | `warnAlert` / `warnDist` | `true` / `300` | HUD/radar/diagnostics danger alert for the nearest enemy head; distance slider 100-600 px; closing means the gap shrinks faster than 20 px/s |
@@ -208,7 +210,7 @@ dot pulse stops too, including on pseudo-elements).
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 265 unit tests
+npm run check          # syntax, version sync, 278 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -220,7 +222,8 @@ test sound button + goal eta, run timeline strip, insights card + cause
 filters, steer trace card + reset, health card, boost controls, death, auto
 join and stats clear buttons, the kill counter, the death recap, background
 play in a hidden tab, the net guard pill, the pace line, auto reconnect, keep
-awake, and the saved panel position.
+awake, the review fixes (stats strip keeps the HUD and radar, zoom scale,
+script error pill), and the saved panel position.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, steer trace frames, weekly recap frames, panel
 cards, tuning section, light skin, death recap and RGB frames to `docs/renders`.

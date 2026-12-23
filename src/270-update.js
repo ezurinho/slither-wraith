@@ -392,10 +392,12 @@
       try { bytes = await downloadBytes(urls[i], 2); } catch (_) { bytes = null; }
     }
     if (!bytes) return { ok: false, reason: "download failed" };
+    if (bytes.length > MAX_STAGE_BYTES * 3) return { ok: false, reason: "too large" };
     const expected = await expectedHashes(tag, (info && info.digest) || "", (info && info.sumsUrl) || "");
     const bad = verifyBytes(bytes, tag, expected);
     if (bad) return { ok: false, reason: bad };
     const code = utf8Text(bytes);
+    if (code.length > MAX_STAGE_BYTES) return { ok: false, reason: "too large" };
     const codeSha = sha256Hex(utf8Bytes(code));
     const failed = readFailedUpdate();
     if (failed && failed.v === tag && failed.sha256 === codeSha) return { ok: false, reason: "boot failed before" };

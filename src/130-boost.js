@@ -78,7 +78,7 @@
     const activeGap = CFG.boostGuard && near != null && near < CFG.boostSafe * 0.6;
 
     if (S.boosting) {
-      if (!budgetOk || walled || t >= S.burstEnd) {
+      if (!CFG.boost || !budgetOk || walled || t >= S.burstEnd) {
         setBoost(false);
         return;
       }

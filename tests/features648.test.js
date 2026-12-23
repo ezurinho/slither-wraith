@@ -228,10 +228,10 @@ function flush() {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the reconnect and wake helpers', () => {
-  assert.equal(VERSION, '6.48.0');
-  assert.ok(source.includes('// @version      6.48.0'));
-  assert.ok(source.includes('const VERSION = "6.48.0";'));
-  assert.ok(meta.includes('// @version      6.48.0'));
+  assert.equal(VERSION, '6.49.0');
+  assert.ok(source.includes('// @version      6.49.0'));
+  assert.ok(source.includes('const VERSION = "6.49.0";'));
+  assert.ok(meta.includes('// @version      6.49.0'));
   const app = boot();
   const dbg = app.hook.dbg;
   for (const name of ['reconnectNeeded', 'reconnectState', 'reconnectTick', 'wakeSupported', 'wakeWanted', 'wakeHeld', 'wakeState', 'syncWake', 'releaseWake', 'toggleBot', 'readBudget', 'flushBudget']) {
@@ -323,7 +323,7 @@ test('a dropped live socket schedules connect() and the pill shows the wait and 
   assert.equal(S.reconnectTries, 1);
   assert.equal(S.reconnectCount, 1);
   assert.equal(S.reconnectAt, 0);
-  assert.equal(S.wsClosed, false);
+  assert.equal(S.wsClosed, true, 'the closed socket stays marked until the game is live');
   app.paint();
   assert.equal(d.textContent, 'reconnect try 1');
   assert.equal(d.className, 'warn');
@@ -333,6 +333,7 @@ test('a dropped live socket schedules connect() and the pill shows the wait and 
   app.advance(500);
   dbg.tick();
   assert.equal(S.wsLive, true, 'the new socket is live');
+  assert.equal(S.wsClosed, false, 'a live game clears the closed mark');
   assert.equal(S.reconnectTries, 0, 'a live game resets the try count');
   assert.equal(S.reconnectGaveUp, false);
   app.paint();

@@ -34,9 +34,9 @@ const backoff = build(['nextBackoff', 'inputInterval']);
 const nextBackoff = backoff.nextBackoff;
 const inputInterval = backoff.inputInterval;
 
-test('the userscript carries 6.48.0 and exposes the full auto and fps helpers', () => {
-  assert.match(source, /\/\/ @version\s+6.48.0/);
-  assert.match(source, /const VERSION = "6.48.0";/);
+test('the userscript carries 6.49.0 and exposes the full auto and fps helpers', () => {
+  assert.match(source, /\/\/ @version\s+6.49.0/);
+  assert.match(source, /const VERSION = "6.49.0";/);
   assert.match(source, /fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval/);
   assert.match(source, /const rFull = checkRow\("full auto", \(\) => CFG\.fullAuto, \(v\) => \(CFG\.fullAuto = v\)\);/);
   assert.match(source, /const runFps = node\("div", "sob-kpm sob-fpsrow"\);/);
@@ -143,7 +143,7 @@ test('inputInterval grows the think, perceive and steer wait while the backoff i
 
 test('full auto starts from the menu, backs off on a missing button and stops on the loop cap', () => {
   const join = grab('autoJoinTick');
-  assert.match(join, /if \(!S\.wasLive && !CFG\.fullAuto\) return false;/);
+  assert.match(join, /if \(!S\.wasLive && !CFG\.fullAuto\) \{\n      S\.joinAt = 0;\n      return false;\n    \}/);
   assert.match(join, /if \(CFG\.fullAuto && loopCapHit\(\)\) \{\n      haltForLoops\(\);/);
   assert.match(join, /S\.joinAt = holdBackoff\(t\);/);
   assert.match(join, /S\.backoffMs = 0;\n    S\.joinMiss = 0;\n    S\.wasLive = false;/);

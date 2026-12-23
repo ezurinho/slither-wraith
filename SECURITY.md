@@ -27,6 +27,10 @@ Do not open a public issue for a vulnerability.
   only pauses takeover after a real mouse press.
 - It asks for a screen wake lock only when the **keep awake** row is on. The
   lock is released when the tab is hidden, the bot stops or the row is off.
+- It writes the game view scale (`window.gsc` and `window.desired_gsc`) only
+  when the **zoom** slider is not 1.00x, and restores 1.00x when it is back.
+- Caught script errors stay in the local F6 log and the diagnostics pill; they
+  are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six
   hours) and, when a newer release exists, the script and `SHA256SUMS.txt` from
   raw GitHub at the tag. The download must match the GitHub asset digest and
