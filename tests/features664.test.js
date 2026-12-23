@@ -247,11 +247,11 @@ function makeAudio() {
   return { log, FakeAudioContext };
 }
 
-test('the userscript carries 6.67.0 and exposes the round 17 helper', () => {
-  assert.equal(VERSION, '6.67.0');
-  assert.ok(source.includes('// @version      6.67.0'));
-  assert.ok(source.includes('const VERSION = "6.67.0";'));
-  assert.ok(meta.includes('// @version      6.67.0'));
+test('the userscript carries 6.68.0 and exposes the round 17 helper', () => {
+  assert.equal(VERSION, '6.68.0');
+  assert.ok(source.includes('// @version      6.68.0'));
+  assert.ok(source.includes('const VERSION = "6.68.0";'));
+  assert.ok(meta.includes('// @version      6.68.0'));
   const app = boot();
   assert.equal(typeof app.hook.dbg.autoLowTick, 'function', 'autoLowTick is exposed');
   assert.equal(app.bootOk, VERSION);
@@ -517,13 +517,13 @@ test('the reconnect cue is short, rising and plays when the game is back', () =>
   assert.ok(S.log.some((e) => /auto reconnect: back in game/.test(String(e && e.msg))), 'the log names the return');
 });
 
-test('the docs describe the 6.67.0 hooks in simple English', () => {
+test('the docs describe the 6.68.0 hooks in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.67.0.md'), 'utf8');
-  assert.ok(readme.includes('6.67.0'), 'README names 6.67.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.68.0.md'), 'utf8');
+  assert.ok(readme.includes('6.68.0'), 'README names 6.68.0');
   assert.ok(readme.includes('auto low graphics') && readme.includes('autoLowGraphics'), 'README mentions auto low graphics');
   assert.ok(readme.includes('sort by players') && readme.includes('serverSortPlayers'), 'README mentions sort by players');
   assert.ok(readme.includes('shot on goal') && readme.includes('autoShotGoal'), 'README mentions shot on goal');
@@ -536,6 +536,6 @@ test('the docs describe the 6.67.0 hooks in simple English', () => {
   assert.ok(security.includes('serverSortPlayers'), 'SECURITY lists serverSortPlayers');
   assert.ok(security.includes('autoShotGoal'), 'SECURITY lists autoShotGoal');
   assert.ok(security.includes('reconnect cue'), 'SECURITY lists the reconnect cue');
-  assert.ok(changelog.includes('## 6.67.0'), 'CHANGELOG has the 6.67.0 entry');
-  assert.ok(research.includes('6.67.0'), 'round 6.67.0 research note exists');
+  assert.ok(changelog.includes('## 6.68.0'), 'CHANGELOG has the 6.68.0 entry');
+  assert.ok(research.includes('6.68.0'), 'round 6.68.0 research note exists');
 });

@@ -349,6 +349,7 @@
       return false;
     }
     if (!o || typeof o !== "object" || Array.isArray(o)) return false;
+    if (isBackup(o)) return false;
     const next = Object.assign({}, DEFAULTS, o);
     next.human = Object.assign(
       {},
@@ -360,4 +361,57 @@
     Object.assign(CFG, next);
     saveCfg();
     return true;
+  }
+
+  // Full backup: every sl.* key as one JSON file, so runs, daily totals,
+  // lifetime stats, names, saved servers and the panel position move to
+  // another browser or survive a profile wipe. Restore writes the keys back
+  // only when the file has the backup shape and every value is valid JSON.
+  const BACKUP_KEYS = [
+    KEY, BUDGET_KEY, RUNS_KEY, LIFE_KEY, DAILY_KEY, GOAL_KEY,
+    NAME_KEY, NAMES_KEY, SRV_KEY, PACE_KEY, CHAMP_KEY, PANEL_KEY,
+  ];
+  function isBackup(o) {
+    return !!o && typeof o === "object" && !Array.isArray(o) &&
+      o.app === "slither-wraith" && !!o.data && typeof o.data === "object" && !Array.isArray(o.data);
+  }
+  function backupData() {
+    const data = {};
+    BACKUP_KEYS.forEach(function (k) {
+      try {
+        const v = localStorage.getItem(k);
+        if (typeof v === "string" && v) data[k] = v;
+      } catch (e) {}
+    });
+    return { app: "slither-wraith", version: VERSION, at: Date.now(), data: data };
+  }
+  function backupText() {
+    return JSON.stringify(backupData(), null, 2);
+  }
+  function restoreData(text) {
+    let o;
+    try {
+      o = JSON.parse(String(text == null ? "" : text));
+    } catch (e) {
+      return false;
+    }
+    if (!isBackup(o)) return false;
+    let wrote = 0;
+    BACKUP_KEYS.forEach(function (k) {
+      const raw = o.data[k];
+      if (typeof raw !== "string" || !raw) return;
+      if (k !== NAME_KEY) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (k === KEY && (!parsed || typeof parsed !== "object" || Array.isArray(parsed))) return;
+        } catch (e) {
+          return;
+        }
+      }
+      try {
+        localStorage.setItem(k, raw);
+        wrote += 1;
+      } catch (e) {}
+    });
+    return wrote > 0;
   }

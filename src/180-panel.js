@@ -125,10 +125,139 @@
     b.setAttribute("data-tab-option", t.id);
     b.title = t.title;
     b.addEventListener("click", function () {
+      clearSearch();
       setTab(t.id);
     });
     tabBtns[t.id] = b;
     tabs.appendChild(b);
+  });
+
+  // Settings search: one box under the tabs filters every tab by text. While
+  // a query is active the body shows only the matching rows and their section
+  // headers; clearing it puts the current tab back.
+  const searchRow = node("div", "sob-search-row");
+  const searchInput = document.createElement("input");
+  searchInput.type = "text";
+  searchInput.className = "sob-search";
+  searchInput.placeholder = "find a setting";
+  searchInput.title = "Type to find a setting on every tab";
+  searchInput.setAttribute("aria-label", "Find a setting");
+  searchInput.spellcheck = false;
+  const searchCount = node("span", "sob-search-n", "");
+  const searchClear = node("button", "sob-search-x", "\u00d7");
+  searchClear.type = "button";
+  searchClear.title = "Clear the search";
+  searchClear.setAttribute("aria-label", "Clear the search");
+  searchRow.appendChild(searchInput);
+  searchRow.appendChild(searchCount);
+  searchRow.appendChild(searchClear);
+  let searchText = "";
+  let searchOrig = null;
+  function rememberTab(el) {
+    if (!searchOrig) searchOrig = new Map();
+    if (!searchOrig.has(el)) searchOrig.set(el, el.getAttribute("data-tab"));
+  }
+  function restoreSearchTabs() {
+    if (searchOrig) {
+      searchOrig.forEach(function (tab, el) {
+        if (el && typeof el.setAttribute === "function") el.setAttribute("data-tab", tab);
+      });
+    }
+    searchOrig = null;
+  }
+  function clearSearch() {
+    restoreSearchTabs();
+    searchText = "";
+    if (searchInput.value) searchInput.value = "";
+    searchCount.textContent = "";
+    if (panel.dataset) delete panel.dataset.search;
+    return 0;
+  }
+  function elText(el) {
+    if (!el) return "";
+    let s = typeof el.textContent === "string" ? el.textContent : "";
+    const kids = el.children || [];
+    for (let i = 0; i < kids.length; i += 1) {
+      const c = kids[i];
+      if (!c) continue;
+      s += " " + elText(c);
+      if (c.title) s += " " + c.title;
+      if (c.placeholder) s += " " + c.placeholder;
+    }
+    return s;
+  }
+  function searchLabel(el) {
+    let s = elText(el);
+    if (el.title) s += " " + el.title;
+    if (el.placeholder) s += " " + el.placeholder;
+    if (typeof el.getAttribute === "function") {
+      const aria = el.getAttribute("aria-label");
+      if (aria) s += " " + aria;
+    }
+    return s.toLowerCase();
+  }
+  function applySearch(raw) {
+    const q = String(raw == null ? "" : raw).trim().toLowerCase();
+    restoreSearchTabs();
+    if (!q) {
+      searchText = "";
+      searchCount.textContent = "";
+      if (panel.dataset) delete panel.dataset.search;
+      return 0;
+    }
+    searchText = q;
+    panel.dataset.search = "1";
+    const kids = body.children || [];
+    let lastSec = null;
+    let hits = 0;
+    for (let i = 0; i < kids.length; i += 1) {
+      const el = kids[i];
+      if (!el || typeof el.getAttribute !== "function") continue;
+      const cls = String(el.className || "");
+      if (cls.indexOf("sob-sec") >= 0 || cls.indexOf("sob-sub") >= 0) lastSec = el;
+      const tab = el.getAttribute("data-tab");
+      if (!tab) continue;
+      if (searchLabel(el).indexOf(q) >= 0) {
+        rememberTab(el);
+        el.setAttribute("data-tab", panelTab);
+        hits += 1;
+        if (lastSec && lastSec !== el && lastSec.getAttribute("data-tab") !== panelTab) {
+          rememberTab(lastSec);
+          lastSec.setAttribute("data-tab", panelTab);
+        }
+      } else {
+        rememberTab(el);
+        el.setAttribute("data-tab", "__none");
+      }
+    }
+    searchCount.textContent = hits ? hits + (hits === 1 ? " hit" : " hits") : "no hits";
+    return hits;
+  }
+  function focusSearch() {
+    if (!searchRow || panel.style.display === "none") return false;
+    if (normMode(CFG.mode) !== "advanced") return false;
+    try {
+      if (searchInput.focus) searchInput.focus();
+    } catch (e) {}
+    return true;
+  }
+  searchInput.addEventListener("input", function () {
+    applySearch(searchInput.value);
+  });
+  searchInput.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      clearSearch();
+      flashSaved("search cleared");
+    } else if (ev.key === "Enter") {
+      ev.preventDefault();
+    }
+  });
+  searchClear.addEventListener("click", function () {
+    clearSearch();
+    try {
+      if (searchInput.focus) searchInput.focus();
+    } catch (e) {}
   });
   let lastTab = "play";
   const tabScroll = {};
@@ -1260,19 +1389,40 @@
   cfgExport.title = "Show the current settings as JSON and try to copy them";
   const cfgImport = node("button", "sob-mini", "import");
   cfgImport.type = "button";
-  cfgImport.title = "Load the settings JSON in the box";
+  cfgImport.title = "Load the settings or backup JSON in the box";
   const cfgDownload = node("button", "sob-mini", "download");
   cfgDownload.type = "button";
   cfgDownload.title = "Save the settings as a slither-config.json file";
+  const cfgBackup = node("button", "sob-mini", "backup");
+  cfgBackup.type = "button";
+  cfgBackup.title = "Save all data as a slither-backup.json file: settings, runs, daily totals, names and servers";
+  const cfgRestore = node("button", "sob-mini", "restore");
+  cfgRestore.type = "button";
+  cfgRestore.title = "Load the backup JSON in the box and put all data back";
+  const cfgRow = node("div", "sob-cfg-row");
+  cfgRow.appendChild(cfgBackup);
+  cfgRow.appendChild(cfgRestore);
   cfgSec.appendChild(cfgExport);
   cfgSec.appendChild(cfgImport);
   cfgSec.appendChild(cfgDownload);
+  cfgSec.appendChild(cfgRow);
   const cfgIo = document.createElement("textarea");
   cfgIo.className = "sob-io";
   cfgIo.rows = 3;
   cfgIo.spellcheck = false;
-  cfgIo.placeholder = "config json";
+  cfgIo.placeholder = "config or backup json";
   cfgIo.setAttribute("aria-label", "Config JSON");
+  let restoreArmed = false;
+  let restoreTimer = 0;
+  function disarmRestore() {
+    restoreArmed = false;
+    cfgRestore.textContent = "restore";
+    cfgRestore.className = "sob-mini";
+    clearTimeout(restoreTimer);
+  }
+  cfgIo.addEventListener("input", function () {
+    if (restoreArmed) disarmRestore();
+  });
   cfgExport.addEventListener("click", function () {
     cfgIo.value = exportCfg();
     try {
@@ -1283,11 +1433,20 @@
     flashSaved("copied");
   });
   cfgImport.addEventListener("click", function () {
+    let parsed = null;
+    try {
+      parsed = JSON.parse(cfgIo.value);
+    } catch (e) {}
+    if (isBackup(parsed)) {
+      flashSaved("use restore");
+      return;
+    }
     if (importCfg(cfgIo.value)) {
       pickOpen = false;
       syncPanel();
       applyTheme();
       applyVisibility();
+      clearSearch();
       paint();
       flashSaved("saved");
     } else {
@@ -1297,6 +1456,30 @@
   cfgDownload.addEventListener("click", function () {
     const ok = downloadText("slither-config.json", exportCfg(), "application/json");
     flashSaved(ok ? "config saved" : "no download");
+  });
+  cfgBackup.addEventListener("click", function () {
+    disarmRestore();
+    cfgIo.value = backupText();
+    const ok = downloadText("slither-backup.json", cfgIo.value, "application/json");
+    flashSaved(ok ? "backup saved" : "no download");
+  });
+  cfgRestore.addEventListener("click", function () {
+    if (!restoreArmed) {
+      restoreArmed = true;
+      cfgRestore.textContent = "press again";
+      cfgRestore.className = "sob-mini on";
+      flashSaved("press again to restore");
+      clearTimeout(restoreTimer);
+      restoreTimer = setTimeout(disarmRestore, 4000);
+      return;
+    }
+    disarmRestore();
+    if (restoreData(cfgIo.value)) {
+      reloadAfterRestore();
+      flashSaved("restored");
+    } else {
+      flashSaved("bad backup");
+    }
   });
 
   const nameSec = node("div", "sob-sec", "name");
@@ -1464,6 +1647,7 @@
   body.appendChild(assistBtn);
   body.appendChild(diag);
   body.appendChild(tabs);
+  body.appendChild(searchRow);
   body.appendChild(playSec);
   body.appendChild(subBoost);
   body.appendChild(rBoost);

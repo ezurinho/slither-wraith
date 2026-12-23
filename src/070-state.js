@@ -56,6 +56,7 @@
     reconnectGaveUp: false,
     reconnectBack: false,
     zoomApplied: false,
+    wheelAcc: 0,
     lowApplied: false,
     tabTitleSet: false,
     rebind: "",

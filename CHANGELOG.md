@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.68.0 - 2026-12-23
+
+- **Settings search.** Advanced mode adds a `find a setting` box under the tabs (`.sob-search-row`). Typing filters every tab at once: matching rows and their section headers stay visible and the rest hide, with a count (`3 hits`, `1 hit` or `no hits`). The `×` button or Escape clears it; a tab click, a switch to simple mode, config import and reset defaults clear it too. `/` or Ctrl+K focuses the box while the panel is open in advanced mode.
+- **Backup and restore.** The config card adds `backup` and `restore` buttons in a second row (`.sob-cfg-row`). `backup` fills the box and saves `slither-backup.json` with every `sl.*` key: settings, today's budget, runs, lifetime, daily totals, goal history, name, name chips, saved servers, pace, champion wins and the panel position. `restore` arms on the first click (`press again`) and on the second click writes the keys back, then reloads the settings, stats, name box, name chips, saved servers and panel dock. It keeps the run switch as it was. Junk files say `bad backup` and change nothing; a backup pasted into the box and imported says `use restore`.
+- **Fix: trackpad wheel zoom.** Small wheel deltas now collect until `WHEEL_STEP` (60) before one zoom step, so a trackpad swipe does not jump the zoom from 1.00x to 1.50x in one flick. A mouse wheel notch (100 or 120) still steps at once, and line-mode wheels count about 33 px per line.
+- **Fix: reset defaults and the run switch.** `reset defaults` now keeps the run switch as it was, so resetting settings on a stopped bot no longer starts it. It also cancels a waiting key rebind.
+- **Escape closes the panel.** Escape closes the open panel; a waiting rebind still cancels first and form controls keep their own Escape.
+- Research note `docs/research/round-6.68.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io list, NTL MOD, Frontier Slither, SLITHER.IO MOD MENU 143X, Slither.io Autoplay Bot, Best Slither.io Mod Menu + Bot by Cat, Hoobs Slither Mod and SlitherPlus).
+- Tests: `tests/features668.test.js` (7 checks) and `tools/browser-e2e.js` block 10al (settings search, backup and restore, trackpad wheel step, Escape close and reset defaults run switch); 502 unit tests. Version bumped to 6.68.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.67.0 - 2026-12-23
 
 - **Join wait slider.** New `join wait` slider in the loop section (`joinMaxMs`, 1.5-10 s, step 0.1, default 3.8 s). It sets the longest wait before auto join presses Play on the menu; the short wait is about a third of the long one (`joinMinMs`).

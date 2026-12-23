@@ -29,12 +29,18 @@ dot pulse stops too, including on pseudo-elements).
 | `z` / `x` / `c` | zoom in / zoom out / reset zoom to 1.00x |
 | `p` | save the game canvas as a PNG screenshot |
 | mouse wheel | zoom in or out over the game (the `wheel zoom` row turns it off) |
+| `/` or Ctrl+K | put the cursor in the settings search box (advanced mode, panel open) |
+| Escape | close the open panel; a waiting rebind cancels first |
 
 Hotkeys and the wheel zoom are ignored while typing in the config box, the
 session goal input or any other form control. Every key except the wheel can be
 changed in the `keys` card on the config tab. The defaults are in the table
 above; a key already in use swaps with the old key, Escape cancels a rebind and
-`reset keys` puts every key back.
+`reset keys` puts every key back. Escape closes the panel when it is open; a
+waiting rebind cancels first and form controls keep their own Escape. A
+trackpad sends many small wheel events, so the wheel collects them until
+`WHEEL_STEP` (60) before one zoom step; a mouse wheel notch (100 or 120) steps
+at once, and line-mode wheels count about 33 px per line.
 
 ## panel sections
 
@@ -76,9 +82,21 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    - `tune`: tuning sliders (including `zoom` 0.50x-1.50x, `wake wait`,
      `radar range` and `daily budget`), `wheel zoom` row,
      `reset zoom` button, kill, health, steer trace.
-   - `config`: config export/import/download box, `keys` card, keys line, reset
-     defaults and the `reset panel` button side by side (docks the panel back
-     to the top right and clears `sl.panel`).
+   - `config`: config export/import/download box with `backup` and `restore`
+     in a second row (`.sob-cfg-row`), `keys` card, keys line, reset defaults
+     and the `reset panel` button side by side (docks the panel back to the
+     top right and clears `sl.panel`).
+3c. **settings search** (`.sob-search-row`, advanced only): sits right under
+   the tabs with no `data-tab`, so it stays on every tab; simple mode hides it
+   with CSS. The box (`.sob-search`, placeholder `find a setting`,
+   `aria-label="Find a setting"`) filters every tab by the text, title,
+   placeholder and aria label of each row. While a query is active the panel
+   gets `data-search="1"`, matching rows and their section headers keep the
+   current tab, and the rest get `data-tab="__none"` so the tab CSS hides
+   them. The count (`.sob-search-n`) reads `3 hits`, `1 hit` or `no hits`. The
+   `×` button (`.sob-search-x`) or Escape in the box clears the search, and so
+   do a tab click, a switch to simple mode, config import and reset defaults.
+   `/` or Ctrl+K focuses the box while the panel is open in advanced mode.
 4. **presets**: `safe`, `normal`, `aggro` (caution, look-ahead, turn weight, boost duty).
 5. **assist**: `assist off` / `assist on`; only moves the cursor toward the escape
    heading while the autopilot is off, never presses a button or boosts.
@@ -262,8 +280,20 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 17. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
     the textarea (and tries the clipboard); `import` loads the JSON in the box
     over the defaults, sanitizes, saves and repaints. Broken JSON shows
-    `bad config` and changes nothing. `download` saves the same JSON as
-    `slither-config.json` and says `config saved` or `no download`.
+    `bad config` and changes nothing; a backup file in the box shows
+    `use restore`. `download` saves the same JSON as `slither-config.json` and
+    says `config saved` or `no download`. `backup` (in the `.sob-cfg-row` under
+    the three buttons) fills the box and saves `slither-backup.json` with
+    `{ app: "slither-wraith", version, at, data }`, where `data` holds every
+    `sl.*` key as text (`sl.ui`, `sl.sess`, `sl.runs`, `sl.life`, `sl.daily`,
+    `sl.goalhist`, `sl.name`, `sl.names`, `sl.srv`, `sl.pace`, `sl.champ`,
+    `sl.panel`); it says `backup saved` or `no download`. `restore` arms on the
+    first click (`press again`, `press again to restore`) and on the second
+    click writes the keys back, then reloads the settings, runs, lifetime,
+    daily totals, champion wins, pace, budget left, name box, name chips,
+    saved servers and panel dock; it says `restored` or `bad backup`. A
+    restore keeps the run switch as it was and saves it. Typing in the box
+    disarms a waiting restore.
 18. **reset defaults** and the footer: key help, `session m:ss`, version link and the
     **update pill** (`#sob-upd.sob-upd-pill`, `data-state="idle|checking|ok|new|err"`,
     visible outside every card and never inside a menu): `check update` -> `checking` ->
@@ -364,11 +394,17 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `sl.names` | array of up to 5 recent player names, newest first; junk and duplicates are dropped on load; reset defaults keeps it |
 | `cosmetic` | the game's own cosmetic index (`-1` none, `0-31` accessory); the cosmetic card and the `random cosmetic` row write it |
 
+The `backup` button writes every `sl.*` key above (except `sl.upd.*` and the
+game keys) into `slither-backup.json` as `{ app: "slither-wraith", version, at,
+data }`. `restore` writes a key back only when its value is a string with valid
+JSON (the name is a plain string, and `sl.ui` must be an object); it keeps the
+run switch.
+
 ## tests
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 495 unit tests
+npm run check          # syntax, version sync, 502 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -406,7 +442,11 @@ its beforeunload guard, the HUD kills line, the recent name chips and the
 server id refresh fix. It also checks the `join wait`, `wake wait`, `radar
 range` and `daily budget` sliders and their saved values, the config
 `download` button and its JSON file, the minimap death mark, the skin picker
-zoom fix and the name line update fix.
+zoom fix and the name line update fix. It also checks the settings search box
+(hits, count, clear, tab switch, simple mode, `/` and Ctrl+K), the backup and
+restore buttons with `slither-backup.json` and the two-click restore, the
+trackpad wheel step, Escape closing the panel and reset defaults keeping the
+run switch.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

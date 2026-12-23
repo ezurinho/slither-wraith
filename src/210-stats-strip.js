@@ -73,6 +73,7 @@
     pMode.textContent = mode;
     pMode.title = "Panel mode: " + mode + " (click for " + (mode === "simple" ? "advanced" : "simple") + ")";
     pMode.setAttribute("aria-pressed", String(mode === "advanced"));
+    if (mode === "simple") clearSearch();
     setTab(panelTab);
   }
 
@@ -319,6 +320,36 @@
       panel.style.top = "";
       panel.style.right = "";
     }
+    return true;
+  }
+
+  // After a backup restore: read the settings and stats back from storage and
+  // refresh every card, the name box, the saved servers and the panel dock.
+  // The run switch stays as it was, so a restore never starts or stops the bot.
+  function reloadAfterRestore() {
+    const wasEnabled = CFG.enabled;
+    Object.assign(CFG, loadCfg());
+    sanitizeCfg(CFG);
+    CFG.enabled = wasEnabled;
+    saveCfg();
+    S.runsLog = readRuns();
+    S.life = readLife();
+    S.champ = readChamp();
+    S.daily = readDaily();
+    S.pace = readPace();
+    const b = readBudget();
+    S.budgetLeft = b.cap > 0 ? Math.max(0, b.cap - b.ms - (Number(S.playedMs) || 0)) : 0;
+    panelPos = readPanelPos();
+    applyPanelPos();
+    pickOpen = false;
+    clearSearch();
+    nameInput.value = readName();
+    applyName();
+    refreshSavedServers();
+    syncPanel();
+    applyTheme();
+    applyVisibility();
+    paint();
     return true;
   }
 

@@ -189,7 +189,7 @@
   .sob-body{padding:14px 16px 16px;max-height:calc(100vh - 96px)}
   .sob-btn{padding:10px 12px;font-size:12.5px;border-radius:9px}
   .sob-seg button{padding:7px 10px;font-size:11.5px}
-  .sob-sec{margin:18px 0 8px;font-size:10px;letter-spacing:.08em;display:flex;align-items:center;justify-content:space-between}
+  .sob-sec{margin:18px 0 8px;font-size:10px;letter-spacing:.08em;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
   .sob-mini{cursor:pointer;font:inherit;font-size:9px;color:var(--dim);background:transparent;border:1px solid var(--line);border-radius:6px;padding:1px 7px;letter-spacing:.04em}
   .sob-mini:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}
   .sob-mini:active{transform:translateY(0) scale(.98)}
@@ -346,6 +346,7 @@
   .sob-io{width:100%;box-sizing:border-box;margin:2px 0 4px;padding:6px 8px;resize:vertical;min-height:44px;
     font:9.5px/1.5 ui-monospace,Consolas,monospace;color:var(--mut);background:var(--raise);border:1px solid var(--line);border-radius:8px}
   .sob-io:focus{outline:1px solid var(--acc);outline-offset:1px;color:var(--ink)}
+  .sob-cfg-row{display:flex;flex:1 1 100%;gap:6px;justify-content:flex-end;margin-top:4px}
   .sob-pick button,.sob-hist,.sob-life span{transition:transform 160ms ease,opacity 160ms ease}
   .sob-pick button{transition:transform 140ms ease,opacity 140ms ease}
   .sob-check{padding:5px 0;font-size:12px;gap:9px}
@@ -434,9 +435,18 @@
   .sob-panel[data-mode="advanced"] .sob-body[data-tab="config"] > [data-tab]:not([data-tab="config"]){display:none}
   .sob-panel[data-mode="advanced"] .sob-body > [data-tab]{animation:sob-tab-in 160ms ease-out}
   @keyframes sob-tab-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+  .sob-search-row{display:flex;align-items:center;gap:6px;margin:10px 0 2px}
+  .sob-search{flex:1;min-width:0;font:inherit;font-size:11px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 8px}
+  .sob-search::placeholder{color:var(--dim)}
+  .sob-search:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+  .sob-search-n{font-size:10px;color:var(--dim);min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+  .sob-search-x{cursor:pointer;font:inherit;font-size:12px;line-height:1;color:var(--mut);background:transparent;border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+  .sob-search-x:hover{color:var(--ink);border-color:var(--line-2)}
+  .sob-search-x:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+  .sob-panel[data-mode="simple"] .sob-search-row{display:none}
 
   .sob-sec{margin:16px 0 8px;padding-top:12px;border-top:1px solid var(--line);font-size:10.5px;letter-spacing:.06em;color:var(--mut);font-weight:700;gap:6px}
-  .sob-tabs + .sob-sec{border-top:0;padding-top:0;margin-top:12px}
+  .sob-tabs + .sob-sec,.sob-search-row + .sob-sec{border-top:0;padding-top:0;margin-top:12px}
   .sob-sub{margin:10px 0 2px;font-size:10px;font-weight:600;letter-spacing:.05em;color:var(--dim)}
   .sob-mini{font-size:10.5px;padding:2px 8px;border-radius:6px;color:var(--mut);letter-spacing:.02em}
   .sob-mini:hover{color:var(--ink);border-color:var(--line-2);background:var(--hover);transform:none}

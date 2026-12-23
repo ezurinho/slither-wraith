@@ -10,9 +10,14 @@
   }
 
   function onKeyDown(e) {
-    if (!e || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (typingTarget(e)) return;
+    if (!e) return;
     const key = keyName(e);
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && key === "k") {
+      if (focusSearch()) e.preventDefault();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (typingTarget(e)) return;
     if (S.rebind) {
       if (e.repeat) return;
       if (key === "Escape") {
@@ -22,6 +27,15 @@
       }
       if (/^(Shift|Control|Alt|Meta|CapsLock)$/.test(key)) return;
       finishRebind(key);
+      e.preventDefault();
+      return;
+    }
+    if (key === "Escape" && panel.style.display !== "none") {
+      togglePanel(false);
+      e.preventDefault();
+      return;
+    }
+    if (key === "/" && !keyAction(key) && focusSearch()) {
       e.preventDefault();
       return;
     }
@@ -70,6 +84,7 @@
   }
   window.addEventListener("keydown", onKeyDown, true);
 
+  const WHEEL_STEP = 60;
   function onWheel(e) {
     if (!e || e.ctrlKey || e.metaKey || e.altKey) return;
     if (CFG.wheelZoom === false) return;
@@ -77,10 +92,18 @@
     try {
       if (panel && e.target && typeof panel.contains === "function" && panel.contains(e.target)) return;
     } catch (err) {}
-    const dy = Number(e.deltaY) || 0;
+    const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 100 : 1;
+    const dy = (Number(e.deltaY) || 0) * unit;
     if (!dy) return;
     if (typeof e.preventDefault === "function") e.preventDefault();
-    zoomStep(dy < 0 ? ZOOM_STEP : -ZOOM_STEP);
+    // A trackpad sends many small wheel events: collect them so one swipe is
+    // one zoom step, while a mouse wheel (100 or 120 per notch) steps at once.
+    if (S.wheelAcc && (S.wheelAcc > 0) !== (dy > 0)) S.wheelAcc = 0;
+    S.wheelAcc = (Number(S.wheelAcc) || 0) + dy;
+    if (Math.abs(S.wheelAcc) < WHEEL_STEP) return;
+    const dir = S.wheelAcc < 0 ? 1 : -1;
+    S.wheelAcc = 0;
+    zoomStep(dir * ZOOM_STEP);
   }
   window.addEventListener("wheel", onWheel, { passive: false });
 

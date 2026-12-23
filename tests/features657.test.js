@@ -231,10 +231,10 @@ function live(app, x, y, extra) {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the length and ping helpers', () => {
-  assert.equal(VERSION, '6.67.0');
-  assert.ok(source.includes('// @version      6.67.0'));
-  assert.ok(source.includes('const VERSION = "6.67.0";'));
-  assert.ok(meta.includes('// @version      6.67.0'));
+  assert.equal(VERSION, '6.68.0');
+  assert.ok(source.includes('// @version      6.68.0'));
+  assert.ok(source.includes('const VERSION = "6.68.0";'));
+  assert.ok(meta.includes('// @version      6.68.0'));
   const app = boot();
   for (const name of ['lengthOf', 'gamePing', 'rankInfo', 'serverList', 'bestServer']) {
     assert.equal(typeof app.hook.dbg[name], 'function', name + ' is exposed');
