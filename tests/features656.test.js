@@ -207,10 +207,10 @@ function live(app, x, y) {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the arena, rank and background helpers', () => {
-  assert.equal(VERSION, '6.56.0');
-  assert.ok(source.includes('// @version      6.56.0'));
-  assert.ok(source.includes('const VERSION = "6.56.0";'));
-  assert.ok(meta.includes('// @version      6.56.0'));
+  assert.equal(VERSION, '6.57.0');
+  assert.ok(source.includes('// @version      6.57.0'));
+  assert.ok(source.includes('const VERSION = "6.57.0";'));
+  assert.ok(meta.includes('// @version      6.57.0'));
   const app = boot();
   for (const name of [
     'arenaInfo', 'borderState', 'rankInfo', 'rankText',

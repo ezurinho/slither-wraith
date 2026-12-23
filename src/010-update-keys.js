@@ -1,6 +1,6 @@
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.56.0";
+  const VERSION = "6.57.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";

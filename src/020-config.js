@@ -179,6 +179,7 @@
     huntAssist: false,
     huntAssistW: 26,
     valueFood: true,
+    movingFood: true,
     breaks: true,
     autoJoin: true,
     autoRestart: true,

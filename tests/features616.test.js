@@ -156,7 +156,7 @@ test('6.16 source contract: kill credit, recap, radar mark and panel position ex
   assert.match(source, /function writePanelPos\(left, top\) \{/);
   assert.match(source, /const recap = node\("div", "sob sob-recap"\);/);
   assert.match(source, /\.sob-recap\{left:50%;margin-left:-136px;bottom:16px;width:272px;/);
-  assert.match(source, /if \(S\.alive && S\.runOpen && !killed\.has\(e\.s\) && ownHitAt\(e\.x, e\.y, e\.rad\)\) \{/);
+  assert.match(source, /if \(!hasKills && S\.alive && S\.runOpen && !killed\.has\(e\.s\) && ownHitAt\(e\.x, e\.y, e\.rad\)\) \{/);
   assert.match(source, /S\.deathSpot = \{ x: S\.x, y: S\.y \};/);
   assert.match(source, /if \(S\.deathSpot && isFinite\(S\.deathSpot\.x\) && isFinite\(S\.deathSpot\.y\)\) \{/);
   assert.match(source, /const runKills = runCell\("kills"\);/);

@@ -148,12 +148,14 @@
     rHunt._box.checked = !!CFG.hunt;
     rHuntAssist._box.checked = !!CFG.huntAssist;
     rValue._box.checked = !!CFG.valueFood;
+    rMoving._box.checked = CFG.movingFood !== false;
     rSound._box.checked = !!CFG.sound;
     rBreaks._box.checked = !!CFG.breaks;
     rShot._box.checked = CFG.autoShot === true;
     rShotKill._box.checked = CFG.autoShotKill === true;
     rShotBest._box.checked = CFG.autoShotBest === true;
     bgNow.textContent = bgLabel(CFG.bg);
+    bgPick.value = bgColorValue(CFG.bg) || "#000000";
     bgChoices.forEach(function (name) {
       const on = normBg(CFG.bg) === name;
       bgBtnMap[name].className = "sob-mini" + (on ? " on" : "");

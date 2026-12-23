@@ -403,12 +403,19 @@
     ctx.stroke();
     ctx.globalAlpha = 1;
     const foods = S.radarFoods || [];
-    ctx.globalAlpha = 0.35;
     ctx.fillStyle = acc;
     for (let i = 0; i < foods.length && i < 120; i += 1) {
       const f = foods[i];
       const p = minimapPoint(f.x, f.y, S.x, S.y, view);
-      ctx.fillRect(p.x - 0.8, p.y - 0.8, 1.6, 1.6);
+      if (f.prey) {
+        ctx.globalAlpha = 0.95;
+        ctx.fillStyle = "#e2b13c";
+        ctx.fillRect(p.x - 1.4, p.y - 1.4, 2.8, 2.8);
+        ctx.fillStyle = acc;
+      } else {
+        ctx.globalAlpha = 0.35;
+        ctx.fillRect(p.x - 0.8, p.y - 0.8, 1.6, 1.6);
+      }
     }
     ctx.globalAlpha = 1;
     const heads = S.heads || [];
@@ -515,13 +522,20 @@
     }
 
     const foods = S.radarFoods || [];
-    ctx.globalAlpha = 0.38;
     for (let i = 0; i < foods.length; i += 1) {
       const f = foods[i];
       const px = cx + (f.x - S.x) * scale;
       const py = cy + (f.y - S.y) * scale;
       if (px < 2 || py < 2 || px > w - 2 || py > h - 2) continue;
-      ctx.fillRect(px - 1, py - 1, 2, 2);
+      if (f.prey) {
+        ctx.globalAlpha = 0.95;
+        ctx.fillStyle = "#e2b13c";
+        ctx.fillRect(px - 2, py - 2, 4, 4);
+      } else {
+        ctx.globalAlpha = 0.38;
+        ctx.fillStyle = acc;
+        ctx.fillRect(px - 1, py - 1, 2, 2);
+      }
     }
     ctx.globalAlpha = 1;
 
@@ -575,11 +589,13 @@
     stFps.textContent = String(S.fps);
     const list = window.slithers || window.snakes;
     const self = window.slither;
-    const length = self && typeof self.sct === "number" ? self.sct * 10 : S.size;
+    const length = self && typeof self.sct === "number" ? lengthOf(self, window) : S.size;
     stLen.textContent = commas(length);
     if (length > S.peakLen) S.peakLen = length;
     stPeak.textContent = S.peakLen > 0 ? commas(S.peakLen) : "\u2014";
-    stPing.textContent = S.ping == null ? "\u2014" : S.ping + " ms";
+    const gp = gamePing(window);
+    stPing.textContent = gp != null ? gp + " ms" : S.ping == null ? "\u2014" : S.ping + " ms";
+    stPing.parentNode.title = gp != null ? "Game server ping from the server list" : "Page probe round trip";
     const info = rankInfo(window, self, list);
     S.rank = info.rank;
     S.rankTotal = info.total;
@@ -587,7 +603,7 @@
     stRank.parentNode.title = info.rank == null
       ? "Rank"
       : info.source === "game"
-        ? "Rank " + info.rank + (info.total > 0 ? " of " + info.total + " players" : "")
+        ? "Rank " + info.rank + (info.total > 0 ? " of " + info.total + " players" : "") + (info.best && info.best < info.rank ? " \u00b7 best #" + info.best : "")
         : "Rank " + info.rank + " (nearby snakes only)";
   }
 
@@ -951,6 +967,13 @@
       dBorder.style.display = "";
     } else {
       dBorder.style.display = "none";
+    }
+    if (CFG.movingFood !== false && S.preyFood > 0) {
+      dPreyFood.textContent = "prey " + S.preyFood;
+      dPreyFood.className = "ok";
+      dPreyFood.style.display = "";
+    } else {
+      dPreyFood.style.display = "none";
     }
     if (atEdge()) {
       dEdge.style.display = "";

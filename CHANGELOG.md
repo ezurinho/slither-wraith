@@ -1,5 +1,17 @@
 # Changelog
 
+## 6.57.0 - 2026-12-23
+
+- **Fix: real length.** The game shows `Math.floor((fpsls[sct + rsc] + fam / fmlts[sct + rsc] - 1) * 15 - 5)`, not `sct * 10`. New `lengthOf(self, win)` reads the game `fpsls` and `fmlts` tables, `sct`, `rsc` and `fam` and returns the same number the game shows. The stats strip, peak, best run, goals, history, records, recap, HUD and pace now use the real length. Pages without the tables keep the old fallback. The HUD big number is labelled `length`.
+- **Fix: real kills.** When the game exposes `slither.kill_count`, `perceive` records each new kill from it. Local body contact detection is only the fallback. A new run resets the seen count.
+- **Fix: tainted servers.** The server card and `best on join` skip servers the game marks `tainted`, like the game does.
+- **Fix: game server ping.** The stats strip now shows the game server ping from `window.bso.ptm` (or the matching `window.sos` row) with the title `Game server ping from the server list`. Without it the page probe stays with the title `Page probe round trip`.
+- **Best rank.** The rank title adds `· best #N` when `window.best_rank` is better than the current rank.
+- **Moving food.** New `moving food` row in the play tab (`movingFood`, default true). The bot reads `window.preys`, gives moving orbs a higher food weight, marks them on the radar and minimap as larger amber dots, and shows a `prey N` diagnostics pill while they are in range.
+- **Custom background color.** The background card adds a `custom` row with a color input. Any `#rrggbb` color paints the game view through `window.bgp2` and is carried by export/import.
+- Research note `docs/research/round-6.57.0.md` lists the sources (current slither.io game script, ClitherProject Slither.io Protocol, slither.io Wiki Slither and Length pages, Arqade moving food answer, slitherio-bot game variables docs, NTL MOD help page, DXXTHLY SlitherModMenu, 143X mod menu, Best Slither.io Mod Menu + Bot by Cat, Hoobs Slither Mod).
+- Tests: `tests/features657.test.js` (17 checks) and `tools/browser-e2e.js` block 10aa (real length, real kills, tainted servers, game ping, best rank, moving food, custom background); 384 unit tests. Version bumped to 6.57.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.56.0 - 2026-12-23
 
 - **Fix: real arena wall.** The game keeps the arena center at `(grd, grd)` and the current border radius in `flux_grd` (it starts at `grd * 0.98` and shrinks). The old wall model used a fixed circle of `wallRadius` around the origin, so in the real game the wall distance, edge guard, inward steering, wall risk, boost wall check, death cause, minimap and HUD wall were all off. New `arenaInfo` reads `grd`, `flux_grd` and `real_flux_grd`; pages without them keep the old fallback. `wallR()` returns the current radius.

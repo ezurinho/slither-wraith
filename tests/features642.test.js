@@ -39,7 +39,7 @@ const lib = build(['tiltShort', 'tiltStep', 'tiltLabel', 'tiltLine', 'loopState'
 const DOT = '\u00b7';
 
 test('the userscript carries ' + VERSION + ' and wires the tilt guard', () => {
-  assert.equal(VERSION, '6.56.0');
+  assert.equal(VERSION, '6.57.0');
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));

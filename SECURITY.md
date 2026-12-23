@@ -42,28 +42,40 @@ Do not open a public issue for a vulnerability.
   `window.real_flux_grd` values to find the arena center and the current
   border radius. The border pill shows the same values in the local
   diagnostics row only. Nothing leaves the page.
-- The stats strip reads the game's own `window.rank` and
-  `window.slither_count` values for the rank line. It sends no network request
-  and writes nothing.
+- The stats strip reads the game's own `window.rank`,
+  `window.slither_count` and `window.best_rank` values for the rank line. It
+  reads the game server ping from `window.bso.ptm` or the matching `window.sos`
+  row. It sends no network request and writes nothing.
 - The background card writes the game's own `window.bgp2` value while a flat
-  color is on and puts the saved game pattern back when `game` is chosen. It
-  sends no network request and writes nothing to storage besides `sl.ui`.
+  color or a `#rrggbb` color from the `custom` input is on and puts the saved
+  game pattern back when `game` is chosen. It sends no network request and
+  writes nothing to storage besides `sl.ui`.
 - The **low graphics** row writes the game's own `localStorage.qual` key and
   the game's `window.want_quality` and `window.high_quality` flags. When the
   row is off and was never turned on, the script leaves the game quality
   alone.
 - The server pill reads the game's own `window.bso` (or `window.server_ip`)
   and shows it in the local diagnostics row only.
-- The server picker reads the game's own `window.sos` list and calls the game
-  `forceOnce` / `forceServer` functions when you pick a server. It sends no
-  network request of its own. Saved servers are stored in `sl.srv` as up to 8
-  `ip:port` labels; junk entries are dropped on load and nothing leaves the
-  page. The `best on join` row reads the same `window.sos` list and calls the
+- The server picker reads the game's own `window.sos` list, skips servers the
+  game marks `tainted`, and calls the game `forceOnce` / `forceServer`
+  functions when you pick a server. It sends no network request of its own.
+  Saved servers are stored in `sl.srv` as up to 8 `ip:port` labels; junk
+  entries are dropped on load and nothing leaves the page. The `best on join`
+  row reads the same `window.sos` list, skips tainted servers, and calls the
   same `forceOnce` / `forceServer` functions before an auto join or auto
   restart.
 - The leaderboard card reads the game's own `lbn`, `lbp` and `lbs` page
   elements (names, scores and ranks). It sends no network request and writes
   nothing.
+- The length line reads the game's own `fpsls`, `fmlts`, `fam`, `sct` and
+  `rsc` values and uses the game formula. It sends no network request and
+  writes nothing.
+- The kill counter reads the game's own `slither.kill_count` value when it
+  exists. Local body contact detection is only the fallback. It sends no
+  network request and writes nothing.
+- The **moving food** row reads the game's own `window.preys` list and adds
+  those orbs to the local food grid, radar and minimap. It sends no network
+  request and writes nothing.
 - The skin card reads and writes the game's own `localStorage.snakercv` and
   `want_custom_skin` keys and calls the game `setSkin` function while live.
   The `prev skin`, `next skin` and `skin` input with `set` use the same keys

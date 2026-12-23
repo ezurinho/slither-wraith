@@ -65,8 +65,7 @@
     S.wallDist = S.arenaR - Math.hypot(S.x - S.arenaCx, S.y - S.arenaCy);
 
     const pts = self.pts || [];
-    const count = typeof self.sct === "number" ? self.sct : pts.length;
-    S.size = count * 10;
+    S.size = lengthOf(self, window);
     S.ptsLen = pts.length;
     S.rad = radiusOf(self);
     if (S.size > S.peak) S.peak = S.size;
@@ -75,6 +74,19 @@
 
     const t = now();
     S.percAt = t;
+    // Real kills: the game counts them in slither.kill_count. Local body
+    // contact detection is only a fallback for pages without it.
+    const hasKills = typeof self.kill_count === "number";
+    if (hasKills) {
+      const kc = Math.max(0, Math.round(self.kill_count));
+      if (kc > S.killSeen) {
+        const n = Math.min(5, kc - S.killSeen);
+        for (let i = 0; i < n; i += 1) recordKill(t);
+        S.killSeen = kc;
+      } else if (kc < S.killSeen) {
+        S.killSeen = kc;
+      }
+    }
     const heads = [];
     const senseR2 = CFG.senseRadius * CFG.senseRadius;
 
@@ -125,7 +137,7 @@
       const gone = w.snakes.indexOf(e.s) === -1 || e.s.dead === true;
       if (!gone) continue;
       // Kill credit: the enemy is gone and its last head sample sat on our body.
-      if (S.alive && S.runOpen && !killed.has(e.s) && ownHitAt(e.x, e.y, e.rad)) {
+      if (!hasKills && S.alive && S.runOpen && !killed.has(e.s) && ownHitAt(e.x, e.y, e.rad)) {
         killed.add(e.s);
         recordKill(t);
       }
@@ -165,6 +177,20 @@
     }
 
     const radarFoods = [];
+    let preyFood = 0;
+    if (CFG.movingFood !== false && Array.isArray(w.preys)) {
+      for (let i = 0; i < w.preys.length; i += 1) {
+        const pr = w.preys[i];
+        if (!pr || pr.eaten || typeof pr.xx !== "number" || typeof pr.yy !== "number") continue;
+        const dx = pr.xx - S.x;
+        const dy = pr.yy - S.y;
+        if (dx * dx + dy * dy > senseR2) continue;
+        const sz = Number(pr.sz) || 1;
+        foodGrid.add(pr.xx, pr.yy, 4 + sz);
+        preyFood += 1;
+        if (radarFoods.length < 72) radarFoods.push({ x: pr.xx, y: pr.yy, prey: true });
+      }
+    }
     for (let i = 0; i < w.foodCount; i++) {
       const f = w.foods[i];
       if (!f || typeof f.xx !== "number") continue;
@@ -174,6 +200,7 @@
       foodGrid.add(f.xx, f.yy, f.sz || 1);
       if (radarFoods.length < 72) radarFoods.push({ x: f.xx, y: f.yy });
     }
+    S.preyFood = preyFood;
     S.radarFoods = radarFoods;
   }
 
