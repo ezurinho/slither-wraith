@@ -1025,6 +1025,12 @@
     } else {
       dZoom.style.display = "none";
     }
+    if (CFG.lowGraphics === true) {
+      dLow.style.display = "";
+      dLow.className = "";
+    } else {
+      dLow.style.display = "none";
+    }
     dRun.textContent = S.halted ? "halted" : "run ok";
     dRun.className = S.halted ? "bad" : "ok";
     if (CFG.radar) drawRadar();

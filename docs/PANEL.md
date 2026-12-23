@@ -31,7 +31,10 @@ dot pulse stops too, including on pseudo-elements).
 | mouse wheel | zoom in or out over the game (the `wheel zoom` row turns it off) |
 
 Hotkeys and the wheel zoom are ignored while typing in the config box, the
-session goal input or any other form control.
+session goal input or any other form control. Every key except the wheel can be
+changed in the `keys` card on the config tab. The defaults are in the table
+above; a key already in use swaps with the old key, Escape cancels a rebind and
+`reset keys` puts every key back.
 
 ## panel sections
 
@@ -62,14 +65,16 @@ session goal input or any other form control.
      last 14 days, lifetime, session goal.
    - `tune`: tuning sliders (including `zoom` 0.50x-1.50x), `wheel zoom` row,
      `reset zoom` button, kill, health, steer trace.
-   - `config`: config export/import box, keys line and reset defaults.
+   - `config`: config export/import box, `keys` card, keys line and reset
+     defaults.
 4. **presets**: `safe`, `normal`, `aggro` (caution, look-ahead, turn weight, boost duty).
 5. **assist**: `assist off` / `assist on`; only moves the cursor toward the escape
    heading while the autopilot is off, never presses a button or boosts.
 6. **diagnostics** (`.sob-diag`): `game menu/live/waiting` (the menu pill adds
    `· join N.Ns` while full auto or auto restart waits), `inject ok`, `run ok` or
    `halted`, `server <ip:port>` while live, `wall <dist>`, `zoom N.NNx` while
-   the view zoom is not 1.00x, `edge guard`, `lag guard · N fps`, `net guard`
+   the view zoom is not 1.00x, `low graphics` while the low quality row is on,
+   `edge guard`, `lag guard · N fps`, `net guard`
    while game data is quiet, `anti-stuck`, `spawn shield`, `hunt assist`,
    `boost guard` while the guard holds a boost back, `last <len> · <time> ·
    <cause>` for the newest finished run, `danger <dist>` when the nearest enemy
@@ -80,11 +85,14 @@ session goal input or any other form control.
    and `script error · N` for a minute after a caught frame or paint error.
 7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
    `hunt small snakes`, `hunt assist` (off), `value food` (on), `sound cues`
-   (off), `break timer`, `shot on death` (off), `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
+   (off), `break timer`, `shot on death` (off), `shot on kill` (off),
+   `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
    `auto join`, `auto restart`, `auto reconnect` (on), `background play` (on),
    `keep awake` (off), `hud` (on), `radar`, `minimap`,
    `danger alert` (on), `session goal` (on), `edge guard`, `lag guard`,
-   `net guard` (on), `anti-stuck`, `food cluster`, `spawn shield`. The play
+   `low graphics` (off), `net guard` (on), `anti-stuck`, `food cluster`,
+   `spawn shield`. Toggling a non-steering row keeps the play preset; the
+   boost, boost guard, farm boost and hunt rows still mark it `custom`. The play
    header carries the **test sound**
    button (`.sob-mini`), which plays the goal cue once even while the toggle is
    off and confirms `cue played` or `no audio` in the footer, and the
@@ -94,13 +102,19 @@ session goal input or any other form control.
    the current server, a forced server for the next join, or `server auto`.
    The list reads `window.sos` (active servers only, sorted by ping then
    players) and each `.sob-srv` button joins that server. The `ip:port` input
-   with `join` and `auto` buttons joins a custom server or clears the forced
-   one. While a race is live, `join` sets the server for the next join and does
-   not cut the current race. The **skin** card (`.sob-skin-now`) shows the
+   with `join`, `auto` and `best` buttons joins a custom server, clears the
+   forced one, or joins the active server with the lowest ping. While a race is
+   live, `join` sets the server for the next join and does not cut the current
+   race. The **skin** card (`.sob-skin-now`) shows the
    current skin, the `next skin` button skips skin 42 and wraps at
    `max_skin_cv`, and the `random skin` row picks a random skin before each
    run. Skin changes write the game's `localStorage.snakercv` and
    `want_custom_skin` keys and call `setSkin` while live.
+   The **keys** card (`.sob-keybox`, `.sob-key-row`, `.sob-key-btn`) sits on the
+   config tab with one button per action: log, panel, start/stop, boost, stop
+   now, screenshot, zoom in, zoom out and zoom reset. Click a button, then
+   press a key; Escape cancels and `reset keys` restores the defaults. The
+   keys line and the footer key help follow the current keys.
 8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more), the survival line `.sob-survive` (`best time` and `avg length` from the saved runs; `data-best-ms`, `data-avg-len`, `data-runs`), the kills-per-minute line `.sob-kpm` (`kills/min` and `kills/hh` from the session kills and elapsed time; `data-kpm`, `data-khh`, `data-kills`), the boost budget line `.sob-boost` (`boost 3.5s / 20s · 34% cap · 3.3s left` or `· held`, class `full`; `data-used`, `data-cap`, `data-left` from the logged bursts against `boostDuty`/`boostWindowMs`), the loop line `.sob-loop` (rejoin count and phase; `data-code`, `data-loops`, `data-full`, `data-backoff`), the FPS pill `.sob-fpsrow` (`fps 60 · ok`, `low N.N s`, `lag N.N s · backoff x2`; `data-code`, `data-fps`, `data-backoff`), the session summary card `.sob-sesscard` (runs, best, time, kills, avg, session peak, loops and average time per run; `data-runs`, `data-best`, `data-ms`, `data-kills`, `data-avg-len`, `data-peak`, `data-loops`, `data-per-run`, `data-delta`), the tilt guard line `.sob-tilt` (`tilt 2/4 short runs`, `tilt off` when disabled, `tilt —` before the first short run; `data-streak`, `data-max`, `data-on`, class `bad` at the limit), the pace line `.sob-pace` (`pace +240 vs best`, `pace -80 vs best`, `pace even`, `pace —`; `data-delta`, `data-best`, classes `up`/`down`), the run-to-run change (`· +120 vs prev` / `· -80 vs prev` from `runDeltaText`, newest two saved runs) and `reset runs`.
 9. **lifetime**: `best ever`, `total runs`, `played`, `kills` (persisted in `sl.life`) and
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
@@ -206,7 +220,10 @@ session goal input or any other form control.
 | `zoom` | `1` | game view scale 0.5-1.5 (slider 0.50x-1.50x, wheel, `z` / `x` / `c`); 1 leaves the game scale alone, any other value writes `window.gsc` and `window.desired_gsc` every frame |
 | `wheelZoom` | `true` | the mouse wheel over the game changes the view zoom; off ignores the wheel |
 | `autoShot` | `false` | save a PNG when a run ends (not on the menu or an empty run) |
+| `autoShotKill` | `false` | save a PNG when a kill is recorded |
 | `skinRandom` | `false` | pick a random skin before each run |
+| `lowGraphics` | `false` | use the game's own low quality mode (`localStorage.qual`, `window.want_quality`, `window.high_quality`); off leaves the game quality alone |
+| `keys` | defaults | map of action to key: `log` F6, `panel` F7, `bot` F8, `boost` F9, `stop` F10, `shot` p, `zoomIn` z, `zoomOut` x, `zoomReset` c |
 | `hud` | `true` | show the HUD; off hides only the HUD, never the stats strip or the radar/minimap switches |
 | `antiStuck` / `stuckMs` / `stuckHoldMs` | `true` / `1200` / `1800` | no net progress past `stuckMs` locks one escape heading for `stuckHoldMs` and stops boost |
 | `radar`, `stats`, `autoJoin`, `boost`, `hunt`, `breaks`, `assist`, `encircle` | on except `Hunt` and `assist` | behaviour toggles; `stats` hides only the stats strip, never the HUD or radar |
@@ -237,7 +254,7 @@ session goal input or any other form control.
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 306 unit tests
+npm run check          # syntax, version sync, 320 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -252,8 +269,9 @@ play in a hidden tab, the net guard pill, the pace line, auto reconnect, keep
 awake, the review fixes (stats strip keeps the HUD and radar, zoom scale,
 script error pill), the zoom wheel and keys, screenshot, server pill, HUD
 toggle, join countdown, break timer, server picker, skin controls, shot on
-death, and the saved panel position.
+death, keybinds, low graphics, best server, shot on kill, and the saved panel
+position.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
-steer trace frames, weekly recap frames, panel cards, tuning section, light
-skin, death recap and RGB frames to `docs/renders`.
+a keys frame, steer trace frames, weekly recap frames, panel cards, tuning
+section, light skin, death recap and RGB frames to `docs/renders`.

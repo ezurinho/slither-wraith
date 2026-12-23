@@ -72,6 +72,17 @@
     return out.slice(0, n);
   }
 
+  function bestServer(win) {
+    const list = serverList(win, 64);
+    let best = null;
+    for (let i = 0; i < list.length; i += 1) {
+      const s = list[i];
+      if (s.ptm < 0) continue;
+      if (!best || s.ptm < best.ptm || (s.ptm === best.ptm && s.ac > best.ac)) best = s;
+    }
+    return best || list[0] || null;
+  }
+
   function cleanHost(h) {
     let s = String(h == null ? "" : h).trim();
     if (s.charAt(0) === "[" && s.charAt(s.length - 1) === "]") s = s.slice(1, -1);

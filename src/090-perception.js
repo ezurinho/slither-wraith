@@ -38,6 +38,10 @@
     S.life.kills = Math.max(0, Number(S.life.kills) || 0) + 1;
     S.killAt = t;
     writeLife();
+    if (CFG.autoShotKill === true) {
+      if (takeScreenshot()) flashSaved("screenshot");
+      else flashSaved("no screenshot");
+    }
     return true;
   }
 

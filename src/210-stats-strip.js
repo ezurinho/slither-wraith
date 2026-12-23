@@ -63,7 +63,7 @@
     setTab(panelTab);
   }
 
-  function checkRow(label, get, set) {
+  function checkRow(label, get, set, keepPreset) {
     const row = node("label", "sob-row");
     const box = document.createElement("input");
     box.type = "checkbox";
@@ -71,7 +71,7 @@
     box.checked = !!get();
     box.addEventListener("change", function () {
       set(box.checked);
-      CFG.preset = "custom";
+      if (keepPreset === false) CFG.preset = "custom";
       saveCfg();
       syncPanel();
       applyVisibility();
@@ -151,6 +151,7 @@
     rSound._box.checked = !!CFG.sound;
     rBreaks._box.checked = !!CFG.breaks;
     rShot._box.checked = CFG.autoShot === true;
+    rShotKill._box.checked = CFG.autoShotKill === true;
     rSkin._box.checked = CFG.skinRandom === true;
     rStats._box.checked = !!CFG.stats;
     rHud._box.checked = CFG.hud !== false;
@@ -170,6 +171,8 @@
     sessGoalUnit.textContent = goalModeNow === "time" ? "min" : "length";
     rEdge._box.checked = !!CFG.edgeGuard;
     rLag._box.checked = !!CFG.lagGuard;
+    rLow._box.checked = CFG.lowGraphics === true;
+    applyLowGraphics(CFG.lowGraphics, S.lowApplied === true);
     rStuck._box.checked = !!CFG.antiStuck;
     rCircle._box.checked = !!CFG.encircle;
     [sCaution, sLook, sTurn, sClear, sKill, sHot].forEach(function (s) {
@@ -194,6 +197,11 @@
     assistBtn.setAttribute("aria-pressed", String(!!CFG.assist));
     serverNow.textContent = serverNowText();
     skinNow.textContent = skinLabel();
+    keysLine.textContent = keysLineText();
+    Object.keys(keyBtns).forEach(function (a) {
+      if (S.rebind !== a) keyBtns[a].textContent = keyLabel(keyFor(a));
+    });
+    if (keyHelp) keyHelp.innerHTML = keyHelpHtml();
   }
 
   function applyVisibility() {

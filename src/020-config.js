@@ -41,6 +41,125 @@
     deathPerMin: 0.03,
   };
 
+  const KEY_DEFAULTS = {
+    log: "F6",
+    panel: "F7",
+    bot: "F8",
+    boost: "F9",
+    stop: "F10",
+    shot: "p",
+    zoomIn: "z",
+    zoomOut: "x",
+    zoomReset: "c",
+  };
+
+  const NAMED_KEYS = {
+    space: "Space",
+    enter: "Enter",
+    tab: "Tab",
+    backspace: "Backspace",
+    delete: "Delete",
+    insert: "Insert",
+    home: "Home",
+    end: "End",
+    pageup: "PageUp",
+    pagedown: "PageDown",
+    arrowup: "ArrowUp",
+    arrowdown: "ArrowDown",
+    arrowleft: "ArrowLeft",
+    arrowright: "ArrowRight",
+  };
+
+  function normKey(raw) {
+    if (raw == null) return "";
+    const rawStr = String(raw);
+    if (rawStr === " ") return "Space";
+    const s = rawStr.trim();
+    if (!s) return "";
+    if (s.length === 1) return s.toLowerCase();
+    if (/^f([1-9]|10)$/i.test(s)) return s.toUpperCase();
+    const low = s.toLowerCase();
+    return NAMED_KEYS[low] || "";
+  }
+
+  function keyLabel(k) {
+    const low = String(k == null ? "" : k).toLowerCase();
+    if (low === "arrowup") return "up";
+    if (low === "arrowdown") return "down";
+    if (low === "arrowleft") return "left";
+    if (low === "arrowright") return "right";
+    if (low === "pageup") return "pgup";
+    if (low === "pagedown") return "pgdn";
+    if (low === "backspace") return "bksp";
+    if (low === "delete") return "del";
+    if (low === "insert") return "ins";
+    return low;
+  }
+
+  function keyFor(action) {
+    const keys = CFG && CFG.keys && typeof CFG.keys === "object" ? CFG.keys : null;
+    const k = keys && keys[action] ? keys[action] : KEY_DEFAULTS[action];
+    return normKey(k) || KEY_DEFAULTS[action] || "";
+  }
+
+  function keyAction(key) {
+    const k = normKey(key);
+    if (!k) return "";
+    const names = Object.keys(KEY_DEFAULTS);
+    for (let i = 0; i < names.length; i += 1) {
+      if (keyFor(names[i]) === k) return names[i];
+    }
+    return "";
+  }
+
+  function setKey(action, key) {
+    if (!KEY_DEFAULTS[action]) return false;
+    const k = normKey(key);
+    if (!k) return false;
+    const keys = Object.assign({}, KEY_DEFAULTS, CFG.keys && typeof CFG.keys === "object" ? CFG.keys : {});
+    const old = keys[action] || KEY_DEFAULTS[action];
+    const names = Object.keys(KEY_DEFAULTS);
+    let other = "";
+    for (let i = 0; i < names.length; i += 1) {
+      if (names[i] !== action && keys[names[i]] === k) {
+        other = names[i];
+        break;
+      }
+    }
+    keys[action] = k;
+    if (other) keys[other] = old;
+    CFG.keys = keys;
+    saveCfg();
+    return true;
+  }
+
+  function resetKeys() {
+    CFG.keys = Object.assign({}, KEY_DEFAULTS);
+    saveCfg();
+  }
+
+  function keysLineText() {
+    const g = function (a) {
+      return keyLabel(keyFor(a));
+    };
+    return (
+      "keys \u00b7 " + g("log") + " log \u00b7 " + g("panel") + " panel \u00b7 " + g("bot") + " start/stop \u00b7 " +
+      g("boost") + " boost \u00b7 " + g("stop") + " stop now \u00b7 " + g("shot") + " screenshot \u00b7 " +
+      g("zoomIn") + "/" + g("zoomOut") + "/" + g("zoomReset") + " zoom \u00b7 wheel zoom"
+    );
+  }
+
+  function keyHelpHtml() {
+    const g = function (a) {
+      return keyLabel(keyFor(a));
+    };
+    return (
+      "<b>" + g("log") + "</b> log &nbsp; <b>" + g("panel") + "</b> panel &nbsp; <b>" + g("bot") + "</b> start/stop<br>" +
+      "<b>" + g("boost") + "</b> boost &nbsp; <b>" + g("stop") + "</b> stop now &nbsp; <b>" + g("shot") + "</b> shot &nbsp; <b>" +
+      g("zoomIn") + "/" + g("zoomOut") + "/" + g("zoomReset") + "</b> zoom"
+    );
+  }
+
   const DEFAULTS = {
     preset: "normal",
     enabled: true,
@@ -68,7 +187,9 @@
     zoom: 1,
     wheelZoom: true,
     autoShot: false,
+    autoShotKill: false,
     skinRandom: false,
+    lowGraphics: false,
     tiltGuard: true,
     tiltMax: 4,
     tiltMinLen: 1000,
@@ -154,6 +275,13 @@
     human: Object.assign({}, HUMAN_DEFAULTS),
   };
 
+  Object.defineProperty(DEFAULTS, "keys", {
+    enumerable: true,
+    get: function () {
+      return Object.assign({}, KEY_DEFAULTS);
+    },
+  });
+
   function loadCfg() {
     try {
       const raw = localStorage.getItem(KEY);
@@ -164,9 +292,13 @@
         HUMAN_DEFAULTS,
         o.human && typeof o.human === "object" ? o.human : {}
       );
+      o.keys = Object.assign({}, KEY_DEFAULTS, o.keys && typeof o.keys === "object" ? o.keys : {});
       return o;
     } catch (e) {
-      return Object.assign({}, DEFAULTS, { human: Object.assign({}, HUMAN_DEFAULTS) });
+      return Object.assign({}, DEFAULTS, {
+        human: Object.assign({}, HUMAN_DEFAULTS),
+        keys: Object.assign({}, KEY_DEFAULTS),
+      });
     }
   }
 
@@ -199,6 +331,7 @@
       HUMAN_DEFAULTS,
       o.human && typeof o.human === "object" ? o.human : {}
     );
+    next.keys = Object.assign({}, KEY_DEFAULTS, o.keys && typeof o.keys === "object" ? o.keys : {});
     sanitizeCfg(next);
     Object.assign(CFG, next);
     saveCfg();

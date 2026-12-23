@@ -81,6 +81,21 @@
     window.desired_gsc = z;
     S.zoomApplied = z !== 1;
   }
+
+  // Low graphics: use the game's own quality flag. Off leaves the game alone
+  // unless this script turned it on before.
+  function applyLowGraphics(on, force) {
+    const low = on === true;
+    if (!low && force !== true) return false;
+    try {
+      const want = low ? "0" : "1";
+      if (localStorage.getItem("qual") !== want) localStorage.setItem("qual", want);
+      if (window.want_quality !== (low ? 0 : 1)) window.want_quality = low ? 0 : 1;
+      if (window.high_quality !== !low) window.high_quality = !low;
+    } catch (e) {}
+    S.lowApplied = low;
+    return low;
+  }
   function setZoom(v, quiet) {
     const z = zoomValue(v);
     if (zoomValue(CFG.zoom) === z) return z;

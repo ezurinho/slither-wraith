@@ -447,6 +447,11 @@
   .sob-srv-row input::placeholder{color:var(--dim)}
   .sob-srv-row input:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
   .sob-srv-row .sob-mini{flex:0 0 auto}
+  .sob-keybox{margin:2px 0 6px}
+  .sob-key-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:3px 0;font-size:10px;color:var(--mut)}
+  .sob-key-row span{color:var(--mut)}
+  .sob-key-btn{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+  .sob-key-btn.wait{color:var(--acc);border-color:var(--acc)}
   .sob-row{margin:1px -8px;padding:5px 8px;border-radius:8px;gap:10px;min-height:30px}
   .sob-row:hover{background:var(--hover)}
   .sob-lab{font-size:12px;color:var(--ink-2);flex:1}
