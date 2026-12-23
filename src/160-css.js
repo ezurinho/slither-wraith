@@ -474,6 +474,8 @@
   .sob-srv-row .sob-srv{flex:1;width:auto}
   .sob-srv-row .sob-bg-color{flex:0 0 34px;width:34px;height:22px;padding:1px;cursor:pointer}
   .sob-srv-saved{margin:2px 0 4px}
+  .sob-srv-filter-row{margin:2px 0 4px}
+  .sob-srv-count{flex:0 0 auto;font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
   .sob-lb{margin:2px 0 4px}
   .sob-lb-row{display:flex;align-items:center;gap:6px;padding:2px 0;font-size:10px;color:var(--mut);font-variant-numeric:tabular-nums}
   .sob-lb-row.self{color:var(--ink)}

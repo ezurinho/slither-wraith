@@ -5090,7 +5090,7 @@ async function main() {
     const h = document[Symbol.for('f7a2')];
     const CFG = h.CFG; const S = h.S;
     const prev = {
-      zoom: CFG.zoom, wheelZoom: CFG.wheelZoom, hud: CFG.hud, breaks: CFG.breaks, preset: CFG.preset,
+      zoom: CFG.zoom, wheelZoom: CFG.wheelZoom, smooth: CFG.smoothZoom, hud: CFG.hud, breaks: CFG.breaks, preset: CFG.preset,
       playing: window.playing, bso: window.bso, joinAt: S.joinAt, restartAt: S.restartAt,
       wasLive: S.wasLive, fullAuto: CFG.fullAuto, autoJoin: CFG.autoJoin, autoRestart: CFG.autoRestart,
       enabled: CFG.enabled, halted: S.halted, sessionEnd: S.sessionEnd, sessionStart: S.sessionStart,
@@ -5103,7 +5103,7 @@ async function main() {
     const panel = document.querySelector('.sob-panel');
     const pill = (re) => [...diag.querySelectorAll('span')].find((s) => re.test(s.textContent));
     const wheelBase = h.dbg.gameZoom(window);
-    CFG.zoom = 1; CFG.wheelZoom = true; S.zoomApplied = false;
+    CFG.zoom = 1; CFG.wheelZoom = true; CFG.smoothZoom = false; S.zoomApplied = false;
     document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
     h.dbg.applyZoom();
     const wheelIn = { zoom: CFG.zoom, gsc: window.gsc, desired: window.desired_gsc, base: wheelBase };
@@ -5181,7 +5181,7 @@ async function main() {
     CFG.breaks = false;
     const breakResume = h.dbg.humanTick(performance.now(), 0.016);
     const breakResumeUntil = S.breakUntil;
-    CFG.zoom = prev.zoom; CFG.wheelZoom = prev.wheelZoom; CFG.hud = prev.hud; CFG.breaks = prev.breaks; CFG.preset = prev.preset;
+    CFG.zoom = prev.zoom; CFG.wheelZoom = prev.wheelZoom; CFG.smoothZoom = prev.smooth; CFG.hud = prev.hud; CFG.breaks = prev.breaks; CFG.preset = prev.preset;
     CFG.fullAuto = prev.fullAuto; CFG.autoJoin = prev.autoJoin; CFG.autoRestart = prev.autoRestart; CFG.enabled = prev.enabled;
     S.halted = prev.halted; S.joinAt = prev.joinAt; S.restartAt = prev.restartAt; S.wasLive = prev.wasLive;
     S.sessionEnd = prev.sessionEnd; S.sessionStart = prev.sessionStart; S.breakUntil = prev.breakUntil;
@@ -6099,8 +6099,262 @@ async function main() {
   assert.deepEqual(realUi.back.bgp2, { pattern: true }, 'game restores the game background pattern');
   assert.equal(realUi.back.line, 'background game');
 
+  // 10am. Server filter, load file, remember tab, tab keys, smooth zoom and Escape picker (6.69.0).
+  const nextUi12 = await evaluate(`(async () => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const out = {};
+    const body = document.querySelector('.sob-body');
+    const panel = document.querySelector('.sob-panel');
+    const prevCfg = JSON.parse(JSON.stringify(CFG));
+    const prevMode = CFG.mode;
+    const prevTab = CFG.tab;
+    const prevSos = window.sos;
+    const prevFilter = S.srvFilter;
+    const prevZoom = CFG.zoom;
+    const prevSmooth = CFG.smoothZoom;
+    const prevZoomApplied = S.zoomApplied;
+    const prevZoomShown = S.zoomShown;
+    const prevZoomAt = S.zoomAt;
+    const prevGsc = window.gsc;
+    const prevDesired = window.desired_gsc;
+    const prevSct = window.slither ? window.slither.sct : undefined;
+    const prevUi = localStorage.getItem('sl.ui');
+    const prevDisplay = panel.style.display;
+    if (panel.style.display === 'none') panel.style.display = 'block';
+    out.prev = { zoom: prevZoom, tab: prevTab, mode: prevMode };
+    const modeBtn = document.querySelector('.sob-mode');
+    if (modeBtn && modeBtn.textContent !== 'advanced') modeBtn.click();
+    const tabs = document.querySelector('.sob-tabs');
+    const tabBtn = (name) => tabs && [...tabs.querySelectorAll('button')].find((b) => b.textContent === name);
+    const vis = (el) => (el ? getComputedStyle(el).display : null);
+    const saved = () => document.querySelector('.sob-saved').textContent;
+
+    // Server filter.
+    window.sos = [
+      { ip: '1.1.1.1', po: 443, ptm: 10, ac: 100, sid: 1, active: true },
+      { ip: '2.2.2.2', po: 444, ptm: 20, ac: 90, sid: 12, active: true },
+      { ip: '3.3.3.3', po: 445, ptm: 30, ac: 80, sid: 3, active: true },
+      { ip: '4.4.4.4', po: 446, ptm: 40, ac: 70, sid: 4, active: true },
+      { ip: '5.5.5.5', po: 447, ptm: 50, ac: 60, sid: 5, active: true },
+      { ip: '6.6.6.6', po: 448, ptm: 60, ac: 50, sid: 6, active: true },
+    ];
+    S.srvFilter = '';
+    const filterRow = document.querySelector('.sob-srv-filter-row');
+    const filterInput = document.querySelector('.sob-srv-filter');
+    const filterCount = document.querySelector('.sob-srv-count');
+    const srvBox = document.querySelector('.sob-srv-box');
+    const typeFilter = (v) => {
+      filterInput.value = v;
+      filterInput.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    h.dbg.refreshServerList(true);
+    out.filter = {
+      hasRow: !!filterRow,
+      tab: filterRow ? filterRow.getAttribute('data-tab') : 'x',
+      adv: filterRow ? filterRow.getAttribute('data-adv') : 'x',
+      placeholder: filterInput ? filterInput.placeholder : '',
+      aria: filterInput ? filterInput.getAttribute('aria-label') : '',
+      rows: srvBox ? srvBox.children.length : -1,
+      count: filterCount ? filterCount.textContent : '',
+    };
+    typeFilter('444');
+    out.filter.one = { rows: srvBox.children.length, first: srvBox.children[0] ? srvBox.children[0].children[0].textContent : '', count: filterCount.textContent };
+    typeFilter('#12');
+    out.filter.id = { rows: srvBox.children.length, first: srvBox.children[0] ? srvBox.children[0].children[0].textContent : '', count: filterCount.textContent };
+    typeFilter('zzz');
+    out.filter.none = { rows: srvBox.children.length, text: srvBox.children[0] ? srvBox.children[0].textContent : '', count: filterCount.textContent };
+    typeFilter('');
+    out.filter.cleared = { rows: srvBox.children.length, count: filterCount.textContent };
+
+    // Load file.
+    const cfgSec = [...document.querySelectorAll('.sob-sec')].find((s) => /^config/.test(s.textContent));
+    const cfgRow = cfgSec ? cfgSec.querySelector('.sob-cfg-row') : null;
+    const loadBtn = cfgRow ? [...cfgRow.querySelectorAll('button')].find((b) => b.textContent === 'load file') : null;
+    const restoreBtn = cfgRow ? [...cfgRow.querySelectorAll('button')].find((b) => b.textContent === 'restore') : null;
+    const cfgIo = document.querySelector('.sob-io');
+    const fileInput = document.querySelector('.sob-file');
+    const pickFile = async (name, text) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([text], name, { type: 'application/json' }));
+      fileInput.files = dt.files;
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 30));
+    };
+    const backupText = h.dbg.backupText();
+    const cfgText = h.dbg.exportCfg();
+    out.file = {
+      hasBtn: !!loadBtn,
+      hasInput: !!fileInput,
+      display: fileInput ? getComputedStyle(fileInput).display : '',
+      accept: fileInput ? fileInput.accept : '',
+      row: cfgRow ? [...cfgRow.querySelectorAll('button')].map((b) => b.textContent) : [],
+      cfgTab: [...body.children].filter((el) => el.getAttribute && el.getAttribute('data-tab') === 'config').length,
+    };
+    await pickFile('slither-backup.json', backupText);
+    out.file.backup = { boxApp: (() => { try { return JSON.parse(cfgIo.value).app; } catch (e) { return null; } })(), saved: saved(), restore: restoreBtn ? restoreBtn.textContent : '', cls: restoreBtn ? restoreBtn.className : '' };
+    await pickFile('slither-config.json', cfgText);
+    out.file.config = { boxZoom: (() => { try { return JSON.parse(cfgIo.value).zoom; } catch (e) { return null; } })(), saved: saved(), restore: restoreBtn ? restoreBtn.textContent : '' };
+    await pickFile('junk.json', 'not json');
+    out.file.bad = { saved: saved(), boxZoom: (() => { try { return JSON.parse(cfgIo.value).zoom; } catch (e) { return null; } })() };
+
+    // Remember tab and tab keys.
+    const tuneTab = tabBtn('tune');
+    if (tuneTab) tuneTab.click();
+    out.tab = { active: body.dataset.tab, saved: JSON.parse(localStorage.getItem('sl.ui') || '{}').tab, title: tuneTab ? tuneTab.title : '' };
+    const press = (key) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    press('2');
+    out.tab.key2 = { active: body.dataset.tab, saved: JSON.parse(localStorage.getItem('sl.ui') || '{}').tab };
+    press('4');
+    out.tab.key4 = { active: body.dataset.tab };
+    press('1');
+    out.tab.key1 = { active: body.dataset.tab };
+    const nameInput = document.querySelector('.sob-name-input');
+    if (nameInput) {
+      nameInput.focus();
+      nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true, cancelable: true }));
+      nameInput.blur();
+    }
+    out.tab.typing = { active: body.dataset.tab };
+
+    // Smooth zoom.
+    if (window.slither) window.slither.sct = 100;
+    const base = 0.64285 + 0.514285714 / Math.max(1, (100 + 16) / 36);
+    CFG.smoothZoom = true;
+    CFG.zoom = 1;
+    S.zoomShown = 1;
+    S.zoomAt = performance.now() - 16;
+    S.zoomApplied = false;
+    h.dbg.applyZoom();
+    const first = { shown: S.zoomShown };
+    S.zoomAt = performance.now() - 16;
+    CFG.zoom = 1.05;
+    h.dbg.applyZoom();
+    const mid = { gsc: window.gsc, shown: S.zoomShown };
+    S.zoomShown = 1.049;
+    S.zoomAt = performance.now() - 100;
+    h.dbg.applyZoom();
+    const landed = { gsc: window.gsc, applied: S.zoomApplied };
+    S.zoomShown = 1.05;
+    S.zoomAt = performance.now() - 16;
+    CFG.zoom = 1;
+    h.dbg.applyZoom();
+    const backMid = { gsc: window.gsc, shown: S.zoomShown };
+    S.zoomShown = 1.001;
+    S.zoomAt = performance.now() - 100;
+    h.dbg.applyZoom();
+    const back = { gsc: window.gsc, applied: S.zoomApplied };
+    CFG.smoothZoom = false;
+    CFG.zoom = 1.05;
+    h.dbg.applyZoom();
+    const snap = { gsc: window.gsc, shown: S.zoomShown };
+    CFG.zoom = 1;
+    h.dbg.applyZoom();
+    const snapBack = { gsc: window.gsc, applied: S.zoomApplied };
+    out.zoom = { base, first, mid, landed, backMid, back, snap, snapBack };
+
+    // Escape closes the picker first.
+    const themeBtn = [...panel.children[0].children].find((el) => String(el.className).includes('sob-theme'));
+    const pick = document.querySelector('.sob-pick');
+    if (themeBtn) themeBtn.click();
+    const pickOpen = vis(pick);
+    press('Escape');
+    out.esc = { open: pickOpen, pickAfter: vis(pick), panelAfter: panel.style.display };
+    press('Escape');
+    out.esc.panelClosed = panel.style.display;
+    press('F7');
+    out.esc.panelBack = panel.style.display;
+
+    // Restore everything.
+    Object.assign(CFG, prevCfg);
+    CFG.human = JSON.parse(JSON.stringify(prevCfg.human));
+    CFG.keys = Object.assign({}, prevCfg.keys);
+    CFG.tab = prevTab;
+    CFG.zoom = prevZoom;
+    CFG.smoothZoom = prevSmooth;
+    S.srvFilter = prevFilter;
+    S.zoomApplied = prevZoomApplied;
+    S.zoomShown = prevZoomShown;
+    S.zoomAt = prevZoomAt;
+    if (prevSos === undefined) delete window.sos; else window.sos = prevSos;
+    if (prevGsc === undefined) { try { delete window.gsc; } catch (e) {} } else window.gsc = prevGsc;
+    if (prevDesired === undefined) { try { delete window.desired_gsc; } catch (e) {} } else window.desired_gsc = prevDesired;
+    if (window.slither && prevSct !== undefined) window.slither.sct = prevSct;
+    const prevTabBtn = tabBtn(prevTab);
+    if (prevTabBtn) prevTabBtn.click();
+    if (prevUi === null) localStorage.removeItem('sl.ui'); else localStorage.setItem('sl.ui', prevUi);
+    if (modeBtn && modeBtn.textContent !== prevMode) modeBtn.click();
+    h.dbg.clearSearch();
+    h.dbg.syncPanel();
+    h.dbg.applyTheme();
+    h.dbg.refreshServerList(true);
+    h.dbg.paint();
+    panel.style.display = prevDisplay;
+    h.dbg.applyVisibility();
+    return out;
+  })()`);
+  assert.equal(nextUi12.filter.hasRow, true, 'the server filter row exists');
+  assert.equal(nextUi12.filter.tab, 'play');
+  assert.equal(nextUi12.filter.adv, '1');
+  assert.equal(nextUi12.filter.placeholder, 'filter servers');
+  assert.equal(nextUi12.filter.aria, 'Filter servers');
+  assert.equal(nextUi12.filter.rows, 4, 'the card shows the top four servers');
+  assert.equal(nextUi12.filter.count, '6 servers');
+  assert.equal(nextUi12.filter.one.rows, 1, 'the filter searches the full list');
+  assert.equal(nextUi12.filter.one.first, '2.2.2.2:444');
+  assert.equal(nextUi12.filter.one.count, '1 of 6 servers');
+  assert.equal(nextUi12.filter.id.rows, 1);
+  assert.equal(nextUi12.filter.id.first, '2.2.2.2:444', 'a #id finds the server by its id');
+  assert.equal(nextUi12.filter.none.rows, 1);
+  assert.equal(nextUi12.filter.none.text, 'no server matches');
+  assert.equal(nextUi12.filter.none.count, '0 of 6 servers');
+  assert.equal(nextUi12.filter.cleared.rows, 4);
+  assert.equal(nextUi12.filter.cleared.count, '6 servers');
+  assert.equal(nextUi12.file.hasBtn, true, 'the load file button exists');
+  assert.equal(nextUi12.file.hasInput, true, 'the hidden file input exists');
+  assert.equal(nextUi12.file.display, 'none');
+  assert.equal(nextUi12.file.accept, '.json,application/json');
+  assert.deepEqual(nextUi12.file.row, ['backup', 'restore', 'load file']);
+  assert.equal(nextUi12.file.cfgTab, 10, 'the load file button adds no body child');
+  assert.equal(nextUi12.file.backup.boxApp, 'slither-wraith');
+  assert.equal(nextUi12.file.backup.saved, 'file loaded \u00b7 press restore');
+  assert.equal(nextUi12.file.backup.restore, 'press again', 'a backup file arms the restore');
+  assert.equal(nextUi12.file.backup.cls, 'sob-mini on');
+  assert.equal(nextUi12.file.config.boxZoom, nextUi12.prev.zoom, 'a config file fills the box with the settings');
+  assert.equal(nextUi12.file.config.saved, 'file loaded \u00b7 press import');
+  assert.equal(nextUi12.file.config.restore, 'restore', 'a config file disarms the restore');
+  assert.equal(nextUi12.file.bad.saved, 'bad file');
+  assert.equal(nextUi12.file.bad.boxZoom, nextUi12.prev.zoom, 'a bad file leaves the box alone');
+  assert.equal(nextUi12.tab.active, 'tune', 'a tab click opens the tab');
+  assert.equal(nextUi12.tab.saved, 'tune', 'a tab click saves the tab');
+  assert.match(nextUi12.tab.title, /\(key 3\)$/);
+  assert.equal(nextUi12.tab.key2.active, 'stats', '2 opens the stats tab');
+  assert.equal(nextUi12.tab.key2.saved, 'stats');
+  assert.equal(nextUi12.tab.key4.active, 'config', '4 opens the config tab');
+  assert.equal(nextUi12.tab.key1.active, 'play', '1 opens the play tab');
+  assert.equal(nextUi12.tab.typing.active, 'play', 'typing in a box never switches tabs');
+  assert.equal(nextUi12.zoom.first.shown, 1, 'zoom 1 keeps the shown zoom at 1');
+  assert.ok(nextUi12.zoom.mid.gsc > nextUi12.zoom.base && nextUi12.zoom.mid.gsc < 1.05 * nextUi12.zoom.base, 'smooth zoom glides toward the new level');
+  assert.ok(nextUi12.zoom.mid.shown > 1 && nextUi12.zoom.mid.shown < 1.05);
+  assert.ok(Math.abs(nextUi12.zoom.landed.gsc - 1.05 * nextUi12.zoom.base) < 1e-4, 'the glide lands on the new zoom');
+  assert.equal(nextUi12.zoom.landed.applied, true);
+  assert.ok(nextUi12.zoom.backMid.gsc > nextUi12.zoom.base && nextUi12.zoom.backMid.gsc < 1.05 * nextUi12.zoom.base, 'the way back to 1.00x glides too');
+  assert.ok(nextUi12.zoom.backMid.shown > 1 && nextUi12.zoom.backMid.shown < 1.05);
+  assert.ok(Math.abs(nextUi12.zoom.back.gsc - nextUi12.zoom.base) < 1e-9, 'the glide lands on the game zoom');
+  assert.equal(nextUi12.zoom.back.applied, false);
+  assert.ok(Math.abs(nextUi12.zoom.snap.gsc - 1.05 * nextUi12.zoom.base) < 1e-4, 'smooth zoom off snaps at once');
+  assert.equal(nextUi12.zoom.snap.shown, 1.05);
+  assert.ok(Math.abs(nextUi12.zoom.snapBack.gsc - nextUi12.zoom.base) < 1e-9);
+  assert.equal(nextUi12.zoom.snapBack.applied, false);
+  assert.equal(nextUi12.esc.open, 'flex', 'the theme picker opens');
+  assert.equal(nextUi12.esc.pickAfter, 'none', 'Escape closes the picker first');
+  assert.notEqual(nextUi12.esc.panelAfter, 'none', 'the panel stays open');
+  assert.equal(nextUi12.esc.panelClosed, 'none', 'a second Escape closes the panel');
+  assert.equal(nextUi12.esc.panelBack, 'block', 'F7 opens the panel again');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, kills goal, close warning, HUD kills line, name chips, server id refresh, join wait, wake wait, radar range, daily budget, config download, minimap death mark, skin picker zoom fix, name line fix, settings search, backup and restore, trackpad wheel step, Escape close, reset defaults run switch, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, kills goal, close warning, HUD kills line, name chips, server id refresh, join wait, wake wait, radar range, daily budget, config download, minimap death mark, skin picker zoom fix, name line fix, settings search, backup and restore, trackpad wheel step, Escape close, reset defaults run switch, 1440/390 fit, server filter, load file, saved tab, tab keys, smooth zoom, Escape picker)');
 
   cdp.close();
   await chrome.close();

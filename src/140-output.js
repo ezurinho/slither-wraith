@@ -74,23 +74,41 @@
   const ZOOM_MIN = 0.5;
   const ZOOM_MAX = 1.5;
   const ZOOM_STEP = 0.05;
+  const ZOOM_GLIDE = 0.1;
   function zoomValue(v) {
     const n = Number(v);
     return Number.isFinite(n) ? Math.round(clamp(n, ZOOM_MIN, ZOOM_MAX) * 100) / 100 : 1;
   }
   function applyZoom() {
     const z = zoomValue(CFG.zoom);
-    if (z === 1 && !S.zoomApplied) return;
+    if (z === 1 && !S.zoomApplied) {
+      S.zoomShown = 1;
+      S.zoomAt = now();
+      return;
+    }
     // The skin picker and builder set their own preview zoom (1.3). Leave it alone.
     if (window.choosing_skin === true) return;
     const base = gameZoom(window);
-    if (z === 1) {
+    let shown = z;
+    if (CFG.smoothZoom !== false) {
+      const t = now();
+      if (S.zoomShown == null) S.zoomShown = z;
+      const dt = Math.min(0.1, Math.max(0, (t - (Number(S.zoomAt) || t)) / 1000));
+      S.zoomAt = t;
+      const d = z - S.zoomShown;
+      if (dt <= 0 || Math.abs(d) > ZOOM_GLIDE || Math.abs(d) < 0.004) S.zoomShown = z;
+      else S.zoomShown = clamp(S.zoomShown + d * Math.min(1, dt * 14), ZOOM_MIN, ZOOM_MAX);
+      shown = S.zoomShown;
+    } else {
+      S.zoomShown = z;
+    }
+    if (z === 1 && shown === 1) {
       window.gsc = base;
       window.desired_gsc = base;
       S.zoomApplied = false;
       return;
     }
-    const v = Math.round(z * base * 10000) / 10000;
+    const v = Math.round(shown * base * 10000) / 10000;
     window.gsc = v;
     window.desired_gsc = v;
     S.zoomApplied = true;

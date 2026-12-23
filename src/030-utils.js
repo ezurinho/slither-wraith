@@ -85,6 +85,11 @@
     return v === "advanced" ? "advanced" : "simple";
   }
 
+  // Panel tabs: the last tab used is saved in sl.ui and restored on reload.
+  function normTab(v) {
+    return v === "stats" || v === "tune" || v === "config" ? v : "play";
+  }
+
   // Background: "game" keeps the game's own background image. The other
   // choices paint one flat color over the game view through window.bgp2.
   const BG_COLORS = { black: "#000000", slate: "#101820", navy: "#0b1a33", moss: "#0f1f16" };

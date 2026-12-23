@@ -30,8 +30,20 @@
       e.preventDefault();
       return;
     }
+    if (key === "Escape" && pickOpen) {
+      pickOpen = false;
+      applyTheme();
+      e.preventDefault();
+      return;
+    }
     if (key === "Escape" && panel.style.display !== "none") {
       togglePanel(false);
+      e.preventDefault();
+      return;
+    }
+    if (panel.style.display !== "none" && normMode(CFG.mode) === "advanced" && !keyAction(key) && /^[1-4]$/.test(key)) {
+      clearSearch();
+      setTab(TABS[Number(key) - 1].id);
       e.preventDefault();
       return;
     }

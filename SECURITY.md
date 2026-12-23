@@ -30,16 +30,27 @@ Do not open a public issue for a vulnerability.
   a real mouse press. Hotkeys and the wheel zoom are ignored while typing in a
   form control. Held keys do not repeat actions; only zoom in and zoom out
   repeat. The keys card listens for one key while a rebind is waiting and
-  cancels on Escape. Escape closes the open panel when no rebind is waiting,
-  and `/` or Ctrl+K puts the cursor in the settings search box while the panel
-  is open in advanced mode. Small wheel deltas collect until `WHEEL_STEP` (60)
-  before one zoom step, so a trackpad swipe does not jump the zoom. The key map
-  is saved in `sl.ui`.
+  cancels on Escape. Escape closes the theme picker when it is open, then the
+  open panel when no rebind is waiting, and `/` or Ctrl+K puts the cursor in
+  the settings search box while the panel is open in advanced mode. In
+  advanced mode with the panel open, `1`-`4` switch tabs unless the key is
+  bound to an action or a form control has focus. Small wheel deltas collect
+  until `WHEEL_STEP` (60) before one zoom step, so a trackpad swipe does not
+  jump the zoom. The key map is saved in `sl.ui`.
 - The settings search box (`find a setting`) only reads the text, title,
   placeholder and aria label of the script's own panel rows. While a query is
   active it sets `data-search` on its own panel and moves `data-tab` on its own
   rows so the tab CSS hides the rest; clearing puts every `data-tab` back. It
   saves nothing, reads no game value and sends no network request.
+- The server filter box (`filter servers`) only reads the game's own
+  `window.sos` list that the server card already shows and keeps the text in
+  memory (`S.srvFilter`); it saves nothing and sends no network request.
+- The `load file` button opens a hidden local file input and reads one JSON
+  file into the config box. A backup file arms the restore button; a config
+  file waits for `import`. Nothing is uploaded and no file is written.
+- The last open tab is saved in `sl.ui` (`tab`); it only changes which panel
+  tab shows first. Smooth zoom only changes how the local zoom value is
+  written to the game scale.
 - The `backup` button reads the script's own `sl.*` keys and saves them as a
   local `slither-backup.json` file (`{ app: "slither-wraith", version, at,
   data }`). The `restore` button writes keys back only from a file with that

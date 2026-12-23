@@ -487,6 +487,7 @@
     c.encircle = c.encircle !== false;
     c.theme = normTheme(c.theme);
     c.mode = normMode(c.mode);
+    c.tab = normTab(c.tab);
     c.accent = normAccent(c.accent);
     c.stats = c.stats !== false;
     c.hud = c.hud !== false;
@@ -498,6 +499,7 @@
     num("minimapSize", 100, 220);
     c.minimapSize = Math.round(c.minimapSize);
     c.wheelZoom = c.wheelZoom !== false;
+    c.smoothZoom = c.smoothZoom !== false;
     c.autoShot = c.autoShot === true;
     c.autoShotKill = c.autoShotKill === true;
     c.autoShotBest = c.autoShotBest === true;

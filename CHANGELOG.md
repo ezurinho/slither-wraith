@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.69.0 - 2026-12-23
+
+- **Server filter.** The server card adds a `filter servers` box (`.sob-srv-filter`) with a count line (`.sob-srv-count`). Typing an ip, a port or `#id` searches the full active `window.sos` list, not only the top four, and shows up to 12 matches with `3 of 48 servers`. With no filter the card shows the top four and `48 servers`; no match says `no server matches` and `0 of 48 servers`. The filter stays while the list refreshes and is not saved.
+- **Load file.** The config card adds a `load file` button next to `backup` and `restore`. It reads a config or backup JSON file from disk into the box and says `file loaded · press restore` or `file loaded · press import`; a backup file arms the restore button so one more click puts the data back. Junk files say `bad file` and change nothing.
+- **Remember tab.** The panel opens on the tab you used last. The choice is saved in `sl.ui` (`tab`, default `play`), carried by export/import and backup, and reset defaults returns to `play`.
+- **Tab keys.** In advanced mode with the panel open, `1`, `2`, `3` and `4` switch to `play`, `stats`, `tune` and `config`. A key already bound to an action keeps its action, and typing in a box is never touched. Tab titles show the key.
+- **Smooth zoom.** New `smooth zoom` row in tuning (`smoothZoom`, on by default). Zoom changes glide to the new level in about 150 ms instead of jumping, so wheel steps and `z` / `x` feel soft. Turn it off to snap at once.
+- **Escape closes the picker first.** When the theme picker is open, Escape closes the picker and leaves the panel open; a second Escape closes the panel.
+- Research note `docs/research/round-6.69.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io list, NTL MOD, Frontier Slither, Best Slither.io Mod Menu + Bot by Cat, SLITHER.IO MOD MENU 143X, Viros XL Slither Toolkit, Hoobs Slither Mod and SlitherPlus).
+- Tests: `tests/features669.test.js` (8 checks) and `tools/browser-e2e.js` block 10am (server filter, load file, saved tab, tab keys, smooth zoom and Escape picker); 510 unit tests. Version bumped to 6.69.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.68.0 - 2026-12-23
 
 - **Settings search.** Advanced mode adds a `find a setting` box under the tabs (`.sob-search-row`). Typing filters every tab at once: matching rows and their section headers stay visible and the rest hide, with a count (`3 hits`, `1 hit` or `no hits`). The `×` button or Escape clears it; a tab click, a switch to simple mode, config import and reset defaults clear it too. `/` or Ctrl+K focuses the box while the panel is open in advanced mode.
