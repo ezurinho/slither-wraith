@@ -151,6 +151,8 @@
     rRestart._box.checked = CFG.autoRestart !== false;
     rReconnect._box.checked = CFG.autoReconnect !== false;
     rChampion._box.checked = CFG.autoChampion !== false;
+    rBestJoin._box.checked = CFG.autoBestServer === true;
+    rSortPlayers._box.checked = CFG.serverSortPlayers === true;
     champMsgInput.value = CFG.championMsg || "";
     rMinimap._box.checked = CFG.minimap !== false;
     rShield._box.checked = CFG.spawnShield !== false;
@@ -170,6 +172,7 @@
     rShotKill._box.checked = CFG.autoShotKill === true;
     rShotBest._box.checked = CFG.autoShotBest === true;
     rShotChampion._box.checked = CFG.autoShotChampion === true;
+    rShotGoal._box.checked = CFG.autoShotGoal === true;
     bgNow.textContent = bgLabel(CFG.bg);
     bgPick.value = bgColorValue(CFG.bg) || "#000000";
     bgChoices.forEach(function (name) {
@@ -199,6 +202,7 @@
     rEdge._box.checked = !!CFG.edgeGuard;
     rLag._box.checked = !!CFG.lagGuard;
     rLow._box.checked = CFG.lowGraphics === true;
+    rAutoLow._box.checked = CFG.autoLowGraphics === true;
     applyLowGraphics(CFG.lowGraphics, S.lowApplied === true);
     rStuck._box.checked = !!CFG.antiStuck;
     rCircle._box.checked = !!CFG.encircle;

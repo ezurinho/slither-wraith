@@ -234,7 +234,7 @@
 
   // Server picker: the game keeps its server list in window.sos (ip, po, ptm,
   // ac, active). ptm is the ping time in ms; 9999999 means no ping yet.
-  function serverList(win, limit) {
+  function serverList(win, limit, byPlayers) {
     const w = win || window;
     const arr = w && Array.isArray(w.sos) ? w.sos : [];
     const out = [];
@@ -264,13 +264,23 @@
         active: s.active !== false,
       });
     }
-    out.sort(function (a, b) {
-      if (a.active !== b.active) return a.active ? -1 : 1;
-      const ap = a.ptm >= 0 ? a.ptm : 9999999;
-      const bp = b.ptm >= 0 ? b.ptm : 9999999;
-      if (ap !== bp) return ap - bp;
-      return b.ac - a.ac;
-    });
+    if (byPlayers === true) {
+      out.sort(function (a, b) {
+        if (a.active !== b.active) return a.active ? -1 : 1;
+        if (a.ac !== b.ac) return b.ac - a.ac;
+        const ap = a.ptm >= 0 ? a.ptm : 9999999;
+        const bp = b.ptm >= 0 ? b.ptm : 9999999;
+        return ap - bp;
+      });
+    } else {
+      out.sort(function (a, b) {
+        if (a.active !== b.active) return a.active ? -1 : 1;
+        const ap = a.ptm >= 0 ? a.ptm : 9999999;
+        const bp = b.ptm >= 0 ? b.ptm : 9999999;
+        if (ap !== bp) return ap - bp;
+        return b.ac - a.ac;
+      });
+    }
     const n = Math.max(1, Math.round(Number(limit) || 4));
     return out.slice(0, n);
   }

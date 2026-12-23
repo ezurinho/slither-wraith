@@ -226,10 +226,10 @@ function playSetup(app) {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the best server and leaderboard helpers', () => {
-  assert.equal(VERSION, '6.63.0');
-  assert.ok(source.includes('// @version      6.63.0'));
-  assert.ok(source.includes('const VERSION = "6.63.0";'));
-  assert.ok(meta.includes('// @version      6.63.0'));
+  assert.equal(VERSION, '6.64.0');
+  assert.ok(source.includes('// @version      6.64.0'));
+  assert.ok(source.includes('const VERSION = "6.64.0";'));
+  assert.ok(meta.includes('// @version      6.64.0'));
   const app = boot();
   for (const name of ['applyBestServer', 'leaderboardRows', 'leaderboardLine', 'refreshServerList', 'refreshSavedServers']) {
     assert.equal(typeof app.hook.dbg[name], 'function', name + ' is exposed');

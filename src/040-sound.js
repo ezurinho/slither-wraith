@@ -9,6 +9,7 @@
     danger: [[680, 0, 0.06]],
     champion: [[660, 0, 0.1], [880, 0.1, 0.1], [1100, 0.2, 0.24]],
     kill: [[880, 0, 0.07], [1175, 0.07, 0.12]],
+    reconnect: [[640, 0, 0.08], [860, 0.08, 0.14]],
   };
   function cueTones(name) {
     const c = SOUND_CUES[name];
@@ -373,6 +374,10 @@
   function showGoalAlert() {
     playCue("goal");
     if (CFG.stopAtGoal === true && CFG.enabled && !S.halted) haltForGoal();
+    if (CFG.autoShotGoal === true) {
+      if (takeScreenshot()) flashSaved("screenshot");
+      else flashSaved("no screenshot");
+    }
     if (!goalToast) return;
     if (goalToastText) goalToastText.textContent = goalLabelText() + " reached";
     goalToast.dataset.open = "true";
@@ -491,10 +496,12 @@
     c.autoShotKill = c.autoShotKill === true;
     c.autoShotBest = c.autoShotBest === true;
     c.autoShotChampion = c.autoShotChampion === true;
+    c.autoShotGoal = c.autoShotGoal === true;
     c.bg = normBg(c.bg);
     c.skinRandom = c.skinRandom === true;
     c.cosmeticRandom = c.cosmeticRandom === true;
     c.lowGraphics = c.lowGraphics === true;
+    c.autoLowGraphics = c.autoLowGraphics === true;
     c.warnAlert = c.warnAlert !== false;
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;
@@ -504,6 +511,7 @@
     c.autoRestart = c.autoRestart !== false;
     c.autoReconnect = c.autoReconnect !== false;
     c.autoBestServer = c.autoBestServer === true;
+    c.serverSortPlayers = c.serverSortPlayers === true;
     c.autoChampion = c.autoChampion !== false;
     c.championMsg = normChampionMsg(c.championMsg);
     c.minimap = c.minimap !== false;
