@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.65.0 - 2026-12-23
+
+- **Panel scroll memory.** Advanced tabs remember their own scroll position while the page is open. Switching tabs saves the old position and restores the new one; clicking the current tab keeps it.
+- **Tab title status.** New `tab title` row in the play tab (`tabTitle`, off by default) puts length and goal progress in the browser tab title while live (`1,200 / 5,000 · slither.io` or `1:30 / 15:00 · slither.io`), shows `menu`, `stopped`, `goal done` or `off` on the other states, and restores the page title when turned off.
+- **HUD goal line.** The HUD adds a `goal` line with current / target progress for length or time goals, `goal off` when the session goal is off and `done` when reached.
+- **Daily budget line.** The session card adds a `budget Nm left` line from `sl.sess` and the current page play time, with `data-left` and `data-cap`.
+- **Server card details.** Server rows add `server #N` from the game `window.sos` `sid` to the row title. Saved servers show live ping and players when they are in the current list, and `saved` otherwise.
+- **Fix: food cluster box sync.** `syncPanel` now updates the `food cluster` checkbox after reset defaults or config import, like the other rows.
+- Research note `docs/research/round-6.65.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io list, Slither.io Autoplay Bot, Best Slither.io Mod Menu + Bot by Cat, SLITHER.IO MOD MENU 143X, auto respawn evergreen, Excalibur V6, NTL MOD, SlitherPlus and previous mods).
+- Tests: `tests/features665.test.js` (7 checks) and `tools/browser-e2e.js` block 10ai (food cluster sync, scroll memory, tab title, HUD goal line, budget line, server id and saved server live details); 479 unit tests. Version bumped to 6.65.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.64.0 - 2026-12-23
 
 - **Auto low graphics.** New `auto low graphics` row in the play tab (`autoLowGraphics`, off by default) and `autoLowTick()` helper. When fps stays below `lagMinFps` for `lagHoldMs`, the script turns low graphics on by itself, logs `auto low graphics: <fps> fps for <s> s`, and turns the `low graphics` row on so the choice is saved. It works even with the lag guard row off and ignores a shorter dip.

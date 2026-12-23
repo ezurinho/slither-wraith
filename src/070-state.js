@@ -1,5 +1,7 @@
   /* ---------------- state ---------------- */
 
+  const BASE_TITLE = typeof document !== "undefined" && typeof document.title === "string" ? document.title : "";
+
   const S = {
     wasLive: false,
     everLive: false,
@@ -55,6 +57,7 @@
     reconnectBack: false,
     zoomApplied: false,
     lowApplied: false,
+    tabTitleSet: false,
     rebind: "",
     forcedServer: "",
     skinRolled: false,

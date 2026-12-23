@@ -82,6 +82,14 @@ Do not open a public issue for a vulnerability.
   reconnect. It never forces a server the player set by hand. The `sort by
   players` row (`serverSortPlayers`) only reorders the same list and saves the
   choice in `sl.ui`.
+- The server card reads the game's own `window.sos` rows for the server id
+  (`sid`), ping (`ptm`) and player count (`ac`). Server row titles add
+  `server #N`; saved servers show live ping and players only when the saved
+  label matches a row in the current list. Nothing leaves the page.
+- The `tab title` row (`tabTitle`, saved in `sl.ui`) writes the local browser
+  tab title while live and restores the saved page title when off. The HUD
+  goal line and the session budget line read local session state and
+  `sl.sess`; they send nothing. Panel scroll memory lives in memory only.
 - The `refresh` button in the server card calls `requestServerList`, which
   uses the page own `getData` and `loadSos` hooks to read
   `https://slither.io/i80124.txt`, the same server list file the game itself
