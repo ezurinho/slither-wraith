@@ -6353,8 +6353,276 @@ async function main() {
   assert.equal(nextUi12.esc.panelClosed, 'none', 'a second Escape closes the panel');
   assert.equal(nextUi12.esc.panelBack, 'block', 'F7 opens the panel again');
 
+  // 10an. Stop at champion, daily kills, minimap death zones and game filter (6.70.0).
+  const nextUi13 = await evaluate(`(async () => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const out = {};
+    const body = document.querySelector('.sob-body');
+    const panel = document.querySelector('.sob-panel');
+    const prevCfg = JSON.parse(JSON.stringify(CFG));
+    const prevMode = CFG.mode;
+    const prevTab = CFG.tab;
+    const prevUi = localStorage.getItem('sl.ui');
+    const prevDaily = localStorage.getItem('sl.daily');
+    const prevChamp = localStorage.getItem('sl.champ');
+    const prevDisplay = panel.style.display;
+    const restoreKey = (obj, key, val) => {
+      if (val === undefined) delete obj[key];
+      else obj[key] = val;
+    };
+    const prev = {
+      halted: S.halted, state: S.state, kind: S.kind, joinAt: S.joinAt, restartAt: S.restartAt,
+      backoffMs: S.backoffMs, champSeen: S.champSeen, champAt: S.champAt, champShot: S.champShot,
+      champ: JSON.parse(JSON.stringify(S.champ || null)), daily: JSON.parse(JSON.stringify(S.daily || null)),
+      kills: S.kills, runOpen: S.runOpen, deadZones: JSON.parse(JSON.stringify(S.deadZones || [])),
+      deathSpot: S.deathSpot ? JSON.parse(JSON.stringify(S.deathSpot)) : null,
+      victory: window.victory, wantVictory: window.want_victory_message, victoryScore: window.victory_score,
+      saveBtn: window.save_btn, logLen: Array.isArray(S.log) ? S.log.length : 0,
+      mcFilter: window.mc && window.mc.style ? window.mc.style.filter : undefined,
+    };
+    if (panel.style.display === 'none') panel.style.display = 'block';
+    const modeBtn = document.querySelector('.sob-mode');
+    if (modeBtn && modeBtn.textContent !== 'advanced') modeBtn.click();
+    const tabs = document.querySelector('.sob-tabs');
+    const tabBtn = (name) => tabs && [...tabs.querySelectorAll('button')].find((b) => b.textContent === name);
+    const saved = () => document.querySelector('.sob-saved').textContent;
+    const vis = (el) => (el ? getComputedStyle(el).display : null);
+    const playTab = tabBtn('play');
+    if (playTab) playTab.click();
+
+    // Stop at champion.
+    const box = document.createElement('input');
+    window.victory = box;
+    window.want_victory_message = true;
+    window.victory_score = 640;
+    const clicks = [];
+    window.save_btn = { elem: { click() { clicks.push(box.value); } }, disabled: false };
+    CFG.championMsg = 'gg wp';
+    CFG.autoChampion = true;
+    CFG.stopChampion = true;
+    CFG.enabled = true;
+    CFG.sound = false;
+    CFG.autoShotChampion = false;
+    S.halted = false;
+    S.champSeen = false;
+    S.champAt = 0;
+    S.champShot = false;
+    box.value = 'old';
+    h.dbg.championTick(performance.now());
+    out.champ = {
+      halted: S.halted, state: S.state, kind: S.kind, joinAt: S.joinAt, restartAt: S.restartAt, backoffMs: S.backoffMs,
+      seen: S.champSeen, value: box.value, clicks: clicks.length,
+      log: S.log.slice(prev.logLen).some((e) => /champion: stop at champion, autopilot stopped/.test(String(e && e.msg))),
+      loop: h.dbg.loopState({ halted: true, code: 'CHAMP', loops: 2, full: true }, 0).text,
+      title: (() => { CFG.tabTitle = true; const t = h.dbg.tabTitleText(); CFG.tabTitle = prevCfg.tabTitle; return t; })(),
+    };
+    h.dbg.championTick(S.champAt + 5000);
+    out.champ.clicksAfter = clicks.length;
+    const stopRow = [...body.children].find((el) => el.querySelector && el.querySelector('.sob-check') && /stop at champion/.test(el.textContent));
+    out.champ.row = {
+      exists: !!stopRow,
+      tab: stopRow ? stopRow.getAttribute('data-tab') : 'x',
+      adv: stopRow ? stopRow.getAttribute('data-adv') : 'x',
+      visible: vis(stopRow),
+    };
+    if (stopRow) {
+      const cb = stopRow.querySelector('.sob-check');
+      CFG.stopChampion = false;
+      h.dbg.syncPanel();
+      cb.click();
+      out.champ.rowOn = { cfg: CFG.stopChampion, saved: JSON.parse(localStorage.getItem('sl.ui') || '{}').stopChampion };
+      cb.click();
+      out.champ.rowOff = { cfg: CFG.stopChampion, saved: JSON.parse(localStorage.getItem('sl.ui') || '{}').stopChampion };
+    }
+
+    // Daily kills.
+    const todayKey = h.dbg.dayStamp(Date.now());
+    localStorage.removeItem('sl.daily');
+    S.kills = 3;
+    h.dbg.recordDaily(900, 60000, 'enemy', Date.now());
+    S.kills = 2;
+    h.dbg.recordDaily(500, 30000, 'wall', Date.now());
+    const storedDay = JSON.parse(localStorage.getItem('sl.daily') || '{}').days[todayKey];
+    S.kills = 0;
+    S.runOpen = false;
+    S.daily = { days: { [todayKey]: { runs: 2, best: 900, ms: 60000, last: 500, kills: 5 } } };
+    h.dbg.paint();
+    const dayKills = document.querySelector('.sob-daykills');
+    out.kills = {
+      stored: storedDay ? storedDay.kills : null,
+      runs: storedDay ? storedDay.runs : null,
+      text: dayKills ? dayKills.textContent : '',
+      attr: dayKills ? dayKills.getAttribute('data-kills') : '',
+      tab: dayKills ? dayKills.getAttribute('data-tab') : 'x',
+      adv: dayKills ? dayKills.getAttribute('data-adv') : 'x',
+    };
+    S.daily = { days: { [todayKey]: { runs: 1, best: 900, ms: 60000, last: 500 } } };
+    h.dbg.paint();
+    out.kills.zero = dayKills ? dayKills.textContent : '';
+
+    // Minimap death zones.
+    const mm = document.querySelector('.sob-minimap');
+    const ctx = mm ? mm.getContext('2d') : null;
+    const origMove = ctx ? ctx.moveTo : null;
+    let moves = 0;
+    if (ctx) ctx.moveTo = function () { moves += 1; return origMove.apply(this, arguments); };
+    S.x = 100;
+    S.y = 200;
+    S.heads = [];
+    S.radarFoods = [];
+    S.deadZones = [];
+    S.deathSpot = null;
+    CFG.minimap = true;
+    CFG.hud = true;
+    h.dbg.paint();
+    const baseMoves = moves;
+    S.deadZones = [
+      { x: 800, y: 200, until: Date.now() + 60000 },
+      { x: 200, y: 200, until: Date.now() - 1000 },
+      { x: 300, y: 300 },
+    ];
+    moves = 0;
+    h.dbg.paint();
+    const zoneMoves = moves;
+    S.deathSpot = { x: 500, y: 500 };
+    moves = 0;
+    h.dbg.paint();
+    const spotMoves = moves;
+    if (ctx) ctx.moveTo = origMove;
+    out.zones = { base: baseMoves, zones: zoneMoves, spot: spotMoves };
+
+    // Game view filter.
+    const filterNow = [...document.querySelectorAll('.sob-skin-now')].find((el) => /^filter /.test(el.textContent));
+    const filterBtns = filterNow ? filterNow.nextElementSibling : null;
+    const fbtns = filterBtns ? [...filterBtns.querySelectorAll('button')] : [];
+    const canvas = window.mc || document.querySelector('canvas');
+    const fbtn = (name) => fbtns.find((b) => b.textContent === name);
+    const readFilter = () => ({
+      cfg: CFG.filter,
+      saved: JSON.parse(localStorage.getItem('sl.ui') || '{}').filter,
+      line: filterNow ? filterNow.textContent : '',
+      css: canvas && canvas.style ? canvas.style.filter : '',
+      on: fbtns.filter((b) => b.className.includes('on')).map((b) => b.textContent),
+      pressed: fbtns.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent),
+      flash: saved(),
+    });
+    out.filter = {
+      line: filterNow ? filterNow.textContent : '',
+      title: filterNow ? filterNow.title : '',
+      tab: filterNow ? filterNow.getAttribute('data-tab') : 'x',
+      adv: filterNow ? filterNow.getAttribute('data-adv') : 'x',
+      btns: fbtns.map((b) => b.textContent),
+      rowTab: filterBtns ? filterBtns.getAttribute('data-tab') : 'x',
+      rowAdv: filterBtns ? filterBtns.getAttribute('data-adv') : 'x',
+    };
+    if (fbtn('warm')) fbtn('warm').click();
+    out.filter.warm = readFilter();
+    if (fbtn('night')) fbtn('night').click();
+    out.filter.night = readFilter();
+    if (fbtn('none')) fbtn('none').click();
+    out.filter.none = readFilter();
+    out.filter.norm = [h.dbg.normFilter(' BRIGHT '), h.dbg.normFilter('zzz'), h.dbg.normFilter(null)];
+    out.filter.cssMap = [h.dbg.filterCss('bright'), h.dbg.filterCss('night'), h.dbg.filterCss('warm'), h.dbg.filterCss('none')];
+
+    // Restore everything.
+    Object.assign(CFG, prevCfg);
+    CFG.human = JSON.parse(JSON.stringify(prevCfg.human));
+    CFG.keys = Object.assign({}, prevCfg.keys);
+    CFG.tab = prevTab;
+    S.halted = prev.halted;
+    S.state = prev.state;
+    S.kind = prev.kind;
+    S.joinAt = prev.joinAt;
+    S.restartAt = prev.restartAt;
+    S.backoffMs = prev.backoffMs;
+    S.champSeen = prev.champSeen;
+    S.champAt = prev.champAt;
+    S.champShot = prev.champShot;
+    S.champ = prev.champ;
+    S.daily = prev.daily;
+    S.kills = prev.kills;
+    S.runOpen = prev.runOpen;
+    S.deadZones = prev.deadZones;
+    S.deathSpot = prev.deathSpot;
+    restoreKey(window, 'victory', prev.victory);
+    restoreKey(window, 'want_victory_message', prev.wantVictory);
+    restoreKey(window, 'victory_score', prev.victoryScore);
+    restoreKey(window, 'save_btn', prev.saveBtn);
+    if (window.mc && window.mc.style && prev.mcFilter !== undefined) window.mc.style.filter = prev.mcFilter;
+    if (prevDaily === null) localStorage.removeItem('sl.daily'); else localStorage.setItem('sl.daily', prevDaily);
+    if (prevChamp === null) localStorage.removeItem('sl.champ'); else localStorage.setItem('sl.champ', prevChamp);
+    if (prevUi === null) localStorage.removeItem('sl.ui'); else localStorage.setItem('sl.ui', prevUi);
+    const prevTabBtn = tabBtn(prevTab);
+    if (prevTabBtn) prevTabBtn.click();
+    if (modeBtn && modeBtn.textContent !== prevMode) modeBtn.click();
+    h.dbg.syncPanel();
+    h.dbg.applyTheme();
+    h.dbg.paint();
+    panel.style.display = prevDisplay;
+    h.dbg.applyVisibility();
+    return out;
+  })()`);
+  assert.equal(nextUi13.champ.halted, true, 'stop at champion halts the autopilot');
+  assert.equal(nextUi13.champ.state, 'CHAMP');
+  assert.equal(nextUi13.champ.kind, 'off');
+  assert.equal(nextUi13.champ.joinAt, 0);
+  assert.equal(nextUi13.champ.restartAt, 0);
+  assert.equal(nextUi13.champ.backoffMs, 0);
+  assert.equal(nextUi13.champ.seen, true, 'the win is still counted');
+  assert.equal(nextUi13.champ.value, 'gg wp', 'the saved message still fills the box');
+  assert.equal(nextUi13.champ.clicks, 0, 'save message is never pressed');
+  assert.equal(nextUi13.champ.clicksAfter, 0, 'save message stays unpressed');
+  assert.equal(nextUi13.champ.log, true, 'the log says why it stopped');
+  assert.equal(nextUi13.champ.loop, 'fullauto: stopped: champion \u00b7 loop 2');
+  assert.ok(nextUi13.champ.title.startsWith('champion'), 'the tab title says champion');
+  assert.equal(nextUi13.champ.row.exists, true, 'the stop at champion row exists');
+  assert.equal(nextUi13.champ.row.tab, 'play');
+  assert.equal(nextUi13.champ.row.adv, null, 'the row stays visible in simple mode');
+  assert.notEqual(nextUi13.champ.row.visible, 'none', 'the row shows on the play tab');
+  assert.equal(nextUi13.champ.rowOn.cfg, true, 'the row turns stop at champion on');
+  assert.equal(nextUi13.champ.rowOn.saved, true, 'the row saves the choice');
+  assert.equal(nextUi13.champ.rowOff.cfg, false, 'the row turns stop at champion off');
+  assert.equal(nextUi13.champ.rowOff.saved, false);
+  assert.equal(nextUi13.kills.stored, 5, 'daily kills add up across runs');
+  assert.equal(nextUi13.kills.runs, 2);
+  assert.equal(nextUi13.kills.text, 'today kills 5 \u00b7 5.0/min');
+  assert.equal(nextUi13.kills.attr, '5');
+  assert.equal(nextUi13.kills.tab, 'stats');
+  assert.equal(nextUi13.kills.adv, null, 'the today kills line stays visible in simple mode');
+  assert.equal(nextUi13.kills.zero, 'today kills 0', 'old days without kills read as zero');
+  assert.equal(nextUi13.zones.base, 1, 'only the self arrow moves with no zones');
+  assert.equal(nextUi13.zones.zones, 5, 'two live zones draw two crosses');
+  assert.equal(nextUi13.zones.spot, 7, 'the last death spot adds its own cross');
+  assert.equal(nextUi13.filter.line, 'filter none');
+  assert.equal(nextUi13.filter.title, 'Game view filter: none, bright, night or warm');
+  assert.equal(nextUi13.filter.tab, 'play');
+  assert.equal(nextUi13.filter.adv, '1');
+  assert.deepEqual(nextUi13.filter.btns, ['none', 'bright', 'night', 'warm']);
+  assert.equal(nextUi13.filter.rowTab, 'play');
+  assert.equal(nextUi13.filter.rowAdv, '1');
+  assert.equal(nextUi13.filter.warm.cfg, 'warm');
+  assert.equal(nextUi13.filter.warm.saved, 'warm', 'the filter choice is saved');
+  assert.equal(nextUi13.filter.warm.line, 'filter warm');
+  assert.equal(nextUi13.filter.warm.css, 'sepia(0.25) saturate(1.15)', 'the game canvas gets the filter');
+  assert.deepEqual(nextUi13.filter.warm.on, ['warm']);
+  assert.deepEqual(nextUi13.filter.warm.pressed, ['warm']);
+  assert.equal(nextUi13.filter.warm.flash, 'filter warm');
+  assert.equal(nextUi13.filter.night.cfg, 'night');
+  assert.equal(nextUi13.filter.night.line, 'filter night');
+  assert.equal(nextUi13.filter.night.css, 'brightness(0.85) contrast(1.1)');
+  assert.deepEqual(nextUi13.filter.night.on, ['night']);
+  assert.equal(nextUi13.filter.none.cfg, 'none');
+  assert.equal(nextUi13.filter.none.line, 'filter none');
+  assert.equal(nextUi13.filter.none.css, '', 'none clears the canvas filter');
+  assert.deepEqual(nextUi13.filter.none.on, ['none']);
+  assert.equal(nextUi13.filter.none.flash, 'filter none');
+  assert.deepEqual(nextUi13.filter.norm, ['bright', 'none', 'none']);
+  assert.deepEqual(nextUi13.filter.cssMap, ['brightness(1.15)', 'brightness(0.85) contrast(1.1)', 'sepia(0.25) saturate(1.15)', '']);
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, kills goal, close warning, HUD kills line, name chips, server id refresh, join wait, wake wait, radar range, daily budget, config download, minimap death mark, skin picker zoom fix, name line fix, settings search, backup and restore, trackpad wheel step, Escape close, reset defaults run switch, 1440/390 fit, server filter, load file, saved tab, tab keys, smooth zoom, Escape picker)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, kills goal, close warning, HUD kills line, name chips, server id refresh, join wait, wake wait, radar range, daily budget, config download, minimap death mark, skin picker zoom fix, name line fix, settings search, backup and restore, trackpad wheel step, Escape close, reset defaults run switch, 1440/390 fit, server filter, load file, saved tab, tab keys, smooth zoom, Escape picker, stop at champion, daily kills, minimap death zones, game filter)');
 
   cdp.close();
   await chrome.close();

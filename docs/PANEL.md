@@ -12,7 +12,7 @@ dot pulse stops too, including on pseudo-elements).
 | root | class | where | what |
 |---|---|---|---|
 | stats strip | `.sob-stats` | top left | fps (game `window.fps`/`lrd_mtm` rate, script fallback; title says which), game server ping (`window.bso.ptm`, page probe fallback), real length (game `fpsls`/`fmlts`/`fam` formula), session peak, rank (`#3 / 412` from the game leaderboard packet, title adds `· best #N` and `· biggest N`, local fallback), hide `x` |
-| hud | `.sob-hud` | bottom left | state, length, fps (game rate when present), sparkline, threat radar, minimap `.sob-minimap` (140 px default, `minimapSize` 100-220 px, real arena wall + enemies + food + amber moving food dots + the last death spot as a red cross, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges, the `goal` line (`current / target`, `goal off` when the session goal is off, `done` when reached) and the `kills` line (session kills and kills per minute, `0` before the first kill); the `hud` row hides the whole HUD |
+| hud | `.sob-hud` | bottom left | state, length, fps (game rate when present), sparkline, threat radar, minimap `.sob-minimap` (140 px default, `minimapSize` 100-220 px, real arena wall + enemies + food + amber moving food dots + the last death spot as a red cross + dim red crosses for the recent death zones (up to 8, 5 minutes each), toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges, the `goal` line (`current / target`, `goal off` when the session goal is off, `done` when reached) and the `kills` line (session kills and kills per minute, `0` before the first kill); the `hud` row hides the whole HUD |
 | panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | state tag, theme button, mode button, command bar, workspace tabs, stats cards, tuning |
 | death recap | `.sob-recap` | bottom centre, 6 s after a life ends | length, peak, kills, time, cause, `new best` badge, click to dismiss |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
@@ -145,7 +145,7 @@ at once, and line-mode wheels count about 33 px per line.
    `tab title` (off, `CFG.tabTitle`: puts length and goal progress in the browser tab title while live, shows `menu` / `stopped` / `goal done` / `off` on the other states, and restores the page title when off),
    `close warning` (off, `CFG.closeWarn`: asks the browser before closing or reloading the tab while the bot is on and a race is open; the menu, a stopped bot and a halted bot never ask),
    `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
-   `auto join`, `join wait` slider (1.5-10 s, `CFG.joinMaxMs` / `CFG.joinMinMs`, step 0.1), `auto restart`, `champion continue` (on), `champion message` row (advanced: `.sob-champ-msg` with `.sob-champ-input`, `save message` and `clear message`; saves `championMsg` and fills `#victory` / `window.victory` on a win; when empty, text typed by hand in the box is kept), `auto reconnect` (on), `background play` (on),
+   `auto join`, `join wait` slider (1.5-10 s, `CFG.joinMaxMs` / `CFG.joinMinMs`, step 0.1), `auto restart`, `champion continue` (on), `champion message` row (advanced: `.sob-champ-msg` with `.sob-champ-input`, `save message` and `clear message`; saves `championMsg` and fills `#victory` / `window.victory` on a win; when empty, text typed by hand in the box is kept), `stop at champion` (off, `CFG.stopChampion`: on the champion screen the autopilot stops instead of pressing Save Message; the state tag, loop line and tab title say `champion`; visible in simple mode), `auto reconnect` (on), `background play` (on),
    `keep awake` (off), `hud` (on), `radar`, `minimap`,
    `danger alert` (on), `session goal` (on), `stop at goal` (off, `CFG.stopAtGoal`), `edge guard`, `lag guard`,
    `low graphics` (off, writes `qual`, `want_quality`, `high_quality`, `gla`, `qsm` and `wdfg`), `auto low graphics` (off, `CFG.autoLowGraphics`: turns low graphics on after `lagHoldMs` under `lagMinFps` fps, even with the lag guard row off), `net guard` (on), `anti-stuck`, `food cluster` (on; reset defaults and import sync the row box),
@@ -207,6 +207,12 @@ at once, and line-mode wheels count about 33 px per line.
    input (`.sob-bg-color`). A flat color or any `#rrggbb` color replaces the
    game background pattern through `window.bgp2`; `game` restores the saved
    pattern. The active button has class `on`.
+   The **filter** card (`.sob-skin-now` line `filter none`, `.sob-srv-row` with
+   `none`, `bright`, `night` and `warm` buttons) sets a CSS filter on the game
+   canvas only (`window.mc` or the first canvas): `brightness(1.15)`,
+   `brightness(0.85) contrast(1.1)` or `sepia(0.25) saturate(1.15)`. The active
+   button has class `on` and `aria-pressed="true"`, the line reads `filter <name>`,
+   and the choice is saved in `sl.ui` (`filter`).
    The **name** card (`.sob-sec` `name`, `.sob-name-row`, `.sob-name-input`,
    `.sob-name-now`, `.sob-name-hist`) sits on the config tab. `set` (or Enter) saves the trimmed
    name in `sl.name` (up to 24 chars) and fills the game `#nick` box; `clear` forgets
@@ -232,7 +238,8 @@ at once, and line-mode wheels count about 33 px per line.
     `goalMin`) with flat bars, `reset today`, and seven `.sob-bday` columns for
     the last seven local days (height is runs against `goalRuns`, today has
     `.on`); totals live in `sl.daily` and a live run counts towards best and
-    minutes.
+    minutes. A `.sob-daykills` line under the goals reads `today kills N ·
+    X/min` (or `today kills 0`) with `data-kills` from the day totals.
 11. **session goal**: `.sob-sgoal` with mode buttons `length` / `time` /
     `kills` (`.sob-sgoal-mode`, `aria-pressed`), an editable `.sob-sgoal-input`
     (1-50 for kills), a flat progress bar and `current / target` readout, a
@@ -331,7 +338,9 @@ at once, and line-mode wheels count about 33 px per line.
     a `.sob-recap-best` badge when the life beat the saved best, and a click
     dismiss; auto-hides after 6 s. The radar draws the last death spot as a
     small red cross while it is inside the radar window, and the minimap draws
-    the same cross while the spot is inside its view.
+    the same cross while the spot is inside its view. The minimap also draws
+    dim red crosses for the recent death zones (`S.deadZones`, up to 8, 5
+    minutes each) before the bright cross.
 
 ## config keys (`localStorage["sl.ui"]`)
 
@@ -388,6 +397,8 @@ at once, and line-mode wheels count about 33 px per line.
 | `goalRuns` / `goalBest` / `goalMin` | `10` / `8000` / `20` | daily goals for runs, best length and play minutes shown in the today card |
 | `sessionGoal` / `goalMode` / `goalLen` / `goalTimeMin` / `goalKills` | `true` / `length` / `5000` / `15` / `3` | one-shot page-session goal by length (500-100000), time (1-240 min) or kills (1-50) with alert and reset |
 | `stopAtGoal` | `false` | stop the autopilot once when the session goal is reached (`GOAL` halt, state tag `halted`, loop line `fullauto: stopped: goal · loop N`); start resumes and reset goal arms it again |
+| `stopChampion` | `false` | stop the autopilot on the champion screen instead of pressing Save Message (`CHAMP` halt, state tag, loop line and tab title `champion`); only `true` turns it on |
+| `filter` | `none` | CSS filter on the game canvas only: `none`, `bright` (`brightness(1.15)`), `night` (`brightness(0.85) contrast(1.1)`) or `warm` (`sepia(0.25) saturate(1.15)`); junk falls back to `none` |
 | `boostGuard` / `boostSafe` | `true` / `260` | hold a boost back while the nearest enemy head is inside the gap (100-600 px); drops a live burst inside 60% of the gap unless escaping |
 | `farmBoost` | `false` | boost bursts on a dense food cluster (`strength` >= 0.55) while `threat` < 0.25 |
 | `boostDuty` / `boostMinSize` | `0.34` / `320` | boost window share (5-100%) and the smallest length that may boost (0-2000) |
@@ -401,7 +412,7 @@ at once, and line-mode wheels count about 33 px per line.
 | `sl.runs` | array of up to 10 `{ len, peak, ms, cause, at }`; cause is `wall`, `enemy` or `menu` |
 | `sl.life` | `{ runs, best, ms, kills, causes: { wall, enemy, menu } }` totals across page loads |
 | `sl.champ` | `{ wins, best }` champion screens seen and the best champion score across page loads; junk reads as zero; reset lifetime clears it |
-| `sl.daily` | `{ days: { "YYYY-MM-DD": { runs, best, ms, last } } }` last 60 local days kept (the strip shows 14) for the today card, the fourteen-day strip and the best streak; `last` is the newest run of that day (absent on old days) |
+| `sl.daily` | `{ days: { "YYYY-MM-DD": { runs, best, ms, last, kills } } }` last 60 local days kept (the strip shows 14) for the today card, the fourteen-day strip and the best streak; `last` is the newest run of that day (absent on old days) and `kills` adds up the run kills of that day (absent when no run had kills) |
 | `sl.goalhist` | `{ count, lastAt, lastMode, lastTarget }` reached session goals across reloads; junk reads as zero |
 | `sl.panel` | `{ left, top }` saved panel drop position; restored clamped, junk falls back to the default dock |
 | `sl.upd.at` | timestamp of the last release check (6 h cache) |
@@ -466,7 +477,10 @@ trackpad wheel step, Escape closing the panel and reset defaults keeping the
 run switch. It also checks the server filter (full list search, `#id`, count,
 no match, refresh), the `load file` button with a backup and a config file,
 the saved tab across import, reset and restore, the `1`-`4` tab keys, smooth
-zoom gliding and snapping, and Escape closing the theme picker first.
+zoom gliding and snapping, and Escape closing the theme picker first. It also
+checks the `stop at champion` row and its halt, the `today kills` line and the
+daily kills totals, the minimap death zone crosses and the game view filter
+line, buttons and canvas filter.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

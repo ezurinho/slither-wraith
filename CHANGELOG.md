@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.70.0 - 2026-12-23
+
+- **Stop at champion.** New `stop at champion` row in the play tab (`stopChampion`, off by default, visible in simple mode) next to `champion continue`. When you are the new champion and the bot is on, the autopilot stops instead of pressing Save Message: `S.halted` is set, the state tag, loop line and tab title say `champion`, the join timers are cleared and the log reads `champion: stop at champion, autopilot stopped`. The win is still counted and the saved message still fills the box. Start goes again.
+- **Daily kills.** `sl.daily` days now keep `kills` (only when a run has kills, so old days keep their shape). The today card adds a `today kills N · X/min` line (`.sob-daykills`, `data-kills`) between the goals and the seven day bars; old days without kills read `today kills 0`.
+- **Minimap death marks.** The minimap draws dim red crosses for the recent death zones (up to 8, 5 minutes each) before the bright cross of the last death spot, so you can see where the last few runs ended.
+- **Game view filter.** New `filter` setting (`none` default, `bright`, `night`, `warm`) with a `filter none` line (`.sob-skin-now`) and four buttons (`.sob-srv-row`) in the play tab. It sets a CSS filter on the game canvas only (`window.mc` or the first canvas): `brightness(1.15)`, `brightness(0.85) contrast(1.1)` or `sepia(0.25) saturate(1.15)`. Junk falls back to `none`; export/import and backup carry it.
+- Research note `docs/research/round-6.70.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io list, NTL MOD, Frontier Slither, Best Slither.io Mod Menu + Bot by Cat, SLITHER.IO MOD MENU 143X, Rattlesnake, Precise slither, Slither.io Zoom and Zoom Control).
+- Tests: `tests/features670.test.js` (9 checks) and `tools/browser-e2e.js` block 10an (stop at champion, daily kills, minimap death zones and game filter); 519 unit tests. Version bumped to 6.70.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.69.0 - 2026-12-23
 
 - **Server filter.** The server card adds a `filter servers` box (`.sob-srv-filter`) with a count line (`.sob-srv-count`). Typing an ip, a port or `#id` searches the full active `window.sos` list, not only the top four, and shows up to 12 matches with `3 of 48 servers`. With no filter the card shows the top four and `48 servers`; no match says `no server matches` and `0 of 48 servers`. The filter stays while the list refreshes and is not saved.

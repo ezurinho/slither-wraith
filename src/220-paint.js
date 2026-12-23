@@ -431,6 +431,26 @@
       ctx.fillStyle = e.d < 320 ? "#e2573c" : "#e2b13c";
       ctx.fill();
     }
+    // Recent death spots: dim crosses from the dead zone list, so the minimap
+    // shows where the last few runs ended.
+    const zones = S.deadZones || [];
+    const zoneNow = Date.now();
+    ctx.save();
+    ctx.strokeStyle = "#e2573c";
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.45;
+    for (let i = 0; i < zones.length; i += 1) {
+      const z = zones[i];
+      if (!z || !isFinite(z.x) || !isFinite(z.y) || (z.until && z.until < zoneNow)) continue;
+      const zp = minimapPoint(z.x, z.y, S.x, S.y, view);
+      ctx.beginPath();
+      ctx.moveTo(zp.x - 2.5, zp.y - 2.5);
+      ctx.lineTo(zp.x + 2.5, zp.y + 2.5);
+      ctx.moveTo(zp.x + 2.5, zp.y - 2.5);
+      ctx.lineTo(zp.x - 2.5, zp.y + 2.5);
+      ctx.stroke();
+    }
+    ctx.restore();
     // Last death spot: a small red cross, the same mark the radar shows.
     if (S.deathSpot && isFinite(S.deathSpot.x) && isFinite(S.deathSpot.y)) {
       const dp = minimapPoint(S.deathSpot.x, S.deathSpot.y, S.x, S.y, view);
@@ -651,7 +671,7 @@
 
   function paintDaily() {
     const todayKey = dayStamp(Date.now());
-    const rec = (S.daily && S.daily.days && S.daily.days[todayKey]) || { runs: 0, best: 0, ms: 0 };
+    const rec = (S.daily && S.daily.days && S.daily.days[todayKey]) || { runs: 0, best: 0, ms: 0, kills: 0 };
     const liveBest = Math.max(rec.best, S.runOpen ? Math.round(S.peak || 0) : 0);
     const liveMs = rec.ms + (S.runOpen ? Math.max(0, now() - S.runStartAt) : 0);
     const runs = rec.runs;
@@ -673,6 +693,10 @@
     goalsBox.setAttribute("data-goal-runs", String(Math.round(CFG.goalRuns)));
     goalsBox.setAttribute("data-goal-best", String(Math.round(CFG.goalBest)));
     goalsBox.setAttribute("data-goal-min", String(Math.round(CFG.goalMin)));
+    const dayKillsN = Math.max(0, Math.round(Number(rec.kills) || 0));
+    const dayKpm = kpm(dayKillsN, liveMs);
+    dayKills.textContent = dayKillsN > 0 ? "today kills " + dayKillsN + (dayKpm > 0 ? " \u00b7 " + fmtKpm(dayKpm) + "/min" : "") : "today kills 0";
+    dayKills.setAttribute("data-kills", String(dayKillsN));
     const days = recentDays(7);
     const names = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
     for (let i = 0; i < dayCols.length; i += 1) {
@@ -823,7 +847,7 @@
     const base = BASE_TITLE ? " \u00b7 " + BASE_TITLE : "";
     if (!CFG.tabTitle) return BASE_TITLE;
     if (!CFG.enabled) return "off" + base;
-    if (S.halted) return (S.state === "GOAL" ? "goal done" : "stopped") + base;
+    if (S.halted) return (S.state === "GOAL" ? "goal done" : S.state === "CHAMP" ? "champion" : "stopped") + base;
     if (window.playing === false) return "menu" + base;
     const goalOn = CFG.sessionGoal !== false;
     const mode = CFG.goalMode === "time" ? "time" : CFG.goalMode === "kills" ? "kills" : "length";
@@ -847,6 +871,7 @@
   }
   function paint() {
     const t = now();
+    applyFilter();
     if (S.forcedServer && window.playing === true && serverLabel(window) === S.forcedServer) S.forcedServer = "";
     serverNow.textContent = serverNowText();
     nameNow.textContent = nameNowText();
@@ -1224,7 +1249,7 @@
     const full = !!(st && st.full);
     const tail = " \u00b7 loop " + loops;
     if (st && st.halted) {
-      const why = st.code === "DONE" ? "daily budget" : st.code === "CAP" ? "size cap" : st.code === "LOOPS" ? "loop cap" : st.code === "TILT" ? "tilt guard" : st.code === "GOAL" ? "goal" : "halted";
+      const why = st.code === "DONE" ? "daily budget" : st.code === "CAP" ? "size cap" : st.code === "LOOPS" ? "loop cap" : st.code === "TILT" ? "tilt guard" : st.code === "GOAL" ? "goal" : st.code === "CHAMP" ? "champion" : "halted";
       const txt = full ? "fullauto: stopped: " + why + tail : "loop " + loops + " \u00b7 stopped: " + why;
       return { code: "halted", count: loops, text: txt, tone: "bad" };
     }

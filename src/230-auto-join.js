@@ -98,6 +98,15 @@
     S.backoffMs = 0;
     if (typeof log === "function") log("goal: session goal reached, autopilot stopped");
   }
+  function haltForChampion() {
+    S.halted = true;
+    S.state = "CHAMP";
+    S.kind = "off";
+    S.joinAt = 0;
+    S.restartAt = 0;
+    S.backoffMs = 0;
+    if (typeof log === "function") log("champion: stop at champion, autopilot stopped");
+  }
   function holdBackoff(t) {
     S.backoffMs = nextBackoff(S.backoffMs, CFG.joinBackoffMs, CFG.joinBackoffMaxMs);
     S.joinMiss = (S.joinMiss || 0) + 1;
@@ -271,6 +280,10 @@
         if (takeScreenshot()) flashSaved("screenshot");
         else flashSaved("no screenshot");
       }
+    }
+    if (CFG.stopChampion === true) {
+      if (CFG.enabled && !S.halted) haltForChampion();
+      return true;
     }
     if (CFG.autoChampion === false || !CFG.enabled || S.halted) return true;
     if (!S.champAt) return true;

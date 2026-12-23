@@ -108,6 +108,25 @@
     return "background " + normBg(v);
   }
 
+  // Game view filters: a CSS filter on the game canvas only. none leaves the
+  // view alone; the rest help on very bright or very dark screens.
+  const FILTERS = {
+    none: "",
+    bright: "brightness(1.15)",
+    night: "brightness(0.85) contrast(1.1)",
+    warm: "sepia(0.25) saturate(1.15)",
+  };
+  function normFilter(v) {
+    const k = String(v == null ? "" : v).trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(FILTERS, k) ? k : "none";
+  }
+  function filterCss(v) {
+    return FILTERS[normFilter(v)] || "";
+  }
+  function filterLabel(v) {
+    return "filter " + normFilter(v);
+  }
+
   // Custom accent color: an empty string keeps the theme accent. Any #rrggbb
   // color overrides the accent variables on every root.
   function normAccent(v) {

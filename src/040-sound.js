@@ -164,6 +164,9 @@
         if (r.last != null && Number.isFinite(Number(r.last))) {
           day.last = Math.max(0, Math.round(Number(r.last)));
         }
+        if (r.kills != null && Number.isFinite(Number(r.kills))) {
+          day.kills = Math.max(0, Math.round(Number(r.kills)));
+        }
         out.days[k] = day;
       }
       return out;
@@ -189,6 +192,8 @@
     r.best = Math.max(r.best, lastLen);
     r.last = lastLen;
     r.ms += Math.max(0, Math.round(Number(ms) || 0));
+    const runKills = Math.max(0, Math.round(Number(S.kills) || 0));
+    if (runKills > 0) r.kills = Math.max(0, Math.round(Number(r.kills) || 0)) + runKills;
     d.days[k] = r;
     S.daily = d;
     writeDaily();
@@ -508,6 +513,7 @@
     c.tabTitle = c.tabTitle === true;
     c.closeWarn = c.closeWarn === true;
     c.bg = normBg(c.bg);
+    c.filter = normFilter(c.filter);
     c.skinRandom = c.skinRandom === true;
     c.cosmeticRandom = c.cosmeticRandom === true;
     c.lowGraphics = c.lowGraphics === true;
@@ -523,6 +529,7 @@
     c.autoBestServer = c.autoBestServer === true;
     c.serverSortPlayers = c.serverSortPlayers === true;
     c.autoChampion = c.autoChampion !== false;
+    c.stopChampion = c.stopChampion === true;
     c.championMsg = normChampionMsg(c.championMsg);
     c.minimap = c.minimap !== false;
     c.bgPlay = c.bgPlay !== false;

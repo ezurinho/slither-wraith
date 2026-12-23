@@ -152,6 +152,7 @@
     rRestart._box.checked = CFG.autoRestart !== false;
     rReconnect._box.checked = CFG.autoReconnect !== false;
     rChampion._box.checked = CFG.autoChampion !== false;
+    rStopChamp._box.checked = CFG.stopChampion === true;
     rBestJoin._box.checked = CFG.autoBestServer === true;
     rSortPlayers._box.checked = CFG.serverSortPlayers === true;
     champMsgInput.value = CFG.championMsg || "";
@@ -182,6 +183,12 @@
       const on = normBg(CFG.bg) === name;
       bgBtnMap[name].className = "sob-mini" + (on ? " on" : "");
       bgBtnMap[name].setAttribute("aria-pressed", String(on));
+    });
+    filterNow.textContent = filterLabel(CFG.filter);
+    filterChoices.forEach(function (name) {
+      const on = normFilter(CFG.filter) === name;
+      filterBtnMap[name].className = "sob-mini" + (on ? " on" : "");
+      filterBtnMap[name].setAttribute("aria-pressed", String(on));
     });
     rSkin._box.checked = CFG.skinRandom === true;
     rCosmetic._box.checked = CFG.cosmeticRandom === true;
