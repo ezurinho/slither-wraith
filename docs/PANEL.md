@@ -105,10 +105,13 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    with `join`, `auto` and `best` buttons joins a custom server, clears the
    forced one, or joins the active server with the lowest ping. While a race is
    live, `join` sets the server for the next join and does not cut the current
-   race. The **skin** card (`.sob-skin-now`) shows the
-   current skin, the `next skin` button skips skin 42 and wraps at
-   `max_skin_cv`, and the `random skin` row picks a random skin before each
-   run. Skin changes write the game's `localStorage.snakercv` and
+   race. The `save` button saves the current, forced or typed server to
+   `sl.srv` (up to 8), `clear saved` removes them all, and each saved row
+   (`.sob-srv-saved`) joins or removes one server. The **skin** card
+   (`.sob-skin-now`) shows the current skin, the `prev skin` and `next skin`
+   buttons skip skin 42 and wrap at `max_skin_cv`, the `skin` input with `set`
+   jumps to a skin number, and the `random skin` row picks a random skin
+   before each run. Skin changes write the game's `localStorage.snakercv` and
    `want_custom_skin` keys and call `setSkin` while live.
    The **keys** card (`.sob-keybox`, `.sob-key-row`, `.sob-key-btn`) sits on the
    config tab with one button per action: log, panel, start/stop, boost, stop
@@ -249,12 +252,13 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `sl.panel` | `{ left, top }` saved panel drop position; restored clamped, junk falls back to the default dock |
 | `sl.upd.at` | timestamp of the last release check (6 h cache) |
 | `sl.pace` | `{ len, ms, pts: [[elapsedMs, len], ...] }` timeline of the best saved run, one sample every 2 s; cleared by reset lifetime |
+| `sl.srv` | array of up to 8 saved server labels (`ip:port` or `[ipv6]:port`); junk and duplicates are dropped on load; reset defaults keeps it |
 
 ## tests
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 320 unit tests
+npm run check          # syntax, version sync, 331 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -269,9 +273,10 @@ play in a hidden tab, the net guard pill, the pace line, auto reconnect, keep
 awake, the review fixes (stats strip keeps the HUD and radar, zoom scale,
 script error pill), the zoom wheel and keys, screenshot, server pill, HUD
 toggle, join countdown, break timer, server picker, skin controls, shot on
-death, keybinds, low graphics, best server, shot on kill, and the saved panel
-position.
+death, keybinds, low graphics, best server, shot on kill, saved servers, skin
+picker, and the saved panel position.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
-a keys frame, steer trace frames, weekly recap frames, panel cards, tuning
-section, light skin, death recap and RGB frames to `docs/renders`.
+a saved server frame, a keys frame, steer trace frames, weekly recap frames,
+panel cards, tuning section, light skin, death recap and RGB frames to
+`docs/renders`.

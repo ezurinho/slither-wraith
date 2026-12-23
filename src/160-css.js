@@ -447,6 +447,8 @@
   .sob-srv-row input::placeholder{color:var(--dim)}
   .sob-srv-row input:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
   .sob-srv-row .sob-mini{flex:0 0 auto}
+  .sob-srv-row .sob-srv{flex:1;width:auto}
+  .sob-srv-saved{margin:2px 0 4px}
   .sob-keybox{margin:2px 0 6px}
   .sob-key-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:3px 0;font-size:10px;color:var(--mut)}
   .sob-key-row span{color:var(--mut)}

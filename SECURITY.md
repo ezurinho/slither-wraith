@@ -21,8 +21,8 @@ Do not open a public issue for a vulnerability.
 
 - It reads the page canvas, the game globals the page already exposes and its
   own `localStorage` keys (`sl.ui`, `sl.sess`, `sl.runs`, `sl.life`,
-  `sl.daily`, `sl.goalhist`, `sl.panel`, `sl.pace`, `sl.upd.at`, `sl.upd.stage`,
-  `sl.upd.failed`, `sl.upd.last`).
+  `sl.daily`, `sl.goalhist`, `sl.panel`, `sl.pace`, `sl.srv`, `sl.upd.at`,
+  `sl.upd.stage`, `sl.upd.failed`, `sl.upd.last`).
 - It installs key listeners for the rebindable actions (defaults: `F6` to
   `F10`, `z` / `x` / `c` for zoom and `p` for a screenshot), a wheel listener
   for the view zoom, and a pointerdown listener that only pauses takeover after
@@ -46,10 +46,13 @@ Do not open a public issue for a vulnerability.
   and shows it in the local diagnostics row only.
 - The server picker reads the game's own `window.sos` list and calls the game
   `forceOnce` / `forceServer` functions when you pick a server. It sends no
-  network request of its own.
+  network request of its own. Saved servers are stored in `sl.srv` as up to 8
+  `ip:port` labels; junk entries are dropped on load and nothing leaves the
+  page.
 - The skin card reads and writes the game's own `localStorage.snakercv` and
   `want_custom_skin` keys and calls the game `setSkin` function while live.
-  Nothing leaves the page.
+  The `prev skin`, `next skin` and `skin` input with `set` use the same keys
+  and call. Nothing leaves the page.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six

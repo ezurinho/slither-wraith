@@ -219,10 +219,10 @@ function savedText(app) {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the new helpers', () => {
-  assert.equal(VERSION, '6.52.0');
-  assert.ok(source.includes('// @version      6.52.0'));
-  assert.ok(source.includes('const VERSION = "6.52.0";'));
-  assert.ok(meta.includes('// @version      6.52.0'));
+  assert.equal(VERSION, '6.53.0');
+  assert.ok(source.includes('// @version      6.53.0'));
+  assert.ok(source.includes('const VERSION = "6.53.0";'));
+  assert.ok(meta.includes('// @version      6.53.0'));
   const app = boot();
   for (const name of ['onKeyDown', 'onWheel', 'zoomStep', 'resetZoom', 'takeScreenshot', 'serverLabel', 'humanTick']) {
     assert.equal(typeof app.hook.dbg[name], 'function', name + ' is exposed');

@@ -176,6 +176,73 @@
     return "server auto";
   }
 
+  function readSavedServers() {
+    const out = [];
+    const seen = {};
+    try {
+      const raw = localStorage.getItem(SRV_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(arr)) return out;
+      for (let i = 0; i < arr.length && out.length < SRV_MAX; i += 1) {
+        const item = arr[i];
+        const text = typeof item === "string" ? item : item && typeof item === "object" ? (item.label || (item.ip != null && item.po != null ? item.ip + ":" + item.po : "")) : "";
+        const p = parseServer(text);
+        if (!p || seen[p.label]) continue;
+        seen[p.label] = true;
+        out.push(p);
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function writeSavedServers(list) {
+    const labels = [];
+    const seen = {};
+    const arr = Array.isArray(list) ? list : [];
+    for (let i = 0; i < arr.length && labels.length < SRV_MAX; i += 1) {
+      const item = arr[i];
+      const text = typeof item === "string" ? item : item && typeof item === "object" ? (item.label || (item.ip != null && item.po != null ? item.ip + ":" + item.po : "")) : "";
+      const p = parseServer(text);
+      if (!p || seen[p.label]) continue;
+      seen[p.label] = true;
+      labels.push(p.label);
+    }
+    try {
+      if (labels.length) localStorage.setItem(SRV_KEY, JSON.stringify(labels));
+      else localStorage.removeItem(SRV_KEY);
+    } catch (e) {}
+    return labels;
+  }
+
+  function saveServer(ip, port) {
+    const p = parseServer(cleanHost(ip) + ":" + port);
+    if (!p) return false;
+    const list = readSavedServers();
+    if (!list.some(function (s) { return s.label === p.label; })) {
+      list.push(p);
+      if (list.length > SRV_MAX) list.shift();
+      writeSavedServers(list);
+    }
+    return true;
+  }
+
+  function removeSavedServer(label) {
+    const p = parseServer(label);
+    if (!p) return false;
+    const list = readSavedServers();
+    const next = list.filter(function (s) { return s.label !== p.label; });
+    if (next.length === list.length) return false;
+    writeSavedServers(next);
+    return true;
+  }
+
+  function clearSavedServers() {
+    try {
+      localStorage.removeItem(SRV_KEY);
+    } catch (e) {}
+    return true;
+  }
+
   // Skin controls: the game reads localStorage.snakercv on connect and calls
   // setSkin(slither, cv, null) while live. Skin 42 is skipped unless the 2016
   // flag is on, matching the game's own next / prev buttons.
@@ -218,6 +285,20 @@
   }
   function skinNext() {
     return skinApply(skinCurrent() + 1);
+  }
+  function skinPrev() {
+    const cur = skinCurrent();
+    const max = skinMax();
+    let n = cur < 0 ? max : cur - 1;
+    if (!window.gw2k16 && n === 42) n = n - 1 < 0 ? max : n - 1;
+    return skinApply(n);
+  }
+  function skinSet(n) {
+    if (n == null || String(n).trim() === "") return -1;
+    const v = Math.round(Number(n));
+    const max = skinMax();
+    if (!Number.isFinite(v) || v < 0 || v > max) return -1;
+    return skinApply(v);
   }
   function skinRandom() {
     const max = skinMax();

@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.53.0 - 2026-12-23
+
+- **Saved servers.** The server card adds a `save` button, a `clear saved` button and saved server rows. `save` stores the current server, the forced server or the typed `ip:port` in `sl.srv` (up to 8). Each saved row joins that server or removes it with `x`. `clear saved` removes them all. Junk and duplicate entries are dropped on load. Reset defaults keeps the saved list.
+- **Skin picker.** The skin card adds a `prev skin` button and a `skin` number input with a `set` button. `prev skin` skips skin 42 backwards and wraps at the game's max skin. `set` rejects empty, bad or out of range numbers and skips skin 42 unless the game allows it. The footer flashes `skin N` or `bad skin`.
+- **UX:** the server card shows saved rows in a small box under the server row, and the skin card keeps `prev skin` and `next skin` on one row with the number input below.
+- Research note `docs/research/round-6.53.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io listing, Best Slither.io Mod Menu + Bot by Cat, 143X mod menu, NTL MOD, Slither.io Server Picker, Slither.io skin rotator, SlitherPlus, Slither.io Lag Reducer, Enhanced Slither.io Leaderboard, Slither.io Autoplay Bot, Hoobs Slither Mod 2, Slither.io Excalibur Mod Menu V6, Slither.io Zoom Control, slitherio-bot game variables docs, SlitherNuker, HTML5GameDevs forum, Reddit low graphics thread).
+- Tests: `tests/features653.test.js` (11 checks: version pins and helpers, saved server load sanitize and cap, save/remove/clear, write saved servers, server card save/join/remove, save forced/typed/clear, saved at boot and reset defaults keeps, skinPrev, skinSet, skin card prev/next/set, controls wired) and `tools/browser-e2e.js` block 10w (save current server, saved row join, auto clear, save typed, remove, clear saved, prev/next/set skin, bad skin); 331 unit tests. Version bumped to 6.53.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.52.0 - 2026-12-22
 
 - **Keybind remap.** New `keys` card in the advanced config tab. Nine actions can be rebound: log, panel, start/stop, boost, stop now, screenshot, zoom in, zoom out and zoom reset. Click a key button, then press the new key. Escape cancels. A key already in use swaps with the old key. `reset keys` puts every key back. The keys line and the footer key help follow the current keys. The key map is saved in `sl.ui`, carried by export/import and sanitized on load.
