@@ -89,6 +89,15 @@
     S.backoffMs = 0;
     if (typeof log === "function") log("full auto: loop cap reached (" + S.loops + " loops)");
   }
+  function haltForGoal() {
+    S.halted = true;
+    S.state = "GOAL";
+    S.kind = "off";
+    S.joinAt = 0;
+    S.restartAt = 0;
+    S.backoffMs = 0;
+    if (typeof log === "function") log("goal: session goal reached, autopilot stopped");
+  }
   function holdBackoff(t) {
     S.backoffMs = nextBackoff(S.backoffMs, CFG.joinBackoffMs, CFG.joinBackoffMaxMs);
     S.joinMiss = (S.joinMiss || 0) + 1;

@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.61.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.62.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.61.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.62.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -177,10 +177,18 @@ out the autopilot stops.
   sets the server for the next join and does not cut the current race. The
   `save` button saves the typed server, or the current or forced server when
   the box is empty, to `sl.srv` (up to 8). Saved rows join or remove one
-  server, `clear saved` removes them all, and `refresh` reads the game server
-  list again. The **best on join** row picks the active server with the lowest
+  server, `clear saved` removes them all, and `refresh` asks the page for a
+  fresh server list. It calls the page own `getData` and `loadSos` hooks for
+  `https://slither.io/i80124.txt`, the same file the game reads at boot, and
+  falls back to the local `window.sos` list when those hooks are missing. The
+  **best on join** row picks the active server with the lowest
   ping before each auto join or auto restart. A server you picked by hand is
   kept. IPv6 servers show with brackets, like `[2001:db8::1]:443`.
+- **Copy server** (`copy` in the server card): copies the current server
+  address, or the forced next server while on the menu, to the clipboard so
+  you can share it with friends. The address comes from `serverCopyText`.
+  With no server to copy the footer says `no server`. Nothing is sent
+  anywhere; the address only goes to your own clipboard.
 - **Leaderboard** (advanced, stats tab): shows the live top five players from
   the game leaderboard with rank, name and score. Your own row is marked. The
   line under the rows reads `top 5 · you #3` or `leaderboard — no data`.
@@ -295,16 +303,22 @@ out the autopilot stops.
   `goal done` diagnostics pill. **reset goal** clears progress, re-arms the
   alert and never touches run history. A `.sob-sgoal-hist` line (`done 2 · last
   length 2,000 · 14:05`) counts reached goals across reloads in `sl.goalhist`.
-  Resetting re-arms the alert without clearing that count.
+  Resetting re-arms the alert without clearing that count. With **stop at
+  goal** on (`stopAtGoal`, off by default, play tab) the autopilot stops by
+  itself when the goal is reached: the state tag shows `halted`, the loop line
+  reads `fullauto: stopped: goal · loop N`, and the log says `goal: session
+  goal reached, autopilot stopped`. Press start to keep playing; **reset
+  goal** arms it again.
 - **Run timeline**: above the run history rows, `.sob-runbars` draws the last
   ten saved runs oldest to newest as flat bars scaled to the longest run,
   coloured by cause and outlined for the best; hovering names length, cause,
   time and duration. `.sob-runline` reads `last 3 · longest 3,000 · median
   2,000`; an empty log says `no runs yet`.
 - **Sound cues** (off by default): short synthesized Web Audio tones with no
-  audio files: a falling two-tone when a run ends, a rising two-tone when the
-  session goal is reached, and one soft tick when the nearest enemy head is
-  closing in (edge-triggered, 3 s cooldown). The **sound cues** row saves the
+  audio files: a falling two-tone when a run ends, a short rising blip when a
+  kill lands, a rising two-tone when the session goal is reached, a rising
+  three-tone on the champion screen, and one soft tick when the nearest enemy
+  head is closing in (edge-triggered, 3 s cooldown). The **sound cues** row saves the
   choice, **test sound** in the play header plays the goal cue once, and the
   **cue volume** slider in tuning scales it (`soundVol`, 0-100%).
 - **Danger alert** (on by default): when the nearest enemy head is closer than
@@ -426,6 +440,7 @@ every config key.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
 - **6.61.0 real Play button, joining state, champion message and win record**: auto join and auto restart now use the game's own `play_btn` button object and wait while `want_play` or `connecting` is true, so a disabled Play button is never clicked and a slow join does not count extra loops. The header tag and diagnostics row say `joining` / `game joining` while the next race loads. The menu guard also covers the code entry box (`entering_code`, `menu open · code`) and the skin builder (`building_skin`). New `champion message` row (`championMsg`, 140 chars) fills the game Save Message box (`#victory` / `window.victory`) on a win, and `sl.champ` keeps `champion wins N · best X` on the lifetime card. Sound cues add a rising `champion` cue. The `reset defaults` and `reset panel` buttons now share one row so both fit on screen. `setBoost` writes `slither.wmd` directly when the page has no `setAcceleration`. Tests: `tests/features661.test.js` (12 checks) and browser e2e block 10ae; 437 unit tests. Research note `docs/research/round-6.61.0.md` lists the sources.
+- **6.62.0 stop at goal, real server refresh, copy server, kill cue and stale champion fix**: the play tab adds a `stop at goal` row (`stopAtGoal`, off by default). When the session goal is reached while the bot is on, the autopilot halts once with state `GOAL` and the loop line reads `fullauto: stopped: goal · loop N`; start keeps playing and reset goal arms it again. The server `refresh` button now calls the page own `getData` and `loadSos` hooks to load a fresh `https://slither.io/i80124.txt` server list (local list as fallback), and the new `copy` button (`serverCopyText`) puts the current or forced server address on the clipboard to share with friends. Sound cues add a short rising `kill` cue, and the champion message box now clears old text when no saved message is set. Tests: `tests/features662.test.js` (12 checks) and browser e2e block 10af; 449 unit tests. Research note `docs/research/round-6.62.0.md` lists the sources.
 - **6.60.0 menu guard, champion screen, team mode and reset panel**: auto join and auto restart now stand down while the game shows the skin picker (`choosing_skin`), server picker (`choosing_server`), cosmetic picker (`selecting_cosmetic`) or the champion screen (`want_victory_message`), so the bot never presses Play over a menu. The champion screen shows a `champion · <score>` pill, logs `champion: you are the new champion`, and with `champion continue` on (default) presses the game's Save Message button after 1.2-2.4 s; `shot on champion` (off by default) saves one PNG of the win. Team mode shows a `team <a> · <b>` pill from `team1_score` / `team2_score`. The config tab adds a `reset panel` button that docks the panel back to the top right and clears `sl.panel`. Tests: `tests/features660.test.js` (12 checks) and browser e2e block 10ad; 425 unit tests. Research note `docs/research/round-6.60.0.md` lists the sources.
 - **6.59.0 real turn rate and heading, minimap size and custom accent color**: the planner now uses the game's own turn rate (`window.mamu`, `slither.scang`, `slither.spang`, about 1.72 rad/s for a small snake and lower for a big one) instead of the old 6.2 rad/s human rate, and starts from the real body heading (`slither.ang`) instead of the mouse angle, so turn cost, bait, the map and the radar arrow match the real snake. Pages without these values keep the old fallback. New `minimap size` slider in tuning (`minimapSize`, 100-220 px, default 140 px) resizes the HUD minimap. New `accent` row in the theme picker with a color input and a `theme accent` reset button (`accent`, `#rrggbb` or empty) overrides the accent color on the panel, HUD, stats strip, chip, recap and goal toast. Tests: `tests/features659.test.js` (16 checks) and browser e2e block 10ac; 413 unit tests. Research note `docs/research/round-6.59.0.md` lists the sources.
 - **6.58.0 real game fps, game lag pill, relative zoom, server id, live nick, ui scale and biggest lobby**: the stats strip, health card, fps pill and lag guard use the game's own frame counter (`window.fps` and `window.lrd_mtm`) when it is present, and fall back to the script frame count. New `game lag` diagnostics pill shows while the game itself reports lag (`window.lagging`), with `· x0.6` when the game slows the simulation (`window.lag_mult`). The zoom slider is now relative to the game's own zoom for the current length, so 1.00x is the game default at any length and 1.00x snaps back to the game target. The server pill and server card add `· #N` from `window.real_sid`. The name card adds a `name <saved> · live <nick>` line from `window.my_nick`. New `ui scale` slider in tuning (`uiScale`, 0.80x-1.40x, default 1.00x) scales the panel, HUD, stats strip, chip, recap and goal toast. The rank title adds `· biggest N` from `window.biggest_slither_count`. Tests: `tests/features658.test.js` (13 checks) and browser e2e block 10ab; 397 unit tests. Research note `docs/research/round-6.58.0.md` lists the sources.
@@ -488,7 +503,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # joins src/ into the userscript, then writes meta and SHA256SUMS.txt
-npm run check   # syntax, version sync and 437 unit tests
+npm run check   # syntax, version sync and 449 unit tests
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```

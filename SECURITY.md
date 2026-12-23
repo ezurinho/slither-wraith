@@ -67,12 +67,23 @@ Do not open a public issue for a vulnerability.
   and `window.real_sid` and shows them in the local diagnostics row only.
 - The server picker reads the game's own `window.sos` list, skips servers the
   game marks `tainted`, and calls the game `forceOnce` / `forceServer`
-  functions when you pick a server. It sends no network request of its own.
-  Saved servers are stored in `sl.srv` as up to 8 `ip:port` labels; junk
-  entries are dropped on load and nothing leaves the page. The `best on join`
-  row reads the same `window.sos` list, skips tainted servers, and calls the
-  same `forceOnce` / `forceServer` functions before an auto join or auto
-  restart.
+  functions when you pick a server. Saved servers are stored in `sl.srv` as
+  up to 8 `ip:port` labels; junk entries are dropped on load and nothing
+  leaves the page. The `best on join` row reads the same `window.sos` list,
+  skips tainted servers, and calls the same `forceOnce` / `forceServer`
+  functions before an auto join or auto restart.
+- The `refresh` button in the server card calls `requestServerList`, which
+  uses the page own `getData` and `loadSos` hooks to read
+  `https://slither.io/i80124.txt`, the same server list file the game itself
+  loads at boot. This request runs only when you click `refresh` and sends no
+  game data or identifiers. When those hooks are missing the button only
+  re-reads the local `window.sos` list and sends nothing.
+- The `copy` button in the server card calls `serverCopyText` and writes the
+  current or forced server address to your own clipboard through the browser
+  clipboard API (with a local text box fallback). Nothing is uploaded.
+- The **stop at goal** row (`stopAtGoal`, saved in `sl.ui`) only sets local
+  session state when the session goal is reached; it sends no network request
+  and touches no game value.
 - The leaderboard card reads the game's own `lbn`, `lbp` and `lbs` page
   elements (names, scores and ranks). It sends no network request and writes
   nothing.
@@ -136,8 +147,9 @@ Do not open a public issue for a vulnerability.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six
-  hours) and, when a newer release exists, the script and `SHA256SUMS.txt` from
-  raw GitHub at the tag. The download must match the GitHub asset digest and
+  hours), the server list file `https://slither.io/i80124.txt` when you click
+  `refresh` in the server card, and, when a newer release exists, the script
+  and `SHA256SUMS.txt` from raw GitHub at the tag. The download must match the GitHub asset digest and
   the checksum line, and its `@version` must match the tag, or nothing is
   saved. It sends no game data and no identifiers.
 

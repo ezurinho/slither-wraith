@@ -831,6 +831,246 @@ async function main() {
   assert.equal(nextUi4.champClick.next, nextUi4.champClick.firstAt + 3000);
   assert.equal(nextUi4.champOnce, 1, 'no double click');
 
+  // 10af. Stop at goal, real server list refresh, copy server, kill cue and stale champion message (6.62.0).
+  const nextUi5 = await evaluate(`(async () => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const bodyEl = document.querySelector('.sob-body');
+    const savedEl = () => (document.querySelector('.sob-saved') ? document.querySelector('.sob-saved').textContent : '');
+    const diagPill = (text) => [...document.querySelectorAll('.sob-diag span')].find((el) => el.textContent === text || el.textContent.startsWith(text + ' '));
+    const copyBtn = [...document.querySelectorAll('.sob-srv-row .sob-mini')].find((b) => b.textContent === 'copy');
+    const refreshBtn = [...document.querySelectorAll('.sob-srv-row .sob-mini')].find((b) => b.textContent === 'refresh');
+    const prev = {
+      playing: window.playing, bso: window.bso, sos: window.sos, getData: window.getData, loadSos: window.loadSos,
+      victory: window.victory, championMsg: CFG.championMsg,
+      enabled: CFG.enabled, sessionGoal: CFG.sessionGoal, stopAtGoal: CFG.stopAtGoal, goalMode: CFG.goalMode,
+      goalLen: CFG.goalLen, fullAuto: CFG.fullAuto, preset: CFG.preset, autoBestServer: CFG.autoBestServer,
+      sound: CFG.sound, autoShotKill: CFG.autoShotKill,
+      halted: S.halted, state: S.state, kind: S.kind, goalHit: S.goalHit, goalAlert: S.goalAlert, goalMax: S.goalMax,
+      goalBase: S.goalBase, goalStartAt: S.goalStartAt, size: S.size, peak: S.peak, joinAt: S.joinAt,
+      restartAt: S.restartAt, backoffMs: S.backoffMs, forcedServer: S.forcedServer,
+      logLen: Array.isArray(S.log) ? S.log.length : 0,
+      ui: localStorage.getItem('sl.ui'),
+    };
+    const out = {};
+
+    // Stop at goal row exists in the play tab as an advanced row.
+    CFG.stopAtGoal = false;
+    h.dbg.syncPanel();
+    const goalRow = [...document.querySelectorAll('.sob-row')].find((r) => r.textContent.includes('stop at goal'));
+    out.goalRow = goalRow ? { tab: goalRow.getAttribute('data-tab'), adv: goalRow.getAttribute('data-adv'), checked: goalRow.querySelector('input').checked, title: goalRow.title } : null;
+    if (goalRow) {
+      goalRow.querySelector('input').click();
+    }
+    out.goalRowSaved = CFG.stopAtGoal;
+
+    // Goal reached with stop at goal off: no halt. With it on: halt once, start resumes, reset re-arms.
+    CFG.enabled = true;
+    CFG.sessionGoal = true;
+    CFG.stopAtGoal = false;
+    CFG.goalMode = 'length';
+    CFG.goalLen = 500;
+    CFG.fullAuto = true;
+    S.halted = false;
+    S.state = 'RUN';
+    S.kind = 'ok';
+    S.goalHit = false;
+    S.goalAlert = false;
+    S.goalMax = 0;
+    S.goalBase = 0;
+    S.joinAt = 0;
+    S.restartAt = 0;
+    S.backoffMs = 0;
+    S.size = 800;
+    S.peak = 800;
+    h.dbg.paint();
+    out.off = { hit: S.goalHit, halted: S.halted, state: S.state };
+
+    S.goalHit = false;
+    S.goalAlert = false;
+    S.goalMax = 0;
+    S.goalBase = 0;
+    S.size = 800;
+    S.peak = 800;
+    CFG.stopAtGoal = true;
+    h.dbg.paint();
+    const mainBtn = document.querySelector('.sob-body > .sob-btn');
+    const loopVal = document.querySelector('.sob-loop-val');
+    const runPill = diagPill('halted');
+    out.on = {
+      hit: S.goalHit, halted: S.halted, state: S.state, kind: S.kind,
+      loop: loopVal ? loopVal.textContent : '', loops: S.loops, main: mainBtn ? mainBtn.textContent : '',
+      pill: runPill ? runPill.textContent : '',
+      goalPill: diagPill('goal done') ? diagPill('goal done').textContent : '',
+      logged: Array.isArray(S.log) && S.log.some((e) => /goal: session goal reached/.test(String(e && e.msg))),
+    };
+    h.dbg.paint();
+    out.on.loggedOnce = Array.isArray(S.log) ? S.log.filter((e) => /goal: session goal reached/.test(String(e && e.msg))).length : 0;
+    if (mainBtn) mainBtn.click();
+    out.started = { halted: S.halted, enabled: CFG.enabled, main: mainBtn ? mainBtn.textContent : '' };
+    h.dbg.paint();
+    out.startedAgain = { halted: S.halted };
+    const goalSec = [...document.querySelectorAll('.sob-sec')].find((s) => s.textContent.startsWith('session goal'));
+    const resetGoal = goalSec ? [...goalSec.querySelectorAll('button')].find((b) => b.textContent === 'reset goal') : null;
+    if (resetGoal) resetGoal.click();
+    S.size = 1600;
+    S.peak = 1600;
+    h.dbg.paint();
+    out.rearmed = { hit: S.goalHit, halted: S.halted, state: S.state };
+
+    // Kill cue tones.
+    out.killCue = h.dbg.cueTones('kill');
+
+    // Stale champion message box is cleared when the saved message is empty.
+    const box = document.createElement('input');
+    box.value = 'old text from last win';
+    window.victory = box;
+    CFG.championMsg = '';
+    out.staleOne = { ret: h.dbg.applyChampionMsg(window), value: box.value };
+    CFG.championMsg = 'gg wp';
+    out.staleTwo = { ret: h.dbg.applyChampionMsg(window), value: box.value };
+    CFG.championMsg = '';
+    box.value = 'typed before';
+    out.staleThree = { ret: h.dbg.applyChampionMsg(window), value: box.value };
+    delete window.victory;
+
+    // Copy server address to the clipboard.
+    const copied = [];
+    let clipStubbed = false;
+    try {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t) => { copied.push(t); return Promise.resolve(); } }, configurable: true });
+      clipStubbed = true;
+    } catch (e) {}
+    window.playing = true;
+    window.bso = { ip: '1.2.3.4', po: 443 };
+    S.forcedServer = '';
+    h.dbg.syncPanel();
+    copyBtn.click();
+    await new Promise((r) => setTimeout(r, 20));
+    const copyLive = { copied: copied.slice(), saved: savedEl() };
+    window.playing = false;
+    S.forcedServer = '5.6.7.8:444';
+    h.dbg.syncPanel();
+    copyBtn.click();
+    await new Promise((r) => setTimeout(r, 20));
+    const copyMenu = { copied: copied.slice(), saved: savedEl() };
+    delete window.bso;
+    S.forcedServer = '';
+    h.dbg.syncPanel();
+    copyBtn.click();
+    await new Promise((r) => setTimeout(r, 20));
+    const copyNone = { copied: copied.slice(), saved: savedEl() };
+    if (clipStubbed) {
+      try { delete navigator.clipboard; } catch (e) {}
+    }
+    out.copy = { live: copyLive, menu: copyMenu, none: copyNone, stubbed: clipStubbed, hasBtn: !!copyBtn, title: copyBtn ? copyBtn.title : '' };
+
+    // Refresh asks the page getData and loadSos pair for a fresh server list.
+    const seen = [];
+    window.playing = false;
+    CFG.autoBestServer = false;
+    window.sos = [{ ip: '1.1.1.1', po: 443, ptm: 12, ac: 100, active: true }];
+    window.getData = (url, o) => {
+      seen.push(url);
+      window.sos = [
+        { ip: '1.2.3.4', po: 443, ptm: 12, ac: 120, active: true },
+        { ip: '5.6.7.8', po: 444, ptm: 80, ac: 64, active: true },
+        { ip: '9.9.9.9', po: 443, ptm: 140, ac: 5, active: true },
+      ];
+      o.f('raw', 'success', o);
+    };
+    window.loadSos = (d) => seen.push('load:' + d);
+    refreshBtn.click();
+    out.refresh = { seen: seen.slice(), saved: savedEl(), rows: document.querySelectorAll('.sob-srv-box .sob-srv').length };
+    window.getData = (url, o) => o.f('', 'error', o);
+    refreshBtn.click();
+    out.refreshFail = { saved: savedEl() };
+    delete window.getData;
+    delete window.loadSos;
+    window.sos = [
+      { ip: '7.7.7.7', po: 443, ptm: 30, ac: 20, active: true },
+      { ip: '8.8.8.8', po: 444, ptm: 60, ac: 10, active: true },
+    ];
+    refreshBtn.click();
+    out.refreshLocal = { saved: savedEl(), rows: document.querySelectorAll('.sob-srv-box .sob-srv').length };
+
+    // Cleanup.
+    h.dbg.hideGoalAlert();
+    if (prev.getData === undefined) delete window.getData; else window.getData = prev.getData;
+    if (prev.loadSos === undefined) delete window.loadSos; else window.loadSos = prev.loadSos;
+    if (prev.victory === undefined) delete window.victory; else window.victory = prev.victory;
+    if (prev.bso === undefined) delete window.bso; else window.bso = prev.bso;
+    if (prev.sos === undefined) delete window.sos; else window.sos = prev.sos;
+    if (prev.playing === undefined) delete window.playing; else window.playing = prev.playing;
+    CFG.championMsg = prev.championMsg;
+    CFG.enabled = prev.enabled;
+    CFG.sessionGoal = prev.sessionGoal;
+    CFG.stopAtGoal = prev.stopAtGoal;
+    CFG.goalMode = prev.goalMode;
+    CFG.goalLen = prev.goalLen;
+    CFG.fullAuto = prev.fullAuto;
+    CFG.preset = prev.preset;
+    CFG.autoBestServer = prev.autoBestServer;
+    CFG.sound = prev.sound;
+    CFG.autoShotKill = prev.autoShotKill;
+    S.halted = prev.halted;
+    S.state = prev.state;
+    S.kind = prev.kind;
+    S.goalHit = prev.goalHit;
+    S.goalAlert = prev.goalAlert;
+    S.goalMax = prev.goalMax;
+    S.goalBase = prev.goalBase;
+    S.goalStartAt = prev.goalStartAt;
+    S.size = prev.size;
+    S.peak = prev.peak;
+    S.joinAt = prev.joinAt;
+    S.restartAt = prev.restartAt;
+    S.backoffMs = prev.backoffMs;
+    S.forcedServer = prev.forcedServer;
+    if (Array.isArray(S.log)) S.log.length = prev.logLen;
+    if (prev.ui === null) localStorage.removeItem('sl.ui'); else localStorage.setItem('sl.ui', prev.ui);
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    return out;
+  })()`);
+  assert.ok(nextUi5.goalRow, 'the stop at goal row exists');
+  assert.deepEqual(nextUi5.goalRow.tab, 'play');
+  assert.equal(nextUi5.goalRow.adv, '1');
+  assert.equal(nextUi5.goalRow.checked, false, 'stop at goal is off by default');
+  assert.match(nextUi5.goalRow.title, /goal/);
+  assert.equal(nextUi5.goalRowSaved, true, 'the stop at goal row saves');
+  assert.deepEqual(nextUi5.off, { hit: true, halted: false, state: 'RUN' }, 'stop at goal off never halts');
+  assert.equal(nextUi5.on.hit, true);
+  assert.equal(nextUi5.on.halted, true, 'stop at goal halts the autopilot');
+  assert.equal(nextUi5.on.state, 'GOAL');
+  assert.equal(nextUi5.on.kind, 'off');
+  assert.equal(nextUi5.on.loop, 'fullauto: stopped: goal \u00b7 loop ' + nextUi5.on.loops, 'the loop line names the goal');
+  assert.equal(nextUi5.on.main, 'start', 'the main button shows start after the halt');
+  assert.equal(nextUi5.on.pill, 'halted');
+  assert.equal(nextUi5.on.goalPill, 'goal done');
+  assert.equal(nextUi5.on.logged, true, 'the halt is logged');
+  assert.equal(nextUi5.on.loggedOnce, 1, 'one halt per goal');
+  assert.deepEqual(nextUi5.started, { halted: false, enabled: true, main: 'stop' }, 'start resumes after a goal halt');
+  assert.deepEqual(nextUi5.startedAgain, { halted: false }, 'the same goal does not halt again after start');
+  assert.deepEqual(nextUi5.rearmed, { hit: true, halted: true, state: 'GOAL' }, 'reset goal arms the goal again');
+  assert.deepEqual(nextUi5.killCue, [[880, 0, 0.07], [1175, 0.07, 0.12]], 'the kill cue has its own tones');
+  assert.deepEqual(nextUi5.staleOne, { ret: '', value: '' }, 'a stale victory box is cleared when no message is saved');
+  assert.deepEqual(nextUi5.staleTwo, { ret: 'gg wp', value: 'gg wp' });
+  assert.deepEqual(nextUi5.staleThree, { ret: '', value: '' });
+  assert.equal(nextUi5.copy.hasBtn, true, 'the copy server button exists');
+  assert.match(nextUi5.copy.title, /copy|share/i);
+  assert.deepEqual(nextUi5.copy.live, { copied: ['1.2.3.4:443'], saved: 'copied' }, 'copy takes the live server address');
+  assert.deepEqual(nextUi5.copy.menu, { copied: ['1.2.3.4:443', '5.6.7.8:444'], saved: 'copied' }, 'copy takes the forced next server on the menu');
+  assert.deepEqual(nextUi5.copy.none, { copied: ['1.2.3.4:443', '5.6.7.8:444'], saved: 'no server' }, 'no server says so');
+  assert.deepEqual(nextUi5.refresh.seen, ['https://slither.io/i80124.txt', 'load:raw'], 'refresh calls the page server list fetch');
+  assert.equal(nextUi5.refresh.saved, 'servers 3', 'refresh flashes the fresh count');
+  assert.equal(nextUi5.refresh.rows, 3, 'refresh rebuilds the list with the fresh servers');
+  assert.equal(nextUi5.refreshFail.saved, 'refresh failed', 'a failed fetch says so');
+  assert.equal(nextUi5.refreshLocal.saved, 'servers 2', 'without page hooks refresh reads the local list');
+  assert.equal(nextUi5.refreshLocal.rows, 2);
+
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
 
   // 1. Dark default.
@@ -4121,7 +4361,7 @@ async function main() {
   assert.equal(realUi.back.line, 'background game');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();
