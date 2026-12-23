@@ -197,11 +197,11 @@ function secByTitle(app, title) {
   return body(app).children.find((el) => el.className === 'sob-sec' && el.textContent.startsWith(title));
 }
 
-test('the userscript carries 6.66.0 and exposes the round 15 helpers', () => {
-  assert.equal(VERSION, '6.66.0');
-  assert.ok(source.includes('// @version      6.66.0'));
-  assert.ok(source.includes('const VERSION = "6.66.0";'));
-  assert.ok(meta.includes('// @version      6.66.0'));
+test('the userscript carries 6.67.0 and exposes the round 15 helpers', () => {
+  assert.equal(VERSION, '6.67.0');
+  assert.ok(source.includes('// @version      6.67.0'));
+  assert.ok(source.includes('const VERSION = "6.67.0";'));
+  assert.ok(meta.includes('// @version      6.67.0'));
   const app = boot();
   for (const name of ['serverCopyText', 'requestServerList', 'haltForGoal']) {
     assert.equal(typeof app.hook.dbg[name], 'function', name + ' is exposed');
@@ -495,12 +495,12 @@ test('the refresh button asks the game for a fresh server list', () => {
   assert.equal(savedText(plain), 'servers 1', 'without page hooks refresh still reads the local list');
 });
 
-test('the docs describe the 6.66.0 hooks in simple English', () => {
+test('the docs describe the 6.67.0 hooks in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  assert.ok(readme.includes('6.66.0'), 'README names 6.66.0');
+  assert.ok(readme.includes('6.67.0'), 'README names 6.67.0');
   assert.ok(readme.includes('stop at goal'), 'README mentions stop at goal');
   assert.ok(readme.includes('copy server'), 'README mentions copy server');
   assert.ok(readme.includes('kill'), 'README mentions the kill cue');
@@ -516,5 +516,5 @@ test('the docs describe the 6.66.0 hooks in simple English', () => {
   assert.ok(security.includes('getData'), 'SECURITY lists the getData hook');
   assert.ok(security.includes('loadSos'), 'SECURITY lists the loadSos hook');
   assert.ok(security.includes('stopAtGoal'), 'SECURITY lists stopAtGoal');
-  assert.ok(changelog.includes('## 6.66.0'), 'CHANGELOG has the 6.66.0 entry');
+  assert.ok(changelog.includes('## 6.67.0'), 'CHANGELOG has the 6.67.0 entry');
 });

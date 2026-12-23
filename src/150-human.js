@@ -77,6 +77,23 @@
     } catch (e) {}
   }
 
+  // Daily budget control: the slider reads and writes today's cap in minutes.
+  // Zero means auto: the human model picks a random cap from dailyMin to dailyMax.
+  function dailyBudgetMin() {
+    const b = readBudget();
+    return b.cap > 0 ? Math.round(b.cap / 60000) : 0;
+  }
+  function setDailyBudget(min) {
+    const b = readBudget();
+    const m = Math.max(0, Math.round(Number(min) || 0));
+    b.cap = m > 0 ? m * 60000 : 0;
+    try {
+      localStorage.setItem(BUDGET_KEY, JSON.stringify(b));
+    } catch (e) {}
+    S.budgetLeft = b.cap > 0 ? Math.max(0, b.cap - b.ms - (Number(S.playedMs) || 0)) : 0;
+    return b.cap;
+  }
+
   function humanTick(t, dt) {
     const H = CFG.human;
     const wall = Date.now();

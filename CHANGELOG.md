@@ -1,5 +1,18 @@
 # Changelog
 
+## 6.67.0 - 2026-12-23
+
+- **Join wait slider.** New `join wait` slider in the loop section (`joinMaxMs`, 1.5-10 s, step 0.1, default 3.8 s). It sets the longest wait before auto join presses Play on the menu; the short wait is about a third of the long one (`joinMinMs`).
+- **Wake wait slider.** New `wake wait` slider in tuning (`human.respawnMax`, 0.4-1.8 s, step 0.1, default 1.8 s). It sets the longest wait after spawn before the bot starts to move; the short wait is about a fifth of the long one (`human.respawnMin`), never under 100 ms.
+- **Radar range slider.** New `radar range` slider in tuning (`senseRadius`, 400-1800 px, step 100, default 1000 px). It sets the radar span and the food sense range: bigger sees more, smaller sees closer.
+- **Daily budget slider.** New `daily budget` slider in tuning (`sl.sess` cap, 0-240 min, step 1, default `auto`). `auto` lets the human model pick a random limit between 55 and 140 minutes; any other value is today's play limit in minutes and the bot stops when it runs out. The stats tab budget line and the HUD session line follow it right away.
+- **Config download.** The config card adds a `download` button that saves the current settings as `slither-config.json`, next to `export` and `import`. It says `config saved` or `no download`.
+- **Minimap death mark.** The minimap now draws the last death spot as a small red cross, the same mark the radar shows, while the spot is inside its view.
+- **Fix: zoom and the skin picker.** The zoom slider no longer overrides the game preview zoom (1.3) while the skin picker, skin builder or cosmetic picker is open (`window.choosing_skin`). The zoom comes back when the picker closes.
+- **Fix: name line.** Pressing `set` or `clear` in the name card now updates the `name ...` line right away instead of waiting for the next paint.
+- Research note `docs/research/round-6.67.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io list, NTL MOD, Frontier Slither, SLITHER.IO MOD MENU 143X, Slither.io auto respawn evergreen, Slither.io Autoplay Bot, Best Slither.io Mod Menu + Bot by Cat, Hoobs Slither Mod and SlitherPlus).
+- Tests: `tests/features667.test.js` (8 checks) and `tools/browser-e2e.js` block 10ak (join wait, wake wait, radar range and daily budget sliders, config download, minimap death mark, skin picker zoom fix and name line fix); 495 unit tests. Version bumped to 6.67.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.66.0 - 2026-12-23
 
 - **Kills goal.** The session goal card adds a third mode `kills` next to `length` and `time` (`goalKills`, default 3, 1-50). The goal counts kills since the last reset, shows `1 / 3` in the card, the HUD goal line and the tab title, and the goal toast says `kill goal · 3 kills reached`. The goal history line reads `done 1 · last kills 3 · 12:34`. The kills ETA stays `eta —`.

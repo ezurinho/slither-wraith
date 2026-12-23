@@ -35,7 +35,8 @@ Do not open a public issue for a vulnerability.
   lock is released when the tab is hidden, the bot stops or the row is off.
 - It writes the game view scale (`window.gsc` and `window.desired_gsc`) only
   when the **zoom** slider, wheel or keys are not 1.00x, and restores 1.00x
-  when it is back.
+  when it is back. While the game skin picker is open (`window.choosing_skin`)
+  the script leaves the game preview zoom alone.
 - The screenshot button, the `p` key, the **shot on death** row, the **shot
   on kill** row, the **shot on best** row and the **shot on goal** row
   (`autoShotGoal`) read the game canvas and save a local PNG file
@@ -99,6 +100,15 @@ Do not open a public issue for a vulnerability.
   network request and writes nothing.
 - The name chips read and write `sl.names` (up to 5 recent names) and fill the
   game `#nick` box through the same name card path. Nothing leaves the page.
+- The `join wait` slider (`joinMinMs` / `joinMaxMs`), the `wake wait` slider
+  (`human.respawnMin` / `human.respawnMax`) and the `radar range` slider
+  (`senseRadius`) only change local settings in `sl.ui`; they send nothing and
+  touch no game value.
+- The `daily budget` slider writes today's cap in `sl.sess` (`cap` in ms, 0
+  means auto). It sends nothing. The `download` button in the config card saves
+  the same settings JSON as `slither-config.json` through a local blob link;
+  nothing is uploaded. The minimap death mark reads the last local death spot
+  and draws it on the script's own canvas.
 - The `refresh` button in the server card calls `requestServerList`, which
   uses the page own `getData` and `loadSos` hooks to read
   `https://slither.io/i80124.txt`, the same server list file the game itself

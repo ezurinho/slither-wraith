@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.66.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.67.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.66.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.67.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -73,6 +73,32 @@ out the autopilot stops.
 - **Fix: server id refresh**: the server list signature now includes the
   server id, so a new `sid` from the game list refreshes the `server #N` row
   title even when the ping and player count stay the same.
+- **Join wait**: new `join wait` slider in the loop section (`joinMaxMs`,
+  1.5-10 s, step 0.1, default 3.8 s). It sets the longest wait before auto join presses
+  Play on the menu; the short wait is about a third of the long one
+  (`joinMinMs`).
+- **Wake wait**: new `wake wait` slider in tuning (`human.respawnMax`,
+  0.4-1.8 s, default 1.8 s). It sets the longest wait after spawn before the
+  bot starts to move; the short wait is about a fifth of the long one
+  (`human.respawnMin`).
+- **Radar range**: new `radar range` slider in tuning (`senseRadius`,
+  400-1800 px, default 1000 px). It sets the radar span and the food sense
+  range: bigger sees more, smaller sees closer.
+- **Daily budget**: new `daily budget` slider in tuning (`sl.sess` cap,
+  0-240 min, step 1, default `auto`). `auto` lets the human model pick a
+  random limit between 55 and 140 minutes; any other value is today's play
+  limit in minutes and the bot stops when it runs out. The stats tab budget
+  line and the HUD session line follow it right away.
+- **Config download**: the config card adds a `download` button that saves the
+  current settings as `slither-config.json`, next to `export` and `import`.
+- **Minimap death mark**: the minimap now draws the last death spot as a small
+  red cross, the same mark the radar shows, so the next lap does not repeat
+  it.
+- **Fix: zoom and the skin picker**: the zoom slider no longer overrides the
+  game preview zoom (1.3) while the skin picker, skin builder or cosmetic
+  picker is open. The zoom comes back when the picker closes.
+- **Fix: name line**: pressing `set` or `clear` in the name card now updates
+  the `name ...` line right away instead of waiting for the next paint.
 - **Header state tag**: the dot next to `autopilot` has a text tag
   (`live`, `menu`, `off`, `halted`), so state is not colour only.
   The running dot pulses with a ring; reduced motion stops the pulse.
@@ -488,6 +514,7 @@ every config key.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
 - **6.61.0 real Play button, joining state, champion message and win record**: auto join and auto restart now use the game's own `play_btn` button object and wait while `want_play` or `connecting` is true, so a disabled Play button is never clicked and a slow join does not count extra loops. The header tag and diagnostics row say `joining` / `game joining` while the next race loads. The menu guard also covers the code entry box (`entering_code`, `menu open · code`) and the skin builder (`building_skin`). New `champion message` row (`championMsg`, 140 chars) fills the game Save Message box (`#victory` / `window.victory`) on a win, and `sl.champ` keeps `champion wins N · best X` on the lifetime card. Sound cues add a rising `champion` cue. The `reset defaults` and `reset panel` buttons now share one row so both fit on screen. `setBoost` writes `slither.wmd` directly when the page has no `setAcceleration`. Tests: `tests/features661.test.js` (12 checks) and browser e2e block 10ae; 437 unit tests. Research note `docs/research/round-6.61.0.md` lists the sources.
+- **6.67.0 budget and wait sliders, radar range, config download and minimap death mark**: new `join wait` slider (`joinMaxMs` / `joinMinMs`, 1.5-10 s) in the loop section, `wake wait` slider (`human.respawnMax` / `human.respawnMin`, 0.4-1.8 s) and `radar range` slider (`senseRadius`, 400-1800 px) in tuning, and a `daily budget` slider (`sl.sess` cap, 0-240 min, `auto` picks a random 55-140 min) that sets today's play limit right away. The config card adds a `download` button that saves `slither-config.json`. The minimap draws the last death spot as a red cross. Fix: the zoom slider leaves the game preview zoom (1.3) alone while the skin picker is open. Fix: the name line updates right away after set or clear. Tests: `tests/features667.test.js` (8 checks) and browser e2e block 10ak; 495 unit tests. Research note `docs/research/round-6.67.0.md` lists the sources.
 - **6.66.0 kills goal, close warning, HUD kills line and name chips**: the session goal card adds a `kills` mode (`goalKills`, default 3, 1-50) next to `length` and `time`; the card, HUD goal line, tab title and goal toast show kills progress and the goal history line names the kills goal. New `close warning` row (`closeWarn`, off by default) asks the browser before closing or reloading the tab while the bot is on and a race is open. The HUD adds a `kills` line with the session count and kills per minute. The name card keeps the last five names in `sl.names` as one-click chips. Fix: the server list signature includes the server id, so a new `sid` refreshes the `server #N` row title. Tests: `tests/features666.test.js` (8 checks) and browser e2e block 10aj; 487 unit tests. Research note `docs/research/round-6.66.0.md` lists the sources.
 - **6.65.0 panel polish, tab title, HUD goal line, budget line and server details**: advanced tabs remember their scroll position while the page is open. The HUD adds a `goal` line with current / target progress for length or time goals, `goal off` when the session goal is off and `done` when reached. The session card adds a `budget Nm left` line from `sl.sess`. The server card adds the server id (`#sid` from `window.sos`) to each row title, and saved servers show live ping and players when they are in the current list. New `tab title` row (`tabTitle`, off by default) puts length and goal progress in the browser tab title while live, shows `menu` / `stopped` / `goal done` / `off` on the other states, and restores the page title when off. Fix: the `food cluster` checkbox now syncs after reset defaults and config import. Tests: `tests/features665.test.js` (7 checks) and browser e2e block 10ai; 479 unit tests. Research note `docs/research/round-6.65.0.md` lists the sources.
 - **6.64.0 auto low graphics, sort by players, shot on goal, Enter to apply and reconnect cue**: new `auto low graphics` row (`autoLowGraphics`, off by default) turns low graphics on when fps stays under the lag floor for 3 s, even with the lag guard row off. New `sort by players` row (`serverSortPlayers`, off by default) sorts the server card list by player count, with ping as the tie breaker. New `shot on goal` row (`autoShotGoal`, off by default) saves a PNG when the session goal is reached. Pressing Enter now applies the server, skin, name and session goal boxes (the champion message box already did). Sound cues add a short rising `reconnect` cue when auto reconnect is back in the game. Fix: config reset and import now sync the `best on join` box too. Tests: `tests/features664.test.js` (11 checks) and browser e2e block 10ah; 472 unit tests. Research note `docs/research/round-6.64.0.md` lists the sources.
@@ -554,6 +581,11 @@ every config key.
   the bot is on and a run is open; it sends nothing. The HUD kills line reads
   the local session kills and session time. The name chips live in
   `localStorage["sl.names"]` as up to 5 names; reset defaults keeps them.
+- The `join wait`, `wake wait`, `radar range` and `daily budget` sliders only
+  change local config and `sl.sess`; they send nothing. `auto` on the daily
+  budget lets the human model pick the cap again. The `download` button saves a
+  local JSON file like the other exports. The minimap death mark reads the last
+  local death spot.
 - The `tab title` row only changes the local browser tab title and restores the
   page title when off. The HUD goal line and the session budget line read the
   local session state and `sl.sess`; they send nothing. The server card reads

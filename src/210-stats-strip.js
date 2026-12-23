@@ -227,6 +227,10 @@
     sUiScale._val.textContent = sUiScale._fmt(sUiScale._get());
     sMinimapSize._input.value = String(sMinimapSize._get());
     sMinimapSize._val.textContent = sMinimapSize._fmt(sMinimapSize._get());
+    [sJoinWait, sWakeWait, sRadarRange, sDayBudget].forEach(function (s) {
+      s._input.value = String(s._get());
+      s._val.textContent = s._fmt(s._get());
+    });
     pickAccent.value = normAccent(CFG.accent) || themeAccent(CFG.theme);
     applyUiScale();
     ["safe", "normal", "aggro"].forEach(function (n) {

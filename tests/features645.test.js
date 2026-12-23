@@ -206,8 +206,8 @@ function headerOf(version, extra) {
 
 function newerSource(version) {
   return source
-    .replace(/\/\/ @version\s+6\.66\.0/, '// @version      ' + version)
-    .replace('const VERSION = "6.66.0";', 'const VERSION = "' + version + '";');
+    .replace(/\/\/ @version\s+6\.67\.0/, '// @version      ' + version)
+    .replace('const VERSION = "6.67.0";', 'const VERSION = "' + version + '";');
 }
 
 function stageRecord(code, version) {
@@ -226,9 +226,9 @@ function releaseJson(body, opts) {
 }
 
 test('6.45 source contract: version pins, bootstrap order and update helpers', () => {
-  assert.match(source, /\/\/ @version\s+6\.66\.0/);
-  assert.match(source, /const VERSION = "6\.66\.0";/);
-  assert.equal(VERSION, '6.66.0');
+  assert.match(source, /\/\/ @version\s+6\.67\.0/);
+  assert.match(source, /const VERSION = "6\.67\.0";/);
+  assert.equal(VERSION, '6.67.0');
   assert.match(source, /const UPDATE_STAGE_KEY = "sl\.upd\.stage";/);
   assert.match(source, /const UPDATE_FAIL_KEY = "sl\.upd\.failed";/);
   assert.match(source, /const UPDATE_LAST_KEY = "sl\.upd\.last";/);
@@ -694,10 +694,10 @@ test('checkUpdate falls back to raw main meta without auto-downloading', async (
 test('newerVersion compares dotted versions and ignores a leading v', () => {
   const app = boot();
   const { newerVersion } = app.hook.dbg;
-  assert.equal(newerVersion('6.66.0', '6.66.0'), false);
-  assert.equal(newerVersion('6.66.1', '6.66.0'), true);
-  assert.equal(newerVersion('6.65.9', '6.66.0'), false);
-  assert.equal(newerVersion('v6.66.0', '6.47.0'), true);
+  assert.equal(newerVersion('6.67.0', '6.67.0'), false);
+  assert.equal(newerVersion('6.67.1', '6.67.0'), true);
+  assert.equal(newerVersion('6.66.9', '6.67.0'), false);
+  assert.equal(newerVersion('v6.67.0', '6.47.0'), true);
   assert.equal(newerVersion('7.0', '6.99.99'), true);
-  assert.equal(newerVersion('6.47', '6.66.0'), false);
+  assert.equal(newerVersion('6.47', '6.67.0'), false);
 });
