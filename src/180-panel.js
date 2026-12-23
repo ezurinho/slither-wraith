@@ -257,11 +257,77 @@
   const serverBest = node("button", "sob-mini", "best");
   serverBest.type = "button";
   serverBest.title = "Join the active server with the lowest ping";
+  const serverSave = node("button", "sob-mini", "save");
+  serverSave.type = "button";
+  serverSave.title = "Save the current server or the ip:port in the box";
+  const serverClearSaved = node("button", "sob-mini", "clear saved");
+  serverClearSaved.type = "button";
+  serverClearSaved.title = "Remove every saved server";
   const serverRow = node("div", "sob-srv-row");
   serverRow.appendChild(serverInput);
   serverRow.appendChild(serverJoin);
   serverRow.appendChild(serverAuto);
   serverRow.appendChild(serverBest);
+  const serverSavedRow = node("div", "sob-srv-row");
+  serverSavedRow.appendChild(serverSave);
+  serverSavedRow.appendChild(serverClearSaved);
+  const serverSavedBox = node("div", "sob-srv-saved");
+  function refreshSavedServers() {
+    const list = readSavedServers();
+    if (typeof serverSavedBox.replaceChildren === "function") serverSavedBox.replaceChildren();
+    else {
+      serverSavedBox.children = [];
+      serverSavedBox.innerHTML = "";
+    }
+    serverSavedBox.style.display = list.length ? "" : "none";
+    list.forEach(function (s) {
+      const row = node("div", "sob-srv-row");
+      const b = node("button", "sob-srv");
+      b.type = "button";
+      b.title = "Join saved server " + s.label;
+      b.appendChild(node("b", "", s.label));
+      b.appendChild(node("span", "", "saved"));
+      b.addEventListener("click", function () {
+        const res = joinServer(s.ip, s.po);
+        flashSaved(res.ok ? (res.live ? "server set \u00b7 next join" : res.connected ? "connecting" : "server set") : (res.reason || "no server hook"));
+        syncPanel();
+        paint();
+      });
+      const x = node("button", "sob-mini", "x");
+      x.type = "button";
+      x.title = "Remove saved server " + s.label;
+      x.addEventListener("click", function () {
+        removeSavedServer(s.label);
+        refreshSavedServers();
+        flashSaved("saved removed");
+      });
+      row.appendChild(b);
+      row.appendChild(x);
+      serverSavedBox.appendChild(row);
+    });
+  }
+  serverSave.addEventListener("click", function () {
+    let parsed = null;
+    const cur = serverLabel(window);
+    if (cur) parsed = parseServer(cur);
+    if (!parsed && S.forcedServer) parsed = parseServer(S.forcedServer);
+    if (!parsed) parsed = parseServer(serverInput.value);
+    if (!parsed) {
+      flashSaved("no server");
+      return;
+    }
+    if (saveServer(parsed.ip, parsed.po)) {
+      refreshSavedServers();
+      flashSaved("server saved");
+    } else {
+      flashSaved("bad server");
+    }
+  });
+  serverClearSaved.addEventListener("click", function () {
+    clearSavedServers();
+    refreshSavedServers();
+    flashSaved("saved cleared");
+  });
   serverJoin.addEventListener("click", function () {
     const parsed = parseServer(serverInput.value);
     if (!parsed) {
@@ -292,6 +358,15 @@
   });
   const skinNow = node("div", "sob-skin-now", "skin \u2014");
   skinNow.title = "Current skin number";
+  const skinPrevBtn = node("button", "sob-mini", "prev skin");
+  skinPrevBtn.type = "button";
+  skinPrevBtn.title = "Change to the previous skin; saved for the next run too";
+  skinPrevBtn.addEventListener("click", function () {
+    const n = skinPrev();
+    flashSaved(n >= 0 ? "skin " + n : "no skin");
+    syncPanel();
+    paint();
+  });
   const skinNextBtn = node("button", "sob-mini", "next skin");
   skinNextBtn.type = "button";
   skinNextBtn.title = "Change to the next skin; saved for the next run too";
@@ -301,6 +376,26 @@
     syncPanel();
     paint();
   });
+  const skinBtns = node("div", "sob-srv-row");
+  skinBtns.appendChild(skinPrevBtn);
+  skinBtns.appendChild(skinNextBtn);
+  const skinInput = document.createElement("input");
+  skinInput.type = "text";
+  skinInput.className = "sob-srv-input";
+  skinInput.placeholder = "skin";
+  skinInput.title = "Skin number from 0 to the game max";
+  const skinSetBtn = node("button", "sob-mini", "set");
+  skinSetBtn.type = "button";
+  skinSetBtn.title = "Set this skin number";
+  skinSetBtn.addEventListener("click", function () {
+    const n = skinSet(skinInput.value);
+    flashSaved(n >= 0 ? "skin " + n : "bad skin");
+    syncPanel();
+    paint();
+  });
+  const skinSetRow = node("div", "sob-srv-row");
+  skinSetRow.appendChild(skinInput);
+  skinSetRow.appendChild(skinSetBtn);
   const rSkin = checkRow("random skin", () => CFG.skinRandom === true, (v) => (CFG.skinRandom = v));
   rSkin.title = "Pick a random skin before each run";
   let srvAt = 0;
@@ -1039,10 +1134,14 @@
   body.appendChild(serverNow);
   body.appendChild(serverBox);
   body.appendChild(serverRow);
+  body.appendChild(serverSavedRow);
+  body.appendChild(serverSavedBox);
   body.appendChild(subSkin);
   body.appendChild(skinNow);
-  body.appendChild(skinNextBtn);
+  body.appendChild(skinBtns);
+  body.appendChild(skinSetRow);
   body.appendChild(rSkin);
+  refreshSavedServers();
   body.appendChild(runSec);
   body.appendChild(runBox);
   body.appendChild(runRate);
@@ -1119,7 +1218,7 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, subServer, serverNow, serverBox, serverRow, subSkin, skinNow, skinNextBtn, rSkin],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, subSkin, skinNow, skinBtns, skinSetRow, rSkin],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, keysSec, keysBox, keysLine, resetBtn],
@@ -1133,7 +1232,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rShotKill, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, skinNow, skinNextBtn, rSkin, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rShotKill, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverSavedRow, serverSavedBox, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 

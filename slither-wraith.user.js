@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.52.0
+// @version      6.53.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.52.0";
+  const VERSION = "6.53.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -60,6 +60,8 @@
   const HOST = (typeof location !== "undefined" && location.hostname ? location.hostname : "").replace(/^www\./, "");
   const PANEL_KEY = "sl.panel";
   const PACE_KEY = "sl.pace";
+  const SRV_KEY = "sl.srv";
+  const SRV_MAX = 8;
 
   const PRESETS = {
     safe: { caution: 1.35, hunt: false, horizonMs: 560, turnW: 3.2, boostDuty: 0.2 },
@@ -2384,6 +2386,73 @@
     return "server auto";
   }
 
+  function readSavedServers() {
+    const out = [];
+    const seen = {};
+    try {
+      const raw = localStorage.getItem(SRV_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(arr)) return out;
+      for (let i = 0; i < arr.length && out.length < SRV_MAX; i += 1) {
+        const item = arr[i];
+        const text = typeof item === "string" ? item : item && typeof item === "object" ? (item.label || (item.ip != null && item.po != null ? item.ip + ":" + item.po : "")) : "";
+        const p = parseServer(text);
+        if (!p || seen[p.label]) continue;
+        seen[p.label] = true;
+        out.push(p);
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function writeSavedServers(list) {
+    const labels = [];
+    const seen = {};
+    const arr = Array.isArray(list) ? list : [];
+    for (let i = 0; i < arr.length && labels.length < SRV_MAX; i += 1) {
+      const item = arr[i];
+      const text = typeof item === "string" ? item : item && typeof item === "object" ? (item.label || (item.ip != null && item.po != null ? item.ip + ":" + item.po : "")) : "";
+      const p = parseServer(text);
+      if (!p || seen[p.label]) continue;
+      seen[p.label] = true;
+      labels.push(p.label);
+    }
+    try {
+      if (labels.length) localStorage.setItem(SRV_KEY, JSON.stringify(labels));
+      else localStorage.removeItem(SRV_KEY);
+    } catch (e) {}
+    return labels;
+  }
+
+  function saveServer(ip, port) {
+    const p = parseServer(cleanHost(ip) + ":" + port);
+    if (!p) return false;
+    const list = readSavedServers();
+    if (!list.some(function (s) { return s.label === p.label; })) {
+      list.push(p);
+      if (list.length > SRV_MAX) list.shift();
+      writeSavedServers(list);
+    }
+    return true;
+  }
+
+  function removeSavedServer(label) {
+    const p = parseServer(label);
+    if (!p) return false;
+    const list = readSavedServers();
+    const next = list.filter(function (s) { return s.label !== p.label; });
+    if (next.length === list.length) return false;
+    writeSavedServers(next);
+    return true;
+  }
+
+  function clearSavedServers() {
+    try {
+      localStorage.removeItem(SRV_KEY);
+    } catch (e) {}
+    return true;
+  }
+
   // Skin controls: the game reads localStorage.snakercv on connect and calls
   // setSkin(slither, cv, null) while live. Skin 42 is skipped unless the 2016
   // flag is on, matching the game's own next / prev buttons.
@@ -2426,6 +2495,20 @@
   }
   function skinNext() {
     return skinApply(skinCurrent() + 1);
+  }
+  function skinPrev() {
+    const cur = skinCurrent();
+    const max = skinMax();
+    let n = cur < 0 ? max : cur - 1;
+    if (!window.gw2k16 && n === 42) n = n - 1 < 0 ? max : n - 1;
+    return skinApply(n);
+  }
+  function skinSet(n) {
+    if (n == null || String(n).trim() === "") return -1;
+    const v = Math.round(Number(n));
+    const max = skinMax();
+    if (!Number.isFinite(v) || v < 0 || v > max) return -1;
+    return skinApply(v);
   }
   function skinRandom() {
     const max = skinMax();
@@ -4328,6 +4411,8 @@
   .sob-srv-row input::placeholder{color:var(--dim)}
   .sob-srv-row input:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
   .sob-srv-row .sob-mini{flex:0 0 auto}
+  .sob-srv-row .sob-srv{flex:1;width:auto}
+  .sob-srv-saved{margin:2px 0 4px}
   .sob-keybox{margin:2px 0 6px}
   .sob-key-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:3px 0;font-size:10px;color:var(--mut)}
   .sob-key-row span{color:var(--mut)}
@@ -4776,11 +4861,77 @@
   const serverBest = node("button", "sob-mini", "best");
   serverBest.type = "button";
   serverBest.title = "Join the active server with the lowest ping";
+  const serverSave = node("button", "sob-mini", "save");
+  serverSave.type = "button";
+  serverSave.title = "Save the current server or the ip:port in the box";
+  const serverClearSaved = node("button", "sob-mini", "clear saved");
+  serverClearSaved.type = "button";
+  serverClearSaved.title = "Remove every saved server";
   const serverRow = node("div", "sob-srv-row");
   serverRow.appendChild(serverInput);
   serverRow.appendChild(serverJoin);
   serverRow.appendChild(serverAuto);
   serverRow.appendChild(serverBest);
+  const serverSavedRow = node("div", "sob-srv-row");
+  serverSavedRow.appendChild(serverSave);
+  serverSavedRow.appendChild(serverClearSaved);
+  const serverSavedBox = node("div", "sob-srv-saved");
+  function refreshSavedServers() {
+    const list = readSavedServers();
+    if (typeof serverSavedBox.replaceChildren === "function") serverSavedBox.replaceChildren();
+    else {
+      serverSavedBox.children = [];
+      serverSavedBox.innerHTML = "";
+    }
+    serverSavedBox.style.display = list.length ? "" : "none";
+    list.forEach(function (s) {
+      const row = node("div", "sob-srv-row");
+      const b = node("button", "sob-srv");
+      b.type = "button";
+      b.title = "Join saved server " + s.label;
+      b.appendChild(node("b", "", s.label));
+      b.appendChild(node("span", "", "saved"));
+      b.addEventListener("click", function () {
+        const res = joinServer(s.ip, s.po);
+        flashSaved(res.ok ? (res.live ? "server set \u00b7 next join" : res.connected ? "connecting" : "server set") : (res.reason || "no server hook"));
+        syncPanel();
+        paint();
+      });
+      const x = node("button", "sob-mini", "x");
+      x.type = "button";
+      x.title = "Remove saved server " + s.label;
+      x.addEventListener("click", function () {
+        removeSavedServer(s.label);
+        refreshSavedServers();
+        flashSaved("saved removed");
+      });
+      row.appendChild(b);
+      row.appendChild(x);
+      serverSavedBox.appendChild(row);
+    });
+  }
+  serverSave.addEventListener("click", function () {
+    let parsed = null;
+    const cur = serverLabel(window);
+    if (cur) parsed = parseServer(cur);
+    if (!parsed && S.forcedServer) parsed = parseServer(S.forcedServer);
+    if (!parsed) parsed = parseServer(serverInput.value);
+    if (!parsed) {
+      flashSaved("no server");
+      return;
+    }
+    if (saveServer(parsed.ip, parsed.po)) {
+      refreshSavedServers();
+      flashSaved("server saved");
+    } else {
+      flashSaved("bad server");
+    }
+  });
+  serverClearSaved.addEventListener("click", function () {
+    clearSavedServers();
+    refreshSavedServers();
+    flashSaved("saved cleared");
+  });
   serverJoin.addEventListener("click", function () {
     const parsed = parseServer(serverInput.value);
     if (!parsed) {
@@ -4811,6 +4962,15 @@
   });
   const skinNow = node("div", "sob-skin-now", "skin \u2014");
   skinNow.title = "Current skin number";
+  const skinPrevBtn = node("button", "sob-mini", "prev skin");
+  skinPrevBtn.type = "button";
+  skinPrevBtn.title = "Change to the previous skin; saved for the next run too";
+  skinPrevBtn.addEventListener("click", function () {
+    const n = skinPrev();
+    flashSaved(n >= 0 ? "skin " + n : "no skin");
+    syncPanel();
+    paint();
+  });
   const skinNextBtn = node("button", "sob-mini", "next skin");
   skinNextBtn.type = "button";
   skinNextBtn.title = "Change to the next skin; saved for the next run too";
@@ -4820,6 +4980,26 @@
     syncPanel();
     paint();
   });
+  const skinBtns = node("div", "sob-srv-row");
+  skinBtns.appendChild(skinPrevBtn);
+  skinBtns.appendChild(skinNextBtn);
+  const skinInput = document.createElement("input");
+  skinInput.type = "text";
+  skinInput.className = "sob-srv-input";
+  skinInput.placeholder = "skin";
+  skinInput.title = "Skin number from 0 to the game max";
+  const skinSetBtn = node("button", "sob-mini", "set");
+  skinSetBtn.type = "button";
+  skinSetBtn.title = "Set this skin number";
+  skinSetBtn.addEventListener("click", function () {
+    const n = skinSet(skinInput.value);
+    flashSaved(n >= 0 ? "skin " + n : "bad skin");
+    syncPanel();
+    paint();
+  });
+  const skinSetRow = node("div", "sob-srv-row");
+  skinSetRow.appendChild(skinInput);
+  skinSetRow.appendChild(skinSetBtn);
   const rSkin = checkRow("random skin", () => CFG.skinRandom === true, (v) => (CFG.skinRandom = v));
   rSkin.title = "Pick a random skin before each run";
   let srvAt = 0;
@@ -5558,10 +5738,14 @@
   body.appendChild(serverNow);
   body.appendChild(serverBox);
   body.appendChild(serverRow);
+  body.appendChild(serverSavedRow);
+  body.appendChild(serverSavedBox);
   body.appendChild(subSkin);
   body.appendChild(skinNow);
-  body.appendChild(skinNextBtn);
+  body.appendChild(skinBtns);
+  body.appendChild(skinSetRow);
   body.appendChild(rSkin);
+  refreshSavedServers();
   body.appendChild(runSec);
   body.appendChild(runBox);
   body.appendChild(runRate);
@@ -5638,7 +5822,7 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, subServer, serverNow, serverBox, serverRow, subSkin, skinNow, skinNextBtn, rSkin],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, subSkin, skinNow, skinBtns, skinSetRow, rSkin],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, keysSec, keysBox, keysLine, resetBtn],
@@ -5652,7 +5836,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rShotKill, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, skinNow, skinNextBtn, rSkin, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rShotKill, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverSavedRow, serverSavedBox, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 
@@ -8536,7 +8720,7 @@
     CFG: CFG,
     S: S,
     save: saveCfg,
-    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, simTurnCap: simTurnCap, applyZoom: applyZoom, safeTick: safeTick, noteError: noteError, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, wakeSupported: wakeSupported, wakeWanted: wakeWanted, wakeHeld: wakeHeld, wakeState: wakeState, syncWake: syncWake, releaseWake: releaseWake, toggleBot: toggleBot, netOutage: netOutage, netGuardStep: netGuardStep, reconnectNeeded: reconnectNeeded, reconnectState: reconnectState, reconnectTick: reconnectTick, readBudget: readBudget, flushBudget: flushBudget, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, syncPanel: syncPanel, refreshServerList: refreshServerList, applyLowGraphics: applyLowGraphics, bestServer: bestServer, keyAction: keyAction, keyFor: keyFor, setKey: setKey, resetKeys: resetKeys, normKey: normKey, keyLabel: keyLabel, keysLineText: keysLineText, keyHelpHtml: keyHelpHtml, startRebind: startRebind, cancelRebind: cancelRebind, finishRebind: finishRebind, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; }, onKeyDown: onKeyDown, onWheel: onWheel, zoomStep: zoomStep, resetZoom: resetZoom, setZoom: setZoom, zoomValue: zoomValue, takeScreenshot: takeScreenshot, serverLabel: serverLabel, serverList: serverList, parseServer: parseServer, setServer: setServer, joinServer: joinServer, clearServer: clearServer, serverNowText: serverNowText, skinNext: skinNext, skinRandom: skinRandom, skinLabel: skinLabel, skinApply: skinApply, skinCurrent: skinCurrent, skinMax: skinMax, humanTick: humanTick },
+    dbg: { loopCapLabel: loopCapLabel, loopCapReached: loopCapReached, loopState: loopState, loopLine: loopLine, fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval, boostBudget: boostBudget, boostBudgetLine: boostBudgetLine, lastDays: lastDays, lastDaysLine: lastDaysLine, paintLast14: paintLast14, weekRecap: weekRecap, weekRecapLine: weekRecapLine, weekDelta: weekDelta, weekDeltaLine: weekDeltaLine, weekDeltaClass: weekDeltaClass, paintWeek: paintWeek, weekDeltaTime: weekDeltaTime, weekDeltaBest: weekDeltaBest, deltaSpan: deltaSpan, rateKMin: rateKMin, rateHalfHour: rateHalfHour, rateLine: rateLine, bestTimeLine: bestTimeLine, surviveStats: surviveStats, surviveLine: surviveLine, kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm, minimapView: minimapView, minimapPoint: minimapPoint, sessionSummary: sessionSummary, sessionSummaryLine: sessionSummaryLine, sessionClipText: sessionClipText, runDeltaText: runDeltaText, recordsOf: recordsOf, recordsLine: recordsLine, autoRestart: autoRestartTick, parseMetaVersion: parseMetaVersion, parseSumHash: parseSumHash, sha256Hex: sha256Hex, downloadBytes: downloadBytes, saveVerifiedUpdate: saveVerifiedUpdate, parseDigest: parseDigest, utf8Bytes: utf8Bytes, utf8Text: utf8Text, expectedHashes: expectedHashes, verifyBytes: verifyBytes, readStagedUpdate: readStagedUpdate, saveStagedUpdate: saveStagedUpdate, dropStagedUpdate: dropStagedUpdate, readFailedUpdate: readFailedUpdate, markFailedUpdate: markFailedUpdate, runStagedUpdate: runStagedUpdate, stageVerifiedUpdate: stageVerifiedUpdate, paintUpdate: paintUpdate, paintUpdateFromCache: paintUpdateFromCache, readUpdateCache: readUpdateCache, saveUpdateCache: saveUpdateCache, checkUpdate: checkUpdate, newerVersion: newerVersion, goalTarget: goalTarget, goalLabelText: goalLabelText, goalCurrent: goalCurrent, resetGoalState: resetGoalState, showGoalAlert: showGoalAlert, hideGoalAlert: hideGoalAlert, paintGoal: paintGoal, simulate: simulate, simTurnCap: simTurnCap, applyZoom: applyZoom, safeTick: safeTick, noteError: noteError, dangerAt: dangerAt, headDangerAt: headDangerAt, plan: plan, ownPad: ownPad, atEdge: atEdge, grid: bodyGrid, foodGrid: foodGrid, riskOf: riskOf, autoJoin: autoJoinTick, playButton: playButton, finishRun: finishRun, perceive: perceive, ownHitAt: ownHitAt, recordKill: recordKill, showRecap: showRecap, hideRecap: hideRecap, readPanelPos: readPanelPos, writePanelPos: writePanelPos, stuckTick: stuckTick, clusterDir: clusterDir, shieldDir: shieldDir, huntAssistDir: huntAssistDir, huntAssistScore: huntAssistScore, foodAt: foodAt, foodWeight: foodWeight, exportCfg: exportCfg, importCfg: importCfg, runsCsv: runsCsv, downloadText: downloadText, insightsOf: insightsOf, statsJson: statsJson, runTimeline: runTimeline, traceInfo: traceInfo, traceHeadline: traceHeadline, traceMix: traceMix, recordTrace: recordTrace, resetTrace: resetTrace, readGoalHist: readGoalHist, recordGoalDone: recordGoalDone, goalHistLine: goalHistLine, statsLine: statsLine, copySummary: copySummary, cueTones: cueTones, playCue: playCue, goalEta: goalEta, readDaily: readDaily, writeDaily: writeDaily, recordDaily: recordDaily, recentDays: recentDays, dayStamp: dayStamp, nearInfo: nearInfo, nearHeadDist: nearHeadDist, updateBoost: updateBoost, tiltShort: tiltShort, tiltStep: tiltStep, tiltLabel: tiltLabel, tiltLine: tiltLine, haltForTilt: haltForTilt, bgSupported: bgSupported, bgPump: bgPump, bgReady: bgReady, bgKick: bgKick, startBg: startBg, stopBg: stopBg, wakeSupported: wakeSupported, wakeWanted: wakeWanted, wakeHeld: wakeHeld, wakeState: wakeState, syncWake: syncWake, releaseWake: releaseWake, toggleBot: toggleBot, netOutage: netOutage, netGuardStep: netGuardStep, reconnectNeeded: reconnectNeeded, reconnectState: reconnectState, reconnectTick: reconnectTick, readBudget: readBudget, flushBudget: flushBudget, paceAt: paceAt, paceDelta: paceDelta, paceLine: paceLine, readPace: readPace, writePace: writePace, tick: tick, paint: paint, syncPanel: syncPanel, refreshServerList: refreshServerList, refreshSavedServers: refreshSavedServers, readSavedServers: readSavedServers, writeSavedServers: writeSavedServers, saveServer: saveServer, removeSavedServer: removeSavedServer, clearSavedServers: clearSavedServers, skinPrev: skinPrev, skinSet: skinSet, applyLowGraphics: applyLowGraphics, bestServer: bestServer, keyAction: keyAction, keyFor: keyFor, setKey: setKey, resetKeys: resetKeys, normKey: normKey, keyLabel: keyLabel, keysLineText: keysLineText, keyHelpHtml: keyHelpHtml, startRebind: startRebind, cancelRebind: cancelRebind, finishRebind: finishRebind, nearRate: () => S.nearRate, setNearRate: (v) => { S.nearRate = v; }, onKeyDown: onKeyDown, onWheel: onWheel, zoomStep: zoomStep, resetZoom: resetZoom, setZoom: setZoom, zoomValue: zoomValue, takeScreenshot: takeScreenshot, serverLabel: serverLabel, serverList: serverList, parseServer: parseServer, setServer: setServer, joinServer: joinServer, clearServer: clearServer, serverNowText: serverNowText, skinNext: skinNext, skinRandom: skinRandom, skinLabel: skinLabel, skinApply: skinApply, skinCurrent: skinCurrent, skinMax: skinMax, humanTick: humanTick },
   };
 
   paint();

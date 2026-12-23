@@ -233,10 +233,10 @@ function button(app, label) {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the new helpers', () => {
-  assert.equal(VERSION, '6.52.0');
-  assert.ok(source.includes('// @version      6.52.0'));
-  assert.ok(source.includes('const VERSION = "6.52.0";'));
-  assert.ok(meta.includes('// @version      6.52.0'));
+  assert.equal(VERSION, '6.53.0');
+  assert.ok(source.includes('// @version      6.53.0'));
+  assert.ok(source.includes('const VERSION = "6.53.0";'));
+  assert.ok(meta.includes('// @version      6.53.0'));
   const app = boot();
   for (const name of ['serverList', 'parseServer', 'setServer', 'joinServer', 'clearServer', 'serverNowText', 'skinNext', 'skinRandom', 'skinLabel', 'setZoom']) {
     assert.equal(typeof app.hook.dbg[name], 'function', name + ' is exposed');

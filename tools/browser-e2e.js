@@ -1009,6 +1009,11 @@ async function main() {
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; window.__prevSos = window.sos; window.__prevBso = window.bso; window.__prevRcv = window.slither ? window.slither.rcv : undefined; window.__prevSkinRandom = h.CFG.skinRandom; window.sos = [{ ip: '1.2.3.4', po: 443, ptm: 42, ac: 120, active: true }, { ip: '5.6.7.8', po: 444, ptm: 88, ac: 64, active: true }, { ip: '9.9.9.9', po: 443, ptm: 9999999, ac: 0, active: false }]; window.bso = { ip: '1.2.3.4', po: '443' }; if (window.slither) window.slither.rcv = 12; h.CFG.skinRandom = true; h.dbg.refreshServerList(true); h.dbg.paint(); const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sub')].find((x) => x.textContent.trim() === 'server'); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
     await sleep(260);
     await shot('panel-server-1920x1080-carbon.png');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; window.__prevSrv = localStorage.getItem('sl.srv'); localStorage.setItem('sl.srv', JSON.stringify(['1.2.3.4:443', '5.6.7.8:444'])); h.dbg.refreshSavedServers(); const b = document.querySelector('.sob-body'); const s = [...document.querySelectorAll('.sob-sub')].find((x) => x.textContent.trim() === 'server'); if (s) b.scrollTop = Math.max(0, s.offsetTop - b.offsetTop - 8); })()`);
+    await sleep(220);
+    await shot('panel-saved-1920x1080-carbon.png');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (window.__prevSrv === null) localStorage.removeItem('sl.srv'); else localStorage.setItem('sl.srv', window.__prevSrv); delete window.__prevSrv; h.dbg.refreshSavedServers(); document.querySelector('.sob-body').scrollTop = 0; })()`);
+    await sleep(160);
     await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; if (window.__prevSos === undefined) delete window.sos; else window.sos = window.__prevSos; if (window.__prevBso === undefined) delete window.bso; else window.bso = window.__prevBso; if (window.slither && window.__prevRcv !== undefined) window.slither.rcv = window.__prevRcv; h.CFG.skinRandom = window.__prevSkinRandom === true; delete window.__prevSos; delete window.__prevBso; delete window.__prevRcv; delete window.__prevSkinRandom; h.dbg.paint(); document.querySelector('.sob-body').scrollTop = 0; })()`);
     await sleep(200);
     await openTab('stats');
@@ -2886,8 +2891,123 @@ async function main() {
   assert.match(keysUi.shotKill.name, /^slither-\d+\.png$/, 'a kill saves a PNG');
   assert.equal(keysUi.shotKill.href, 'data:image/png;base64,AA==');
 
+  // 10w. Saved servers and the skin picker (6.53.0).
+  const savedUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const prev = {
+      srv: localStorage.getItem('sl.srv'), sos: window.sos, bso: window.bso, playing: window.playing,
+      forceOnce: window.forceOnce, connect: window.connect, slither: window.slither,
+      rcv: window.slither ? window.slither.rcv : undefined, setSkin: window.setSkin,
+      maxSkin: window.max_skin_cv, gw: window.gw2k16, snakercv: localStorage.getItem('snakercv'),
+      wantCustom: localStorage.getItem('want_custom_skin'), forcedServer: S.forcedServer,
+    };
+    const playTab = [...document.querySelectorAll('.sob-tab')].find((b) => b.textContent === 'play');
+    if (playTab) playTab.click();
+    const calls = [];
+    let connects = 0;
+    window.playing = false;
+    window.sos = [
+      { ip: '1.2.3.4', po: 443, ptm: 42, ac: 120, active: true },
+      { ip: '5.6.7.8', po: 444, ptm: 88, ac: 64, active: true },
+    ];
+    window.bso = { ip: '1.2.3.4', po: '443' };
+    window.forceOnce = (ip, po, aa) => calls.push([ip, po, aa]);
+    window.connect = () => { connects += 1; };
+    const saveBtn = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'save');
+    const clearBtn = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'clear saved');
+    const savedBox = document.querySelector('.sob-srv-saved');
+    const savedRows = () => savedBox ? [...savedBox.querySelectorAll('.sob-srv-row')] : [];
+    const savedText = () => document.querySelector('.sob-saved') ? document.querySelector('.sob-saved').textContent : '';
+    saveBtn.click();
+    const savedOne = { store: localStorage.getItem('sl.srv'), rows: savedRows().length, text: savedText(), display: savedBox ? getComputedStyle(savedBox).display : null };
+    delete window.bso;
+    const joinBtn = savedBox ? savedBox.querySelector('.sob-srv') : null;
+    joinBtn.click();
+    const joined = { calls: calls.slice(), connects: connects, forced: S.forcedServer, text: savedText() };
+    const autoBtn = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'auto');
+    autoBtn.click();
+    const input = document.querySelector('.sob-srv-input');
+    input.value = '5.6.7.8:444';
+    saveBtn.click();
+    const savedTwo = { store: localStorage.getItem('sl.srv'), rows: savedRows().length };
+    const removeBtn = savedBox ? savedBox.querySelector('.sob-srv-row .sob-mini') : null;
+    removeBtn.click();
+    const removed = { store: localStorage.getItem('sl.srv'), rows: savedRows().length, text: savedText() };
+    clearBtn.click();
+    const cleared = { store: localStorage.getItem('sl.srv'), rows: savedRows().length, text: savedText(), display: savedBox ? getComputedStyle(savedBox).display : null };
+
+    window.max_skin_cv = 64;
+    window.gw2k16 = false;
+    window.slither = window.slither || {};
+    window.slither.rcv = 43;
+    window.setSkin = (self, cv, ca) => { self.rcv = cv; };
+    const prevBtn = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'prev skin');
+    const nextBtn = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'next skin');
+    const setBtn = [...document.querySelectorAll('.sob-panel button')].find((b) => b.textContent === 'set');
+    const skinInput = [...document.querySelectorAll('.sob-srv-input')].find((el) => el.placeholder === 'skin');
+    const skinLine = document.querySelector('.sob-skin-now');
+    prevBtn.click();
+    const skinPrev = { rcv: window.slither.rcv, text: savedText(), line: skinLine ? skinLine.textContent : '' };
+    nextBtn.click();
+    const skinNext = { rcv: window.slither.rcv, text: savedText(), line: skinLine ? skinLine.textContent : '' };
+    skinInput.value = '30';
+    setBtn.click();
+    const skinSet = { rcv: window.slither.rcv, text: savedText(), line: skinLine ? skinLine.textContent : '', store: localStorage.getItem('snakercv') };
+    skinInput.value = 'bad';
+    setBtn.click();
+    const skinBad = { rcv: window.slither.rcv, text: savedText(), line: skinLine ? skinLine.textContent : '' };
+
+    if (prev.srv === null) localStorage.removeItem('sl.srv'); else localStorage.setItem('sl.srv', prev.srv);
+    if (prev.sos === undefined) delete window.sos; else window.sos = prev.sos;
+    if (prev.bso === undefined) delete window.bso; else window.bso = prev.bso;
+    if (prev.playing === undefined) delete window.playing; else window.playing = prev.playing;
+    if (prev.forceOnce === undefined) delete window.forceOnce; else window.forceOnce = prev.forceOnce;
+    if (prev.connect === undefined) delete window.connect; else window.connect = prev.connect;
+    if (prev.setSkin === undefined) delete window.setSkin; else window.setSkin = prev.setSkin;
+    if (prev.maxSkin === undefined) delete window.max_skin_cv; else window.max_skin_cv = prev.maxSkin;
+    if (prev.gw === undefined) delete window.gw2k16; else window.gw2k16 = prev.gw;
+    if (prev.slither === undefined) delete window.slither; else { window.slither = prev.slither; if (prev.rcv !== undefined) window.slither.rcv = prev.rcv; }
+    if (prev.snakercv === null) localStorage.removeItem('snakercv'); else localStorage.setItem('snakercv', prev.snakercv);
+    if (prev.wantCustom === null) localStorage.removeItem('want_custom_skin'); else localStorage.setItem('want_custom_skin', prev.wantCustom);
+    S.forcedServer = prev.forcedServer;
+    h.save();
+    h.dbg.refreshSavedServers();
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    return { savedOne, joined, savedTwo, removed, cleared, skinPrev, skinNext, skinSet, skinBad };
+  })()`);
+  assert.deepEqual(JSON.parse(savedUi.savedOne.store), ['1.2.3.4:443'], 'save stores the current server');
+  assert.equal(savedUi.savedOne.rows, 1, 'the saved row shows');
+  assert.equal(savedUi.savedOne.text, 'server saved');
+  assert.notEqual(savedUi.savedOne.display, 'none');
+  assert.deepEqual(savedUi.joined.calls, [['1.2.3.4', 443, null]], 'a saved row joins its server');
+  assert.equal(savedUi.joined.forced, '1.2.3.4:443');
+  assert.match(savedUi.joined.text, /connecting|server set/);
+  assert.deepEqual(JSON.parse(savedUi.savedTwo.store), ['1.2.3.4:443', '5.6.7.8:444'], 'the typed server saves too');
+  assert.equal(savedUi.savedTwo.rows, 2);
+  assert.deepEqual(JSON.parse(savedUi.removed.store), ['5.6.7.8:444'], 'the x button removes one saved server');
+  assert.equal(savedUi.removed.rows, 1);
+  assert.equal(savedUi.removed.text, 'saved removed');
+  assert.equal(savedUi.cleared.store, null, 'clear saved removes the list');
+  assert.equal(savedUi.cleared.rows, 0);
+  assert.equal(savedUi.cleared.text, 'saved cleared');
+  assert.equal(savedUi.cleared.display, 'none', 'the saved box hides when empty');
+  assert.equal(savedUi.skinPrev.rcv, 41, 'prev skin skips 42');
+  assert.equal(savedUi.skinPrev.text, 'skin 41');
+  assert.equal(savedUi.skinPrev.line, 'skin 41');
+  assert.equal(savedUi.skinNext.rcv, 43, 'next skin skips 42');
+  assert.equal(savedUi.skinNext.text, 'skin 43');
+  assert.equal(savedUi.skinSet.rcv, 30, 'the skin input sets a skin');
+  assert.equal(savedUi.skinSet.text, 'skin 30');
+  assert.equal(savedUi.skinSet.line, 'skin 30');
+  assert.equal(savedUi.skinSet.store, '30');
+  assert.equal(savedUi.skinBad.rcv, 30, 'a bad skin leaves the skin alone');
+  assert.equal(savedUi.skinBad.text, 'bad skin');
+  assert.equal(savedUi.skinBad.line, 'skin 30');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();
