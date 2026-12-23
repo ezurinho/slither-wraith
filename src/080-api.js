@@ -743,6 +743,13 @@
     return cosmeticApply(-1);
   }
 
+  function cosmeticRandom() {
+    const list = cosmeticUnlocked();
+    if (!list.length) return cosmeticApply(-1);
+    const idx = Math.min(list.length - 1, Math.max(0, Math.floor(Math.random() * list.length)));
+    return cosmeticApply(list[idx]);
+  }
+
   function cosmeticLabel() {
     const v = cosmeticCurrent();
     if (v < 0) return "cosmetic none";

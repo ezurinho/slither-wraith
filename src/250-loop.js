@@ -103,10 +103,18 @@
     const t = now();
     applyZoom();
     applyBackground();
-    if (window.playing === true || S.alive) S.skinRolled = false;
-    else if (CFG.skinRandom && !S.skinRolled) {
-      S.skinRolled = true;
-      skinRandom();
+    if (window.playing === true || S.alive) {
+      S.skinRolled = false;
+      S.cosmeticRolled = false;
+    } else {
+      if (CFG.skinRandom && !S.skinRolled) {
+        S.skinRolled = true;
+        skinRandom();
+      }
+      if (CFG.cosmeticRandom && !S.cosmeticRolled) {
+        S.cosmeticRolled = true;
+        cosmeticRandom();
+      }
     }
     hookSocket(t);
     const reconnecting = reconnectTick(t);

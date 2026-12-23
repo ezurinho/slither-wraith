@@ -153,8 +153,8 @@ function walk(rootEl, cls, out) {
 }
 
 test('6.29 source contract: kill pace helpers, session line and reduced motion', () => {
-  assert.match(source, /\/\/ @version\s+6.62.0/);
-  assert.match(source, /const VERSION = "6.62.0";/);
+  assert.match(source, /\/\/ @version\s+6.63.0/);
+  assert.match(source, /const VERSION = "6.63.0";/);
   assert.match(source, /function kpm\(kills, ms\) \{/);
   assert.match(source, /function kpmLine\(kills, ms\) \{/);
   assert.match(source, /kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm,/);

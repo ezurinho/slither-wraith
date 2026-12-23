@@ -118,10 +118,10 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    (off), `break timer`, `shot on death` (off), `shot on kill` (off),
    `shot on best` (off), `shot on champion` (off),
    `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
-   `auto join`, `auto restart`, `champion continue` (on), `champion message` row (advanced: `.sob-champ-msg` with `.sob-champ-input`, `save message` and `clear message`; saves `championMsg` and fills `#victory` / `window.victory` on a win), `auto reconnect` (on), `background play` (on),
+   `auto join`, `auto restart`, `champion continue` (on), `champion message` row (advanced: `.sob-champ-msg` with `.sob-champ-input`, `save message` and `clear message`; saves `championMsg` and fills `#victory` / `window.victory` on a win; when empty, text typed by hand in the box is kept), `auto reconnect` (on), `background play` (on),
    `keep awake` (off), `hud` (on), `radar`, `minimap`,
    `danger alert` (on), `session goal` (on), `stop at goal` (off, `CFG.stopAtGoal`), `edge guard`, `lag guard`,
-   `low graphics` (off), `net guard` (on), `anti-stuck`, `food cluster`,
+   `low graphics` (off, writes `qual`, `want_quality`, `high_quality`, `gla`, `qsm` and `wdfg`), `net guard` (on), `anti-stuck`, `food cluster`,
    `spawn shield`. Toggling a non-steering row keeps the play preset; the
    boost, boost guard, farm boost and hunt rows still mark it `custom`. The play
    header carries the **test sound**
@@ -145,7 +145,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    next server on the menu, on the clipboard (`copied` / `no server`), and
    each saved row (`.sob-srv-saved`) joins or removes one server. The
    **best on join** row picks the active, non-tainted server with the lowest
-   ping before each auto join or auto restart; a server picked by hand is kept. IPv6
+   ping before each auto join, auto restart or auto reconnect; a server picked
+   by hand is kept. IPv6
    servers show with brackets, like `[2001:db8::1]:443`, in the pill, list,
    forced line and saved list. The **skin** card
    (`.sob-skin-now`) shows the current skin, the `prev skin` and `next skin`
@@ -156,7 +157,10 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    card (`.sob-sub` `cosmetic`, `.sob-skin-now`) shows the current accessory
    and adds `prev cosmetic`, `next cosmetic` and `none`. It cycles the
    unlocked items from `window.actco` and `window.accessories`, writes
-   `localStorage.cosmetic` and sets `slither.accessory` while live.
+   `localStorage.cosmetic` and sets `slither.accessory` while live. The
+   `random cosmetic` row (`cosmeticRandom`, off by default, title `Pick a
+   random unlocked cosmetic before each run`) picks one unlocked item before
+   each run.
    The **background** card (`.sob-sub` `background`, `.sob-skin-now`,
    `.sob-srv-row`) shows `background game` or the chosen color and adds
    `game`, `black`, `slate`, `navy`, `moss` and a `custom` row with a color
@@ -282,9 +286,9 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `netGuard` | `true` | game socket quiet for more than 250 ms: pad grows 25%, boost stops, hunts and clusters are skipped for 15 s |
 | `bgPlay` | `true` | hidden tab keeps playing: a worker (or game socket) pumps `oef` with `no_raf` and ticks the bot |
 | `autoReconnect` | `true` | when the game socket drops while live, call the game `connect()` again after 1.5-3 s, at most 3 tries in 60 s, then try again in the next minute |
-| `autoBestServer` | `false` | before each auto join or auto restart, force the active server with the lowest ping from `window.sos`; a forced server is kept |
+| `autoBestServer` | `false` | before each auto join, auto restart or auto reconnect, force the active server with the lowest ping from `window.sos`; a forced server is kept |
 | `autoChampion` | `true` | on the champion screen, press the game's Save Message button after 1.2-2.4 s so full auto keeps going; off leaves the screen alone; only `false` turns it off |
-| `championMsg` | `""` | short message (single line, up to 140 chars, control chars and extra spaces cleaned) filled into the game Save Message box (`#victory` / `window.victory`) on a win; reset defaults clears it |
+| `championMsg` | `""` | short message (single line, up to 140 chars, control chars and extra spaces cleaned) filled into the game Save Message box (`#victory` / `window.victory`) on a win; when empty, text typed by hand in the box is kept when Save Message is pressed; reset defaults clears it |
 | `keepAwake` | `false` | hold a screen wake lock while the bot runs (needs HTTPS and a visible tab) |
 | `zoom` | `1` | game view scale 0.5-1.5 relative to the game zoom for the current length (slider 0.50x-1.50x, wheel, `z` / `x` / `c`); 1 leaves the game scale alone and snaps back to the game target, any other value writes `window.gsc` and `window.desired_gsc` every frame |
 | `uiScale` | `1` | scale 0.8-1.4 for the panel, HUD, stats strip, chip, recap and goal toast (slider 0.80x-1.40x); 1 leaves the styles alone |
@@ -297,7 +301,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `autoShotChampion` | `false` | save one PNG when the champion screen shows (one shot per win); only `true` turns it on |
 | `bg` | `game` | `game` keeps the game background pattern; `black`, `slate`, `navy`, `moss` or `#rrggbb` paint the game view through `window.bgp2` |
 | `skinRandom` | `false` | pick a random skin before each run |
-| `lowGraphics` | `false` | use the game's own low quality mode (`localStorage.qual`, `window.want_quality`, `window.high_quality`); off leaves the game quality alone |
+| `cosmeticRandom` | `false` | pick a random unlocked cosmetic before each run (`window.actco` list) |
+| `lowGraphics` | `false` | use the game's own low quality mode (`localStorage.qual`, `window.want_quality`, `window.high_quality`, `window.gla`, `window.qsm`, `window.wdfg`); turning it off puts the quality values back and leaves the game quality alone when it was never on |
 | `keys` | defaults | map of action to key: `log` F6, `panel` F7, `bot` F8, `boost` F9, `stop` F10, `shot` p, `zoomIn` z, `zoomOut` x, `zoomReset` c |
 | `hud` | `true` | show the HUD; off hides only the HUD, never the stats strip or the radar/minimap switches |
 | `antiStuck` / `stuckMs` / `stuckHoldMs` | `true` / `1200` / `1800` | no net progress past `stuckMs` locks one escape heading for `stuckHoldMs` and stops boost |
@@ -328,13 +333,13 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `sl.pace` | `{ len, ms, pts: [[elapsedMs, len], ...] }` timeline of the best saved run, one sample every 2 s; cleared by reset lifetime |
 | `sl.srv` | array of up to 8 saved server labels (`ip:port` or `[ipv6]:port`); junk and duplicates are dropped on load; reset defaults keeps it |
 | `sl.name` | saved player name (up to 24 chars); filled into the game `#nick` box on boot; reset defaults keeps it |
-| `cosmetic` | the game's own cosmetic index (`-1` none, `0-31` accessory); the cosmetic card writes it |
+| `cosmetic` | the game's own cosmetic index (`-1` none, `0-31` accessory); the cosmetic card and the `random cosmetic` row write it |
 
 ## tests
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 449 unit tests
+npm run check          # syntax, version sync, 461 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -360,7 +365,9 @@ guard, the champion screen, team mode, the reset panel button, the real Play
 button, the joining state, the code entry guard, the champion message, the
 champion win record, the champion cue, the reset row, stop at goal, the copy
 server button, the kill cue, the real server list refresh and the stale
-champion message fix.
+champion message fix. It also checks the full low graphics state (`gla`,
+`qsm` and `wdfg`), the hand typed champion message, the random cosmetic row
+and the best server before an auto reconnect.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

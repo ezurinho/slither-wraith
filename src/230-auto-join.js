@@ -280,7 +280,7 @@
       S.champAt = t + 800;
       return true;
     }
-    applyChampionMsg(window);
+    if (normChampionMsg(CFG.championMsg)) applyChampionMsg(window);
     S.champAt = t + 3000;
     try { b.click(); } catch (e) {
       try { b.onclick(); } catch (e2) { /* no button */ }

@@ -493,6 +493,7 @@
     c.autoShotChampion = c.autoShotChampion === true;
     c.bg = normBg(c.bg);
     c.skinRandom = c.skinRandom === true;
+    c.cosmeticRandom = c.cosmeticRandom === true;
     c.lowGraphics = c.lowGraphics === true;
     c.warnAlert = c.warnAlert !== false;
     c.edgeGuard = c.edgeGuard !== false;

@@ -40,7 +40,7 @@ test('the userscript carries ' + VERSION + ' and wires the copy button', () => {
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));
-  assert.equal(VERSION, '6.62.0');
+  assert.equal(VERSION, '6.63.0');
   assert.ok(source.includes('const sessCopy = node("button", "sob-mini sob-sesscopy", "copy");'));
   assert.ok(source.includes('sessCopy.addEventListener("click"'));
   assert.ok(source.includes('sessionClipText: sessionClipText'));
