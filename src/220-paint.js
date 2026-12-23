@@ -371,6 +371,7 @@
   }
 
   function drawMinimap() {
+    if (CFG.hud === false) return;
     const dpr = window.devicePixelRatio || 1;
     const size = 140;
     if (minimap.width !== Math.round(size * dpr)) {
@@ -436,6 +437,7 @@
   // centre turned to the cursor heading, enemies are amber dots that turn red
   // inside 320 px, food is a dim field of pixels. Scale follows senseRadius.
   function drawRadar() {
+    if (CFG.hud === false) return;
     const dpr = window.devicePixelRatio || 1;
     const w = radar.clientWidth || 198;
     const h = 104;
@@ -996,11 +998,29 @@
     }
 
     const inMenu = window.playing === false;
+    const waiting = !inMenu && !window.slither;
     dGame.textContent = "game " + (inMenu ? "menu" : window.slither ? "live" : "waiting");
-    if (inMenu && CFG.autoJoin && CFG.enabled && !S.halted && S.wasLive && S.joinAt) {
-      dGame.textContent = "game menu · join " + Math.max(0, (S.joinAt - now()) / 1000).toFixed(1) + "s";
+    const waitAt = S.joinAt || S.restartAt;
+    if (inMenu && CFG.enabled && !S.halted && waitAt) {
+      dGame.textContent = "game menu · join " + Math.max(0, (waitAt - now()) / 1000).toFixed(1) + "s";
     }
-    dGame.className = inMenu ? "warn" : "ok";
+    dGame.className = inMenu || waiting ? "warn" : "ok";
+    const srv = serverLabel(window);
+    if (srv && window.playing !== false) {
+      dServer.textContent = "server " + srv;
+      dServer.style.display = "";
+      dServer.className = "";
+    } else {
+      dServer.style.display = "none";
+    }
+    const zNow = zoomValue(CFG.zoom);
+    if (Math.abs(zNow - 1) > 0.001) {
+      dZoom.textContent = "zoom " + zNow.toFixed(2) + "x";
+      dZoom.style.display = "";
+      dZoom.className = "";
+    } else {
+      dZoom.style.display = "none";
+    }
     dRun.textContent = S.halted ? "halted" : "run ok";
     dRun.className = S.halted ? "bad" : "ok";
     if (CFG.radar) drawRadar();

@@ -151,6 +151,8 @@
     rSound._box.checked = !!CFG.sound;
     rBreaks._box.checked = !!CFG.breaks;
     rStats._box.checked = !!CFG.stats;
+    rHud._box.checked = CFG.hud !== false;
+    rWheel._box.checked = CFG.wheelZoom !== false;
     rRadar._box.checked = !!CFG.radar;
     rWarn._box.checked = !!CFG.warnAlert;
     rSessGoal._box.checked = CFG.sessionGoal !== false;
@@ -193,14 +195,14 @@
   function applyVisibility() {
     const show = panel.style.display !== "none";
     panel.style.display = show ? "block" : "none";
-    // The HUD has its own switches (radar, minimap, gauges). The stats strip
-    // toggle only hides the strip; closing the panel must not hide the live
-    // numbers, and the chip is the way back in.
-    hud.style.display = "block";
+    // The HUD has its own switches (hud, radar, minimap, gauges). The stats
+    // strip toggle only hides the strip; closing the panel must not hide the
+    // live numbers, and the chip is the way back in.
+    hud.style.display = CFG.hud !== false ? "block" : "none";
     radar.style.display = CFG.radar ? "block" : "none";
     stats.style.display = CFG.stats ? "flex" : "none";
     chip.style.display = show ? "none" : "flex";
-    chip.textContent = "wraith";
+    chip.textContent = CFG.human && CFG.human.stealth ? "\u00b7" : "wraith";
   }
 
   function togglePanel(force) {
@@ -243,7 +245,7 @@
 
   let drag = null;
   head.addEventListener("pointerdown", function (e) {
-    if (e.target === pClose || e.target === pTheme) return;
+    if (e.target === pClose || e.target === pTheme || e.target === pMode) return;
     const r = panel.getBoundingClientRect();
     drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
     try { if (head.setPointerCapture) head.setPointerCapture(e.pointerId); } catch (e2) {}

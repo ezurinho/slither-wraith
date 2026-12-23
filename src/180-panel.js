@@ -129,13 +129,21 @@
   const dGame = node("span", "", "game —");
   const dInj = node("span", "ok", "inject ok");
   const dRun = node("span", "ok", "run ok");
+  const dServer = node("span", "", "server");
+  dServer.style.display = "none";
+  dServer.title = "Game server address from the game's server list";
   const dWall = node("span", "", "wall \u2014");
   dWall.style.display = "none";
   dWall.title = "Distance to the arena wall; it kills on contact";
+  const dZoom = node("span", "", "zoom");
+  dZoom.style.display = "none";
+  dZoom.title = "View zoom is not 1.00x; z / x / c or the mouse wheel changes it";
   diag.appendChild(dGame);
   diag.appendChild(dInj);
   diag.appendChild(dRun);
+  diag.appendChild(dServer);
   diag.appendChild(dWall);
+  diag.appendChild(dZoom);
   const dEdge = node("span", "", "edge guard");
   dEdge.style.display = "none";
   dEdge.title = "Within 6% of the arena radius: steering is forced inward and boost stops";
@@ -200,7 +208,15 @@
   soundTest.addEventListener("click", function () {
     flashSaved(playCue("goal", true) ? "cue played" : "no audio");
   });
+  soundTest.style.marginLeft = "auto";
   playSec.appendChild(soundTest);
+  const shotBtn = node("button", "sob-mini", "screenshot");
+  shotBtn.type = "button";
+  shotBtn.title = "Save the game canvas as a PNG file";
+  shotBtn.addEventListener("click", function () {
+    flashSaved(takeScreenshot() ? "screenshot" : "no screenshot");
+  });
+  playSec.appendChild(shotBtn);
   const rBoost = checkRow("boost", () => CFG.boost, (v) => (CFG.boost = v));
   const rBoostGuard = checkRow("boost guard", () => CFG.boostGuard, (v) => (CFG.boostGuard = v));
   rBoostGuard.title = "Hold boost back while the nearest enemy head is inside the boost gap; an escape boost still runs";
@@ -225,6 +241,8 @@
   sTiltMax.title = "How many short runs in a row stop full auto; a run at or above the short-run length resets the streak";
   const rJoin = checkRow("auto join", () => CFG.autoJoin, (v) => (CFG.autoJoin = v));
   rJoin.title = "After a death, press Play Again once after a short random wait";
+  const rHud = checkRow("hud", () => CFG.hud !== false, (v) => (CFG.hud = v));
+  rHud.title = "Show the HUD: state, size, sparkline, radar, minimap and gauges";
   const rRadar = checkRow("radar", () => CFG.radar, (v) => (CFG.radar = v));
   rRadar.title = "Threat radar in the HUD: you in the centre, enemies and food around you";
   const rMinimap = checkRow("minimap", () => CFG.minimap !== false, (v) => (CFG.minimap = v));
@@ -698,6 +716,15 @@
   sClear.title = "Extra pad around the head in the body and wall model; the turn radius still wins when it is larger";
   const sZoom = slider("zoom", 0.5, 1.5, 0.05, () => CFG.zoom, (v) => (CFG.zoom = v), (v) => v.toFixed(2) + "x");
   sZoom.title = "Game view zoom: 1.00x is the game default; lower sees more, higher sees closer";
+  const rWheel = checkRow("wheel zoom", () => CFG.wheelZoom !== false, (v) => (CFG.wheelZoom = v));
+  rWheel.title = "Use the mouse wheel over the game to change the view zoom; z / x / c also work";
+  const zoomReset = node("button", "sob-mini", "reset zoom");
+  zoomReset.type = "button";
+  zoomReset.title = "Set the view zoom back to 1.00x";
+  zoomReset.addEventListener("click", function () {
+    resetZoom();
+  });
+  tuneSec.appendChild(zoomReset);
   const sBoostGap = slider("boost gap", 100, 600, 10, () => CFG.boostSafe, (v) => (CFG.boostSafe = v), (v) => Math.round(v) + " px");
   sBoostGap.title = "Nearest enemy head distance below which boost guard holds a boost back";
   const sBoostDuty = slider("boost duty", 5, 100, 1, () => CFG.boostDuty * 100, (v) => (CFG.boostDuty = v / 100), (v) => Math.round(v) + "%");
@@ -759,13 +786,16 @@
     }
   });
 
+  const keysLine = node("div", "sob-focus sob-keys", "keys \u00b7 f6 log \u00b7 f7 panel \u00b7 f8 start/stop \u00b7 f9 boost \u00b7 f10 stop now \u00b7 p screenshot \u00b7 z/x/c zoom \u00b7 wheel zoom");
+  keysLine.title = "Keyboard shortcuts and the mouse wheel zoom";
+
   const saved = node("div", "sob-saved", "");
   saved.setAttribute("role", "status");
   saved.setAttribute("aria-live", "polite");
   const foot = node("div", "sob-foot");
   foot.innerHTML =
     "<b>f6</b> log &nbsp; <b>f7</b> panel &nbsp; <b>f8</b> start/stop<br>" +
-    "<b>f9</b> boost &nbsp; <b>f10</b> stop now<br>" +
+    "<b>f9</b> boost &nbsp; <b>f10</b> stop now &nbsp; <b>p</b> shot &nbsp; <b>z/x/c</b> zoom<br>" +
     '<span id="sob-session">session 0:00</span> &nbsp; ' +
     '<a id="sob-upd" class="sob-upd-pill" data-state="idle" style="display:none" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener noreferrer" aria-label="Check for updates on GitHub" title="Check GitHub for a newer version"><span class="sob-upd-dot" aria-hidden="true"></span><span id="sob-upd-label">check update</span></a> ' +
     '<a id="sob-upd-get" class="sob-upd-get" target="_blank" rel="noopener noreferrer" hidden></a>' +
@@ -807,6 +837,7 @@
   body.appendChild(rWarn);
   body.appendChild(rSessGoal);
   body.appendChild(subHud);
+  body.appendChild(rHud);
   body.appendChild(rRadar);
   body.appendChild(rMinimap);
   body.appendChild(rStats);
@@ -855,6 +886,7 @@
   body.appendChild(sTurn);
   body.appendChild(sClear);
   body.appendChild(sZoom);
+  body.appendChild(rWheel);
   body.appendChild(sBoostGap);
   body.appendChild(sBoostDuty);
   body.appendChild(sBoostMin);
@@ -877,6 +909,7 @@
   body.appendChild(traceMixLine);
   body.appendChild(cfgSec);
   body.appendChild(cfgIo);
+  body.appendChild(keysLine);
   body.appendChild(resetBtn);
   body.appendChild(saved);
   body.appendChild(foot);
@@ -884,10 +917,10 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rRadar, rMinimap, rStats, rSound, rBreaks],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
-    tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
-    config: [cfgSec, cfgIo, resetBtn],
+    tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
+    config: [cfgSec, cfgIo, keysLine, resetBtn],
   };
   Object.keys(TAB_OF).forEach(function (id) {
     TAB_OF[id].forEach(function (el) {
@@ -898,7 +931,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, resetBtn].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, keysLine, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 

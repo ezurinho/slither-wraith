@@ -138,7 +138,10 @@
 
   function autoJoinTick(t) {
     if (window.playing !== false) {
-      if (window.playing === true || window.slither) S.wasLive = true;
+      if (window.playing === true || window.slither) {
+        S.wasLive = true;
+        S.everLive = true;
+      }
       S.joinAt = 0;
       S.backoffMs = 0;
       return false;

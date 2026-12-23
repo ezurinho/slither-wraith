@@ -451,10 +451,12 @@
     c.theme = normTheme(c.theme);
     c.mode = normMode(c.mode);
     c.stats = c.stats !== false;
+    c.hud = c.hud !== false;
     c.radar = c.radar !== false;
     c.sound = c.sound === true;
     num("soundVol", 0, 1);
     num("zoom", 0.5, 1.5);
+    c.wheelZoom = c.wheelZoom !== false;
     c.warnAlert = c.warnAlert !== false;
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;

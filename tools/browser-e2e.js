@@ -1010,6 +1010,11 @@ async function main() {
     await shot('panel-stats-1920x1080-carbon.png');
     await openTab('tune');
     await shot('panel-tune-1920x1080-carbon.png');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; window.bso = { ip: '1.2.3.4', po: '443' }; h.dbg.zoomStep(-0.15); h.dbg.paint(); })()`);
+    await sleep(260);
+    await shot('panel-zoom-1920x1080-carbon.png');
+    await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; delete window.bso; h.dbg.resetZoom(); h.dbg.paint(); })()`);
+    await sleep(160);
     await openTab('config');
     await shot('panel-config-1920x1080-carbon.png');
     await openTab('tune');
@@ -2404,8 +2409,156 @@ async function main() {
   const off = await evaluate(`getComputedStyle(document.querySelector('.sob-radar')).display`);
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
+  // 10t. Zoom controls, screenshot, server pill, HUD toggle, join countdown and
+  // break timer (6.50.0). The screenshot uses a stub canvas and anchor so no
+  // file is written to the disk.
+  const toolsUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const CFG = h.CFG; const S = h.S;
+    const prev = {
+      zoom: CFG.zoom, wheelZoom: CFG.wheelZoom, hud: CFG.hud, breaks: CFG.breaks, preset: CFG.preset,
+      playing: window.playing, bso: window.bso, joinAt: S.joinAt, restartAt: S.restartAt,
+      wasLive: S.wasLive, fullAuto: CFG.fullAuto, autoJoin: CFG.autoJoin, autoRestart: CFG.autoRestart,
+      enabled: CFG.enabled, halted: S.halted, sessionEnd: S.sessionEnd, sessionStart: S.sessionStart,
+      breakUntil: S.breakUntil, state: S.state, kind: S.kind, playedMs: S.playedMs,
+      gsc: window.gsc, desired: window.desired_gsc, sess: localStorage.getItem('sl.sess'),
+    };
+    const diag = document.querySelector('.sob-diag');
+    const hud = document.querySelector('.sob-hud');
+    const stats = document.querySelector('.sob-stats');
+    const panel = document.querySelector('.sob-panel');
+    const pill = (re) => [...diag.querySelectorAll('span')].find((s) => re.test(s.textContent));
+    CFG.zoom = 1; CFG.wheelZoom = true; S.zoomApplied = false;
+    document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
+    h.dbg.applyZoom();
+    const wheelIn = { zoom: CFG.zoom, gsc: window.gsc, desired: window.desired_gsc };
+    document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
+    h.dbg.applyZoom();
+    const wheelOut = { zoom: CFG.zoom, gsc: window.gsc };
+    panel.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
+    const wheelPanel = CFG.zoom;
+    const key = (k, target) => (target || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    key('z');
+    const keyIn = CFG.zoom;
+    key('x');
+    const keyOut = CFG.zoom;
+    key('z'); key('z');
+    key('c');
+    const keyReset = CFG.zoom;
+    const box = document.querySelector('.sob-io');
+    const boostBefore = CFG.boost;
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, cancelable: true }));
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'F9', bubbles: true, cancelable: true }));
+    const typing = { zoom: CFG.zoom, boost: CFG.boost, boostBefore };
+    CFG.zoom = 0.8; h.dbg.applyZoom(); h.dbg.paint();
+    const zPill = pill(/^zoom /);
+    const zoomPill = zPill ? { text: zPill.textContent, display: zPill.style.display } : null;
+    CFG.zoom = 1; h.dbg.applyZoom(); h.dbg.paint();
+    const zPillOff = pill(/^zoom /);
+    const origMc = window.mc;
+    const origCreate = document.createElement.bind(document);
+    let shotAnchor = null;
+    window.mc = { toDataURL: () => 'data:image/png;base64,AA==' };
+    document.createElement = function (tag) {
+      const el = origCreate(tag);
+      if (String(tag).toLowerCase() === 'a') el.click = function () { shotAnchor = el; };
+      return el;
+    };
+    const shotOk = h.dbg.takeScreenshot();
+    const shot = { ok: shotOk, name: shotAnchor ? shotAnchor.download : '', href: shotAnchor ? shotAnchor.href : '' };
+    window.mc = { toDataURL: () => { throw new Error('tainted'); } };
+    const shotFail = h.dbg.takeScreenshot();
+    window.mc = origMc;
+    document.createElement = origCreate;
+    window.bso = { ip: '1.2.3.4', po: '443' };
+    h.dbg.paint();
+    const sPill = pill(/^server /);
+    const serverOn = sPill ? { text: sPill.textContent, display: sPill.style.display } : null;
+    delete window.bso;
+    h.dbg.paint();
+    const sPillOff = pill(/^server /);
+    const hudRow = [...document.querySelectorAll('.sob-row')].find((r) => /^hud$/i.test(r.textContent.trim()));
+    const hudBox = hudRow.querySelector('input');
+    hudBox.click();
+    const hudOff = { hud: hud.style.display, stats: stats.style.display, cfg: CFG.hud };
+    hudBox.click();
+    const hudOn = { hud: hud.style.display, stats: stats.style.display, cfg: CFG.hud };
+    window.playing = false; window.connecting = false;
+    CFG.enabled = true; CFG.fullAuto = true; CFG.autoJoin = true; CFG.autoRestart = true; S.halted = false; S.wasLive = false;
+    S.joinAt = performance.now() + 2000; S.restartAt = 0;
+    h.dbg.paint();
+    const joinPill = pill(/^game /);
+    const joinText = joinPill ? joinPill.textContent : '';
+    S.joinAt = 0; S.restartAt = performance.now() + 1500;
+    h.dbg.paint();
+    const restartText = joinPill ? joinPill.textContent : '';
+    S.joinAt = 0; S.restartAt = 0;
+    localStorage.removeItem('sl.sess');
+    S.playedMs = 0;
+    CFG.breaks = false;
+    S.sessionStart = Date.now(); S.sessionEnd = Date.now() - 1000; S.breakUntil = 0; S.state = 'FEED'; S.kind = 'on';
+    const breakOff = h.dbg.humanTick(performance.now(), 0.016);
+    const breakOffState = S.state;
+    CFG.breaks = true;
+    S.sessionStart = Date.now(); S.sessionEnd = Date.now() - 1000; S.breakUntil = 0;
+    const breakOn = h.dbg.humanTick(performance.now(), 0.016);
+    const breakOnState = S.state;
+    CFG.breaks = false;
+    const breakResume = h.dbg.humanTick(performance.now(), 0.016);
+    const breakResumeUntil = S.breakUntil;
+    CFG.zoom = prev.zoom; CFG.wheelZoom = prev.wheelZoom; CFG.hud = prev.hud; CFG.breaks = prev.breaks; CFG.preset = prev.preset;
+    CFG.fullAuto = prev.fullAuto; CFG.autoJoin = prev.autoJoin; CFG.autoRestart = prev.autoRestart; CFG.enabled = prev.enabled;
+    S.halted = prev.halted; S.joinAt = prev.joinAt; S.restartAt = prev.restartAt; S.wasLive = prev.wasLive;
+    S.sessionEnd = prev.sessionEnd; S.sessionStart = prev.sessionStart; S.breakUntil = prev.breakUntil;
+    S.state = prev.state; S.kind = prev.kind; S.playedMs = prev.playedMs;
+    if (prev.bso === undefined) delete window.bso; else window.bso = prev.bso;
+    if (prev.playing === undefined) delete window.playing; else window.playing = prev.playing;
+    if (prev.sess === null) localStorage.removeItem('sl.sess'); else localStorage.setItem('sl.sess', prev.sess);
+    S.zoomApplied = false;
+    if (prev.gsc === undefined) delete window.gsc; else window.gsc = prev.gsc;
+    if (prev.desired === undefined) delete window.desired_gsc; else window.desired_gsc = prev.desired;
+    h.save();
+    h.dbg.paint();
+    return { wheelIn, wheelOut, wheelPanel, keyIn, keyOut, keyReset, typing, zoomPill, zPillOff: zPillOff ? zPillOff.style.display : '', shot, shotFail, serverOn, sPillOff: sPillOff ? sPillOff.style.display : '', hudOff, hudOn, joinText, restartText, breakOff, breakOffState, breakOn, breakOnState, breakResume, breakResumeUntil };
+  })()`);
+  assert.equal(toolsUi.wheelIn.zoom, 1.05, 'wheel up zooms in');
+  assert.equal(toolsUi.wheelIn.gsc, 1.05);
+  assert.equal(toolsUi.wheelIn.desired, 1.05);
+  assert.equal(toolsUi.wheelOut.zoom, 1, 'wheel down zooms out');
+  assert.equal(toolsUi.wheelOut.gsc, 1);
+  assert.equal(toolsUi.wheelPanel, 1, 'the wheel over the panel is ignored');
+  assert.equal(toolsUi.keyIn, 1.05, 'z zooms in');
+  assert.equal(toolsUi.keyOut, 1, 'x zooms out');
+  assert.equal(toolsUi.keyReset, 1, 'c resets the zoom');
+  assert.equal(toolsUi.typing.zoom, 1, 'typing in the config box ignores zoom keys');
+  assert.equal(toolsUi.typing.boost, toolsUi.typing.boostBefore, 'typing in the config box ignores F9');
+  assert.equal(toolsUi.zoomPill.text, 'zoom 0.80x');
+  assert.notEqual(toolsUi.zoomPill.display, 'none');
+  assert.equal(toolsUi.zPillOff, 'none');
+  assert.equal(toolsUi.shot.ok, true, 'the screenshot captures the canvas');
+  assert.match(toolsUi.shot.name, /^slither-\d+\.png$/);
+  assert.equal(toolsUi.shot.href, 'data:image/png;base64,AA==');
+  assert.equal(toolsUi.shotFail, false, 'a tainted canvas fails closed');
+  assert.equal(toolsUi.serverOn.text, 'server 1.2.3.4:443');
+  assert.notEqual(toolsUi.serverOn.display, 'none');
+  assert.equal(toolsUi.sPillOff, 'none');
+  assert.equal(toolsUi.hudOff.cfg, false);
+  assert.equal(toolsUi.hudOff.hud, 'none', 'the HUD row hides the HUD');
+  assert.equal(toolsUi.hudOff.stats, 'flex', 'the stats strip stays');
+  assert.equal(toolsUi.hudOn.cfg, true);
+  assert.equal(toolsUi.hudOn.hud, 'block');
+  assert.equal(toolsUi.hudOn.stats, 'flex');
+  assert.match(toolsUi.joinText, /^game menu \u00b7 join \d\.\ds$/, 'full auto first join shows the countdown');
+  assert.match(toolsUi.restartText, /^game menu \u00b7 join \d\.\ds$/, 'auto restart shows the countdown');
+  assert.equal(toolsUi.breakOff, true, 'breaks off keeps the bot running');
+  assert.notEqual(toolsUi.breakOffState, 'BREAK');
+  assert.equal(toolsUi.breakOn, false, 'breaks on takes a break');
+  assert.equal(toolsUi.breakOnState, 'BREAK');
+  assert.equal(toolsUi.breakResume, true, 'turning breaks off ends a live break');
+  assert.equal(toolsUi.breakResumeUntil, 0);
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

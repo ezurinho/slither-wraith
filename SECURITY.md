@@ -23,12 +23,19 @@ Do not open a public issue for a vulnerability.
   own `localStorage` keys (`sl.ui`, `sl.sess`, `sl.runs`, `sl.life`,
   `sl.daily`, `sl.goalhist`, `sl.panel`, `sl.pace`, `sl.upd.at`, `sl.upd.stage`,
   `sl.upd.failed`, `sl.upd.last`).
-- It installs key listeners for `F6` to `F10` and a pointerdown listener that
-  only pauses takeover after a real mouse press.
+- It installs key listeners for `F6` to `F10`, `z` / `x` / `c` for zoom and
+  `p` for a screenshot, a wheel listener for the view zoom, and a pointerdown
+  listener that only pauses takeover after a real mouse press. Hotkeys and the
+  wheel zoom are ignored while typing in a form control.
 - It asks for a screen wake lock only when the **keep awake** row is on. The
   lock is released when the tab is hidden, the bot stops or the row is off.
 - It writes the game view scale (`window.gsc` and `window.desired_gsc`) only
-  when the **zoom** slider is not 1.00x, and restores 1.00x when it is back.
+  when the **zoom** slider, wheel or keys are not 1.00x, and restores 1.00x
+  when it is back.
+- The screenshot button and `p` key read the game canvas and save a local PNG
+  file (`slither-<time>.png`). Nothing is uploaded.
+- The server pill reads the game's own `window.bso` (or `window.server_ip`)
+  and shows it in the local diagnostics row only.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six

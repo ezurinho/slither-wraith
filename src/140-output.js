@@ -67,10 +67,51 @@
   // View zoom: the game reads gsc (and desired_gsc) as its scale. 1.00 leaves
   // the game alone; any other value is written every frame so the game cannot
   // reset it. Back at 1.00 the scale is restored once.
+  const ZOOM_MIN = 0.5;
+  const ZOOM_MAX = 1.5;
+  const ZOOM_STEP = 0.05;
+  function zoomValue(v) {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.round(clamp(n, ZOOM_MIN, ZOOM_MAX) * 100) / 100 : 1;
+  }
   function applyZoom() {
-    const z = clamp(Number(CFG.zoom) || 1, 0.5, 1.5);
+    const z = zoomValue(CFG.zoom);
     if (z === 1 && !S.zoomApplied) return;
     window.gsc = z;
     window.desired_gsc = z;
     S.zoomApplied = z !== 1;
+  }
+  function setZoom(v, quiet) {
+    const z = zoomValue(v);
+    if (zoomValue(CFG.zoom) === z) return z;
+    CFG.zoom = z;
+    CFG.preset = "custom";
+    saveCfg();
+    syncPanel();
+    if (!quiet) flashSaved("zoom " + z.toFixed(2) + "x");
+    return z;
+  }
+  function zoomStep(delta) {
+    return setZoom(zoomValue(CFG.zoom) + Number(delta || 0));
+  }
+  function resetZoom() {
+    return setZoom(1);
+  }
+
+  // Screenshot: save the game canvas as a PNG. Another script can taint the
+  // canvas, so a failed capture returns false and the panel says so.
+  function takeScreenshot() {
+    try {
+      const cv = window.mc || (document.querySelector ? document.querySelector("canvas") : null);
+      if (!cv || typeof cv.toDataURL !== "function") return false;
+      const url = cv.toDataURL("image/png");
+      if (!url || String(url).indexOf("data:image") !== 0) return false;
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "slither-" + Date.now() + ".png";
+      a.click();
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
