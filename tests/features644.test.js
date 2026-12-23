@@ -195,7 +195,7 @@ function token(block, name) {
 }
 
 test('the userscript carries ' + VERSION + ' and the panel deck contract', () => {
-  assert.equal(VERSION, '6.58.0');
+  assert.equal(VERSION, '6.59.0');
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));
@@ -370,7 +370,7 @@ test('the theme picker shows a swatch per skin and the close and chip are real b
   }
   const body = panelBody(app);
   const pick = body.children.find((el) => el.className === 'sob-pick');
-  assert.deepEqual(pick.children.map((b) => b.getAttribute('data-theme-option')), ['carbon', 'ember', 'moss', 'tide', 'light', 'rgb']);
+  assert.deepEqual(pick.children.filter((b) => b.getAttribute('data-theme-option')).map((b) => b.getAttribute('data-theme-option')), ['carbon', 'ember', 'moss', 'tide', 'light', 'rgb']);
   const saved = body.children.find((el) => el.className === 'sob-saved');
   assert.equal(saved.getAttribute('role'), 'status');
   assert.equal(saved.getAttribute('aria-live'), 'polite');

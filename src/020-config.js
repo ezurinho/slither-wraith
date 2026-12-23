@@ -191,6 +191,8 @@
     keepAwake: false,
     zoom: 1,
     uiScale: 1,
+    minimapSize: 140,
+    accent: "",
     wheelZoom: true,
     autoShot: false,
     autoShotKill: false,

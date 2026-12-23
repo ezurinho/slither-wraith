@@ -52,6 +52,9 @@
     const self = w.self;
     S.x = self.xx;
     S.y = self.yy;
+    // The game turns the body toward the mouse: ang is the real body heading,
+    // wang is the wanted angle. Old pages without ang fall back to the cursor.
+    S.heading = typeof self.ang === "number" && Number.isFinite(self.ang) ? wrap(self.ang) : S.cursor;
     // The game keeps the arena center at (grd, grd) and the current border
     // radius in flux_grd. Old pages without these values fall back to a
     // circle of wallRadius around the origin.

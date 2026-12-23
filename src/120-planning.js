@@ -7,16 +7,18 @@
     return clamp(n, 6, 24);
   }
 
-  // Turn cap for one simulation step. turnRate is rad/s and stepMs is ms, so
-  // the human model gets stepMs / 1000 seconds to turn.
+  // Turn cap for one simulation step. The game turn rate is rad/s and stepMs
+  // is ms, so the snake gets stepMs / 1000 seconds to turn. Pages without the
+  // game values fall back to the human turn rate.
   function simTurnCap(stepMs) {
-    return Math.min(CFG.turnStep, CFG.human.turnRate * (stepMs / 1000));
+    const rate = gameTurnRate(window) || CFG.human.turnRate;
+    return Math.min(CFG.turnStep, rate * (stepMs / 1000));
   }
 
   function simulate(targetDir, speed) {
     let x = S.x;
     let y = S.y;
-    let h = S.cursor;
+    let h = S.heading != null ? S.heading : S.cursor;
     let reward = 0;
     let danger = 0;
     let wall = 0;
@@ -75,7 +77,7 @@
   }
 
   function plan() {
-    const base = S.cursor;
+    const base = S.heading != null ? S.heading : S.cursor;
     const speed = S.speed;
     const steps = simSteps(speed);
 
@@ -370,7 +372,7 @@
           const cx = S.arenaCx || 0;
           const cy = S.arenaCy || 0;
           const d = Math.hypot(x - cx, y - cy);
-          dir = d > 40 ? wrap(Math.atan2(cy - y, cx - x)) : wrap(S.cursor + Math.PI * 0.5);
+          dir = d > 40 ? wrap(Math.atan2(cy - y, cx - x)) : wrap((S.heading != null ? S.heading : S.cursor) + Math.PI * 0.5);
         }
         S.stuck = true;
         S.stuckUntil = t + CFG.stuckHoldMs;

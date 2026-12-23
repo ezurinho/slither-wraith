@@ -200,6 +200,10 @@
   .sob-pick button:hover{color:var(--ink);border-color:var(--line-2);transform:translateY(-1px)}
   .sob-pick button:active{transform:translateY(0) scale(.98)}
   .sob-pick button.on{background:var(--acc-bg);color:var(--acc-2);border-color:var(--acc-line);font-weight:600}
+  .sob-pick-accent{flex:1 1 100%;display:flex;align-items:center;gap:6px;margin-top:2px}
+  .sob-pick-accent .sob-pick-label{font-size:10px;color:var(--mut);flex:0 0 auto}
+  .sob-pick-accent input[type=color]{width:30px;height:22px;padding:0;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer}
+  .sob-pick-accent button{flex:0 0 auto;padding:3px 8px;font-size:10px}
   .sob-runs,.sob-life{display:flex;gap:6px;margin:2px 0 4px}
   .sob-runs span,.sob-life span{flex:1;display:flex;flex-direction:column;gap:1px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--raise)}
   .sob-runs i,.sob-life i{font-style:normal;font-size:9px;letter-spacing:.05em;color:var(--dim)}

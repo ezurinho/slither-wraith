@@ -118,6 +118,24 @@
     return 1;
   }
 
+  // Game turn rate: the game turns the body by mamu * 125 * scang * spang
+  // radians per second. mamu is 0.033, spang is 0.4167 and scang drops as the
+  // snake grows. Pages without these values return null so the planner keeps
+  // the human turn rate.
+  function gameTurnRate(win) {
+    const w = win || window;
+    const self = w && w.slither;
+    if (!self) return null;
+    const scang = Number(self.scang);
+    const spang = Number(self.spang);
+    if (!Number.isFinite(scang) || scang <= 0 || scang > 6) return null;
+    if (!Number.isFinite(spang) || spang <= 0 || spang > 2) return null;
+    const m = Number(w.mamu);
+    const mamu = Number.isFinite(m) && m > 0 && m < 1 ? m : 0.033;
+    const v = mamu * 125 * scang * spang;
+    return Number.isFinite(v) && v > 0.1 && v < 20 ? v : null;
+  }
+
   // Server address shown in diagnostics: the game keeps the chosen server in
   // window.bso (ip and po). A plain server_ip string is a fallback.
   function serverLabel(win) {

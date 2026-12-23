@@ -373,7 +373,11 @@
   function drawMinimap() {
     if (CFG.hud === false) return;
     const dpr = window.devicePixelRatio || 1;
-    const size = 140;
+    const size = clamp(Math.round(Number(CFG.minimapSize) || 140), 100, 220);
+    if (minimap.style) {
+      minimap.style.width = size + "px";
+      minimap.style.height = size + "px";
+    }
     if (minimap.width !== Math.round(size * dpr)) {
       minimap.width = Math.round(size * dpr);
       minimap.height = Math.round(size * dpr);
@@ -429,7 +433,7 @@
     }
     ctx.save();
     ctx.translate(view.cx, view.cy);
-    ctx.rotate(S.cursor || 0);
+    ctx.rotate((S.heading != null ? S.heading : S.cursor) || 0);
     ctx.beginPath();
     ctx.moveTo(6, 0);
     ctx.lineTo(-3, 3.4);
@@ -574,7 +578,7 @@
 
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(S.cursor || 0);
+    ctx.rotate((S.heading != null ? S.heading : S.cursor) || 0);
     ctx.beginPath();
     ctx.moveTo(8, 0);
     ctx.lineTo(-4, 4.5);

@@ -12,7 +12,7 @@ dot pulse stops too, including on pseudo-elements).
 | root | class | where | what |
 |---|---|---|---|
 | stats strip | `.sob-stats` | top left | fps (game `window.fps`/`lrd_mtm` rate, script fallback; title says which), game server ping (`window.bso.ptm`, page probe fallback), real length (game `fpsls`/`fmlts`/`fam` formula), session peak, rank (`#3 / 412` from the game leaderboard packet, title adds `· best #N` and `· biggest N`, local fallback), hide `x` |
-| hud | `.sob-hud` | bottom left | state, length, fps (game rate when present), sparkline, threat radar, minimap `.sob-minimap` (140 px, real arena wall + enemies + food + amber moving food dots, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges; the `hud` row hides the whole HUD |
+| hud | `.sob-hud` | bottom left | state, length, fps (game rate when present), sparkline, threat radar, minimap `.sob-minimap` (140 px default, `minimapSize` 100-220 px, real arena wall + enemies + food + amber moving food dots, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges; the `hud` row hides the whole HUD |
 | panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | state tag, theme button, mode button, command bar, workspace tabs, stats cards, tuning |
 | death recap | `.sob-recap` | bottom centre, 6 s after a life ends | length, peak, kills, time, cause, `new best` badge, click to dismiss |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
@@ -50,7 +50,13 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 2. **main button**: `stop` / `start`.
 3. **theme picker** (`.sob-pick`): `carbon` (default), `ember`, `moss`, `tide`,
    `light`, `rgb`, each chip with its accent dot. The picker is flat; the
-   choice is saved in `sl.ui`.
+   choice is saved in `sl.ui`. Under the chips, the `accent` row
+   (`.sob-pick-accent`) has a color input (`.sob-accent-color`, `#rrggbb`) and
+   a `theme accent` button. A custom color sets the `--acc`, `--acc-2`,
+   `--acc-bg`, `--acc-line` and `--acc-hover` variables on the panel, HUD,
+   stats strip, chip, recap and goal toast; `theme accent` clears them and
+   goes back to the skin accent. The input shows the skin accent when no
+   custom color is set.
 3b. **tabs** (`.sob-tabs`, advanced only, sticky under the header):
    `play`, `stats`, `tune`, `config`. Every tab node is a direct child of the
    panel body with `data-tab="<id>"`. CSS hides nodes whose `data-tab` is not
@@ -202,7 +208,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 16. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
     (`padExtra`, 0-240 px), `zoom` (0.50x-1.50x, relative to the game zoom),
     `ui scale` (`uiScale`, 0.80x-1.40x, scales the panel, HUD, stats strip,
-    chip, recap and goal toast), `boost gap` (`boostSafe`, 100-600 px),
+    chip, recap and goal toast), `minimap size` (`minimapSize`, 100-220 px,
+    default 140 px, resizes the HUD minimap canvas), `boost gap` (`boostSafe`, 100-600 px),
     `boost duty` (`boostDuty`, 5-100%), `boost min size` (`boostMinSize`,
     0-2000), `cue volume` (`soundVol`, 0-100%), `danger distance`
     (`warnDist`, 100-600 px),
@@ -257,6 +264,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `keepAwake` | `false` | hold a screen wake lock while the bot runs (needs HTTPS and a visible tab) |
 | `zoom` | `1` | game view scale 0.5-1.5 relative to the game zoom for the current length (slider 0.50x-1.50x, wheel, `z` / `x` / `c`); 1 leaves the game scale alone and snaps back to the game target, any other value writes `window.gsc` and `window.desired_gsc` every frame |
 | `uiScale` | `1` | scale 0.8-1.4 for the panel, HUD, stats strip, chip, recap and goal toast (slider 0.80x-1.40x); 1 leaves the styles alone |
+| `minimapSize` | `140` | HUD minimap size in pixels, 100-220 (slider `minimap size`, step 10); the canvas width and height follow it |
+| `accent` | `""` | custom accent color as `#rrggbb`; empty keeps the skin accent; set from the color input in the theme picker and cleared by `theme accent` |
 | `wheelZoom` | `true` | the mouse wheel over the game changes the view zoom; off ignores the wheel |
 | `autoShot` | `false` | save a PNG when a run ends (not on the menu or an empty run) |
 | `autoShotKill` | `false` | save a PNG when a kill is recorded |
@@ -298,7 +307,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 397 unit tests
+npm run check          # syntax, version sync, 413 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -318,8 +327,8 @@ picker, best on join, server refresh, leaderboard, IPv6 labels, player name,
 cosmetic picker, real arena wall, game rank, border pill, shot on best,
 background picker, real length, real kills, tainted servers, game ping, best
 rank, moving food, custom background, real game fps, game lag pill, relative
-zoom, server id, live nick, ui scale, biggest lobby, and the saved panel
-position.
+zoom, server id, live nick, ui scale, biggest lobby, real turn rate and
+heading, minimap size, custom accent color, and the saved panel position.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

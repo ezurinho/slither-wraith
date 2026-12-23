@@ -64,7 +64,7 @@
       const z = S.zones.get(zoneKey(x, y));
       const fresh = z ? clamp((t - z.at) / 60000, 0, 1) : 1;
       const known = z ? clamp(z.food / 3, 0, 1) : 0;
-      const back = Math.cos(angDiff(Math.atan2(y - S.y, x - S.x), S.cursor));
+      const back = Math.cos(angDiff(Math.atan2(y - S.y, x - S.x), S.heading != null ? S.heading : S.cursor));
 
       let risk = 0;
       for (let q = 0; q < S.deadZones.length; q++) {
