@@ -228,10 +228,10 @@ function flush() {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the reconnect and wake helpers', () => {
-  assert.equal(VERSION, '6.55.0');
-  assert.ok(source.includes('// @version      6.55.0'));
-  assert.ok(source.includes('const VERSION = "6.55.0";'));
-  assert.ok(meta.includes('// @version      6.55.0'));
+  assert.equal(VERSION, '6.56.0');
+  assert.ok(source.includes('// @version      6.56.0'));
+  assert.ok(source.includes('const VERSION = "6.56.0";'));
+  assert.ok(meta.includes('// @version      6.56.0'));
   const app = boot();
   const dbg = app.hook.dbg;
   for (const name of ['reconnectNeeded', 'reconnectState', 'reconnectTick', 'wakeSupported', 'wakeWanted', 'wakeHeld', 'wakeState', 'syncWake', 'releaseWake', 'toggleBot', 'readBudget', 'flushBudget']) {

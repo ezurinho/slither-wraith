@@ -215,10 +215,10 @@ function textOf(el) {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the saved server and skin helpers', () => {
-  assert.equal(VERSION, '6.55.0');
-  assert.ok(source.includes('// @version      6.55.0'));
-  assert.ok(source.includes('const VERSION = "6.55.0";'));
-  assert.ok(meta.includes('// @version      6.55.0'));
+  assert.equal(VERSION, '6.56.0');
+  assert.ok(source.includes('// @version      6.56.0'));
+  assert.ok(source.includes('const VERSION = "6.56.0";'));
+  assert.ok(meta.includes('// @version      6.56.0'));
   const app = boot();
   for (const name of ['readSavedServers', 'writeSavedServers', 'saveServer', 'removeSavedServer', 'clearSavedServers', 'skinPrev', 'skinSet', 'refreshSavedServers']) {
     assert.equal(typeof app.hook.dbg[name], 'function', name + ' is exposed');

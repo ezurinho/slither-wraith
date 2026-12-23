@@ -35,9 +35,19 @@ Do not open a public issue for a vulnerability.
 - It writes the game view scale (`window.gsc` and `window.desired_gsc`) only
   when the **zoom** slider, wheel or keys are not 1.00x, and restores 1.00x
   when it is back.
-- The screenshot button, the `p` key, the **shot on death** row and the **shot
-  on kill** row read the game canvas and save a local PNG file
-  (`slither-<time>.png`). Nothing is uploaded.
+- The screenshot button, the `p` key, the **shot on death** row, the **shot
+  on kill** row and the **shot on best** row read the game canvas and save a
+  local PNG file (`slither-<time>.png`). Nothing is uploaded.
+- The wall model reads the game's own `window.grd`, `window.flux_grd` and
+  `window.real_flux_grd` values to find the arena center and the current
+  border radius. The border pill shows the same values in the local
+  diagnostics row only. Nothing leaves the page.
+- The stats strip reads the game's own `window.rank` and
+  `window.slither_count` values for the rank line. It sends no network request
+  and writes nothing.
+- The background card writes the game's own `window.bgp2` value while a flat
+  color is on and puts the saved game pattern back when `game` is chosen. It
+  sends no network request and writes nothing to storage besides `sl.ui`.
 - The **low graphics** row writes the game's own `localStorage.qual` key and
   the game's `window.want_quality` and `window.high_quality` flags. When the
   row is off and was never turned on, the script leaves the game quality

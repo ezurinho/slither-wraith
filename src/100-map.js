@@ -43,15 +43,23 @@
   function pickRoam(t) {
     S.deadZones = S.deadZones.filter((d) => d.until > t);
 
-    const lim = CFG.wallRadius * CFG.wallSoft * 0.92;
+    const cx = S.arenaCx || 0;
+    const cy = S.arenaCy || 0;
+    const lim = wallR() * CFG.wallSoft * 0.92;
     let best = null;
 
     for (let i = 0; i < 26; i++) {
       const a = rand(0, TAU);
       const d = rand(1100, 4200);
-      const x = clamp(S.x + Math.cos(a) * d, -lim, lim);
-      const y = clamp(S.y + Math.sin(a) * d, -lim, lim);
-      if (Math.hypot(x, y) > lim) continue;
+      let x = S.x + Math.cos(a) * d;
+      let y = S.y + Math.sin(a) * d;
+      const ox = x - cx;
+      const oy = y - cy;
+      const od = Math.hypot(ox, oy);
+      if (od > lim) {
+        x = cx + (ox / od) * lim;
+        y = cy + (oy / od) * lim;
+      }
 
       const z = S.zones.get(zoneKey(x, y));
       const fresh = z ? clamp((t - z.at) / 60000, 0, 1) : 1;
@@ -72,7 +80,9 @@
   }
 
   function routeTo(tx, ty, t) {
-    const lim = CFG.wallRadius * CFG.wallSoft * 0.95;
+    const cx = S.arenaCx || 0;
+    const cy = S.arenaCy || 0;
+    const lim = wallR() * CFG.wallSoft * 0.95;
     let x = S.x;
     let y = S.y;
     let hop = null;
@@ -83,7 +93,7 @@
         const a = (k / 8) * TAU;
         const nx = x + Math.cos(a) * 1000;
         const ny = y + Math.sin(a) * 1000;
-        if (Math.hypot(nx, ny) > lim) continue;
+        if (Math.hypot(nx - cx, ny - cy) > lim) continue;
 
         const z = S.zones.get(zoneKey(nx, ny));
         const fresh = z ? clamp((t - z.at) / 60000, 0, 1) : 1;

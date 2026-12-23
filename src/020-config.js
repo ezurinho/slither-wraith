@@ -192,6 +192,8 @@
     wheelZoom: true,
     autoShot: false,
     autoShotKill: false,
+    autoShotBest: false,
+    bg: "game",
     skinRandom: false,
     lowGraphics: false,
     tiltGuard: true,

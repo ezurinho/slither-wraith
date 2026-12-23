@@ -195,7 +195,7 @@ function token(block, name) {
 }
 
 test('the userscript carries ' + VERSION + ' and the panel deck contract', () => {
-  assert.equal(VERSION, '6.55.0');
+  assert.equal(VERSION, '6.56.0');
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));
@@ -296,7 +296,7 @@ test('advanced mode splits the long list into four workspace tabs', () => {
     assert.equal(el.getAttribute('data-tab'), undefined, `${keep} stays on every tab`);
   }
   const subs = body.children.filter((el) => el.className === 'sob-sub');
-  assert.deepEqual(subs.map((el) => el.textContent), ['boost', 'hunting', 'loop', 'safety', 'hud and sound', 'server', 'skin', 'cosmetic']);
+  assert.deepEqual(subs.map((el) => el.textContent), ['boost', 'hunting', 'loop', 'safety', 'hud and sound', 'server', 'skin', 'cosmetic', 'background']);
   for (const el of subs) {
     assert.equal(el.getAttribute('data-adv'), '1');
     assert.equal(el.getAttribute('data-tab'), 'play');

@@ -24,7 +24,9 @@
 
     const lag = clamp(now() - S.percAt, 0, 140);
     const pad = ownPad() + S.speed * lag;
-    const lim = CFG.wallRadius * CFG.wallSoft;
+    const cx = S.arenaCx || 0;
+    const cy = S.arenaCy || 0;
+    const lim = wallR() * CFG.wallSoft;
     const steps = simSteps(speed);
     const stepMs = CFG.horizonMs / steps;
     const maxTurn = simTurnCap(stepMs);
@@ -48,9 +50,9 @@
       const dh = headDangerAt(x, y, tMs, headReach) * near;
       if (dh > danger) danger = dh;
 
-      const rr = Math.hypot(x, y);
+      const rr = Math.hypot(x - cx, y - cy);
       if (rr > lim) {
-        const w = (rr - lim) / (CFG.wallRadius - lim);
+        const w = (rr - lim) / (wallR() - lim);
         if (w > wall) wall = w;
       }
 
@@ -172,9 +174,9 @@
       for (let i = 0; i < od.length; i++) cands.push(od[i]);
     }
 
-    const rr = Math.hypot(S.x, S.y);
-    if (rr > CFG.wallRadius * CFG.wallSoft * 0.8) {
-      const inward = Math.atan2(-S.y, -S.x);
+    const rr = Math.hypot(S.x - (S.arenaCx || 0), S.y - (S.arenaCy || 0));
+    if (rr > wallR() * CFG.wallSoft * 0.8) {
+      const inward = Math.atan2((S.arenaCy || 0) - S.y, (S.arenaCx || 0) - S.x);
       cands.push(wrap(inward + 0.55));
       cands.push(wrap(inward - 0.55));
     }
@@ -365,8 +367,10 @@
         const esc = escapeDir();
         let dir = esc;
         if (dir === null) {
-          const d = Math.hypot(x, y);
-          dir = d > 40 ? wrap(Math.atan2(-y, -x)) : wrap(S.cursor + Math.PI * 0.5);
+          const cx = S.arenaCx || 0;
+          const cy = S.arenaCy || 0;
+          const d = Math.hypot(x - cx, y - cy);
+          dir = d > 40 ? wrap(Math.atan2(cy - y, cx - x)) : wrap(S.cursor + Math.PI * 0.5);
         }
         S.stuck = true;
         S.stuckUntil = t + CFG.stuckHoldMs;

@@ -11,8 +11,8 @@ dot pulse stops too, including on pseudo-elements).
 
 | root | class | where | what |
 |---|---|---|---|
-| stats strip | `.sob-stats` | top left | fps, ping, len, session peak, rank, hide `x` |
-| hud | `.sob-hud` | bottom left | state, size, sparkline, threat radar, minimap `.sob-minimap` (140 px, arena wall + enemies + food, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges; the `hud` row hides the whole HUD |
+| stats strip | `.sob-stats` | top left | fps, ping, len, session peak, rank (`#3 / 412` from the game leaderboard packet, local fallback), hide `x` |
+| hud | `.sob-hud` | bottom left | state, size, sparkline, threat radar, minimap `.sob-minimap` (140 px, real arena wall + enemies + food, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges; the `hud` row hides the whole HUD |
 | panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | state tag, theme button, mode button, command bar, workspace tabs, stats cards, tuning |
 | death recap | `.sob-recap` | bottom centre, 6 s after a life ends | length, peak, kills, time, cause, `new best` badge, click to dismiss |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
@@ -72,7 +72,9 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    heading while the autopilot is off, never presses a button or boosts.
 6. **diagnostics** (`.sob-diag`): `game menu/live/waiting` (the menu pill adds
    `· join N.Ns` while full auto or auto restart waits), `inject ok`, `run ok` or
-   `halted`, `server <ip:port>` while live, `wall <dist>`, `zoom N.NNx` while
+   `halted`, `server <ip:port>` while live, `wall <dist>` (distance to the real
+   arena border), `border <r>` / `border <r> · shrink` while the dynamic border
+   is smaller than its start radius, `zoom N.NNx` while
    the view zoom is not 1.00x, `low graphics` while the low quality row is on,
    `edge guard`, `lag guard · N fps`, `net guard`
    while game data is quiet, `anti-stuck`, `spawn shield`, `hunt assist`,
@@ -86,6 +88,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
    `hunt small snakes`, `hunt assist` (off), `value food` (on), `sound cues`
    (off), `break timer`, `shot on death` (off), `shot on kill` (off),
+   `shot on best` (off),
    `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
    `auto join`, `auto restart`, `auto reconnect` (on), `background play` (on),
    `keep awake` (off), `hud` (on), `radar`, `minimap`,
@@ -122,6 +125,11 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    and adds `prev cosmetic`, `next cosmetic` and `none`. It cycles the
    unlocked items from `window.actco` and `window.accessories`, writes
    `localStorage.cosmetic` and sets `slither.accessory` while live.
+   The **background** card (`.sob-sub` `background`, `.sob-skin-now`,
+   `.sob-srv-row`) shows `background game` or the chosen color and adds
+   `game`, `black`, `slate`, `navy` and `moss`. A flat color replaces the game
+   background pattern through `window.bgp2`; `game` restores the saved pattern.
+   The active button has class `on`.
    The **name** card (`.sob-sec` `name`, `.sob-name-row`, `.sob-name-input`)
    sits on the config tab. `set` saves the trimmed name in `sl.name` (up to 24
    chars) and fills the game `#nick` box; `clear` forgets the name and empties
@@ -241,6 +249,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `wheelZoom` | `true` | the mouse wheel over the game changes the view zoom; off ignores the wheel |
 | `autoShot` | `false` | save a PNG when a run ends (not on the menu or an empty run) |
 | `autoShotKill` | `false` | save a PNG when a kill is recorded |
+| `autoShotBest` | `false` | save one PNG when a run beats the saved best (shares the shot with `autoShot`) |
+| `bg` | `game` | `game` keeps the game background pattern; `black`, `slate`, `navy`, `moss` or `#rrggbb` paint the game view through `window.bgp2` |
 | `skinRandom` | `false` | pick a random skin before each run |
 | `lowGraphics` | `false` | use the game's own low quality mode (`localStorage.qual`, `window.want_quality`, `window.high_quality`); off leaves the game quality alone |
 | `keys` | defaults | map of action to key: `log` F6, `panel` F7, `bot` F8, `boost` F9, `stop` F10, `shot` p, `zoomIn` z, `zoomOut` x, `zoomReset` c |
@@ -277,7 +287,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 354 unit tests
+npm run check          # syntax, version sync, 367 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -294,9 +304,10 @@ script error pill), the zoom wheel and keys, screenshot, server pill, HUD
 toggle, join countdown, break timer, server picker, skin controls, shot on
 death, keybinds, low graphics, best server, shot on kill, saved servers, skin
 picker, best on join, server refresh, leaderboard, IPv6 labels, player name,
-cosmetic picker, and the saved panel position.
+cosmetic picker, real arena wall, game rank, border pill, shot on best,
+background picker, and the saved panel position.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
-a saved server frame, a cosmetic frame, a leaderboard frame, a keys frame,
-steer trace frames, weekly recap frames, panel cards, tuning section, light
-skin, death recap and RGB frames to `docs/renders`.
+a saved server frame, a cosmetic frame, a background frame, a leaderboard
+frame, a keys frame, steer trace frames, weekly recap frames, panel cards,
+tuning section, light skin, death recap and RGB frames to `docs/renders`.
