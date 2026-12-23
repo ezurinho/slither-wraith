@@ -121,6 +121,8 @@
   const subLoop = subHead("loop");
   const subSafe = subHead("safety");
   const subHud = subHead("hud and sound");
+  const subServer = subHead("server");
+  const subSkin = subHead("skin");
 
   // Diagnostics: the first thing to look at when the bot "does nothing".
   // game says whether the page is in the menu or in a race, inject says the
@@ -230,6 +232,91 @@
   const rSound = checkRow("sound cues", () => CFG.sound, (v) => (CFG.sound = v));
   rSound.title = "Short synthesized tones when a run ends, the session goal is reached, or an enemy closes in";
   const rBreaks = checkRow("break timer", () => CFG.breaks, (v) => (CFG.breaks = v));
+  const rShot = checkRow("shot on death", () => CFG.autoShot === true, (v) => (CFG.autoShot = v));
+  rShot.title = "Save a PNG of the game canvas when a run ends (not on the menu or an empty run)";
+  const serverNow = node("div", "sob-srv-now sob-server-now", "server auto");
+  serverNow.title = "Current server, a forced server for the next join, or auto";
+  const serverBox = node("div", "sob-srv-box");
+  const serverInput = document.createElement("input");
+  serverInput.type = "text";
+  serverInput.className = "sob-srv-input";
+  serverInput.placeholder = "ip:port";
+  serverInput.title = "Server address to join: ip:port or host:port";
+  const serverJoin = node("button", "sob-mini", "join");
+  serverJoin.type = "button";
+  serverJoin.title = "Join this server now, or use it on the next join while live";
+  const serverAuto = node("button", "sob-mini", "auto");
+  serverAuto.type = "button";
+  serverAuto.title = "Clear the forced server and let the game pick again";
+  const serverRow = node("div", "sob-srv-row");
+  serverRow.appendChild(serverInput);
+  serverRow.appendChild(serverJoin);
+  serverRow.appendChild(serverAuto);
+  serverJoin.addEventListener("click", function () {
+    const parsed = parseServer(serverInput.value);
+    if (!parsed) {
+      flashSaved("bad server");
+      return;
+    }
+    const res = joinServer(parsed.ip, parsed.po);
+    flashSaved(res.ok ? (res.live ? "server set \u00b7 next join" : res.connected ? "connecting" : "server set") : (res.reason || "no server hook"));
+    syncPanel();
+    paint();
+  });
+  serverAuto.addEventListener("click", function () {
+    clearServer();
+    flashSaved("server auto");
+    syncPanel();
+    paint();
+  });
+  const skinNow = node("div", "sob-skin-now", "skin \u2014");
+  skinNow.title = "Current skin number";
+  const skinNextBtn = node("button", "sob-mini", "next skin");
+  skinNextBtn.type = "button";
+  skinNextBtn.title = "Change to the next skin; saved for the next run too";
+  skinNextBtn.addEventListener("click", function () {
+    const n = skinNext();
+    flashSaved(n >= 0 ? "skin " + n : "no skin");
+    syncPanel();
+    paint();
+  });
+  const rSkin = checkRow("random skin", () => CFG.skinRandom === true, (v) => (CFG.skinRandom = v));
+  rSkin.title = "Pick a random skin before each run";
+  let srvAt = 0;
+  let srvSig = "";
+  function refreshServerList(force) {
+    const t = now();
+    if (!force && t - srvAt < 2000) return;
+    srvAt = t;
+    const list = serverList(window, 4);
+    const sig = list.map(function (s) { return s.label + ":" + s.ptm + ":" + s.ac; }).join("|");
+    if (sig === srvSig) return;
+    srvSig = sig;
+    if (typeof serverBox.replaceChildren === "function") serverBox.replaceChildren();
+    else {
+      serverBox.children = [];
+      serverBox.innerHTML = "";
+    }
+    if (!list.length) {
+      const has = window.sos && window.sos.length;
+      serverBox.appendChild(node("div", "sob-srv-now", has ? "no servers" : "server list loading"));
+      return;
+    }
+    list.forEach(function (s) {
+      const b = node("button", "sob-srv");
+      b.type = "button";
+      b.title = "Join " + s.label + (s.ptm >= 0 ? " \u00b7 ping " + s.ptm + " ms" : "") + (s.ac > 0 ? " \u00b7 " + s.ac + " on" : "");
+      b.appendChild(node("b", "", s.label));
+      b.appendChild(node("span", "", (s.ptm >= 0 ? s.ptm + "ms" : "\u2014") + (s.ac > 0 ? " \u00b7 " + s.ac : "")));
+      b.addEventListener("click", function () {
+        const res = joinServer(s.ip, s.po);
+        flashSaved(res.ok ? (res.live ? "server set \u00b7 next join" : res.connected ? "connecting" : "server set") : (res.reason || "no server hook"));
+        syncPanel();
+        paint();
+      });
+      serverBox.appendChild(b);
+    });
+  }
   const rStats = checkRow("stats strip", () => CFG.stats, (v) => (CFG.stats = v));
   const rFull = checkRow("full auto", () => CFG.fullAuto, (v) => (CFG.fullAuto = v));
   rFull.title = "Play nonstop: start from the menu by itself, rejoin after every death with backoff, stop on the daily budget or loop cap";
@@ -714,7 +801,7 @@
   const sTurn = slider("turn cost", 0.5, 6, 0.1, () => CFG.turnW, (v) => (CFG.turnW = v), (v) => v.toFixed(1));
   const sClear = slider("clearance", 0, 240, 1, () => CFG.padExtra, (v) => (CFG.padExtra = v), (v) => "+" + Math.round(v) + " px");
   sClear.title = "Extra pad around the head in the body and wall model; the turn radius still wins when it is larger";
-  const sZoom = slider("zoom", 0.5, 1.5, 0.05, () => CFG.zoom, (v) => (CFG.zoom = v), (v) => v.toFixed(2) + "x");
+  const sZoom = slider("zoom", 0.5, 1.5, 0.05, () => CFG.zoom, (v) => (CFG.zoom = v), (v) => v.toFixed(2) + "x", true);
   sZoom.title = "Game view zoom: 1.00x is the game default; lower sees more, higher sees closer";
   const rWheel = checkRow("wheel zoom", () => CFG.wheelZoom !== false, (v) => (CFG.wheelZoom = v));
   rWheel.title = "Use the mouse wheel over the game to change the view zoom; z / x / c also work";
@@ -843,6 +930,15 @@
   body.appendChild(rStats);
   body.appendChild(rSound);
   body.appendChild(rBreaks);
+  body.appendChild(rShot);
+  body.appendChild(subServer);
+  body.appendChild(serverNow);
+  body.appendChild(serverBox);
+  body.appendChild(serverRow);
+  body.appendChild(subSkin);
+  body.appendChild(skinNow);
+  body.appendChild(skinNextBtn);
+  body.appendChild(rSkin);
   body.appendChild(runSec);
   body.appendChild(runBox);
   body.appendChild(runRate);
@@ -917,7 +1013,7 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, subServer, serverNow, serverBox, serverRow, subSkin, skinNow, skinNextBtn, rSkin],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, keysLine, resetBtn],
@@ -931,7 +1027,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, keysLine, resetBtn].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, skinNow, skinNextBtn, rSkin, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, keysLine, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 

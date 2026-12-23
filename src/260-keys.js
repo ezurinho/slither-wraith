@@ -5,6 +5,7 @@
     if (typingTarget(e)) return;
     const key = String(e.key || "");
     const low = key.toLowerCase();
+    if (e.repeat && low !== "z" && low !== "x") return;
 
     if (key === "F7") {
       togglePanel();

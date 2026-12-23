@@ -85,7 +85,6 @@
     const z = zoomValue(v);
     if (zoomValue(CFG.zoom) === z) return z;
     CFG.zoom = z;
-    CFG.preset = "custom";
     saveCfg();
     syncPanel();
     if (!quiet) flashSaved("zoom " + z.toFixed(2) + "x");

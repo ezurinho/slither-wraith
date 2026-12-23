@@ -457,6 +457,8 @@
     num("soundVol", 0, 1);
     num("zoom", 0.5, 1.5);
     c.wheelZoom = c.wheelZoom !== false;
+    c.autoShot = c.autoShot === true;
+    c.skinRandom = c.skinRandom === true;
     c.warnAlert = c.warnAlert !== false;
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;
