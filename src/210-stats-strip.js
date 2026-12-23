@@ -176,7 +176,7 @@
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });
-    [sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sLoopCap].forEach(function (s) {
+    [sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sLoopCap, sZoom].forEach(function (s) {
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });
@@ -193,9 +193,10 @@
   function applyVisibility() {
     const show = panel.style.display !== "none";
     panel.style.display = show ? "block" : "none";
-    // The HUD and the stats strip are their own switch: closing the panel must
-    // not hide the live numbers, and the chip is the way back in.
-    hud.style.display = CFG.stats ? "block" : "none";
+    // The HUD has its own switches (radar, minimap, gauges). The stats strip
+    // toggle only hides the strip; closing the panel must not hide the live
+    // numbers, and the chip is the way back in.
+    hud.style.display = "block";
     radar.style.display = CFG.radar ? "block" : "none";
     stats.style.display = CFG.stats ? "flex" : "none";
     chip.style.display = show ? "none" : "flex";

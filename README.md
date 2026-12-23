@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.48.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.49.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.48.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.49.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -58,7 +58,8 @@ out the autopilot stops.
   when a body is close. It never presses the mouse, never boosts and never
   starts a race; moving the mouse over the game disarms it.
 - The **stats strip** shows fps, ping, length, session peak and rank. The `x` on the strip
-  or the **stats strip** row in the panel hides it.
+  or the **stats strip** row in the panel hides only the strip; the HUD, radar and
+  minimap stay visible.
 - **Radar** (on by default): a small map in the HUD shows you as an arrow in
   the centre, enemies as amber dots that turn red within 320 px, food as dim
   pixels and the arena wall circle when it is close. The **radar** row turns it off.
@@ -95,17 +96,26 @@ out the autopilot stops.
   server kick closes the game socket. The game then leaves the page frozen: the
   menu stays hidden and the Play button stays disabled, so auto join cannot
   click it. When the bot was live on that socket, it waits 1.5-3 s and calls
-  the game's own `connect()` again. It tries at most 3 times in 60 s. The
-  diagnostics row shows `reconnect in 1.2 s`, `reconnect try 1` or `reconnect
-  failed`. The **auto reconnect** row turns it off. It does not run when the
-  bot is stopped or halted, on the death menu (the Play button is enabled), or
-  while the game is already connecting.
+  the game's own `connect()` again. It tries at most 3 times in 60 s, then
+  waits for the next minute and tries again. A new socket that closes before
+  the game is live also counts as a closed socket, and a `connect()` that
+  throws still counts as a try. The diagnostics row shows `reconnect in 1.2 s`,
+  `reconnect try 1` or `reconnect failed`. The **auto reconnect** row turns it
+  off. It does not run when the bot is stopped or halted, on the death menu
+  (the Play button is enabled), or while the game is already connecting.
 - **Keep awake** (off by default, Simple and Advanced): asks the browser for a
   screen wake lock while the bot runs, so the screen does not dim or lock during
   an AFK session. It needs HTTPS and a visible tab. A hidden tab releases the
   lock, and the lock comes back when the tab is visible again. The diagnostics
   row shows `awake` while the lock is held, or `awake denied` / `awake
   unsupported` when the browser says no. The **keep awake** row turns it on.
+- **Zoom** (advanced, tune tab): a `zoom` slider (0.50x-1.50x, default 1.00x)
+  sets the game view scale through the game's own `gsc` and `desired_gsc`
+  values. 1.00x leaves the game alone and restores the default. The choice is
+  saved in `sl.ui` and carried by export/import.
+- **Script error guard**: if a frame or a paint throws, the script catches it,
+  writes `script error: ...` into the F6 log and shows a `script error · N`
+  diagnostics pill for a minute. The loop keeps running.
 - **FPS pill and lag backoff** (Simple and Advanced): the session card shows the
   live frame rate (`fps 60 · ok`). A short dip reads `fps 18 · low 1.2 s`; when
   the rate stays under `lagMinFps` for 3 s the pill turns to `fps 14 · lag 4.0 s
@@ -284,12 +294,13 @@ every config key.
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
 - **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap` / `loop cap`). With full auto on the same line leads with `fullauto:` (`playing`, `rejoin in 1.2 s`, `stopped: ...`) followed by the loop count. Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a missing Play Again button backs off 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s; a size cap, a loop cap or the daily budget stops the loop with that reason on the line.
-- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01`. The `copy` button puts the same fields on the clipboard as one plain line (`slither 6.48.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`. `peak` is the highest length reached this session (the open run plus every saved run). `loops` is how many times the bot rejoined in this page load. Both are left out until they are above zero, so a fresh page still says `session —`. The card carries `data-peak` and `data-loops`.
+- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01`. The `copy` button puts the same fields on the clipboard as one plain line (`slither 6.49.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`. `peak` is the highest length reached this session (the open run plus every saved run). `loops` is how many times the bot rejoined in this page load. Both are left out until they are above zero, so a fresh page still says `session —`. The card carries `data-peak` and `data-loops`.
 - **Tilt guard** (Simple and Advanced): `tilt guard` row and `tilt limit` slider (2-12 short runs under 1,000 length) under the loop cap; the session card shows `tilt 2/4 short runs` (`tilt off` when off) and the loop line names `tilt guard` as the stop reason. Full auto ranges (`tiltGuard`, `tiltMax`, `tiltMinLen`) are saved and carried by export/import.
 - **6.42.0 fixes**: `autoJoinTick` and `autoRestartTick` return early when `CFG.enabled` is false, so `stop` / `F10` no longer presses Play Again; `syncPanel` refreshes `full auto`, `auto join`, `auto restart`, `minimap`, `spawn shield` and the tilt rows after reset defaults or config import; `sessionSummary` compares the newest two saved runs (the log is newest first) instead of the two oldest.
 - **6.43.0 fixes**: `recordDaily` stores the day's newest run as `last` and `readDaily` keeps it. The fourteen-day strip now marks wins and losses, and the summary shows a real `avg last`. The records bars highlight the real record run and number runs oldest to newest. `runsCsv`, `statsJson`, `statsLine`, `readRuns` and `dayStamp` survive corrupt timestamps instead of throwing. `weekRecap` drops the dead `avgLen` field, and the boost gauge no longer divides by a zero `boostDuty`.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
+- **6.49.0 review fixes, zoom and error guard**: fixes every finding from the independent review. Auto reconnect keeps the closed socket marked so all 3 tries run when `connect()` throws or does not connect, checks the try cap before a try, marks a new socket that closes before the game is live, and tries again after the 60 s window. Turning auto join off clears a pending join timer so auto restart runs. Turning boost off cuts an active burst at once. Turning the stats strip off keeps the HUD, radar and minimap visible. `stageVerifiedUpdate` refuses an asset over `MAX_STAGE_BYTES` before saving. `simulate` caps the turn per step with `turnRate` in rad/s and `stepMs` in seconds. New `zoom` slider in tuning (0.50x-1.50x, default 1.00x). New script error guard: a throwing frame or paint is caught, logged and shown as a `script error · N` pill for a minute. The auto reconnect and keep awake rows stay on the play tab in advanced mode.
 - **6.48.0 auto reconnect and keep awake**: a dropped live socket calls the game `connect()` again after a short wait (3 tries in 60 s, with a diagnostics pill). The optional **keep awake** row holds a screen wake lock while the bot runs. Fixes: start after a tilt guard or loop cap halt no longer wipes today's play budget. The main button reads `start` while halted and one click starts again (loop cap resets the loop count, tilt guard clears the streak). Daily history keeps 60 days so the best streak is not capped at 14. Join timings, idle chance and the auto join/restart/minimap toggles are sanitized on load. `sl.sess` junk is clamped. The debug `log()` calls now write into the F6 log.
 - **6.47.0 source modules and browser CI**: the userscript is built from 30 numbered files in `src/`. `tools/build.js` joins them in name order and checks both version lines. CI runs the replica e2e and the real start-page domain check in headless Chrome. New build and real-storage integration tests.
 - **6.45.0 self update**: the script now updates itself with no clicks. It checks the latest GitHub release, downloads from raw at the tag (release asset URLs have no CORS header in browsers), verifies the SHA-256 against the GitHub asset digest and `SHA256SUMS.txt`, checks `@version`, and stages the verified code for the next load. A failed boot rolls back to the installed copy and blocks that hash. The old download path could not work in a browser because release asset URLs lack CORS; the manual link now uses raw at the tag too. The release meta fallback URL was fixed (`vlatest` was wrong).
@@ -345,7 +356,7 @@ loaded one by one. The build joins them in name order.
 | `000-header.js` | metadata block, IIFE open, double-boot guard |
 | `010-update-keys.js` | version, repo, storage keys, staged boot call |
 | `020-config.js` | defaults, presets, load and save, export and import |
-| `030-utils.js` | formatting, runs, daily totals, CSV, JSON, records, insights |
+| `030-utils.js` | formatting, runs, daily totals, CSV, JSON, records, insights, error log |
 | `040-sound.js` | short synthesized cues |
 | `050-background.js` | hidden-tab worker pump, net guard and auto reconnect |
 | `055-wake.js` | keep awake screen wake lock |
@@ -357,7 +368,7 @@ loaded one by one. The build joins them in name order.
 | `110-scoring.js` | danger, food, clusters, shield, hunt assist |
 | `120-planning.js` | candidate headings, steering plan, anti-stuck |
 | `130-boost.js` | boost budget and boost guard |
-| `140-output.js` | mouse and key output |
+| `140-output.js` | mouse and key output, view zoom |
 | `150-human.js` | human-shaped input model |
 | `160-css.js` | panel and HUD styles, six skins |
 | `170-hud.js` | HUD, radar, minimap |
@@ -368,7 +379,7 @@ loaded one by one. The build joins them in name order.
 | `220-paint.js` | paint loop for every card and gauge |
 | `230-auto-join.js` | auto join and auto restart |
 | `240-actions.js` | start, stop and reset actions |
-| `250-loop.js` | frame loop, tick, finish run |
+| `250-loop.js` | frame loop, safe tick, finish run |
 | `260-keys.js` | F6-F10 keys |
 | `270-update.js` | update check, verified download, stage, rollback |
 | `280-boot.js` | boot, debug hook, error chip, IIFE close |

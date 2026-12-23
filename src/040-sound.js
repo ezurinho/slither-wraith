@@ -454,6 +454,7 @@
     c.radar = c.radar !== false;
     c.sound = c.sound === true;
     num("soundVol", 0, 1);
+    num("zoom", 0.5, 1.5);
     c.warnAlert = c.warnAlert !== false;
     c.edgeGuard = c.edgeGuard !== false;
     c.lagGuard = c.lagGuard !== false;

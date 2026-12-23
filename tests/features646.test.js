@@ -253,10 +253,10 @@ function installWorld(app, cfg) {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the AFK and pace helpers', () => {
-  assert.equal(VERSION, '6.48.0');
-  assert.ok(source.includes('// @version      6.48.0'));
-  assert.ok(source.includes('const VERSION = "6.48.0";'));
-  assert.ok(meta.includes('// @version      6.48.0'));
+  assert.equal(VERSION, '6.49.0');
+  assert.ok(source.includes('// @version      6.49.0'));
+  assert.ok(source.includes('const VERSION = "6.49.0";'));
+  assert.ok(meta.includes('// @version      6.49.0'));
   const app = boot();
   const dbg = app.hook.dbg;
   for (const name of ['bgSupported', 'bgPump', 'bgReady', 'bgKick', 'startBg', 'stopBg', 'netOutage', 'netGuardStep', 'paceAt', 'paceDelta', 'paceLine', 'readPace', 'writePace', 'tick']) {
@@ -270,7 +270,7 @@ test('the userscript carries ' + VERSION + ' and exposes the AFK and pace helper
   assert.ok(source.includes('const NET_HOLD_MS = 15000;'));
   assert.ok(source.includes('const PACE_KEY = "sl.pace";'));
   assert.ok(source.includes('function tick() {'));
-  assert.ok(source.includes('function frame() {\n    requestAnimationFrame(frame);\n    tick();\n  }'));
+  assert.ok(source.includes('function frame() {\n    requestAnimationFrame(frame);\n    safeTick();\n  }'));
   assert.match(source, /\.sob-pace\.down b\{color:var\(--bad/);
 });
 

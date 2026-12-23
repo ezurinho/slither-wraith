@@ -74,7 +74,7 @@
       }
     };
     const close = function () {
-      if (S.wsLive) {
+      if (S.wsLive || S.wasLive) {
         S.wsLive = false;
         S.wsClosed = true;
       }
@@ -149,7 +149,12 @@
       S.reconnectAt = 0;
       return false;
     }
-    if (S.reconnectGaveUp) return false;
+    if (S.reconnectGaveUp) {
+      if (!S.reconnectWindowAt || t - S.reconnectWindowAt <= RECONNECT_WINDOW_MS) return false;
+      S.reconnectGaveUp = false;
+      S.reconnectTries = 0;
+      S.reconnectWindowAt = 0;
+    }
     if (!S.reconnectAt) {
       if (!S.reconnectWindowAt || t - S.reconnectWindowAt > RECONNECT_WINDOW_MS) {
         S.reconnectWindowAt = t;
@@ -169,17 +174,23 @@
       return true;
     }
     if (t < S.reconnectAt) return true;
+    if (S.reconnectTries >= RECONNECT_MAX_TRIES) {
+      S.reconnectGaveUp = true;
+      S.reconnectAt = 0;
+      log("auto reconnect: giving up after " + S.reconnectTries + " tries");
+      return false;
+    }
     S.reconnectAt = 0;
     S.reconnectTries += 1;
     S.reconnectCount = (S.reconnectCount || 0) + 1;
     S.reconnectDoneAt = t;
     S.reconnectBack = false;
-    S.wsClosed = false;
     try {
       win.connect();
       log("auto reconnect: called connect (try " + S.reconnectTries + ")");
     } catch (e) {
       log("auto reconnect: connect failed");
+      S.wsClosed = true;
       S.reconnectAt = t + 5000;
     }
     return true;
@@ -246,6 +257,6 @@
     if (!bgPump(window)) return false;
     S.bgFrames += 1;
     S.bgAt = t;
-    tick();
+    safeTick();
     return true;
   }

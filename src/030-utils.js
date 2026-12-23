@@ -37,6 +37,16 @@
     } catch (e) {}
   }
 
+  // Script error guard: one bad frame must not stop the loop. The error goes
+  // into the F6 log and the diagnostics row shows a short pill for a minute.
+  function noteError(where, err) {
+    const msg = err && err.message ? err.message : String(err);
+    S.errCount = (S.errCount || 0) + 1;
+    S.lastErr = String(where || "script") + ": " + msg;
+    S.errAt = now();
+    log("script error: " + S.lastErr);
+  }
+
   function node(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;

@@ -2308,6 +2308,87 @@ async function main() {
   assert.equal(wakeUi.off.state, 'off');
   assert.equal(wakeUi.off.pill, 'none');
 
+  // 10s. Review fixes and zoom (6.49.0): the stats strip toggle keeps the HUD
+  // and radar visible, the zoom slider sets the game scale and restores it,
+  // and a script error is caught and shown in the diagnostics row.
+  const fixUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const CFG = h.CFG; const S = h.S;
+    const prev = { stats: CFG.stats, radar: CFG.radar, zoom: CFG.zoom, gsc: window.gsc, desired: window.desired_gsc };
+    const hud = document.querySelector('.sob-hud');
+    const radar = document.querySelector('.sob-radar');
+    const stats = document.querySelector('.sob-stats');
+    CFG.stats = true; CFG.radar = true;
+    h.dbg.paint();
+    const hide = stats.querySelector('.sob-stats-x');
+    hide.click();
+    const stripOff = {
+      stats: stats.style.display,
+      hud: hud.style.display,
+      radar: radar.style.display,
+      cfgStats: CFG.stats,
+    };
+    CFG.stats = true;
+    h.dbg.paint();
+    const row = [...document.querySelectorAll('.sob-row')].find((r) => /^stats strip$/i.test(r.textContent.trim()));
+    const box = row.querySelector('input');
+    box.checked = true;
+    box.click();
+    const rowOff = { stats: stats.style.display, hud: hud.style.display, radar: radar.style.display, cfgStats: CFG.stats };
+    box.click();
+    const rowOn = { stats: stats.style.display, hud: hud.style.display, radar: radar.style.display, cfgStats: CFG.stats };
+    CFG.zoom = 0.8;
+    h.dbg.applyZoom();
+    const zoomOut = { gsc: window.gsc, desired: window.desired_gsc };
+    CFG.zoom = 1;
+    h.dbg.applyZoom();
+    const zoomBack = { gsc: window.gsc, desired: window.desired_gsc };
+    const desc = Object.getOwnPropertyDescriptor(window, 'slither');
+    Object.defineProperty(window, 'slither', { configurable: true, get() { throw new Error('e2e boom'); } });
+    let threw = false;
+    try { h.dbg.safeTick(); } catch (e) { threw = true; }
+    if (desc) Object.defineProperty(window, 'slither', desc); else delete window.slither;
+    h.dbg.paint();
+    const errPill = [...document.querySelectorAll('.sob-diag span')].find((s) => /^script error/.test(s.textContent));
+    const err = {
+      threw,
+      count: S.errCount,
+      last: S.lastErr,
+      pill: errPill ? { display: errPill.style.display, text: errPill.textContent, cls: errPill.className } : null,
+    };
+    S.errCount = 0; S.lastErr = ''; S.errAt = 0;
+    CFG.stats = prev.stats; CFG.zoom = prev.zoom; S.zoomApplied = false;
+    if (prev.gsc === undefined) delete window.gsc; else window.gsc = prev.gsc;
+    if (prev.desired === undefined) delete window.desired_gsc; else window.desired_gsc = prev.desired;
+    const radarRow = [...document.querySelectorAll('.sob-row')].find((r) => /^radar$/i.test(r.textContent.trim()));
+    const radarBox = radarRow.querySelector('input');
+    radarBox.checked = !!prev.radar;
+    radarBox.dispatchEvent(new Event('change', { bubbles: true }));
+    h.dbg.paint();
+    return { stripOff, rowOff, rowOn, zoomOut, zoomBack, err };
+  })()`);
+  assert.equal(fixUi.stripOff.cfgStats, false);
+  assert.equal(fixUi.stripOff.stats, 'none', 'the stats strip hides');
+  assert.equal(fixUi.stripOff.hud, 'block', 'the HUD stays visible');
+  assert.equal(fixUi.stripOff.radar, 'block', 'the radar stays visible');
+  assert.equal(fixUi.rowOff.cfgStats, false);
+  assert.equal(fixUi.rowOff.stats, 'none');
+  assert.equal(fixUi.rowOff.hud, 'block');
+  assert.equal(fixUi.rowOff.radar, 'block');
+  assert.equal(fixUi.rowOn.cfgStats, true);
+  assert.equal(fixUi.rowOn.stats, 'flex');
+  assert.equal(fixUi.zoomOut.gsc, 0.8, 'zoom sets the game scale');
+  assert.equal(fixUi.zoomOut.desired, 0.8);
+  assert.equal(fixUi.zoomBack.gsc, 1, 'zoom 1 restores the game scale');
+  assert.equal(fixUi.zoomBack.desired, 1);
+  assert.equal(fixUi.err.threw, false, 'a tick error is caught');
+  assert.equal(fixUi.err.count, 1);
+  assert.match(fixUi.err.last, /^tick: e2e boom/);
+  assert.ok(fixUi.err.pill, 'the script error pill exists');
+  assert.notEqual(fixUi.err.pill.display, 'none');
+  assert.equal(fixUi.err.pill.text, 'script error \u00b7 1');
+  assert.equal(fixUi.err.pill.cls, 'bad');
+
   // 9. Radar row click: saved off comes back off, first click turns it on,
   // second click turns it off again.
   const clickRadar = `(() => {
@@ -2324,7 +2405,7 @@ async function main() {
   assert.equal(off, 'none', 'the Radar row hides the canvas');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

@@ -63,3 +63,14 @@
       if (last && !last.off) last.off = now();
     }
   }
+
+  // View zoom: the game reads gsc (and desired_gsc) as its scale. 1.00 leaves
+  // the game alone; any other value is written every frame so the game cannot
+  // reset it. Back at 1.00 the scale is restored once.
+  function applyZoom() {
+    const z = clamp(Number(CFG.zoom) || 1, 0.5, 1.5);
+    if (z === 1 && !S.zoomApplied) return;
+    window.gsc = z;
+    window.desired_gsc = z;
+    S.zoomApplied = z !== 1;
+  }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 6.49.0 - 2026-12-22
+
+- **Review fix: auto reconnect now really tries three times.** The closed socket stays marked until the game is live, so a `connect()` that throws or does not connect still counts and the next try runs. The try cap is checked before every try, so a throwing `connect()` cannot start a fourth try. A new socket that closes before the game is live is marked closed too. After the 60 s window the bot clears the give-up flag and tries again in the next minute.
+- **Review fix: turning auto join off clears a pending join timer.** `autoJoinTick` clears `S.joinAt` when auto join is off, when the bot is halted, or when it waits for a live race. Auto restart runs again instead of waiting on a stale timer.
+- **Review fix: turning boost off cuts an active burst at once.** `updateBoost` checks `CFG.boost` in the active-burst branch, so F9, the panel row and config import stop a burst in the same tick.
+- **Review fix: the stats strip toggle no longer hides the HUD.** `applyVisibility` keeps the HUD visible; the `x` and the row hide only the strip. Radar, minimap and gauges stay on.
+- **Review fix: staged updates refuse oversized assets.** `stageVerifiedUpdate` returns `{ ok: false, reason: "too large" }` when the body is over `MAX_STAGE_BYTES * 3` bytes (before any checksum fetch) or when the decoded code is over `MAX_STAGE_BYTES` (before saving). Nothing is saved and the UI never says ready for a copy that boot would reject.
+- **Review fix: simulation turn cap uses the right units.** New `simTurnCap(stepMs)` uses `turnRate` in rad/s and `stepMs / 1000` seconds, so a custom `turnStep` no longer lets the planner turn faster than the human model.
+- **Fix: the auto reconnect and keep awake rows stay on the play tab.** Both rows now carry `data-tab="play"`, so they show in simple mode and on the play tab only, not on every advanced tab.
+- **Zoom slider (advanced, tune tab).** `zoom` 0.50x-1.50x (default 1.00x) writes the game view scale through `window.gsc` and `window.desired_gsc` every frame; 1.00x leaves the game alone and restores the default. Saved in `sl.ui`, clamped on load and import, carried by export and import.
+- **Script error guard.** `safeTick` and the paint interval catch errors, write `script error: ...` into the F6 log and show a `script error · N` diagnostics pill for a minute. The loop keeps running.
+- Research note `docs/research/round-6.49.0.md` lists the sources (the independent review, slither.io client `connect()` and `ws.onclose` code, zoom scripts that use `window.gsc` and `window.desired_gsc`, the Greasy Fork slither.io listing).
+- Tests: `tests/features649.test.js` (13 checks: version pins, reconnect throws, reconnect no-connect, new socket close, 60 s retry, auto join timer clear, boost off cuts burst, stats strip keeps HUD and radar, oversized stage, turn cap units, zoom apply/restore/clamp, paint and tick error guard, reconnect and awake rows on the play tab) and `tools/browser-e2e.js` block 10s (stats strip keeps HUD and radar, zoom scale, error pill); 278 unit tests. Version bumped to 6.49.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.48.0 - 2026-12-22
 
 - **Auto reconnect: the bot recovers from a dropped game socket.** When the game socket closes while the bot is live, the game leaves the page frozen: the menu stays hidden and the Play button stays disabled, so auto join cannot click it. The bot now waits 1.5-3 s and calls the game's own `connect()` again. It tries at most 3 times in 60 s. The diagnostics row shows `reconnect in 1.2 s`, `reconnect try 1` or `reconnect failed`. New `auto reconnect` row (on by default, saved in `sl.ui`). It does not run when the bot is stopped or halted, on the death menu (Play button enabled), or while the game is already connecting. Auto join and auto restart also stand down while the game is connecting.

@@ -986,6 +986,14 @@
     } else {
       dGoal.style.display = "none";
     }
+    if (S.errCount > 0 && now() - S.errAt < 60000) {
+      dErr.textContent = "script error \u00b7 " + S.errCount;
+      dErr.title = S.lastErr || "script error";
+      dErr.style.display = "";
+      dErr.className = "bad";
+    } else {
+      dErr.style.display = "none";
+    }
 
     const inMenu = window.playing === false;
     dGame.textContent = "game " + (inMenu ? "menu" : window.slither ? "live" : "waiting");
