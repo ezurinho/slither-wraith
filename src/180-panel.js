@@ -415,6 +415,40 @@
   skinSetRow.appendChild(skinSetBtn);
   const rSkin = checkRow("random skin", () => CFG.skinRandom === true, (v) => (CFG.skinRandom = v));
   rSkin.title = "Pick a random skin before each run";
+  const subCosmetic = node("div", "sob-sub", "cosmetic");
+  const cosmeticNow = node("div", "sob-skin-now", "cosmetic none");
+  cosmeticNow.title = "Current cosmetic accessory";
+  const cosmeticPrevBtn = node("button", "sob-mini", "prev cosmetic");
+  cosmeticPrevBtn.type = "button";
+  cosmeticPrevBtn.title = "Change to the previous unlocked cosmetic";
+  cosmeticPrevBtn.addEventListener("click", function () {
+    cosmeticPrev();
+    flashSaved(cosmeticLabel());
+    syncPanel();
+    paint();
+  });
+  const cosmeticNextBtn = node("button", "sob-mini", "next cosmetic");
+  cosmeticNextBtn.type = "button";
+  cosmeticNextBtn.title = "Change to the next unlocked cosmetic";
+  cosmeticNextBtn.addEventListener("click", function () {
+    cosmeticNext();
+    flashSaved(cosmeticLabel());
+    syncPanel();
+    paint();
+  });
+  const cosmeticNoneBtn = node("button", "sob-mini", "none");
+  cosmeticNoneBtn.type = "button";
+  cosmeticNoneBtn.title = "Remove the cosmetic accessory";
+  cosmeticNoneBtn.addEventListener("click", function () {
+    cosmeticClear();
+    flashSaved("cosmetic none");
+    syncPanel();
+    paint();
+  });
+  const cosmeticBtns = node("div", "sob-srv-row");
+  cosmeticBtns.appendChild(cosmeticPrevBtn);
+  cosmeticBtns.appendChild(cosmeticNextBtn);
+  cosmeticBtns.appendChild(cosmeticNoneBtn);
   let srvAt = 0;
   let srvSig = "";
   function refreshServerList(force) {
@@ -1017,6 +1051,35 @@
     }
   });
 
+  const nameSec = node("div", "sob-sec", "name");
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.className = "sob-name-input";
+  nameInput.placeholder = "player name";
+  nameInput.title = "Player name saved for the next load";
+  nameInput.value = readName();
+  const nameSet = node("button", "sob-mini", "set");
+  nameSet.type = "button";
+  nameSet.title = "Save this player name and fill the game name box";
+  const nameClear = node("button", "sob-mini", "clear");
+  nameClear.type = "button";
+  nameClear.title = "Forget the saved player name and clear the game name box";
+  const nameRow = node("div", "sob-name-row");
+  nameRow.appendChild(nameInput);
+  nameRow.appendChild(nameSet);
+  nameRow.appendChild(nameClear);
+  nameSet.addEventListener("click", function () {
+    const s = writeName(nameInput.value);
+    nameInput.value = s;
+    applyName();
+    flashSaved(s ? "name saved" : "name cleared");
+  });
+  nameClear.addEventListener("click", function () {
+    clearName();
+    nameInput.value = "";
+    flashSaved("name cleared");
+  });
+
   const keysSec = node("div", "sob-sec", "keys");
   const keysBox = node("div", "sob-keybox");
   const keyBtns = {};
@@ -1165,6 +1228,9 @@
   body.appendChild(skinBtns);
   body.appendChild(skinSetRow);
   body.appendChild(rSkin);
+  body.appendChild(subCosmetic);
+  body.appendChild(cosmeticNow);
+  body.appendChild(cosmeticBtns);
   refreshSavedServers();
   body.appendChild(runSec);
   body.appendChild(runBox);
@@ -1235,6 +1301,8 @@
   body.appendChild(traceMixLine);
   body.appendChild(cfgSec);
   body.appendChild(cfgIo);
+  body.appendChild(nameSec);
+  body.appendChild(nameRow);
   body.appendChild(keysSec);
   body.appendChild(keysBox);
   body.appendChild(keysLine);
@@ -1245,10 +1313,10 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, subSkin, skinNow, skinBtns, skinSetRow, rSkin],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, subLoop, rFull, sLoopCap, rJoin, rTilt, sTiltMax, rRestart, rReconnect, rBg, rAwake, subSafe, rEdge, rLag, rLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, subServer, serverNow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, sessCard, lbSec, lbBox, lbLine, daySec, goalsBox, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
-    config: [cfgSec, cfgIo, keysSec, keysBox, keysLine, resetBtn],
+    config: [cfgSec, cfgIo, nameSec, nameRow, keysSec, keysBox, keysLine, resetBtn],
   };
   Object.keys(TAB_OF).forEach(function (id) {
     TAB_OF[id].forEach(function (el) {
@@ -1259,7 +1327,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rShotKill, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverSavedRow, serverSavedBox, rBestJoin, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rSound, rBreaks, rShot, rShotKill, rStats, rHud, rJoin, rRestart, rRadar, rMinimap, rWarn, rSessGoal, rEdge, rLag, rLow, rStuck, rCluster, rShield, serverNow, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverSavedRow, serverSavedBox, rBestJoin, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sTurn, sClear, sZoom, rWheel, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 

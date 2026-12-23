@@ -21,8 +21,8 @@ Do not open a public issue for a vulnerability.
 
 - It reads the page canvas, the game globals the page already exposes and its
   own `localStorage` keys (`sl.ui`, `sl.sess`, `sl.runs`, `sl.life`,
-  `sl.daily`, `sl.goalhist`, `sl.panel`, `sl.pace`, `sl.srv`, `sl.upd.at`,
-  `sl.upd.stage`, `sl.upd.failed`, `sl.upd.last`).
+  `sl.daily`, `sl.goalhist`, `sl.panel`, `sl.pace`, `sl.srv`, `sl.name`,
+  `sl.upd.at`, `sl.upd.stage`, `sl.upd.failed`, `sl.upd.last`).
 - It installs key listeners for the rebindable actions (defaults: `F6` to
   `F10`, `z` / `x` / `c` for zoom and `p` for a screenshot), a wheel listener
   for the view zoom, and a pointerdown listener that only pauses takeover after
@@ -58,6 +58,12 @@ Do not open a public issue for a vulnerability.
   `want_custom_skin` keys and calls the game `setSkin` function while live.
   The `prev skin`, `next skin` and `skin` input with `set` use the same keys
   and call. Nothing leaves the page.
+- The cosmetic card reads the game's own `window.accessories` and
+  `window.actco` lists, writes the game's own `localStorage.cosmetic` key and
+  sets `slither.accessory` while live. It only cycles items the game marks as
+  unlocked. Nothing leaves the page.
+- The name card saves the player name in `sl.name` and fills the game's own
+  `#nick` input box on boot. It sends no network request.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six

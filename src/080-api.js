@@ -26,7 +26,7 @@
     if (b && typeof b === "object") {
       const ip = typeof b.ip === "string" ? b.ip.trim() : "";
       const po = b.po != null ? String(b.po).trim() : "";
-      if (ip) return ip + (po ? ":" + po : "");
+      if (ip) return serverAddr(ip, po);
     }
     if (w && typeof w.server_ip === "string" && w.server_ip.trim()) return w.server_ip.trim();
     return "";
@@ -46,7 +46,7 @@
       const ip = typeof s.ip === "string" ? s.ip.trim() : "";
       const po = s.po != null ? String(s.po).trim() : "";
       if (!ip || !po) continue;
-      const label = ip + ":" + po;
+      const label = serverAddr(ip, po);
       if (seen[label]) continue;
       seen[label] = true;
       const rawPtm = Number(s.ptm);
@@ -87,6 +87,14 @@
     let s = String(h == null ? "" : h).trim();
     if (s.charAt(0) === "[" && s.charAt(s.length - 1) === "]") s = s.slice(1, -1);
     return s;
+  }
+
+  function serverAddr(ip, po) {
+    const host = cleanHost(ip);
+    if (!host) return "";
+    const port = po != null ? String(po).trim() : "";
+    const h = host.indexOf(":") >= 0 ? "[" + host + "]" : host;
+    return port ? h + ":" + port : h;
   }
 
   function parseServer(raw) {
@@ -139,7 +147,7 @@
       return { ok: false, reason: "bad server" };
     }
     if (!setServer(host, p)) return { ok: false, reason: "no server hook" };
-    S.forcedServer = host + ":" + Math.round(p);
+    S.forcedServer = serverAddr(host, Math.round(p));
     if (window.playing === true) return { ok: true, live: true, connected: false };
     const btn = typeof playButton === "function" ? playButton() : null;
     if (btn) {
@@ -225,7 +233,7 @@
   }
 
   function saveServer(ip, port) {
-    const p = parseServer(cleanHost(ip) + ":" + port);
+    const p = parseServer(serverAddr(ip, port));
     if (!p) return false;
     const list = readSavedServers();
     if (!list.some(function (s) { return s.label === p.label; })) {
@@ -359,4 +367,122 @@
       if (arr[i] && arr[i].self) self = arr[i].rank;
     }
     return "top " + arr.length + (self ? " \u00b7 you " + self : "");
+  }
+
+  // Player name: the game reads #nick on connect and does not save it. The
+  // script keeps the last name in sl.name and fills the box on boot.
+  function readName() {
+    try {
+      const raw = localStorage.getItem(NAME_KEY);
+      return raw ? String(raw).trim().slice(0, 24) : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function writeName(name) {
+    const s = String(name == null ? "" : name).trim().slice(0, 24);
+    try {
+      if (s) localStorage.setItem(NAME_KEY, s);
+      else localStorage.removeItem(NAME_KEY);
+    } catch (e) {}
+    return s;
+  }
+
+  function applyName() {
+    const name = readName();
+    if (!name) return "";
+    const el = document.getElementById ? document.getElementById("nick") : null;
+    if (!el) return "";
+    try {
+      if (el.value !== name) {
+        el.value = name;
+        if (typeof Event === "function") el.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    } catch (e) {}
+    return name;
+  }
+
+  function clearName() {
+    writeName("");
+    const el = document.getElementById ? document.getElementById("nick") : null;
+    if (el) {
+      try {
+        el.value = "";
+        if (typeof Event === "function") el.dispatchEvent(new Event("input", { bubbles: true }));
+      } catch (e) {}
+    }
+    return true;
+  }
+
+  // Cosmetic accessory: the game keeps the index in localStorage.cosmetic
+  // (-1 means none) and reads it on spawn. actco marks the unlocked ones.
+  function cosmeticMax() {
+    const arr = window.accessories;
+    return Array.isArray(arr) && arr.length ? arr.length : 32;
+  }
+
+  function cosmeticUnlocked() {
+    const max = cosmeticMax();
+    const flags = window.actco;
+    const out = [];
+    if (Array.isArray(flags)) {
+      for (let i = 0; i < max; i += 1) if (flags[i] === 1) out.push(i);
+    } else {
+      for (let i = 0; i < max; i += 1) out.push(i);
+    }
+    return out;
+  }
+
+  function cosmeticCurrent() {
+    const self = window.slither;
+    if (self && Number.isFinite(Number(self.accessory))) return Math.round(Number(self.accessory));
+    try {
+      const raw = localStorage.getItem("cosmetic");
+      if (raw != null && raw !== "") {
+        const v = Number(raw);
+        if (Number.isFinite(v)) return Math.round(v);
+      }
+    } catch (e) {}
+    return -1;
+  }
+
+  function cosmeticApply(n) {
+    const max = cosmeticMax();
+    let v = Math.round(Number(n));
+    if (!Number.isFinite(v) || v < 0 || v >= max) v = -1;
+    try {
+      localStorage.setItem("cosmetic", String(v));
+    } catch (e) {}
+    const self = window.slither;
+    if (self) self.accessory = v;
+    return v;
+  }
+
+  function cosmeticNext() {
+    const list = cosmeticUnlocked();
+    if (!list.length) return cosmeticApply(-1);
+    const cur = cosmeticCurrent();
+    const idx = list.indexOf(cur);
+    return cosmeticApply(idx < 0 ? list[0] : list[(idx + 1) % list.length]);
+  }
+
+  function cosmeticPrev() {
+    const list = cosmeticUnlocked();
+    if (!list.length) return cosmeticApply(-1);
+    const cur = cosmeticCurrent();
+    const idx = list.indexOf(cur);
+    return cosmeticApply(idx < 0 ? list[list.length - 1] : list[(idx - 1 + list.length) % list.length]);
+  }
+
+  function cosmeticClear() {
+    return cosmeticApply(-1);
+  }
+
+  function cosmeticLabel() {
+    const v = cosmeticCurrent();
+    if (v < 0) return "cosmetic none";
+    const arr = window.accessories;
+    const name = Array.isArray(arr) && arr[v] ? String(arr[v]) : "";
+    return "cosmetic " + (name || v);
   }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.55.0 - 2026-12-23
+
+- **IPv6 server labels.** IPv6 servers now show with brackets, like `[2001:db8::1]:443`, in the server pill, server list, forced line and saved list. `serverAddr` builds the label; IPv4 and hostnames stay plain.
+- **Player name.** New `name` card in the config tab. `set` saves the trimmed name in `sl.name` (up to 24 chars) and fills the game `#nick` box; `clear` forgets the name and empties the box. The saved name fills the box on boot. Reset defaults keeps it.
+- **Cosmetic picker.** New `cosmetic` card in the play tab. `prev cosmetic` and `next cosmetic` cycle the unlocked accessories from `window.actco` and `window.accessories`, and `none` removes the accessory. Changes write `localStorage.cosmetic` and set `slither.accessory` while live. The line shows `cosmetic crown` or `cosmetic none`.
+- **UX:** the config tab adds the name card between the config box and the keys card, and the play tab adds the cosmetic card under the skin card.
+- Research note `docs/research/round-6.55.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io listing, Best Slither.io Mod Menu + Bot by Cat, 143X mod menu, NTL MOD, SlitherPlus, Frontier Slither, Hoobs Slither Mod 2, Slither.io Server Picker, Slither.io skin rotator, Slither.io auto respawn evergreen, Slither.io Lag Reducer, Enhanced Slither.io Leaderboard, Slither.io Autoplay Bot, Slither.io Excalibur Mod Menu V6, Slither.io Zoom Control, Free Slither.io Cosmetics, Slither Utils, Precise slither, slitherio-bot game variables docs, SlitherNuker, HTML5GameDevs forum, Reddit low graphics thread).
+- Tests: `tests/features655.test.js` (10 checks: version pins and helpers, serverAddr, IPv6 labels, readName/writeName, applyName/clearName, name card, cosmeticUnlocked, cosmeticNext/Prev/Clear/Label, cosmetic card, tab wiring) and `tools/browser-e2e.js` block 10y (IPv6 labels, name card, cosmetic card); 354 unit tests. Version bumped to 6.55.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.54.0 - 2026-12-23
 
 - **Best on join.** New `best on join` row in the server card. Before each auto join or auto restart it picks the active server with the lowest ping from `window.sos` and forces it. A server picked by hand is kept. The server line reads `server auto · best on join` while the row is on and no server is set.

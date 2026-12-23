@@ -787,6 +787,7 @@
     if (S.forcedServer && window.playing === true && serverLabel(window) === S.forcedServer) S.forcedServer = "";
     serverNow.textContent = serverNowText();
     skinNow.textContent = skinLabel();
+    cosmeticNow.textContent = cosmeticLabel();
     refreshServerList();
     const boostCap = CFG.boostWindowMs * CFG.boostDuty;
     const budget = boostCap > 0 ? 1 - clamp(boostUsedMs() / boostCap, 0, 1) : 0;

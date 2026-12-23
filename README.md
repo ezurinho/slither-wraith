@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.54.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.55.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.54.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.55.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -138,7 +138,7 @@ out the autopilot stops.
   server, `clear saved` removes them all, and `refresh` reads the game server
   list again. The **best on join** row picks the active server with the lowest
   ping before each auto join or auto restart. A server you picked by hand is
-  kept.
+  kept. IPv6 servers show with brackets, like `[2001:db8::1]:443`.
 - **Leaderboard** (advanced, stats tab): shows the live top five players from
   the game leaderboard with rank, name and score. Your own row is marked. The
   line under the rows reads `top 5 · you #3` or `leaderboard — no data`.
@@ -148,6 +148,13 @@ out the autopilot stops.
   **random skin** row picks a random skin before each run. Skin changes write
   the game's `localStorage.snakercv` and `want_custom_skin` keys and call the
   game `setSkin` while live.
+- **Cosmetic picker** (advanced, play tab, `cosmetic` card): shows the current
+  accessory, the `prev cosmetic` and `next cosmetic` buttons cycle the
+  unlocked items from the game's `actco` list, and `none` removes it. Changes
+  write `localStorage.cosmetic` and set `slither.accessory` while live.
+- **Player name** (advanced, config tab, `name` card): saves a player name in
+  `sl.name` (up to 24 chars) and fills the game `#nick` box on boot. `set`
+  saves and fills the box; `clear` forgets the name and empties the box.
 - **Keybind remap** (advanced, config tab, `keys` card): nine actions can be
   rebound: log, panel, start/stop, boost, stop now, screenshot, zoom in, zoom
   out and zoom reset. Click a key button, then press the new key. Escape
@@ -342,12 +349,13 @@ every config key.
   the escape heading while the autopilot is off. A real mouse move on the game
   disarms it.
 - **Endless loop line**: the session card shows how many times the bot rejoined and what the loop is doing now (`loop 3 · live`, `loop 3 · menu · rejoin in 1.2 s`, or `stopped: daily budget` / `size cap` / `loop cap`). With full auto on the same line leads with `fullauto:` (`playing`, `rejoin in 1.2 s`, `stopped: ...`) followed by the loop count. Auto restart starts the first game from the menu and every later one; auto join rejoins after a death with a short random wait; a missing Play Again button backs off 0.5 s, 1 s, 2 s, 4 s, 8 s, 15 s; a size cap, a loop cap or the daily budget stops the loop with that reason on the line.
-- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01`. The `copy` button puts the same fields on the clipboard as one plain line (`slither 6.54.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`. `peak` is the highest length reached this session (the open run plus every saved run). `loops` is how many times the bot rejoined in this page load. Both are left out until they are above zero, so a fresh page still says `session —`. The card carries `data-peak` and `data-loops`.
+- **Session summary with copy button**: `.sob-sesscard` in Simple and Advanced reads `runs 3 · best 8,400 · time 12:04 · kills 2 · avg 3,900 · peak 5,200 · loops 4 · per run 4:01`. The `copy` button puts the same fields on the clipboard as one plain line (`slither 6.55.0 session | runs 3 | best 800 | time 3:00 | kills 1 | avg 800 | peak 1,200 | loops 4 | per run 1:00`). An empty session copies nothing and flashes `no session to copy`. `peak` is the highest length reached this session (the open run plus every saved run). `loops` is how many times the bot rejoined in this page load. Both are left out until they are above zero, so a fresh page still says `session —`. The card carries `data-peak` and `data-loops`.
 - **Tilt guard** (Simple and Advanced): `tilt guard` row and `tilt limit` slider (2-12 short runs under 1,000 length) under the loop cap; the session card shows `tilt 2/4 short runs` (`tilt off` when off) and the loop line names `tilt guard` as the stop reason. Full auto ranges (`tiltGuard`, `tiltMax`, `tiltMinLen`) are saved and carried by export/import.
 - **6.42.0 fixes**: `autoJoinTick` and `autoRestartTick` return early when `CFG.enabled` is false, so `stop` / `F10` no longer presses Play Again; `syncPanel` refreshes `full auto`, `auto join`, `auto restart`, `minimap`, `spawn shield` and the tilt rows after reset defaults or config import; `sessionSummary` compares the newest two saved runs (the log is newest first) instead of the two oldest.
 - **6.43.0 fixes**: `recordDaily` stores the day's newest run as `last` and `readDaily` keeps it. The fourteen-day strip now marks wins and losses, and the summary shows a real `avg last`. The records bars highlight the real record run and number runs oldest to newest. `runsCsv`, `statsJson`, `statsLine`, `readRuns` and `dayStamp` survive corrupt timestamps instead of throwing. `weekRecap` drops the dead `avgLen` field, and the boost gauge no longer divides by a zero `boostDuty`.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
+- **6.55.0 IPv6 labels, player name and cosmetic picker**: IPv6 servers show with brackets in the pill, list, forced line and saved list. The config tab adds a `name` card that saves the player name in `sl.name` and fills the game `#nick` box on boot. The play tab adds a `cosmetic` card with `prev cosmetic`, `next cosmetic` and `none` for the unlocked accessories. Tests: `tests/features655.test.js` (10 checks) and browser e2e block 10y; 354 unit tests. Research note `docs/research/round-6.55.0.md` lists the sources.
 - **6.54.0 best on join, server refresh and leaderboard**: the server card adds a `refresh` button and a `best on join` row that picks the lowest ping active server before each auto join or auto restart. The stats tab adds a live `leaderboard` card with the top five players and your own row marked. `save` now uses a typed server first and clears the box after a save. Tests: `tests/features654.test.js` (13 checks) and browser e2e block 10x; 344 unit tests. Research note `docs/research/round-6.54.0.md` lists the sources.
 - **6.53.0 saved servers and skin picker**: the server card adds `save`, `clear saved` and saved server rows (join or remove one, up to 8 in `sl.srv`). The skin card adds `prev skin` and a `skin` number input with `set`. Tests: `tests/features653.test.js` (11 checks) and browser e2e block 10w; 331 unit tests. Research note `docs/research/round-6.53.0.md` lists the sources.
 - **6.52.0 keybind remap, low graphics, best server and shot on kill**: new `keys` card in the config tab rebinds nine actions, swaps a key already in use, cancels with Escape, resets to defaults and updates the keys line and footer. New `low graphics` row uses the game's own low quality mode and adds a `low graphics` diagnostics pill. New `best` button in the server card joins the active server with the lowest ping. New `shot on kill` row saves a PNG when a kill is recorded. Fix: toggling non-steering rows (hud, sound, shots, low graphics, zoom, safety and loop rows) no longer switches the preset to `custom`. Tests: `tests/features652.test.js` (14 checks) and browser e2e block 10v; 320 unit tests. Research note `docs/research/round-6.52.0.md` lists the sources.
@@ -387,6 +395,11 @@ every config key.
   or has no ping yet, it leaves the game choice alone.
 - The leaderboard card reads the game's own `lbn`, `lbp` and `lbs` rows. If the
   game renames them, the card says `leaderboard — no data`.
+- The player name lives in `localStorage["sl.name"]` (up to 24 chars). Reset
+  defaults keeps it. The cosmetic picker reads `window.accessories` and
+  `window.actco` and writes the game's own `localStorage.cosmetic` key. If
+  `actco` is missing, it lists all 32 accessories; if `actco` has no unlocked
+  item, it only offers `none`.
 - The e2e suite runs on a local replica of the game page. The domain check
   runs the real start-page snapshot under both hostnames in headless Chrome.
   Neither plays a live game on the public servers.
@@ -399,7 +412,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # joins src/ into the userscript, then writes meta and SHA256SUMS.txt
-npm run check   # syntax, version sync and 344 unit tests
+npm run check   # syntax, version sync and 354 unit tests
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```
@@ -428,7 +441,7 @@ loaded one by one. The build joins them in name order.
 | `055-wake.js` | keep awake screen wake lock |
 | `060-grid.js` | body and food grids |
 | `070-state.js` | session state, run log, lifetime totals |
-| `080-api.js` | game globals reader, server label, server list, best server, saved servers, skin helpers, leaderboard reader |
+| `080-api.js` | game globals reader, server label, server list, best server, saved servers, skin helpers, leaderboard reader, name and cosmetic helpers |
 | `090-perception.js` | own snake, enemies, food, kills, shot on kill, edge guard |
 | `100-map.js` | map memory |
 | `110-scoring.js` | danger, food, clusters, shield, hunt assist |
@@ -438,7 +451,7 @@ loaded one by one. The build joins them in name order.
 | `150-human.js` | human-shaped input model |
 | `160-css.js` | panel and HUD styles, six skins |
 | `170-hud.js` | HUD, radar, minimap |
-| `180-panel.js` | panel, tabs, cards, controls, server, saved server, skin, leaderboard and keys cards |
+| `180-panel.js` | panel, tabs, cards, controls, server, saved server, skin, cosmetic, leaderboard, name and keys cards |
 | `190-recap.js` | death recap |
 | `200-goal-alert.js` | session goal alert |
 | `210-stats-strip.js` | stats strip |

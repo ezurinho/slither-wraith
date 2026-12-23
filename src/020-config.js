@@ -11,6 +11,7 @@
   const PACE_KEY = "sl.pace";
   const SRV_KEY = "sl.srv";
   const SRV_MAX = 8;
+  const NAME_KEY = "sl.name";
 
   const PRESETS = {
     safe: { caution: 1.35, hunt: false, horizonMs: 560, turnW: 3.2, boostDuty: 0.2 },
