@@ -71,8 +71,9 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
      last 14 days, lifetime, session goal.
    - `tune`: tuning sliders (including `zoom` 0.50x-1.50x), `wheel zoom` row,
      `reset zoom` button, kill, health, steer trace.
-   - `config`: config export/import box, `keys` card, keys line and reset
-     defaults.
+   - `config`: config export/import box, `keys` card, keys line, reset
+     defaults and the `reset panel` button (docks the panel back to the top
+     right and clears `sl.panel`).
 4. **presets**: `safe`, `normal`, `aggro` (caution, look-ahead, turn weight, boost duty).
 5. **assist**: `assist off` / `assist on`; only moves the cursor toward the escape
    heading while the autopilot is off, never presses a button or boosts.
@@ -94,14 +95,23 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    `bg play · N` for 30 s after the last game frame pumped in a hidden tab,
    `reconnect in N.Ns` / `reconnect try N` / `reconnect failed` for auto
    reconnect, `awake` / `awake denied` / `awake unsupported` for keep awake,
-   and `script error · N` for a minute after a caught frame or paint error.
+   `champion` / `champion · <score>` while the game shows the victory screen
+   (`want_victory_message`, score from `window.victory_score`), `menu open ·
+   skin` / `menu open · server` / `menu open · cosmetic` while `menuOpen(win)`
+   names a game menu (the skin picker `choosing_skin`, the server picker
+   `choosing_server`, the cosmetic picker `selecting_cosmetic`; the champion
+   screen wins over the others), `team <a> · <b>` / `team mode` from
+   `teamInfo(win)` while `window.team_mode` is on, and `script error · N` for a
+   minute after a caught frame or paint error. While `menuOpen(win)` is truthy
+   or the champion screen is up, auto join and auto restart wait and schedule
+   nothing.
 7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
    `hunt small snakes`, `hunt assist` (off), `value food` (on), `moving food`
    (on), `sound cues`
    (off), `break timer`, `shot on death` (off), `shot on kill` (off),
-   `shot on best` (off),
+   `shot on best` (off), `shot on champion` (off),
    `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
-   `auto join`, `auto restart`, `auto reconnect` (on), `background play` (on),
+   `auto join`, `auto restart`, `champion continue` (on), `auto reconnect` (on), `background play` (on),
    `keep awake` (off), `hud` (on), `radar`, `minimap`,
    `danger alert` (on), `session goal` (on), `edge guard`, `lag guard`,
    `low graphics` (off), `net guard` (on), `anti-stuck`, `food cluster`,
@@ -261,6 +271,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `bgPlay` | `true` | hidden tab keeps playing: a worker (or game socket) pumps `oef` with `no_raf` and ticks the bot |
 | `autoReconnect` | `true` | when the game socket drops while live, call the game `connect()` again after 1.5-3 s, at most 3 tries in 60 s, then try again in the next minute |
 | `autoBestServer` | `false` | before each auto join or auto restart, force the active server with the lowest ping from `window.sos`; a forced server is kept |
+| `autoChampion` | `true` | on the champion screen, press the game's Save Message button after 1.2-2.4 s so full auto keeps going; off leaves the screen alone; only `false` turns it off |
 | `keepAwake` | `false` | hold a screen wake lock while the bot runs (needs HTTPS and a visible tab) |
 | `zoom` | `1` | game view scale 0.5-1.5 relative to the game zoom for the current length (slider 0.50x-1.50x, wheel, `z` / `x` / `c`); 1 leaves the game scale alone and snaps back to the game target, any other value writes `window.gsc` and `window.desired_gsc` every frame |
 | `uiScale` | `1` | scale 0.8-1.4 for the panel, HUD, stats strip, chip, recap and goal toast (slider 0.80x-1.40x); 1 leaves the styles alone |
@@ -270,6 +281,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `autoShot` | `false` | save a PNG when a run ends (not on the menu or an empty run) |
 | `autoShotKill` | `false` | save a PNG when a kill is recorded |
 | `autoShotBest` | `false` | save one PNG when a run beats the saved best (shares the shot with `autoShot`) |
+| `autoShotChampion` | `false` | save one PNG when the champion screen shows (one shot per win); only `true` turns it on |
 | `bg` | `game` | `game` keeps the game background pattern; `black`, `slate`, `navy`, `moss` or `#rrggbb` paint the game view through `window.bgp2` |
 | `skinRandom` | `false` | pick a random skin before each run |
 | `lowGraphics` | `false` | use the game's own low quality mode (`localStorage.qual`, `window.want_quality`, `window.high_quality`); off leaves the game quality alone |
@@ -307,7 +319,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 413 unit tests
+npm run check          # syntax, version sync, 425 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -328,7 +340,8 @@ cosmetic picker, real arena wall, game rank, border pill, shot on best,
 background picker, real length, real kills, tainted servers, game ping, best
 rank, moving food, custom background, real game fps, game lag pill, relative
 zoom, server id, live nick, ui scale, biggest lobby, real turn rate and
-heading, minimap size, custom accent color, and the saved panel position.
+heading, minimap size, custom accent color, the saved panel position, the menu
+guard, the champion screen, team mode and the reset panel button.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

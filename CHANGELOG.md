@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.60.0 - 2026-12-23
+
+- **Fix: menu guard.** Auto join and auto restart now wait while the game shows the skin picker (`choosing_skin`), server picker (`choosing_server`), cosmetic picker (`selecting_cosmetic`) or the champion screen (`want_victory_message`). Before this, the bot could press Play over an open menu. New `menuOpen(win)` names the open menu and the diagnostics row shows `menu open · skin`, `menu open · server` or `menu open · cosmetic`.
+- **Champion screen.** New `championInfo(win)` reads `want_victory_message`, `victory_score` and `victory_nick`. The diagnostics row shows `champion · <score>`, the log notes `champion: you are the new champion`, and with **champion continue** on (default, `autoChampion`) the script presses the game's Save Message button (`window.save_btn.elem` or `#saveh` fallback) after 1.2-2.4 s so full auto keeps going. New **shot on champion** row (`autoShotChampion`, off by default) saves one PNG per win.
+- **Team mode pill.** New `teamInfo(win)` reads `team_mode`, `team1_score` and `team2_score`. The diagnostics row shows `team <a> · <b>` or `team mode`.
+- **Reset panel.** New `reset panel` button on the config tab docks the panel back to the top right and clears `sl.panel`.
+- Research note `docs/research/round-6.60.0.md` lists the sources (current slither.io game script, NTL MOD help page, DXXTHLY SlitherModMenu, 143X mod menu, Hoobs Slither Mod 2, Slither Pro, Slither.io Excalibur Mod Menu V6, slitherify, slithermind, slitherbot).
+- Tests: `tests/features660.test.js` (12 checks) and `tools/browser-e2e.js` block 10ad (menu guard, champion screen, team mode, reset panel); 425 unit tests. Version bumped to 6.60.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.59.0 - 2026-12-23
 
 - **Fix: real turn rate.** The game turns the body by `mamu * 125 * scang * spang` radians per second (`mamu` is 0.033, `spang` is 0.4167, `scang` drops as the snake grows). The planner used a fixed 6.2 rad/s human rate, about 3.6x too fast for a small snake. New `gameTurnRate(win)` reads `window.mamu`, `slither.scang` and `slither.spang`; `simTurnCap` uses it when present and keeps the human rate as the fallback.

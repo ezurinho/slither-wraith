@@ -56,3 +56,8 @@
     paint();
     flashSaved();
   });
+
+  resetPanel.addEventListener("click", function () {
+    resetPanelPos();
+    flashSaved("panel reset");
+  });

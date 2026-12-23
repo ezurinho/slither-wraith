@@ -136,6 +136,45 @@
     return Number.isFinite(v) && v > 0.1 && v < 20 ? v : null;
   }
 
+  // Menu guard: the game keeps these flags while the player is in the skin
+  // picker, server picker, cosmetic picker or the champion screen. The bot
+  // must not press Play while one is open, or it closes the player's menu.
+  function menuOpen(win) {
+    const w = win || window;
+    if (!w) return null;
+    if (w.want_victory_message === true) return "champion";
+    if (w.choosing_skin === true) return "skin";
+    if (w.choosing_server === true) return "server";
+    if (w.selecting_cosmetic === true) return "cosmetic";
+    return null;
+  }
+
+  // Champion screen: the game shows it when you are the new champion. The
+  // score and nick come from the game victory packet.
+  function championInfo(win) {
+    const w = win || window;
+    if (!w || w.want_victory_message !== true) return null;
+    const score = Number(w.victory_score);
+    const nick = typeof w.victory_nick === "string" ? w.victory_nick.trim() : "";
+    return {
+      nick: nick,
+      score: Number.isFinite(score) && score > 0 ? Math.round(score) : 0,
+    };
+  }
+
+  // Team mode: the game sets team_mode and the two team scores while a team
+  // round is on.
+  function teamInfo(win) {
+    const w = win || window;
+    if (!w || w.team_mode !== true) return null;
+    const a = Number(w.team1_score);
+    const b = Number(w.team2_score);
+    return {
+      a: Number.isFinite(a) && a > 0 ? Math.round(a) : 0,
+      b: Number.isFinite(b) && b > 0 ? Math.round(b) : 0,
+    };
+  }
+
   // Server address shown in diagnostics: the game keeps the chosen server in
   // window.bso (ip and po). A plain server_ip string is a fallback.
   function serverLabel(win) {

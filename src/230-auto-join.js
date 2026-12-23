@@ -100,6 +100,12 @@
       S.restartAt = 0;
       return false;
     }
+    // Menu guard: never press Play while the player is in the skin picker,
+    // server picker, cosmetic picker or the champion screen.
+    if (menuOpen(window)) {
+      S.restartAt = 0;
+      return false;
+    }
     // Stop now / main stop turns the whole loop off: a stopped autopilot must
     // never press Play Again on its own (6.42.0).
     if (!CFG.enabled) {
@@ -154,6 +160,12 @@
       S.joinAt = 0;
       return false;
     }
+    // Menu guard: never press Play while the player is in the skin picker,
+    // server picker, cosmetic picker or the champion screen.
+    if (menuOpen(window)) {
+      S.joinAt = 0;
+      return false;
+    }
     // Stop now / main stop turns the whole loop off: no auto join while off.
     if (!CFG.enabled) {
       S.joinAt = 0;
@@ -200,5 +212,58 @@
       try { b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window })); } catch (e2) { /* no button */ }
     }
     if (typeof log === "function") log("auto join: pressed play (try " + S.joinTries + ")");
+    return true;
+  }
+
+  // The game's Save Message button on the champion screen. The game keeps the
+  // button object in window.save_btn; the DOM query is only a fallback.
+  function saveButton() {
+    try {
+      const sb = window.save_btn;
+      if (sb && sb.elem && !sb.disabled) return sb.elem;
+      if (document.querySelector) {
+        const b = document.querySelector("#saveh .btnt, #saveh button");
+        if (b && !b.disabled) return b;
+      }
+    } catch (e) { /* the victory screen changes without notice */ }
+    return null;
+  }
+
+  // Champion screen: when you are the new champion the game shows a victory
+  // screen with a Save Message button. The bot logs it once, can save a PNG,
+  // and (when champion continue is on) presses Save Message after a short
+  // wait so full auto keeps going. The menu guard holds auto join meanwhile.
+  function championTick(t) {
+    const info = championInfo(window);
+    if (!info) {
+      S.champSeen = false;
+      S.champAt = 0;
+      S.champShot = false;
+      return false;
+    }
+    if (!S.champSeen) {
+      S.champSeen = true;
+      S.champAt = t + rand(1200, 2400);
+      S.champShot = false;
+      if (typeof log === "function") log("champion: you are the new champion" + (info.score > 0 ? " with " + info.score : ""));
+      if (CFG.autoShotChampion === true && !S.champShot) {
+        S.champShot = true;
+        if (takeScreenshot()) flashSaved("screenshot");
+        else flashSaved("no screenshot");
+      }
+    }
+    if (CFG.autoChampion === false || !CFG.enabled || S.halted) return true;
+    if (!S.champAt) return true;
+    if (t < S.champAt) return true;
+    const b = saveButton();
+    if (!b) {
+      S.champAt = t + 800;
+      return true;
+    }
+    S.champAt = t + 3000;
+    try { b.click(); } catch (e) {
+      try { b.onclick(); } catch (e2) { /* no button */ }
+    }
+    if (typeof log === "function") log("champion: pressed save message");
     return true;
   }

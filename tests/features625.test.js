@@ -148,8 +148,8 @@ function walk(rootEl, cls, out) {
   return out;
 }
 test('6.25 source contract: time and best deltas in the chip', () => {
-  assert.match(source, /\/\/ @version\s+6.59.0/);
-  assert.match(source, /const VERSION = "6.59.0";/);
+  assert.match(source, /\/\/ @version\s+6.60.0/);
+  assert.match(source, /const VERSION = "6.60.0";/);
   assert.match(source, /function deltaSpan\(ms\) \{/);
   assert.match(source, /function weekDeltaTime\(ms\) \{/);
   assert.match(source, /function weekDeltaBest\(delta\) \{/);

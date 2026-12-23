@@ -150,6 +150,7 @@
     rJoin._box.checked = !!CFG.autoJoin;
     rRestart._box.checked = CFG.autoRestart !== false;
     rReconnect._box.checked = CFG.autoReconnect !== false;
+    rChampion._box.checked = CFG.autoChampion !== false;
     rMinimap._box.checked = CFG.minimap !== false;
     rShield._box.checked = CFG.spawnShield !== false;
     rTilt._box.checked = CFG.tiltGuard !== false;
@@ -167,6 +168,7 @@
     rShot._box.checked = CFG.autoShot === true;
     rShotKill._box.checked = CFG.autoShotKill === true;
     rShotBest._box.checked = CFG.autoShotBest === true;
+    rShotChampion._box.checked = CFG.autoShotChampion === true;
     bgNow.textContent = bgLabel(CFG.bg);
     bgPick.value = bgColorValue(CFG.bg) || "#000000";
     bgChoices.forEach(function (name) {
@@ -293,6 +295,16 @@
     panel.style.left = left + "px";
     panel.style.top = top + "px";
     panel.style.right = "auto";
+  }
+  function resetPanelPos() {
+    panelPos = null;
+    try { localStorage.removeItem(PANEL_KEY); } catch (e) {}
+    if (panel.style) {
+      panel.style.left = "";
+      panel.style.top = "";
+      panel.style.right = "";
+    }
+    return true;
   }
 
   let drag = null;

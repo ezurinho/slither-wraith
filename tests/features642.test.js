@@ -39,7 +39,7 @@ const lib = build(['tiltShort', 'tiltStep', 'tiltLabel', 'tiltLine', 'loopState'
 const DOT = '\u00b7';
 
 test('the userscript carries ' + VERSION + ' and wires the tilt guard', () => {
-  assert.equal(VERSION, '6.59.0');
+  assert.equal(VERSION, '6.60.0');
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));
@@ -118,7 +118,7 @@ test('a stopped autopilot no longer auto joins or presses Play Again', () => {
   assert.match(joinSrc, /if \(!CFG\.enabled\) \{\n      S\.joinAt = 0;\n      return false;\n    \}/);
   assert.match(restartSrc, /if \(!CFG\.enabled\) \{\n      S\.restartAt = 0;\n      return false;\n    \}/);
   const mk = (name, src) => new Function(
-    'S', 'CFG', 'window', 'log', 'playButton', 'haltForLoops', 'loopCapHit', 'holdBackoff', 'rand', 'MouseEvent',
+    'S', 'CFG', 'window', 'log', 'playButton', 'haltForLoops', 'loopCapHit', 'holdBackoff', 'rand', 'MouseEvent', 'menuOpen',
     src + '\nreturn ' + name + ';'
   );
   const mkArgs = () => ([
@@ -131,7 +131,8 @@ test('a stopped autopilot no longer auto joins or presses Play Again', () => {
     () => false,
     (t) => t + 500,
     (a, b) => (a + b) / 2,
-    function MouseEvent() {}
+    function MouseEvent() {},
+    () => null
   ]);
   const args = mkArgs();
   const join = mk('autoJoinTick', joinSrc)(...args);

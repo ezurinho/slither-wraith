@@ -109,6 +109,21 @@ Do not open a public issue for a vulnerability.
   (`--acc`, `--acc-2`, `--acc-bg`, `--acc-line`, `--acc-hover`) on the panel,
   HUD, stats strip, chip, recap and goal toast and saves the `#rrggbb` color in
   `sl.ui`. It sends no network request and touches no game value.
+- The menu guard reads the game's own `window.choosing_skin`,
+  `window.choosing_server`, `window.selecting_cosmetic` and
+  `window.want_victory_message` flags to know when a game menu is open. Auto
+  join and auto restart wait while one of them is true. It sends no network
+  request and writes nothing.
+- On the champion screen the script reads `window.want_victory_message`,
+  `window.victory_score` and `window.victory_nick`. With **champion continue**
+  on it presses the game's Save Message button (`window.save_btn.elem` or the
+  `#saveh` button fallback). The **shot on champion** row saves a local PNG
+  like the other shot rows. Nothing is uploaded.
+- The team mode pill reads the game's own `window.team_mode`,
+  `window.team1_score` and `window.team2_score` values. It sends no network
+  request and writes nothing.
+- The **reset panel** button clears the script's own `sl.panel` key and puts
+  the panel back at the default dock. It touches no game value.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six
