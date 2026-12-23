@@ -12,7 +12,7 @@ dot pulse stops too, including on pseudo-elements).
 | root | class | where | what |
 |---|---|---|---|
 | stats strip | `.sob-stats` | top left | fps (game `window.fps`/`lrd_mtm` rate, script fallback; title says which), game server ping (`window.bso.ptm`, page probe fallback), real length (game `fpsls`/`fmlts`/`fam` formula), session peak, rank (`#3 / 412` from the game leaderboard packet, title adds `· best #N` and `· biggest N`, local fallback), hide `x` |
-| hud | `.sob-hud` | bottom left | state, length, fps (game rate when present), sparkline, threat radar, minimap `.sob-minimap` (140 px default, `minimapSize` 100-220 px, real arena wall + enemies + food + amber moving food dots, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges, the `goal` line (`current / target`, `goal off` when the session goal is off, `done` when reached) and the `kills` line (session kills and kills per minute, `0` before the first kill); the `hud` row hides the whole HUD |
+| hud | `.sob-hud` | bottom left | state, length, fps (game rate when present), sparkline, threat radar, minimap `.sob-minimap` (140 px default, `minimapSize` 100-220 px, real arena wall + enemies + food + amber moving food dots + the last death spot as a red cross, toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges, the `goal` line (`current / target`, `goal off` when the session goal is off, `done` when reached) and the `kills` line (session kills and kills per minute, `0` before the first kill); the `hud` row hides the whole HUD |
 | panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | state tag, theme button, mode button, command bar, workspace tabs, stats cards, tuning |
 | death recap | `.sob-recap` | bottom centre, 6 s after a life ends | length, peak, kills, time, cause, `new best` badge, click to dismiss |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
@@ -73,9 +73,10 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
      over the behaviour toggles and the server and skin cards.
    - `stats`: session, today, run history, insights, weekly recap, records,
      last 14 days, lifetime, session goal.
-   - `tune`: tuning sliders (including `zoom` 0.50x-1.50x), `wheel zoom` row,
+   - `tune`: tuning sliders (including `zoom` 0.50x-1.50x, `wake wait`,
+     `radar range` and `daily budget`), `wheel zoom` row,
      `reset zoom` button, kill, health, steer trace.
-   - `config`: config export/import box, `keys` card, keys line, reset
+   - `config`: config export/import/download box, `keys` card, keys line, reset
      defaults and the `reset panel` button side by side (docks the panel back
      to the top right and clears `sl.panel`).
 4. **presets**: `safe`, `normal`, `aggro` (caution, look-ahead, turn weight, boost duty).
@@ -122,7 +123,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    `tab title` (off, `CFG.tabTitle`: puts length and goal progress in the browser tab title while live, shows `menu` / `stopped` / `goal done` / `off` on the other states, and restores the page title when off),
    `close warning` (off, `CFG.closeWarn`: asks the browser before closing or reloading the tab while the bot is on and a race is open; the menu, a stopped bot and a halted bot never ask),
    `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
-   `auto join`, `auto restart`, `champion continue` (on), `champion message` row (advanced: `.sob-champ-msg` with `.sob-champ-input`, `save message` and `clear message`; saves `championMsg` and fills `#victory` / `window.victory` on a win; when empty, text typed by hand in the box is kept), `auto reconnect` (on), `background play` (on),
+   `auto join`, `join wait` slider (1.5-10 s, `CFG.joinMaxMs` / `CFG.joinMinMs`, step 0.1), `auto restart`, `champion continue` (on), `champion message` row (advanced: `.sob-champ-msg` with `.sob-champ-input`, `save message` and `clear message`; saves `championMsg` and fills `#victory` / `window.victory` on a win; when empty, text typed by hand in the box is kept), `auto reconnect` (on), `background play` (on),
    `keep awake` (off), `hud` (on), `radar`, `minimap`,
    `danger alert` (on), `session goal` (on), `stop at goal` (off, `CFG.stopAtGoal`), `edge guard`, `lag guard`,
    `low graphics` (off, writes `qual`, `want_quality`, `high_quality`, `gla`, `qsm` and `wdfg`), `auto low graphics` (off, `CFG.autoLowGraphics`: turns low graphics on after `lagHoldMs` under `lagMinFps` fps, even with the lag guard row off), `net guard` (on), `anti-stuck`, `food cluster` (on; reset defaults and import sync the row box),
@@ -248,20 +249,21 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 15. **steer trace** (`.sob-trace`, `steer trace`): the last planner decision with `margin`, `danger`, `scored` (`N/total`), `reward`, a `why <reason> · <turn> · N rejected` line and a `recent N · reason count ...` mix, plus **reset trace** in the section header. It exposes `data-reason`, `data-deg`, `data-scored` and `data-rejected`; an empty trace shows `why —` / `recent —`. Reasons stay lowercase and bounded; junk sanitizes to `cruise` or empty.
 15b. **weekly recap** (`.sob-week`, `weekly recap`): `days` (`n/7`), `runs`, `best day`, `streak` (with `best N`), the `week N/7 days · N runs · avg N/day · best N (MM-DD) · streak N (best N)` line and `copy recap`; the numbers come from the saved daily totals of the last seven local days.
     The chip under it (`.sob-week-delta`, `weekDelta`) compares the current seven days with the seven before: `vs last week · runs +2 (+50%) · time +4m 10s · best 72 → 98` (the time delta is signed `+45s`/`-1m 5s`/`0s`, best stays `best 72` when equal), `↑`/`↓`/`→`, classes `up`/`down`/`flat`, data `data-diff`, `data-pct`, `data-now`, `data-before`, `data-diff-ms`, `data-best-now`, `data-best-before`, and `vs last week — no earlier week yet` without an earlier week.
-16. **tuning**: sliders `careful`, `look ahead`, `turn cost`, `clearance`
+16. **tuning**: sliders `careful`, `look ahead`, `wake wait` (`human.respawnMax` / `human.respawnMin`, 0.4-1.8 s, step 0.1, default 1.8 s), `turn cost`, `clearance`
     (`padExtra`, 0-240 px), `zoom` (0.50x-1.50x, relative to the game zoom),
     `ui scale` (`uiScale`, 0.80x-1.40x, scales the panel, HUD, stats strip,
     chip, recap and goal toast), `minimap size` (`minimapSize`, 100-220 px,
-    default 140 px, resizes the HUD minimap canvas), `boost gap` (`boostSafe`, 100-600 px),
+    default 140 px, resizes the HUD minimap canvas), `radar range` (`senseRadius`, 400-1800 px, step 100, default 1000 px, radar span and food sense range), `boost gap` (`boostSafe`, 100-600 px),
     `boost duty` (`boostDuty`, 5-100%), `boost min size` (`boostMinSize`,
     0-2000), `cue volume` (`soundVol`, 0-100%), `danger distance`
     (`warnDist`, 100-600 px),
-    `daily runs`, `daily best`, `daily minutes`; section **kill**:
+    `daily runs`, `daily best`, `daily minutes`, `daily budget` (`sl.sess` cap, 0-240 min, step 1, `auto` at 0 picks a random 55-140 min; any other value is today's play limit); section **kill**:
     `circle prey`, `kill weight`, `hotspot`.
 17. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
     the textarea (and tries the clipboard); `import` loads the JSON in the box
     over the defaults, sanitizes, saves and repaints. Broken JSON shows
-    `bad config` and changes nothing.
+    `bad config` and changes nothing. `download` saves the same JSON as
+    `slither-config.json` and says `config saved` or `no download`.
 18. **reset defaults** and the footer: key help, `session m:ss`, version link and the
     **update pill** (`#sob-upd.sob-upd-pill`, `data-state="idle|checking|ok|new|err"`,
     visible outside every card and never inside a menu): `check update` -> `checking` ->
@@ -283,7 +285,8 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
     `ended · menu`, a `.sob-recap-grid` of `length`, `peak`, `kills`, `time`,
     a `.sob-recap-best` badge when the life beat the saved best, and a click
     dismiss; auto-hides after 6 s. The radar draws the last death spot as a
-    small red cross while it is inside the radar window.
+    small red cross while it is inside the radar window, and the minimap draws
+    the same cross while the spot is inside its view.
 
 ## config keys (`localStorage["sl.ui"]`)
 
@@ -310,6 +313,9 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `zoom` | `1` | game view scale 0.5-1.5 relative to the game zoom for the current length (slider 0.50x-1.50x, wheel, `z` / `x` / `c`); 1 leaves the game scale alone and snaps back to the game target, any other value writes `window.gsc` and `window.desired_gsc` every frame |
 | `uiScale` | `1` | scale 0.8-1.4 for the panel, HUD, stats strip, chip, recap and goal toast (slider 0.80x-1.40x); 1 leaves the styles alone |
 | `minimapSize` | `140` | HUD minimap size in pixels, 100-220 (slider `minimap size`, step 10); the canvas width and height follow it |
+| `senseRadius` | `1000` | radar span and food sense range in pixels, 200-2000 (slider `radar range`, 400-1800, step 100) |
+| `joinMinMs` / `joinMaxMs` | `1400` / `3800` | auto join wait in ms (slider `join wait`, 1.5-10 s, step 0.1; sets the max and the min to about a third of it) |
+| `human.respawnMin` / `human.respawnMax` | `400` / `1800` | wait after spawn before the bot starts to move in ms (slider `wake wait`, 0.4-1.8 s, step 0.1; sets the max and the min to about a fifth of it, never under 100 ms) |
 | `accent` | `""` | custom accent color as `#rrggbb`; empty keeps the skin accent; set from the color input in the theme picker and cleared by `theme accent` |
 | `wheelZoom` | `true` | the mouse wheel over the game changes the view zoom; off ignores the wheel |
 | `autoShot` | `false` | save a PNG when a run ends (not on the menu or an empty run) |
@@ -344,7 +350,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | key | shape |
 |---|---|
 | `sl.ui` | settings object above |
-| `sl.sess` | `{ d: yyyymmdd, ms, cap }` daily play budget |
+| `sl.sess` | `{ d: yyyymmdd, ms, cap }` daily play budget; the `daily budget` slider sets `cap` in ms (0 = auto picks a random 55-140 min) |
 | `sl.runs` | array of up to 10 `{ len, peak, ms, cause, at }`; cause is `wall`, `enemy` or `menu` |
 | `sl.life` | `{ runs, best, ms, kills, causes: { wall, enemy, menu } }` totals across page loads |
 | `sl.champ` | `{ wins, best }` champion screens seen and the best champion score across page loads; junk reads as zero; reset lifetime clears it |
@@ -362,7 +368,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 487 unit tests
+npm run check          # syntax, version sync, 495 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -397,7 +403,10 @@ tab title row and its states, the HUD goal line, the daily budget line and the
 server id plus live saved server details. It also checks the kills goal mode
 and its card, HUD line, tab title and goal history, the close warning row and
 its beforeunload guard, the HUD kills line, the recent name chips and the
-server id refresh fix.
+server id refresh fix. It also checks the `join wait`, `wake wait`, `radar
+range` and `daily budget` sliders and their saved values, the config
+`download` button and its JSON file, the minimap death mark, the skin picker
+zoom fix and the name line update fix.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

@@ -2097,6 +2097,323 @@ async function main() {
   assert.match(nextUi9.srv.first, /server #12/);
   assert.match(nextUi9.srv.second, /server #34/, 'a new server id refreshes the row title');
 
+  // 10ak. Join wait, wake wait, radar range and daily budget sliders, config download, minimap death mark, skin picker zoom fix and name line fix (6.67.0).
+  const nextUi10 = await evaluate(`(async () => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
+    const out = {};
+    const body = document.querySelector('.sob-body');
+    const sliderBy = (label) => [...document.querySelectorAll('.sob-slider')].find((s) => s.children[0] && s.children[0].children[0] && s.children[0].children[0].textContent === label);
+    const sliderInfo = (s) => {
+      const inp = s ? s.querySelector('input') : null;
+      const val = s ? s.querySelector('.val') : null;
+      return {
+        has: !!s,
+        tab: s ? s.getAttribute('data-tab') : null,
+        adv: s ? s.getAttribute('data-adv') : null,
+        min: inp ? inp.min : null,
+        max: inp ? inp.max : null,
+        step: inp ? inp.step : null,
+        value: inp ? inp.value : null,
+        label: val ? val.textContent : null,
+        title: s ? s.title : null,
+      };
+    };
+    const setSlider = (s, v) => {
+      const inp = s ? s.querySelector('input') : null;
+      if (!inp) return;
+      inp.value = String(v);
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const origUi = localStorage.getItem('sl.ui');
+    const origSess = localStorage.getItem('sl.sess');
+    const origName = localStorage.getItem('sl.name');
+    const origNames = localStorage.getItem('sl.names');
+    const prevCfg = JSON.parse(JSON.stringify(CFG));
+    const prevMode = CFG.mode;
+    const prevPlaying = window.playing;
+    const prevZoom = CFG.zoom;
+    const prevZoomApplied = S.zoomApplied;
+    const prevGsc = window.gsc;
+    const prevDesired = window.desired_gsc;
+    const prevSkin = window.choosing_skin;
+    const prevSlither = window.slither;
+    const prevDeath = S.deathSpot;
+    const prevX = S.x;
+    const prevY = S.y;
+    const prevCursor = S.cursor;
+    const prevHeading = S.heading;
+    const prevWallDist = S.wallDist;
+    const prevArena = { cx: S.arenaCx, cy: S.arenaCy, r: S.arenaR };
+    const prevRadarFoods = S.radarFoods;
+    const prevHeads = S.heads;
+    const nick = document.getElementById('nick');
+    const prevNick = nick ? nick.value : null;
+    const modeBtn = document.querySelector('.sob-mode');
+    if (modeBtn && modeBtn.textContent !== 'advanced') modeBtn.click();
+    localStorage.removeItem('sl.sess');
+    h.dbg.syncPanel();
+
+    // Sliders in the panel.
+    const join = sliderBy('join wait');
+    const wake = sliderBy('wake wait');
+    const radar = sliderBy('radar range');
+    const budget = sliderBy('daily budget');
+    out.join = sliderInfo(join);
+    out.wake = sliderInfo(wake);
+    out.radar = sliderInfo(radar);
+    out.budget = sliderInfo(budget);
+    setSlider(join, 6);
+    out.join.cfg = { max: CFG.joinMaxMs, min: CFG.joinMinMs, label: join.querySelector('.val').textContent, saved: JSON.parse(localStorage.getItem('sl.ui') || '{}').joinMaxMs };
+    setSlider(wake, 1.2);
+    out.wake.cfg = { max: CFG.human.respawnMax, min: CFG.human.respawnMin, label: wake.querySelector('.val').textContent };
+    setSlider(radar, 1400);
+    out.radar.cfg = { radius: CFG.senseRadius, label: radar.querySelector('.val').textContent };
+    setSlider(budget, 60);
+    out.budget.cfg = { min: h.dbg.dailyBudgetMin(), label: budget.querySelector('.val').textContent, cap: JSON.parse(localStorage.getItem('sl.sess') || '{}').cap, left: S.budgetLeft };
+    setSlider(budget, 0);
+    out.budget.auto = { min: h.dbg.dailyBudgetMin(), label: budget.querySelector('.val').textContent, cap: JSON.parse(localStorage.getItem('sl.sess') || '{}').cap };
+
+    // Import and sync.
+    h.dbg.importCfg(JSON.stringify({ mode: 'advanced', joinMaxMs: 5000, joinMinMs: 1850, senseRadius: 1200 }));
+    h.dbg.setDailyBudget(45);
+    h.dbg.syncPanel();
+    out.sync = {
+      join: join.querySelector('input').value,
+      joinLabel: join.querySelector('.val').textContent,
+      radar: radar.querySelector('input').value,
+      radarLabel: radar.querySelector('.val').textContent,
+      budget: budget.querySelector('input').value,
+      budgetLabel: budget.querySelector('.val').textContent,
+    };
+
+    // Config download.
+    CFG.zoom = 1.25;
+    const got = {};
+    const origCreate = URL.createObjectURL;
+    const origClick = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = function (b) { got.blob = b; return 'blob:stub'; };
+    HTMLAnchorElement.prototype.click = function () { got.name = this.download; };
+    const cfgSec = [...document.querySelectorAll('.sob-sec')].find((s) => /^config/.test(s.textContent));
+    const dl = cfgSec && [...cfgSec.querySelectorAll('button')].find((b) => b.textContent === 'download');
+    if (dl) dl.click();
+    URL.createObjectURL = origCreate;
+    HTMLAnchorElement.prototype.click = origClick;
+    out.dl = {
+      has: !!dl,
+      inSec: !!dl && dl.parentNode === cfgSec,
+      name: got.name || '',
+      type: got.blob ? got.blob.type : null,
+      saved: document.querySelector('.sob-saved').textContent,
+      cfgTab: [...body.children].filter((el) => el.getAttribute && el.getAttribute('data-tab') === 'config').length,
+      goalKills: CFG.goalKills,
+    };
+    try {
+      const parsed = JSON.parse(got.blob ? await got.blob.text() : '{}');
+      out.dl.zoom = parsed.zoom;
+      out.dl.parsedKills = parsed.goalKills;
+    } catch (e) { out.dl.zoom = null; }
+
+    // Minimap death mark and radar span.
+    const minimap = document.querySelector('.sob-minimap');
+    const radarCv = document.querySelector('.sob-radar');
+    S.x = 1000;
+    S.y = 1000;
+    S.cursor = 0;
+    S.heading = 0;
+    S.arenaCx = 0;
+    S.arenaCy = 0;
+    S.arenaR = 21600;
+    S.wallDist = Infinity;
+    S.radarFoods = [];
+    S.heads = [];
+    const countStrokes = (cv) => {
+      const ctx = cv.getContext('2d');
+      if (!ctx.__counted) {
+        const orig = ctx.stroke.bind(ctx);
+        ctx.__n = 0;
+        ctx.stroke = function () { ctx.__n += 1; return orig(); };
+        ctx.__counted = true;
+      }
+      return ctx.__n;
+    };
+    S.deathSpot = null;
+    h.dbg.paint();
+    const mmBase = countStrokes(minimap);
+    S.deathSpot = { x: 1050, y: 1000 };
+    h.dbg.paint();
+    const mmNear = countStrokes(minimap) - mmBase;
+    S.deathSpot = { x: 9000, y: 9000 };
+    h.dbg.paint();
+    const mmFar = countStrokes(minimap) - mmBase - mmNear;
+    h.dbg.paint();
+    const mmOne = countStrokes(minimap) - mmBase - mmNear - mmFar;
+    out.minimap = { near: mmNear, far: mmFar, one: mmOne };
+    S.deathSpot = { x: 2500, y: 1000 };
+    const rBase = countStrokes(radarCv);
+    CFG.senseRadius = 1000;
+    h.dbg.paint();
+    const rNear = countStrokes(radarCv) - rBase;
+    CFG.senseRadius = 1800;
+    h.dbg.paint();
+    const rWide = countStrokes(radarCv) - rBase - rNear;
+    out.radarSpan = { near: rNear, wide: rWide };
+
+    // Zoom leaves the skin picker preview alone.
+    window.slither = { sct: 100 };
+    CFG.zoom = 0.8;
+    S.zoomApplied = false;
+    window.choosing_skin = true;
+    window.gsc = 1.3;
+    window.desired_gsc = 1.3;
+    h.dbg.applyZoom();
+    out.zoom = { picker: window.gsc, desired: window.desired_gsc, applied: S.zoomApplied };
+    window.choosing_skin = false;
+    h.dbg.applyZoom();
+    const zbase = 0.64285 + 0.514285714 / Math.max(1, (100 + 16) / 36);
+    out.zoom.after = window.gsc;
+    out.zoom.expect = 0.8 * zbase;
+    out.zoom.appliedAfter = S.zoomApplied;
+    window.choosing_skin = true;
+    CFG.zoom = 1;
+    window.gsc = 1.3;
+    h.dbg.applyZoom();
+    out.zoom.backPicker = window.gsc;
+    window.choosing_skin = false;
+    h.dbg.applyZoom();
+    out.zoom.back = window.gsc;
+    out.zoom.base = zbase;
+    out.zoom.backApplied = S.zoomApplied;
+
+    // Name line updates right away.
+    const nameRow = document.querySelector('.sob-name-row');
+    const nameInput = nameRow ? nameRow.querySelector('.sob-name-input') : null;
+    const nameSet = nameRow && [...nameRow.querySelectorAll('button')].find((b) => b.textContent === 'set');
+    const nameClear = nameRow && [...nameRow.querySelectorAll('button')].find((b) => b.textContent === 'clear');
+    const nameNow = document.querySelector('.sob-name-now');
+    if (nameInput) nameInput.value = 'ana';
+    if (nameSet) nameSet.click();
+    out.name = { set: nameNow ? nameNow.textContent : null, saved: localStorage.getItem('sl.name'), nick: nick ? nick.value : null };
+    if (nameClear) nameClear.click();
+    out.name.clear = nameNow ? nameNow.textContent : null;
+    out.name.nickAfter = nick ? nick.value : null;
+
+    // Restore everything.
+    if (origSess === null) localStorage.removeItem('sl.sess'); else localStorage.setItem('sl.sess', origSess);
+    if (origName === null) localStorage.removeItem('sl.name'); else localStorage.setItem('sl.name', origName);
+    if (origNames === null) localStorage.removeItem('sl.names'); else localStorage.setItem('sl.names', origNames);
+    if (nick && prevNick !== null) nick.value = prevNick;
+    if (modeBtn && modeBtn.textContent !== prevMode) modeBtn.click();
+    Object.assign(CFG, prevCfg);
+    CFG.human = JSON.parse(JSON.stringify(prevCfg.human));
+    CFG.keys = Object.assign({}, prevCfg.keys);
+    CFG.zoom = prevZoom;
+    S.zoomApplied = prevZoomApplied;
+    if (prevGsc === undefined) { try { delete window.gsc; } catch (e) {} } else window.gsc = prevGsc;
+    if (prevDesired === undefined) { try { delete window.desired_gsc; } catch (e) {} } else window.desired_gsc = prevDesired;
+    if (prevSkin === undefined) { try { delete window.choosing_skin; } catch (e) {} } else window.choosing_skin = prevSkin;
+    if (prevSlither === undefined) { try { delete window.slither; } catch (e) {} } else window.slither = prevSlither;
+    S.deathSpot = prevDeath;
+    S.x = prevX;
+    S.y = prevY;
+    S.cursor = prevCursor;
+    S.heading = prevHeading;
+    S.wallDist = prevWallDist;
+    S.arenaCx = prevArena.cx;
+    S.arenaCy = prevArena.cy;
+    S.arenaR = prevArena.r;
+    S.radarFoods = prevRadarFoods;
+    S.heads = prevHeads;
+    window.playing = prevPlaying;
+    h.dbg.syncPanel();
+    h.dbg.paint();
+    if (origUi === null) localStorage.removeItem('sl.ui'); else localStorage.setItem('sl.ui', origUi);
+    return out;
+  })()`);
+  assert.equal(nextUi10.join.has, true, 'the join wait slider exists');
+  assert.equal(nextUi10.join.tab, 'play');
+  assert.equal(nextUi10.join.adv, '1');
+  assert.equal(nextUi10.join.min, '1.5');
+  assert.equal(nextUi10.join.max, '10');
+  assert.equal(nextUi10.join.step, '0.1');
+  assert.equal(nextUi10.join.value, '3.8');
+  assert.equal(nextUi10.join.label, '3.8 s');
+  assert.match(nextUi10.join.title, /auto join/);
+  assert.equal(nextUi10.join.cfg.max, 6000, 'the join wait slider sets the max wait');
+  assert.equal(nextUi10.join.cfg.min, 2220, 'the min wait is about a third of the max');
+  assert.equal(nextUi10.join.cfg.label, '6.0 s');
+  assert.equal(nextUi10.join.cfg.saved, 6000);
+  assert.equal(nextUi10.wake.has, true, 'the wake wait slider exists');
+  assert.equal(nextUi10.wake.tab, 'tune');
+  assert.equal(nextUi10.wake.adv, '1');
+  assert.equal(nextUi10.wake.min, '0.4');
+  assert.equal(nextUi10.wake.max, '1.8');
+  assert.equal(nextUi10.wake.step, '0.1');
+  assert.equal(nextUi10.wake.value, '1.8');
+  assert.equal(nextUi10.wake.label, '1.8 s');
+  assert.match(nextUi10.wake.title, /spawn/);
+  assert.equal(nextUi10.wake.cfg.max, 1200);
+  assert.equal(nextUi10.wake.cfg.min, 264);
+  assert.equal(nextUi10.wake.cfg.label, '1.2 s');
+  assert.equal(nextUi10.radar.has, true, 'the radar range slider exists');
+  assert.equal(nextUi10.radar.tab, 'tune');
+  assert.equal(nextUi10.radar.adv, '1');
+  assert.equal(nextUi10.radar.min, '400');
+  assert.equal(nextUi10.radar.max, '1800');
+  assert.equal(nextUi10.radar.step, '100');
+  assert.equal(nextUi10.radar.value, '1000');
+  assert.equal(nextUi10.radar.label, '1000 px');
+  assert.match(nextUi10.radar.title, /Radar span/);
+  assert.equal(nextUi10.radar.cfg.radius, 1400);
+  assert.equal(nextUi10.radar.cfg.label, '1400 px');
+  assert.equal(nextUi10.budget.has, true, 'the daily budget slider exists');
+  assert.equal(nextUi10.budget.tab, 'tune');
+  assert.equal(nextUi10.budget.adv, '1');
+  assert.equal(nextUi10.budget.min, '0');
+  assert.equal(nextUi10.budget.max, '240');
+  assert.equal(nextUi10.budget.step, '1');
+  assert.equal(nextUi10.budget.value, '0');
+  assert.equal(nextUi10.budget.label, 'auto');
+  assert.match(nextUi10.budget.title, /Play time limit for today/);
+  assert.equal(nextUi10.budget.cfg.min, 60, 'the daily budget slider sets today\'s cap');
+  assert.equal(nextUi10.budget.cfg.label, '60m');
+  assert.equal(nextUi10.budget.cfg.cap, 3600000);
+  assert.ok(nextUi10.budget.cfg.left > 0 && nextUi10.budget.cfg.left <= 3600000, 'the budget left updates right away');
+  assert.equal(nextUi10.budget.auto.min, 0, 'zero goes back to auto');
+  assert.equal(nextUi10.budget.auto.label, 'auto');
+  assert.equal(nextUi10.budget.auto.cap, 0);
+  assert.equal(nextUi10.sync.join, '5');
+  assert.equal(nextUi10.sync.joinLabel, '5.0 s');
+  assert.equal(nextUi10.sync.radar, '1200');
+  assert.equal(nextUi10.sync.radarLabel, '1200 px');
+  assert.equal(nextUi10.sync.budget, '45');
+  assert.equal(nextUi10.sync.budgetLabel, '45m');
+  assert.equal(nextUi10.dl.has, true, 'the config download button exists');
+  assert.equal(nextUi10.dl.inSec, true, 'the download button sits in the config card');
+  assert.equal(nextUi10.dl.name, 'slither-config.json');
+  assert.equal(nextUi10.dl.type, 'application/json');
+  assert.equal(nextUi10.dl.saved, 'config saved');
+  assert.equal(nextUi10.dl.cfgTab, 10, 'the download button adds no body child');
+  assert.equal(nextUi10.dl.zoom, 1.25, 'the file carries the current zoom');
+  assert.equal(nextUi10.dl.parsedKills, nextUi10.dl.goalKills);
+  assert.ok(nextUi10.minimap.near > 0, 'the minimap draws the nearby death mark');
+  assert.equal(nextUi10.minimap.far, nextUi10.minimap.one, 'a far death spot draws nothing on the minimap');
+  assert.equal(nextUi10.radarSpan.wide - nextUi10.radarSpan.near, 1, 'the radar span follows the radar range slider');
+  assert.equal(nextUi10.zoom.picker, 1.3, 'the skin picker preview zoom is not overwritten');
+  assert.equal(nextUi10.zoom.desired, 1.3);
+  assert.equal(nextUi10.zoom.applied, false);
+  assert.ok(Math.abs(nextUi10.zoom.after - nextUi10.zoom.expect) < 1e-4, 'the zoom applies again after the picker closes');
+  assert.equal(nextUi10.zoom.appliedAfter, true);
+  assert.equal(nextUi10.zoom.backPicker, 1.3, 'the picker keeps its zoom on the way back to 1.00x');
+  assert.ok(Math.abs(nextUi10.zoom.back - nextUi10.zoom.base) < 1e-9, 'the game zoom snaps back after the picker closes');
+  assert.equal(nextUi10.zoom.backApplied, false);
+  assert.equal(nextUi10.name.set, 'name ana', 'the name line updates right away');
+  assert.equal(nextUi10.name.saved, 'ana');
+  assert.equal(nextUi10.name.nick, 'ana');
+  assert.equal(nextUi10.name.clear, 'name \u2014', 'the name line clears right away');
+  assert.equal(nextUi10.name.nickAfter, '');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
 
   // 1. Dark default.
@@ -5387,7 +5704,7 @@ async function main() {
   assert.equal(realUi.back.line, 'background game');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, kills goal, close warning, HUD kills line, name chips, server id refresh, 1440/390 fit)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, kills goal, close warning, HUD kills line, name chips, server id refresh, join wait, wake wait, radar range, daily budget, config download, minimap death mark, skin picker zoom fix, name line fix, 1440/390 fit)');
 
   cdp.close();
   await chrome.close();

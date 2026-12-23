@@ -81,6 +81,8 @@
   function applyZoom() {
     const z = zoomValue(CFG.zoom);
     if (z === 1 && !S.zoomApplied) return;
+    // The skin picker and builder set their own preview zoom (1.3). Leave it alone.
+    if (window.choosing_skin === true) return;
     const base = gameZoom(window);
     if (z === 1) {
       window.gsc = base;

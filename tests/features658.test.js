@@ -231,10 +231,10 @@ function live(app, x, y, extra) {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the new game hooks', () => {
-  assert.equal(VERSION, '6.66.0');
-  assert.ok(source.includes('// @version      6.66.0'));
-  assert.ok(source.includes('const VERSION = "6.66.0";'));
-  assert.ok(meta.includes('// @version      6.66.0'));
+  assert.equal(VERSION, '6.67.0');
+  assert.ok(source.includes('// @version      6.67.0'));
+  assert.ok(source.includes('const VERSION = "6.67.0";'));
+  assert.ok(meta.includes('// @version      6.67.0'));
   const app = boot();
   for (const name of ['gameFps', 'gameLag', 'gameZoom', 'serverId', 'liveNick', 'nameNowText', 'applyUiScale']) {
     assert.equal(typeof app.hook.dbg[name], 'function', name + ' is exposed');
@@ -497,12 +497,12 @@ test('the rank title adds the biggest lobby when it is larger than the total', (
   assert.equal(cells[4].title, 'Rank 3 of 412 players \u00b7 best #2');
 });
 
-test('the docs describe the 6.66.0 hooks in simple English', () => {
+test('the docs describe the 6.67.0 hooks in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  assert.ok(readme.includes('6.66.0'), 'README names 6.66.0');
+  assert.ok(readme.includes('6.67.0'), 'README names 6.67.0');
   assert.ok(readme.includes('game lag'), 'README mentions the game lag pill');
   assert.ok(readme.includes('ui scale'), 'README mentions the ui scale slider');
   assert.ok(panel.includes('uiScale'), 'PANEL lists uiScale');
@@ -511,5 +511,5 @@ test('the docs describe the 6.66.0 hooks in simple English', () => {
   assert.ok(security.includes('window.fps'), 'SECURITY lists the game fps hook');
   assert.ok(security.includes('window.lagging'), 'SECURITY lists the game lag hook');
   assert.ok(security.includes('window.my_nick'), 'SECURITY lists the live nick hook');
-  assert.ok(changelog.includes('## 6.66.0'), 'CHANGELOG has the 6.66.0 entry');
+  assert.ok(changelog.includes('## 6.67.0'), 'CHANGELOG has the 6.67.0 entry');
 });

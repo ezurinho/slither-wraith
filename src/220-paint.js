@@ -431,6 +431,21 @@
       ctx.fillStyle = e.d < 320 ? "#e2573c" : "#e2b13c";
       ctx.fill();
     }
+    // Last death spot: a small red cross, the same mark the radar shows.
+    if (S.deathSpot && isFinite(S.deathSpot.x) && isFinite(S.deathSpot.y)) {
+      const dp = minimapPoint(S.deathSpot.x, S.deathSpot.y, S.x, S.y, view);
+      ctx.save();
+      ctx.strokeStyle = "#e2573c";
+      ctx.globalAlpha = 0.9;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(dp.x - 3.5, dp.y - 3.5);
+      ctx.lineTo(dp.x + 3.5, dp.y + 3.5);
+      ctx.moveTo(dp.x + 3.5, dp.y - 3.5);
+      ctx.lineTo(dp.x - 3.5, dp.y + 3.5);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     ctx.translate(view.cx, view.cy);
     ctx.rotate((S.heading != null ? S.heading : S.cursor) || 0);

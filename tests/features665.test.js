@@ -377,13 +377,13 @@ test('server rows carry the server id and saved servers show live ping and playe
   assert.equal(secondBtn.title, 'Join saved server 9.9.9.9:443');
 });
 
-test('the docs describe the 6.66.0 hooks in simple English', () => {
+test('the docs describe the 6.67.0 hooks in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.66.0.md'), 'utf8');
-  assert.ok(readme.includes('6.66.0'), 'README names 6.66.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.67.0.md'), 'utf8');
+  assert.ok(readme.includes('6.67.0'), 'README names 6.67.0');
   assert.ok(readme.includes('tab title') && readme.includes('tabTitle'), 'README mentions tab title');
   assert.ok(readme.includes('scroll'), 'README mentions the panel scroll memory');
   assert.ok(readme.includes('goal line'), 'README mentions the HUD goal line');
@@ -397,8 +397,8 @@ test('the docs describe the 6.66.0 hooks in simple English', () => {
   assert.ok(panel.includes('food cluster'), 'PANEL mentions food cluster');
   assert.ok(security.includes('tab title'), 'SECURITY mentions tab title');
   assert.ok(security.includes('server id') || security.includes('server #'), 'SECURITY mentions server id');
-  assert.ok(changelog.includes('6.66.0'), 'CHANGELOG has 6.66.0');
-  assert.ok(research.includes('6.66.0'), 'research note names 6.66.0');
+  assert.ok(changelog.includes('6.67.0'), 'CHANGELOG has 6.67.0');
+  assert.ok(research.includes('6.67.0'), 'research note names 6.67.0');
   assert.ok(meta.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
 });
