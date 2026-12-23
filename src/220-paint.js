@@ -762,6 +762,26 @@
     traceMixLine.textContent = traceMix(S.traceLog);
   }
 
+  function paintLeaderboard() {
+    const rows = leaderboardRows(window, 5);
+    const sig = rows.map(function (r) { return r.rank + ":" + r.name + ":" + r.score + ":" + (r.self ? "1" : "0"); }).join("|");
+    if (sig === lbSig) return;
+    lbSig = sig;
+    if (typeof lbBox.replaceChildren === "function") lbBox.replaceChildren();
+    else {
+      lbBox.children = [];
+      lbBox.innerHTML = "";
+    }
+    rows.forEach(function (r) {
+      const row = node("div", "sob-lb-row" + (r.self ? " self" : ""));
+      row.appendChild(node("span", "sob-lb-rank", r.rank));
+      row.appendChild(node("b", "sob-lb-name", r.name));
+      row.appendChild(node("span", "sob-lb-score", r.score));
+      lbBox.appendChild(row);
+    });
+    lbLine.textContent = leaderboardLine(rows);
+  }
+
   function paint() {
     const t = now();
     if (S.forcedServer && window.playing === true && serverLabel(window) === S.forcedServer) S.forcedServer = "";
@@ -791,6 +811,7 @@
     paintDaily();
     paintHealth();
     paintTrace();
+    paintLeaderboard();
     paintGoal();
     const nearUi = nearInfo();
     if (nearUi.on) {

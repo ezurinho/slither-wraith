@@ -125,6 +125,10 @@
       S.restartAt = holdBackoff(t);
       return true;
     }
+    if (CFG.autoBestServer === true && !S.forcedServer) {
+      const best = applyBestServer();
+      if (best && typeof log === "function") log("auto best server: " + best.label);
+    }
     S.restartAt = 0;
     S.loops = (S.loops || 0) + 1;
     try { b.click(); } catch (e) {
@@ -188,6 +192,10 @@
     S.backoffMs = 0;
     S.joinMiss = 0;
     S.wasLive = false;
+    if (CFG.autoBestServer === true && !S.forcedServer) {
+      const best = applyBestServer();
+      if (best && typeof log === "function") log("auto best server: " + best.label);
+    }
     try { b.click(); } catch (e) {
       try { b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window })); } catch (e2) { /* no button */ }
     }

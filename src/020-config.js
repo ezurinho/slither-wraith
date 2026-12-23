@@ -182,6 +182,7 @@
     autoJoin: true,
     autoRestart: true,
     autoReconnect: true,
+    autoBestServer: false,
     fullAuto: true,
     fullAutoMaxLoops: 0,
     bgPlay: true,

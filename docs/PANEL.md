@@ -105,9 +105,13 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    with `join`, `auto` and `best` buttons joins a custom server, clears the
    forced one, or joins the active server with the lowest ping. While a race is
    live, `join` sets the server for the next join and does not cut the current
-   race. The `save` button saves the current, forced or typed server to
-   `sl.srv` (up to 8), `clear saved` removes them all, and each saved row
-   (`.sob-srv-saved`) joins or removes one server. The **skin** card
+   race. The `save` button saves the typed server, or the current or forced
+   server when the box is empty, to `sl.srv` (up to 8) and clears the box.
+   `clear saved` removes them all, `refresh` reads the game server list again,
+   and each saved row (`.sob-srv-saved`) joins or removes one server. The
+   **best on join** row picks the active server with the lowest ping before
+   each auto join or auto restart; a server picked by hand is kept. The
+   **skin** card
    (`.sob-skin-now`) shows the current skin, the `prev skin` and `next skin`
    buttons skip skin 42 and wrap at `max_skin_cv`, the `skin` input with `set`
    jumps to a skin number, and the `random skin` row picks a random skin
@@ -119,6 +123,10 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
    press a key; Escape cancels and `reset keys` restores the defaults. The
    keys line and the footer key help follow the current keys.
 8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more), the survival line `.sob-survive` (`best time` and `avg length` from the saved runs; `data-best-ms`, `data-avg-len`, `data-runs`), the kills-per-minute line `.sob-kpm` (`kills/min` and `kills/hh` from the session kills and elapsed time; `data-kpm`, `data-khh`, `data-kills`), the boost budget line `.sob-boost` (`boost 3.5s / 20s · 34% cap · 3.3s left` or `· held`, class `full`; `data-used`, `data-cap`, `data-left` from the logged bursts against `boostDuty`/`boostWindowMs`), the loop line `.sob-loop` (rejoin count and phase; `data-code`, `data-loops`, `data-full`, `data-backoff`), the FPS pill `.sob-fpsrow` (`fps 60 · ok`, `low N.N s`, `lag N.N s · backoff x2`; `data-code`, `data-fps`, `data-backoff`), the session summary card `.sob-sesscard` (runs, best, time, kills, avg, session peak, loops and average time per run; `data-runs`, `data-best`, `data-ms`, `data-kills`, `data-avg-len`, `data-peak`, `data-loops`, `data-per-run`, `data-delta`), the tilt guard line `.sob-tilt` (`tilt 2/4 short runs`, `tilt off` when disabled, `tilt —` before the first short run; `data-streak`, `data-max`, `data-on`, class `bad` at the limit), the pace line `.sob-pace` (`pace +240 vs best`, `pace -80 vs best`, `pace even`, `pace —`; `data-delta`, `data-best`, classes `up`/`down`), the run-to-run change (`· +120 vs prev` / `· -80 vs prev` from `runDeltaText`, newest two saved runs) and `reset runs`.
+8b. **leaderboard** (`.sob-lb`, `.sob-lb-row`, `.sob-lb-line`): live top five
+    players from the game leaderboard (`lbn` names, `lbp` scores, `lbs`
+    ranks). Each row shows rank, name and score; the self row has class `self`.
+    The line reads `top 5 · you #3` or `leaderboard — no data`.
 9. **lifetime**: `best ever`, `total runs`, `played`, `kills` (persisted in `sl.life`) and
    `reset lifetime`; a **causes** line below it counts saved runs by `wall`,
    `enemy` and `menu`.
@@ -219,6 +227,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 | `netGuard` | `true` | game socket quiet for more than 250 ms: pad grows 25%, boost stops, hunts and clusters are skipped for 15 s |
 | `bgPlay` | `true` | hidden tab keeps playing: a worker (or game socket) pumps `oef` with `no_raf` and ticks the bot |
 | `autoReconnect` | `true` | when the game socket drops while live, call the game `connect()` again after 1.5-3 s, at most 3 tries in 60 s, then try again in the next minute |
+| `autoBestServer` | `false` | before each auto join or auto restart, force the active server with the lowest ping from `window.sos`; a forced server is kept |
 | `keepAwake` | `false` | hold a screen wake lock while the bot runs (needs HTTPS and a visible tab) |
 | `zoom` | `1` | game view scale 0.5-1.5 (slider 0.50x-1.50x, wheel, `z` / `x` / `c`); 1 leaves the game scale alone, any other value writes `window.gsc` and `window.desired_gsc` every frame |
 | `wheelZoom` | `true` | the mouse wheel over the game changes the view zoom; off ignores the wheel |
@@ -258,7 +267,7 @@ above; a key already in use swaps with the old key, Escape cancels a rebind and
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 331 unit tests
+npm run check          # syntax, version sync, 344 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -274,9 +283,10 @@ awake, the review fixes (stats strip keeps the HUD and radar, zoom scale,
 script error pill), the zoom wheel and keys, screenshot, server pill, HUD
 toggle, join countdown, break timer, server picker, skin controls, shot on
 death, keybinds, low graphics, best server, shot on kill, saved servers, skin
-picker, and the saved panel position.
+picker, best on join, server refresh, leaderboard, and the saved panel
+position.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
-a saved server frame, a keys frame, steer trace frames, weekly recap frames,
-panel cards, tuning section, light skin, death recap and RGB frames to
-`docs/renders`.
+a saved server frame, a leaderboard frame, a keys frame, steer trace frames,
+weekly recap frames, panel cards, tuning section, light skin, death recap and
+RGB frames to `docs/renders`.

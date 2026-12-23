@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.54.0 - 2026-12-23
+
+- **Best on join.** New `best on join` row in the server card. Before each auto join or auto restart it picks the active server with the lowest ping from `window.sos` and forces it. A server picked by hand is kept. The server line reads `server auto · best on join` while the row is on and no server is set.
+- **Server refresh.** New `refresh` button in the server card reads the game server list again and flashes `servers N` or `no servers`.
+- **Leaderboard card.** New `leaderboard` card in the stats tab shows the live top five players from the game leaderboard (`lbn`, `lbp`, `lbs`) with rank, name and score. Your own row is marked. The line reads `top 5 · you #3` or `leaderboard — no data`.
+- **Fix: save uses the typed server first.** `save` now saves a valid typed `ip:port` even while a race is live, falls back to the current or forced server when the box is empty or bad, and clears the box after a save.
+- **UX:** the server card adds `refresh` next to `save` and `clear saved`, and the stats tab adds the live leaderboard card after the session card.
+- Research note `docs/research/round-6.54.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io listing, Best Slither.io Mod Menu + Bot by Cat, 143X mod menu, NTL MOD, SlitherPlus, Frontier Slither, Hoobs Slither Mod 2, Slither.io Server Picker, Slither.io skin rotator, Slither.io auto respawn evergreen, Slither.io Lag Reducer, Enhanced Slither.io Leaderboard, Slither.io Autoplay Bot, Slither.io Excalibur Mod Menu V6, Slither.io Zoom Control, slitherio-bot game variables docs, SlitherNuker, HTML5GameDevs forum, Reddit low graphics thread).
+- Tests: `tests/features654.test.js` (13 checks: version pins and helpers, config default and sanitize, applyBestServer, serverNowText, auto join best server, auto join off and forced server, auto restart best server, refresh button, leaderboardRows, leaderboardLine, leaderboard card paint, tab wiring, save typed first) and `tools/browser-e2e.js` block 10x (refresh, best on join, apply best, leaderboard rows and update); 344 unit tests. Version bumped to 6.54.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.53.0 - 2026-12-23
 
 - **Saved servers.** The server card adds a `save` button, a `clear saved` button and saved server rows. `save` stores the current server, the forced server or the typed `ip:port` in `sl.srv` (up to 8). Each saved row joins that server or removes it with `x`. `clear saved` removes them all. Junk and duplicate entries are dropped on load. Reset defaults keeps the saved list.

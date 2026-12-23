@@ -469,6 +469,7 @@
     c.autoJoin = c.autoJoin !== false;
     c.autoRestart = c.autoRestart !== false;
     c.autoReconnect = c.autoReconnect !== false;
+    c.autoBestServer = c.autoBestServer === true;
     c.minimap = c.minimap !== false;
     c.bgPlay = c.bgPlay !== false;
     c.keepAwake = c.keepAwake === true;
