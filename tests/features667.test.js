@@ -537,13 +537,13 @@ test('name set and clear update the name line right away', () => {
   assert.equal(nowLine.textContent, 'name \u2014');
 });
 
-test('the docs describe the 6.70.0 hooks in simple English', () => {
+test('the docs describe the 6.71.0 hooks in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.70.0.md'), 'utf8');
-  assert.ok(readme.includes('6.70.0'), 'README names 6.70.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.71.0.md'), 'utf8');
+  assert.ok(readme.includes('6.71.0'), 'README names 6.71.0');
   assert.ok(readme.includes('join wait') && readme.includes('joinMaxMs'), 'README mentions the join wait slider');
   assert.ok(readme.includes('wake wait'), 'README mentions the wake wait slider');
   assert.ok(readme.includes('radar range'), 'README mentions the radar range slider');
@@ -557,8 +557,8 @@ test('the docs describe the 6.70.0 hooks in simple English', () => {
   assert.ok(panel.includes('slither-config.json'), 'PANEL lists the config download');
   assert.ok(security.includes('sl.sess'), 'SECURITY lists sl.sess');
   assert.ok(security.includes('choosing_skin'), 'SECURITY lists the skin picker zoom guard');
-  assert.ok(changelog.includes('## 6.70.0'), 'CHANGELOG has the 6.70.0 entry');
-  assert.ok(research.includes('6.70.0'), 'round 6.70.0 research note exists');
+  assert.ok(changelog.includes('## 6.71.0'), 'CHANGELOG has the 6.71.0 entry');
+  assert.ok(research.includes('6.71.0'), 'round 6.71.0 research note exists');
   assert.ok(meta.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
 });

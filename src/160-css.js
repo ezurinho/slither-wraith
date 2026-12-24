@@ -610,6 +610,140 @@
     .sob-stat i{font-size:9px}
     .sob-stat b{font-size:10px}
   }
+  /* 6.71 UI pass: one type scale, one spacing rhythm, bigger touch targets,
+     a real checkbox and slider, a sticky footer that never clips, and hover
+     feedback only where a pointer can hover. */
+  .sob{--r-1:7px;--r-2:8px;--r-3:10px;--r-4:12px}
+  .sob-head{padding:12px 14px;gap:8px;min-height:48px}
+  .sob-title{font-size:13px}
+  .sob-state-tag{padding:2px 8px;font-size:10.5px}
+  .sob-theme,.sob-mode{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:26px;padding:4px 10px;font-size:11px;border-radius:var(--r-2)}
+  .sob-theme::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--acc-bg);flex:0 0 auto}
+  .sob-panel[data-mode="advanced"] .sob-mode{color:var(--acc-2);border-color:var(--acc-line);background:var(--acc-bg)}
+  .sob-x{width:28px;height:28px;font-size:17px;border-radius:var(--r-2)}
+  .sob-tab{min-height:34px;padding:8px 4px;font-size:11.5px;border-radius:var(--r-2)}
+  .sob-tab.on{font-weight:700}
+  .sob-search{min-height:30px;padding:6px 9px;font-size:11.5px;border-radius:var(--r-2)}
+  .sob-search-x{min-height:30px;padding:4px 9px;border-radius:var(--r-2)}
+  .sob-search-n{font-size:10.5px}
+  .sob-sec{margin:14px 0 6px;padding-top:10px;font-size:11px;letter-spacing:.07em;gap:6px}
+  .sob-sub{margin:12px 0 4px;padding-left:8px;border-left:2px solid var(--line-2);font-size:10.5px;font-weight:700;letter-spacing:.06em}
+  .sob-mini{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:24px;padding:3px 9px;font-size:11px;border-radius:var(--r-1)}
+  .sob-btn{min-height:42px;padding:11px 14px;font-size:13px;border-radius:var(--r-3)}
+  .sob-btn.ghost,.sob-btn.armed{min-height:32px;padding:6px 12px;font-size:12px;border-radius:var(--r-2)}
+  .sob-btn:active{transform:scale(.97)}
+  .sob-seg button{min-height:32px;padding:7px 8px;font-size:12px;border-radius:var(--r-1)}
+  .sob-row{min-height:36px;margin:2px -8px;padding:6px 8px;gap:10px;border-radius:9px}
+  .sob-lab{font-size:12.5px;line-height:1.35}
+  .sob-check{-webkit-appearance:none;appearance:none;width:18px;height:18px;padding:0;margin:0;flex:0 0 auto;border:1.5px solid var(--dim);border-radius:6px;background:var(--bg);cursor:pointer;transition:transform 140ms ease}
+  .sob-check:hover{border-color:var(--acc)}
+  .sob-check:active{transform:scale(.94)}
+  .sob-check:checked{border-color:var(--acc);background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%2306140d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px 12px no-repeat}
+  .sob[data-theme="light"] .sob-check:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+  .sob-slider{margin:12px 0 6px}
+  .sob-slider .top{margin-bottom:4px}
+  .sob-slider .name{font-size:12px}
+  .sob-slider .val{font-size:12px;font-weight:600}
+  .sob input[type=range]{height:26px}
+  .sob input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:var(--line-2)}
+  .sob input[type=range]::-webkit-slider-thumb{width:16px;height:16px;margin-top:-6px;border:2px solid var(--bg);border-radius:50%;background:var(--acc);box-shadow:0 0 0 1px var(--acc-line),0 0 0 4px var(--acc-bg);transition:transform 140ms ease}
+  .sob input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.08)}
+  .sob input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc)}
+  .sob input[type=range]::-moz-range-track{height:4px;border-radius:999px;background:var(--line-2)}
+  .sob input[type=range]::-moz-range-thumb{width:16px;height:16px;border:2px solid var(--bg);border-radius:50%;background:var(--acc);box-shadow:0 0 0 1px var(--acc-line),0 0 0 4px var(--acc-bg)}
+  .sob-runs,.sob-life,.sob-week,.sob-records,.sob-health,.sob-insight,.sob-trace{gap:6px}
+  .sob-runs span,.sob-life span,.sob-health span,.sob-insight span,.sob-week span,.sob-records span,.sob-trace span{padding:8px 10px;gap:2px;border-radius:var(--r-3)}
+  .sob-runs i,.sob-life i,.sob-health i,.sob-insight i,.sob-week i,.sob-records i,.sob-trace i{font-size:10px;letter-spacing:.05em}
+  .sob-runs b,.sob-life b,.sob-health b,.sob-insight b,.sob-week b,.sob-records b,.sob-trace b{font-size:14px}
+  .sob-sesscard{margin:10px 0 2px;padding:10px 12px;border-radius:var(--r-3);font-size:11px;line-height:1.55;gap:5px 0}
+  .sob-hist{border-radius:var(--r-3)}
+  .sob-hist .row{padding:7px 10px;font-size:12px;gap:8px}
+  .sob-hist .empty{padding:10px;font-size:11px;text-align:center;color:var(--mut)}
+  .sob-runbars{height:44px;padding:8px 10px 0;border-radius:var(--r-3)}
+  .sob-rbar-empty{flex:1;text-align:center;font-size:11px;line-height:28px;color:var(--mut)}
+  .sob-goals{gap:7px}
+  .sob-goal{grid-template-columns:44px 1fr 82px;gap:8px;font-size:11px}
+  .sob-goal i{font-size:10px}
+  .sob-goal b{font-size:11.5px}
+  .sob-track{height:8px}
+  .sob-daykills{font-size:10.5px}
+  .sob-sgoal{gap:7px}
+  .sob-sgoal-mode{min-height:28px;padding:4px 10px;font-size:11px;border-radius:var(--r-2)}
+  .sob-sgoal-input{min-height:28px;padding:4px 8px;font-size:11.5px;border-radius:var(--r-2)}
+  .sob-sgoal-val{font-size:12px}
+  .sob-sgoal-note,.sob-sgoal-eta,.sob-sgoal-hist{font-size:10.5px}
+  .sob-filters{gap:5px}
+  .sob-filter{min-height:28px;padding:5px 0;font-size:11px;border-radius:var(--r-2)}
+  .sob-focus{margin:4px 0;font-size:11px;line-height:1.5}
+  .sob-trace-why,.sob-trace-mix,.sob-hstatus,.sob-causes{font-size:11px;line-height:1.5}
+  .sob-week-delta{min-height:26px;padding:4px 10px;font-size:10.5px}
+  .sob-lb-row{padding:3px 0;font-size:11px}
+  .sob-lb-line{font-size:11px}
+  .sob-keybox{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+  .sob-key-row{margin:0;font-size:10.5px;gap:6px}
+  .sob-key-btn{min-width:56px;min-height:24px;padding:2px 8px;font-size:10.5px}
+  .sob-name-chip{min-height:22px;padding:2px 8px;font-size:10.5px}
+  .sob-name-now{font-size:10.5px}
+  .sob-srv-now,.sob-skin-now{font-size:11px}
+  .sob-champ-lab,.sob-champ-line{font-size:10.5px}
+  .sob-srv{min-height:32px;margin:4px 0;padding:6px 9px;font-size:11px;border-radius:var(--r-2)}
+  .sob-srv b{font-size:11.5px}
+  .sob-srv-row,.sob-name-row,.sob-champ-row{gap:6px;margin:4px 0}
+  .sob-srv-row input,.sob-name-row input,.sob-champ-row input{min-height:28px;padding:5px 8px;font-size:11.5px;border-radius:var(--r-2)}
+  .sob-srv-row .sob-mini,.sob-name-row .sob-mini,.sob-champ-row .sob-mini{min-height:28px}
+  .sob-io{min-height:52px;padding:7px 9px;font-size:10.5px;line-height:1.45;border-radius:var(--r-3)}
+  .sob-diag{gap:5px;margin:10px 0 2px;font-size:11px}
+  .sob-diag span{padding:4px 9px 4px 8px}
+  .sob-saved{font-size:11px}
+  .sob-pick{gap:6px;margin:4px 0 12px;padding:10px;border-radius:var(--r-4)}
+  .sob-pick button{min-height:30px;padding:6px 8px;font-size:11px;border-radius:var(--r-2)}
+  .sob-pick-accent .sob-pick-label{font-size:11px}
+  .sob-pick-accent input[type=color]{width:34px;height:26px;border-radius:var(--r-1)}
+  .sob-pick-accent button{min-height:26px;padding:4px 9px;font-size:10.5px}
+  .sob-body{padding-bottom:0}
+  .sob-foot{margin:16px -16px 0;padding:10px 16px 14px;bottom:0;font-size:10.5px;line-height:1.75}
+  .sob-foot b{padding:0 4px;font-size:9.5px}
+  .sob-foot a{padding:3px 10px;font-size:10.5px}
+  .sob-note{margin-top:5px;font-size:10px;line-height:1.5}
+  .sob-recap-head{font-size:12px}
+  .sob-recap-grid b{font-size:14px}
+  .sob-recap-grid i{font-size:10px}
+  .sob-recap-hint{font-size:10.5px}
+  .sob-goal-alert b,.sob-goal-alert span{font-size:12px}
+  .sob-goal-alert i{font-size:10.5px}
+  .sob-chip{width:36px;height:36px;font-size:12px}
+  .sob-hud{padding:12px 14px 14px}
+  .sob-big{font-size:32px;line-height:1.05}
+  .sob-hline{margin-top:5px;font-size:11px}
+  .sob-hline b{min-width:40px}
+  .sob-gauge{font-size:11.5px}
+  @media (min-width:561px){
+    .sob-panel{width:320px}
+    .sob-hud{width:248px}
+    .sob-stats{padding:8px 12px;gap:12px;font-size:11.5px}
+    .sob-stat{padding:3px 7px;border-radius:var(--r-1)}
+    .sob-stat i{font-size:10.5px}
+    .sob-stat b{font-size:12.5px}
+  }
+  @media (max-width:560px){
+    .sob-foot{margin:12px -14px 0;padding:8px 14px 12px}
+  }
+  @media (hover:none){
+    .sob-btn:hover,.sob-mini:hover,.sob-srv:hover,.sob-tab:hover,.sob-pick button:hover,.sob-stat:hover,.sob-seg button:hover,.sob-theme:hover,.sob-mode:hover,.sob-x:hover,.sob-stats-x:hover,.sob-foot a:hover,.sob-foot a.new:hover,.sob-name-chip:hover,.sob-chip:hover,.sob-sgoal-mode:hover,.sob-filter:hover,.sob-search-x:hover,.sob-rbar:hover em,.sob-recbars .sob-rb:hover .sob-rb-fill,.sob input[type=range]:hover::-webkit-slider-thumb{transform:none}
+    .sob-btn:hover{background:var(--acc-bg)}
+    .sob-btn:not(.stop):not(.ghost):not(.armed):hover{background:var(--acc);border-color:var(--acc)}
+    .sob[data-theme="light"] .sob-btn:not(.stop):not(.ghost):not(.armed):hover{background:var(--acc);color:#fff}
+    .sob-btn.stop:hover{background:var(--stop-bg);border-color:var(--stop-line)}
+    .sob-btn.ghost:hover{background:transparent;color:var(--mut);border-color:var(--line)}
+    .sob-btn.armed:hover{background:var(--acc-bg)}
+    .sob-x:hover,.sob-mini:hover,.sob-srv:hover,.sob-tab:hover,.sob-pick button:hover,.sob-stat:hover,.sob-seg button:hover,.sob-stats-x:hover,.sob-search-x:hover{background:transparent}
+    .sob-theme:hover,.sob-mode:hover,.sob-sgoal-mode:hover,.sob-filter:hover,.sob-name-chip:hover{background:var(--raise)}
+    .sob-tab.on:hover,.sob-pick button.on:hover,.sob-seg button.on:hover,.sob-sgoal-mode.on:hover,.sob-filter.on:hover{background:var(--acc-bg)}
+    .sob-foot a:hover{background:var(--raise)}
+    .sob-foot a.new:hover{background:var(--acc-bg)}
+    .sob-chip:hover{background:var(--head)}
+    .sob-row:hover{background:transparent}
+  }
   @media (prefers-reduced-motion:reduce){.sob,.sob *{transition:none!important;animation:none!important}.sob[data-theme="rgb"]{--sl-hue:190}}
   @media (prefers-reduced-motion:reduce){.sob *::before,.sob *::after{animation:none!important;transition:none!important}}
   `;

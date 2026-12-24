@@ -228,10 +228,10 @@ function flush() {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the reconnect and wake helpers', () => {
-  assert.equal(VERSION, '6.70.0');
-  assert.ok(source.includes('// @version      6.70.0'));
-  assert.ok(source.includes('const VERSION = "6.70.0";'));
-  assert.ok(meta.includes('// @version      6.70.0'));
+  assert.equal(VERSION, '6.71.0');
+  assert.ok(source.includes('// @version      6.71.0'));
+  assert.ok(source.includes('const VERSION = "6.71.0";'));
+  assert.ok(meta.includes('// @version      6.71.0'));
   const app = boot();
   const dbg = app.hook.dbg;
   for (const name of ['reconnectNeeded', 'reconnectState', 'reconnectTick', 'wakeSupported', 'wakeWanted', 'wakeHeld', 'wakeState', 'syncWake', 'releaseWake', 'toggleBot', 'readBudget', 'flushBudget']) {
@@ -750,8 +750,8 @@ test('auto reconnect and keep awake rows show in simple mode and sync after impo
   assert.ok(rk, 'keep awake row exists');
   assert.equal(rr._box.checked, true);
   assert.equal(rk._box.checked, false);
-  assert.equal(rr.getAttribute('data-adv'), undefined, 'auto reconnect is visible in simple mode');
-  assert.equal(rk.getAttribute('data-adv'), undefined, 'keep awake is visible in simple mode');
+  assert.equal(rr.getAttribute('data-adv'), '1', 'auto reconnect is advanced only');
+  assert.equal(rk.getAttribute('data-adv'), '1', 'keep awake is advanced only');
 
   const io = walk(panelBody(app), 'sob-io')[0];
   const imp = walk(panelBody(app), 'sob-mini').find((b) => b.textContent === 'import');

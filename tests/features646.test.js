@@ -253,10 +253,10 @@ function installWorld(app, cfg) {
 }
 
 test('the userscript carries ' + VERSION + ' and exposes the AFK and pace helpers', () => {
-  assert.equal(VERSION, '6.70.0');
-  assert.ok(source.includes('// @version      6.70.0'));
-  assert.ok(source.includes('const VERSION = "6.70.0";'));
-  assert.ok(meta.includes('// @version      6.70.0'));
+  assert.equal(VERSION, '6.71.0');
+  assert.ok(source.includes('// @version      6.71.0'));
+  assert.ok(source.includes('const VERSION = "6.71.0";'));
+  assert.ok(meta.includes('// @version      6.71.0'));
   const app = boot();
   const dbg = app.hook.dbg;
   for (const name of ['bgSupported', 'bgPump', 'bgReady', 'bgKick', 'startBg', 'stopBg', 'netOutage', 'netGuardStep', 'paceAt', 'paceDelta', 'paceLine', 'readPace', 'writePace', 'tick']) {
@@ -709,7 +709,7 @@ test('tick records pace samples every 2 s and paint keeps the row in the stats t
   const line = walk(app.panel, 'sob-pace')[0];
   assert.ok(body.children.includes(line), 'the pace line is a direct child of the panel body');
   assert.equal(line.getAttribute('data-tab'), 'stats');
-  assert.ok(!line.hasAttribute('data-adv'), 'the pace line stays visible in simple mode');
+  assert.ok(line.hasAttribute('data-adv'), 'the pace line is advanced only');
 
   const playRows = panelBody(app).children.filter((el) => el && el._box).map((el) => el.children.map((c) => c.textContent).join(' ').trim());
   assert.ok(playRows.includes('background play'), 'background play row is in the play tab');

@@ -59,6 +59,9 @@ Do not open a public issue for a vulnerability.
 - The game view filter only sets a CSS `filter` on the game canvas element
   (`window.mc` or the first canvas). It reads no page data, saves only the
   filter name in `sl.ui` and sends no network request.
+- Simple mode now hides more rows (auto reconnect, champion continue,
+  background play, keep awake, net guard and the nine telemetry lines). This
+  only changes which rows show; it reads no new value and sends no request.
 - The `backup` button reads the script's own `sl.*` keys and saves them as a
   local `slither-backup.json` file (`{ app: "slither-wraith", version, at,
   data }`). The `restore` button writes keys back only from a file with that

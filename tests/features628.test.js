@@ -153,8 +153,8 @@ function walk(rootEl, cls, out) {
 }
 
 test('6.28 source contract: survival helpers, session line and reduced motion', () => {
-  assert.match(source, /\/\/ @version\s+6.70.0/);
-  assert.match(source, /const VERSION = "6.70.0";/);
+  assert.match(source, /\/\/ @version\s+6.71.0/);
+  assert.match(source, /const VERSION = "6.71.0";/);
   assert.match(source, /function bestTimeLine\(ms\) \{/);
   assert.match(source, /function surviveStats\(log\) \{/);
   assert.match(source, /function surviveLine\(log\) \{/);
@@ -204,7 +204,7 @@ test('the session card carries the survival line and paints it from S.runsLog', 
   const body = panelBody(app);
   const line = body.children.find((el) => el.className === 'sob-survive');
   assert.ok(line, 'the survival line is mounted in the panel body');
-  assert.equal(line.getAttribute('data-adv'), undefined, 'the survival line stays in simple mode');
+  assert.equal(line.getAttribute('data-adv'), '1', 'the survival line is advanced only');
   S.runsLog = [];
   dbg.paint();
   assert.equal(walk(line, 'sob-survive-val')[0].textContent, 'best time \u2014 \u00b7 avg length \u2014');

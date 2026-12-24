@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.71.0 - 2026-12-24
+
+- **Simple mode is simple now.** Simple mode keeps only start/stop, presets, full auto, loop cap, tilt guard, tilt limit, stop at champion, the session card, today goals, weekly recap, diagnostics, the footer and the theme picker. Auto reconnect, champion continue, background play, keep awake, net guard and the nine telemetry lines (rate, survive, kills per minute, boost, loop, fps, tilt, pace, budget) are advanced only. The 8 tests that pinned the old list were updated to the new contract.
+- **Bigger, clearer controls.** The checkbox is an 18 px box with an accent fill and a check mark (dark on dark skins, white on light). The slider has a 26 px hit area, a 4 px track, a 16 px thumb with a ring and a focus ring. Touch targets: primary button 42 px, ghost/armed 32 px, tabs 34 px, server rows 32 px, inputs 28 px, preset buttons 32 px, picker chips 30 px, filter buttons 28 px, mini buttons 24 px, theme/mode 26 px, close 28 px, rows 36 px. The keys card uses two columns so the config tab still fits on screen.
+- **Cleaner panel.** The panel is 320 px wide on desktop (mobile keeps full width), the header title is 13 px, the theme button shows an accent dot, the mode button shows the advanced state, sub headers get a 2 px rail, cards get 10 px radius and 8x10 padding, empty states are centered, and the footer sticks at the bottom without clipping.
+- **Hover only on hover devices.** The new pass wraps hover feedback in `@media (hover:none)` so transforms and hover fills do not latch on touch screens. Motion stays on transform only and the reduced-motion rules stay last.
+- Research note `docs/research/round-6.71.0.md` lists the sources (WCAG 2.2 target size, NN/g progressive disclosure, Android settings guidelines, KDE HIG and the design skills).
+- Tests: `tests/features671.test.js` (9 checks) and `tools/browser-e2e.js` block 10ao (simple mode rows, checkbox and slider styles, footer sticky, panel width, theme dot, advanced mode button); 528 unit tests. Version bumped to 6.71.0 everywhere; script, meta and SHA256SUMS.txt rebuilt; renders refreshed.
+
 ## 6.70.0 - 2026-12-23
 
 - **Stop at champion.** New `stop at champion` row in the play tab (`stopChampion`, off by default, visible in simple mode) next to `champion continue`. When you are the new champion and the bot is on, the autopilot stops instead of pressing Save Message: `S.halted` is set, the state tag, loop line and tab title say `champion`, the join timers are cleared and the log reads `champion: stop at champion, autopilot stopped`. The win is still counted and the saved message still fills the box. Start goes again.

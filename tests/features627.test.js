@@ -154,8 +154,8 @@ function walk(rootEl, cls, out) {
 }
 
 test('6.27 source contract: rate helpers, session line and reduced motion', () => {
-  assert.match(source, /\/\/ @version\s+6.70.0/);
-  assert.match(source, /const VERSION = "6.70.0";/);
+  assert.match(source, /\/\/ @version\s+6.71.0/);
+  assert.match(source, /const VERSION = "6.71.0";/);
   assert.match(source, /function rateKMin\(len, ms\) \{/);
   assert.match(source, /function rateHalfHour\(len, ms\) \{/);
   assert.match(source, /function rateLine\(len, ms\) \{/);
@@ -198,7 +198,7 @@ test('the session card carries the rate line and paints it from the last run', (
   const body = panelBody(app);
   const rate = body.children.find((el) => el.className === 'sob-rate');
   assert.ok(rate, 'the rate line is mounted in the panel body');
-  assert.equal(rate.getAttribute('data-adv'), undefined, 'the rate line stays in simple mode');
+  assert.equal(rate.getAttribute('data-adv'), '1', 'the rate line is advanced only');
   dbg.paint();
   assert.equal(walk(rate, 'sob-rate-val')[0].textContent, 'rate \u2014');
   assert.equal(rate.getAttribute('data-kmin'), '');

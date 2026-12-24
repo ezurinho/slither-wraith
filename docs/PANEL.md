@@ -54,11 +54,17 @@ at once, and line-mode wheels count about 33 px per line.
    and the state tag (`.sob-state-tag`: `live` / `joining` / `menu` / `off` /
    `halted`). `joining` shows while the game sets `window.want_play` or
    `window.connecting` (Play was pressed and the next race is loading).
-   Simple is the default and hides every node marked `data-adv` (the tab bar,
-   play toggles, lifetime, run history, insights, session goal, health, steer
-   trace, tuning, kill, config, reset). Advanced shows all of them in four
-   tabs. The mode is saved in `sl.ui` (`mode`), carried by export/import and
-   reset to simple by reset defaults.
+   Simple is the default and hides every node marked `data-adv`. It keeps
+   only start/stop, presets, full auto, loop cap, tilt guard, tilt limit, stop
+   at champion, the session card, today goals, weekly recap, diagnostics, the
+   footer and the theme picker. Everything else is advanced only: the tab
+   bar, assist, play toggles, auto reconnect, champion continue, background
+   play, keep awake, net guard, the nine telemetry lines (rate, survive, kills
+   per minute, boost, loop, fps, tilt, pace, budget), lifetime, run history,
+   insights, session goal, health, steer trace, tuning, kill, config and
+   reset. Advanced shows all of them in four tabs. The mode is saved in
+   `sl.ui` (`mode`), carried by export/import and reset to simple by reset
+   defaults.
 2. **main button**: `stop` / `start`.
 3. **theme picker** (`.sob-pick`): `carbon` (default), `ember`, `moss`, `tide`,
    `light`, `rgb`, each chip with its accent dot. The picker is flat; the
@@ -403,6 +409,29 @@ at once, and line-mode wheels count about 33 px per line.
 | `farmBoost` | `false` | boost bursts on a dense food cluster (`strength` >= 0.55) while `threat` < 0.25 |
 | `boostDuty` / `boostMinSize` | `0.34` / `320` | boost window share (5-100%) and the smallest length that may boost (0-2000) |
 
+## ui pass (6.71)
+
+- The panel is 320 px wide on desktop (`@media (min-width:561px)`); narrow
+  screens keep the full width sheet.
+- The header title is 13 px, the theme button (`.sob-theme`) shows an accent
+  dot through `::before`, the mode button (`.sob-mode`) turns accent while
+  advanced, and the close button is 28 px.
+- The checkbox (`.sob-check`) is an 18 px box with `appearance:none`, a
+  `--dim` border, an accent fill and an inline SVG check mark (dark on dark
+  skins, white on the light skin).
+- The slider has a 26 px hit area, a 4 px `--line-2` track, a 16 px thumb
+  with a ring, a hover scale and a focus ring.
+- Touch targets: primary button 42 px, ghost/armed 32 px, tabs 34 px, server
+  rows 32 px, inputs 28 px, preset buttons 32 px, picker chips 30 px, filter
+  buttons 28 px, mini buttons 24 px, theme/mode 26 px, rows 36 px. The keys
+  card (`.sob-keybox`) uses two columns so the config tab still fits on screen.
+- The footer (`.sob-foot`) sticks at `bottom:0` so the note line is never
+  clipped. Sub headers (`.sob-sub`) get a 2 px rail. Cards use a 10 px radius
+  and 8x10 padding. Empty states (`.sob-hist .empty`, `.sob-rbar-empty`) are
+  centered.
+- Hover feedback is neutralized under `@media (hover:none)`; motion stays on
+  transform only and the reduced-motion rules stay last.
+
 ## storage
 
 | key | shape |
@@ -432,7 +461,7 @@ run switch.
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 510 unit tests
+npm run check          # syntax, version sync, 528 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -480,7 +509,10 @@ the saved tab across import, reset and restore, the `1`-`4` tab keys, smooth
 zoom gliding and snapping, and Escape closing the theme picker first. It also
 checks the `stop at champion` row and its halt, the `today kills` line and the
 daily kills totals, the minimap death zone crosses and the game view filter
-line, buttons and canvas filter.
+line, buttons and canvas filter. It also checks the 6.71 UI pass: simple mode
+keeps only the essentials, the moved rows are advanced only, the checkbox and
+slider styles, the sticky footer, the 320 px desktop panel, the theme accent
+dot and the advanced mode button.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

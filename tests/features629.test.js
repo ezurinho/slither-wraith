@@ -153,8 +153,8 @@ function walk(rootEl, cls, out) {
 }
 
 test('6.29 source contract: kill pace helpers, session line and reduced motion', () => {
-  assert.match(source, /\/\/ @version\s+6.70.0/);
-  assert.match(source, /const VERSION = "6.70.0";/);
+  assert.match(source, /\/\/ @version\s+6.71.0/);
+  assert.match(source, /const VERSION = "6.71.0";/);
   assert.match(source, /function kpm\(kills, ms\) \{/);
   assert.match(source, /function kpmLine\(kills, ms\) \{/);
   assert.match(source, /kpm: kpm, kpmLine: kpmLine, fmtKpm: fmtKpm,/);
@@ -188,7 +188,7 @@ test('the session card carries the kill pace line and paints it from S.killSessi
   const body = panelBody(app);
   const line = body.children.find((el) => el.className === 'sob-kpm');
   assert.ok(line, 'the kill pace line is mounted in the panel body');
-  assert.equal(line.getAttribute('data-adv'), undefined, 'the kill pace line stays in simple mode');
+  assert.equal(line.getAttribute('data-adv'), '1', 'the kill pace line is advanced only');
   S.killSession = 0;
   S.sessionStart = 0;
   dbg.paint();

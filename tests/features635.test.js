@@ -34,9 +34,9 @@ const backoff = build(['nextBackoff', 'inputInterval']);
 const nextBackoff = backoff.nextBackoff;
 const inputInterval = backoff.inputInterval;
 
-test('the userscript carries 6.70.0 and exposes the full auto and fps helpers', () => {
-  assert.match(source, /\/\/ @version\s+6.70.0/);
-  assert.match(source, /const VERSION = "6.70.0";/);
+test('the userscript carries 6.71.0 and exposes the full auto and fps helpers', () => {
+  assert.match(source, /\/\/ @version\s+6.71.0/);
+  assert.match(source, /const VERSION = "6.71.0";/);
   assert.match(source, /fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval/);
   assert.match(source, /const rFull = checkRow\("full auto", \(\) => CFG\.fullAuto, \(v\) => \(CFG\.fullAuto = v\)\);/);
   assert.match(source, /const runFps = node\("div", "sob-kpm sob-fpsrow"\);/);
@@ -48,10 +48,11 @@ test('the userscript carries 6.70.0 and exposes the full auto and fps helpers', 
   assert.match(source, /joinBackoffMaxMs: 15000,/);
   assert.match(source, /lagHoldMs: 3000,/);
   assert.match(source, /lagBackoffFactor: 2,/);
-  // full auto shows in Simple too: the row and the fps line are not advanced-only
+  // full auto shows in Simple too: the row is not advanced-only, the fps line is
   const simple = source.slice(source.indexOf('Simple mode keeps the essentials'), source.indexOf('panel.appendChild(head)'));
-  assert.ok(!/\[assistBtn[^\]]*\brFull\b/.test(simple), 'the full auto row stays visible in simple mode');
-  assert.ok(!/\[assistBtn[^\]]*\brunFps\b/.test(simple), 'the fps line stays visible in simple mode');
+  const list = simple.slice(simple.indexOf('['), simple.indexOf(']'));
+  assert.ok(!/\brFull\b/.test(list), 'the full auto row stays visible in simple mode');
+  assert.ok(/\brunFps\b/.test(list), 'the fps line is advanced only');
 });
 
 test('loopState leads with fullauto when full auto is on', () => {

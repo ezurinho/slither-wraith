@@ -234,11 +234,11 @@ function prepareReconnect(app) {
   return calls;
 }
 
-test('the userscript carries 6.70.0 and exposes the round 16 helpers', () => {
-  assert.equal(VERSION, '6.70.0');
-  assert.ok(source.includes('// @version      6.70.0'));
-  assert.ok(source.includes('const VERSION = "6.70.0";'));
-  assert.ok(meta.includes('// @version      6.70.0'));
+test('the userscript carries 6.71.0 and exposes the round 16 helpers', () => {
+  assert.equal(VERSION, '6.71.0');
+  assert.ok(source.includes('// @version      6.71.0'));
+  assert.ok(source.includes('const VERSION = "6.71.0";'));
+  assert.ok(meta.includes('// @version      6.71.0'));
   const app = boot();
   for (const name of ['cosmeticRandom', 'applyLowGraphics', 'reconnectTick', 'championTick']) {
     assert.equal(typeof app.hook.dbg[name], 'function', name + ' is exposed');
@@ -517,13 +517,13 @@ test('auto reconnect does not force a server when best on join is off or a serve
   assert.equal(plain.hook.S.log.some((e) => /auto best server/.test(String(e && e.msg))), false);
 });
 
-test('the docs describe the 6.70.0 hooks in simple English', () => {
+test('the docs describe the 6.71.0 hooks in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.70.0.md'), 'utf8');
-  assert.ok(readme.includes('6.70.0'), 'README names 6.70.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.71.0.md'), 'utf8');
+  assert.ok(readme.includes('6.71.0'), 'README names 6.71.0');
   assert.ok(readme.includes('random cosmetic'), 'README mentions random cosmetic');
   assert.ok(readme.includes('gla') && readme.includes('qsm') && readme.includes('wdfg'), 'README mentions the low graphics game values');
   assert.ok(readme.includes('best on join'), 'README mentions best on join');
@@ -538,6 +538,6 @@ test('the docs describe the 6.70.0 hooks in simple English', () => {
   assert.ok(security.includes('gla') && security.includes('qsm') && security.includes('wdfg'), 'SECURITY lists the low graphics game values');
   assert.ok(security.includes('autoBestServer'), 'SECURITY lists autoBestServer');
   assert.ok(security.includes('reconnect'), 'SECURITY lists the reconnect path');
-  assert.ok(changelog.includes('## 6.70.0'), 'CHANGELOG has the 6.70.0 entry');
-  assert.ok(research.includes('6.70.0'), 'round 6.70.0 research note exists');
+  assert.ok(changelog.includes('## 6.71.0'), 'CHANGELOG has the 6.71.0 entry');
+  assert.ok(research.includes('6.71.0'), 'round 6.71.0 research note exists');
 });

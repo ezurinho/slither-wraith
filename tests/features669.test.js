@@ -292,7 +292,7 @@ function backupStore() {
 
 
 test('the userscript carries ' + VERSION + ' and the round 6.69 hooks', () => {
-  assert.equal(VERSION, '6.70.0');
+  assert.equal(VERSION, '6.71.0');
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));
@@ -462,7 +462,7 @@ test('the panel opens on the last tab and saves tab changes', () => {
   assert.equal(JSON.parse(app.store.get('sl.ui')).tab, 'play');
   const backup = JSON.stringify({
     app: 'slither-wraith',
-    version: '6.70.0',
+    version: '6.71.0',
     at: 1,
     data: { 'sl.ui': JSON.stringify({ mode: 'advanced', tab: 'stats', zoom: 1.1 }) },
   });
@@ -575,13 +575,13 @@ test('Escape closes the theme picker before the panel', () => {
   assert.equal(app.panel.style.display, 'block', 'F7 opens the panel again');
 });
 
-test('the docs describe the 6.70.0 hooks in simple English', () => {
+test('the docs describe the 6.71.0 hooks in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.70.0.md'), 'utf8');
-  assert.ok(readme.includes('6.70.0'), 'README names 6.70.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.71.0.md'), 'utf8');
+  assert.ok(readme.includes('6.71.0'), 'README names 6.71.0');
   assert.ok(readme.includes('filter servers'), 'README mentions the server filter');
   assert.ok(readme.includes('load file'), 'README mentions load file');
   assert.ok(readme.includes('smooth zoom'), 'README mentions smooth zoom');
@@ -592,8 +592,8 @@ test('the docs describe the 6.70.0 hooks in simple English', () => {
   assert.ok(panel.includes('1') && panel.includes('switch tabs'), 'PANEL lists the tab keys');
   assert.ok(security.includes('filter servers'), 'SECURITY lists the server filter');
   assert.ok(security.includes('load file'), 'SECURITY lists load file');
-  assert.ok(changelog.includes('## 6.70.0'), 'CHANGELOG has the 6.70.0 entry');
-  assert.ok(research.includes('6.70.0'), 'round 6.70.0 research note exists');
+  assert.ok(changelog.includes('## 6.71.0'), 'CHANGELOG has the 6.71.0 entry');
+  assert.ok(research.includes('6.71.0'), 'round 6.71.0 research note exists');
   assert.ok(meta.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
 });

@@ -36,7 +36,7 @@ const lib = build(['sessionSummary', 'sessionSummaryLine', 'runDeltaText']);
 const DOT = '\u00b7';
 
 test('the userscript carries ' + VERSION + ' and wires the delta', () => {
-  assert.equal(VERSION, '6.70.0');
+  assert.equal(VERSION, '6.71.0');
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));

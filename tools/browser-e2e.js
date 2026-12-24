@@ -612,7 +612,7 @@ async function main() {
   assert.equal(nextUi3.menuOn.cls, 'warn');
   assert.notEqual(nextUi3.menuOn.shown, 'none');
   assert.equal(nextUi3.menuOff, 'none');
-  assert.deepEqual(nextUi3.rows, { champ: 'play', champAdv: null, shot: 'play', shotAdv: '1' });
+  assert.deepEqual(nextUi3.rows, { champ: 'play', champAdv: '1', shot: 'play', shotAdv: '1' });
   assert.deepEqual(nextUi3.champRowOff, { cfg: false, saved: false });
   assert.deepEqual(nextUi3.champRowOn, { cfg: true, saved: true });
   assert.deepEqual(nextUi3.shotRowOn, { cfg: true, saved: true });
@@ -705,7 +705,7 @@ async function main() {
     const r1 = resetDefaults.getBoundingClientRect();
     const r2 = resetPanel.getBoundingClientRect();
     const bodyBox = bodyEl.getBoundingClientRect();
-    const resetRow = { sameTop: Math.abs(r1.top - r2.top) < 2, leftFirst: r1.left < r2.left, w1: Math.round(r1.width), w2: Math.round(r2.width), inView: r2.bottom <= bodyBox.bottom + 1 && r2.top >= bodyBox.top - 1, tab: resetPanel.getAttribute('data-tab'), adv: resetPanel.getAttribute('data-adv') };
+    const resetRow = { sameTop: Math.abs(r1.top - r2.top) < 2, leftFirst: r1.left < r2.left, w1: Math.round(r1.width), w2: Math.round(r2.width), inView: r2.bottom <= bodyBox.bottom + 1 && r2.top >= bodyBox.top - 1, gap: Math.round(bodyBox.bottom - r2.bottom), tab: resetPanel.getAttribute('data-tab'), adv: resetPanel.getAttribute('data-adv') };
     const playTab = [...document.querySelectorAll('.sob-tab')].find((b) => b.textContent === 'play');
     playTab.click();
     modeBtn.click();
@@ -808,7 +808,7 @@ async function main() {
   assert.equal(nextUi4.resetRow.sameTop, true, 'reset defaults and reset panel share one row');
   assert.equal(nextUi4.resetRow.leftFirst, true);
   assert.ok(nextUi4.resetRow.w1 > 60 && nextUi4.resetRow.w2 > 60, 'both reset buttons have real width');
-  assert.equal(nextUi4.resetRow.inView, true, 'the reset row fits on screen');
+  assert.equal(nextUi4.resetRow.inView, true, 'the reset row fits on screen: gap ' + nextUi4.resetRow.gap);
   assert.equal(nextUi4.resetRow.tab, 'config');
   assert.equal(nextUi4.resetRow.adv, '1');
   assert.equal(nextUi4.modeAfter, 'simple');
@@ -2865,6 +2865,7 @@ async function main() {
     const h = document[Symbol.for('f7a2')];
     const el = document.querySelector('.sob-rate');
     const val = () => document.querySelector('.sob-rate-val').textContent;
+    h.S.runs = 0; h.S.lastRun = 0; h.S.lastRunMs = 0; h.dbg.paint();
     const before = { text: val(), kmin: el.getAttribute('data-kmin'), khh: el.getAttribute('data-khh'), cls: el.className };
     h.S.runs = 1; h.S.lastRun = 12000; h.S.lastRunMs = 120000; h.dbg.paint();
     const normal = { text: val(), kmin: el.getAttribute('data-kmin'), khh: el.getAttribute('data-khh'), cls: el.className };
@@ -2882,7 +2883,7 @@ async function main() {
   assert.equal(rate.fast.text, '1500.0 K/hh', '50K/min shows K/hh only');
   assert.equal(rate.fast.cls, 'sob-rate fast');
   assert.equal(rate.empty, 'rate \u2014');
-  assert.notEqual(rate.display, 'none', 'the rate line is visible in simple mode');
+  assert.equal(rate.display, 'none', 'the rate line is hidden in simple mode');
 
   // 2c. 6.28: survival line in the session card from the saved runs.
   const surv = await evaluate(`(() => {
@@ -2908,8 +2909,8 @@ async function main() {
   assert.equal(surv.full.best, '252000');
   assert.equal(surv.full.avg, '900');
   assert.equal(surv.full.runs, '3');
-  assert.equal(surv.adv, null, 'the survival line stays in simple mode');
-  assert.notEqual(surv.display, 'none', 'the survival line is visible in simple mode');
+  assert.equal(surv.adv, '1', 'the survival line is advanced only');
+  assert.equal(surv.display, 'none', 'the survival line is hidden in simple mode');
 
   // 2d. 6.29: kill pace line from the session kills and elapsed time.
   const kpmUi = await evaluate(`(() => {
@@ -2931,8 +2932,8 @@ async function main() {
   assert.equal(kpmUi.full.kpm, '3.0');
   assert.equal(kpmUi.full.khh, '90.0');
   assert.equal(kpmUi.full.kills, '3');
-  assert.equal(kpmUi.adv, null, 'the kill pace line stays in simple mode');
-  assert.notEqual(kpmUi.display, 'none', 'the kill pace line is visible in simple mode');
+  assert.equal(kpmUi.adv, '1', 'the kill pace line is advanced only');
+  assert.equal(kpmUi.display, 'none', 'the kill pace line is hidden in simple mode');
 
   // 3. Radar canvas paints real pixels (ring, self arrow, enemy dots, food).
   await sleep(400);
@@ -2960,11 +2961,15 @@ async function main() {
 
   // 3b. Wall warning pill: shows near the arena edge in red, hides away from it.
   await evaluate(`(() => { window.slither.xx = 18000; window.slither.yy = 9000; })()`);
-  await sleep(500);
-  const nearWall = await evaluate(`(() => {
-    const w = [...document.querySelectorAll('.sob-diag span')].find((s) => /^wall /.test(s.textContent));
-    return w ? { text: w.textContent, cls: w.className, display: getComputedStyle(w).display } : null;
-  })()`);
+  let nearWall = null;
+  for (let i = 0; i < 40; i += 1) {
+    await sleep(100);
+    nearWall = await evaluate(`(() => {
+      const w = [...document.querySelectorAll('.sob-diag span')].find((s) => /^wall /.test(s.textContent));
+      return w ? { text: w.textContent, cls: w.className, display: getComputedStyle(w).display } : null;
+    })()`);
+    if (nearWall && nearWall.display !== 'none') break;
+  }
   assert.ok(nearWall, 'the wall pill exists in the diagnostics row');
   assert.notEqual(nearWall.display, 'none', 'the wall pill shows near the edge');
   assert.equal(nearWall.text, 'wall 1.5k');
@@ -2980,11 +2985,15 @@ async function main() {
   })()`);
   assert.ok(wallPixels > 20, `the wall arc draws red pixels (${wallPixels})`);
   await evaluate(`(() => { window.slither.xx = 4000; window.slither.yy = 4000; })()`);
-  await sleep(500);
-  const farWall = await evaluate(`(() => {
-    const w = [...document.querySelectorAll('.sob-diag span')].find((s) => /^wall /.test(s.textContent));
-    return w ? getComputedStyle(w).display : null;
-  })()`);
+  let farWall = null;
+  for (let i = 0; i < 40; i += 1) {
+    await sleep(100);
+    farWall = await evaluate(`(() => {
+      const w = [...document.querySelectorAll('.sob-diag span')].find((s) => /^wall /.test(s.textContent));
+      return w ? getComputedStyle(w).display : null;
+    })()`);
+    if (farWall === 'none') break;
+  }
   assert.equal(farWall, 'none', 'the wall pill hides away from the edge');
 
   // 3c. Edge guard: inside the last 6% of the radius the plan turns the head
@@ -3026,13 +3035,30 @@ async function main() {
   assert.notEqual(edgeBack.display, 'none', 'Edge guard on brings the pill back');
   assert.equal(edgeBack.saved, true, 'Edge guard on is saved');
 
-  // 3d. Lag guard row exists, toggles and saves; its pill stays hidden at full fps.
+  // 3d. Lag guard row exists, toggles and saves; its pill follows the lag state
+  // and stays hidden at full frame rate.
   const lagIdle = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const S = h.S;
+    const CFG = h.CFG;
     const p = [...document.querySelectorAll('.sob-diag span')].find((s) => /^lag guard/.test(s.textContent));
-    return p ? { exists: true, display: getComputedStyle(p).display } : { exists: false };
+    if (!p) return { exists: false };
+    h.dbg.paint();
+    const live = { exists: true, display: getComputedStyle(p).display, lagging: !!S.lagging, guard: !!CFG.lagGuard };
+    const prevFps = S.fps;
+    const prevLagging = S.lagging;
+    S.fps = 60;
+    S.lagging = false;
+    h.dbg.paint();
+    const calm = getComputedStyle(p).display;
+    S.fps = prevFps;
+    S.lagging = prevLagging;
+    h.dbg.paint();
+    return Object.assign(live, { calm });
   })()`);
   assert.ok(lagIdle.exists, 'the lag guard pill exists');
-  assert.equal(lagIdle.display, 'none', 'the lag guard pill is hidden at full frame rate');
+  assert.equal(lagIdle.display !== 'none', !!(lagIdle.guard && lagIdle.lagging), 'the lag guard pill follows the live lag state');
+  assert.equal(lagIdle.calm, 'none', 'the lag guard pill is hidden at full frame rate');
   const clickLag = `(() => {
     const row = [...document.querySelectorAll('.sob-row')].find((r) => /Lag guard/i.test(r.textContent));
     row.querySelector('input').click();
@@ -3081,7 +3107,7 @@ async function main() {
   const clusterBack = await evaluate(`JSON.parse(localStorage.getItem('sl.ui')).clusterFeed`);
   assert.equal(clusterBack, true, 'Food cluster on is saved');
 
-  await evaluate(`(() => { document[Symbol.for('f7a2')].S.shieldUntil = 0; })()`);
+  await evaluate(`(() => { const S = document[Symbol.for('f7a2')].S; S.alive = true; S.lastMove = performance.now(); S.shieldUntil = 0; })()`);
   await sleep(400);
   const shieldIdle = await evaluate(`(() => {
     const p = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'spawn shield');
@@ -3089,7 +3115,7 @@ async function main() {
   })()`);
   assert.ok(shieldIdle.exists, 'the spawn shield pill exists');
   assert.equal(shieldIdle.display, 'none', 'the spawn shield pill is hidden outside the spawn window');
-  await evaluate(`(() => { document[Symbol.for('f7a2')].S.shieldUntil = Date.now() + 5000; })()`);
+  await evaluate(`(() => { const S = document[Symbol.for('f7a2')].S; S.alive = true; S.lastMove = performance.now(); S.shieldUntil = Date.now() + 5000; })()`);
   await sleep(450);
   const shieldOn = await evaluate(`(() => {
     const p = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'spawn shield');
@@ -3098,6 +3124,8 @@ async function main() {
   assert.notEqual(shieldOn.display, 'none', 'the spawn shield pill shows in the spawn window');
   assert.equal(shieldOn.cls, 'warn');
   const clickShield = `(() => {
+    const S = document[Symbol.for('f7a2')].S;
+    S.alive = true; S.lastMove = performance.now();
     const row = [...document.querySelectorAll('.sob-row')].find((r) => /Spawn shield/i.test(r.textContent));
     row.querySelector('input').click();
   })()`;
@@ -3117,7 +3145,7 @@ async function main() {
   })()`);
   assert.notEqual(shieldBack.display, 'none', 'Spawn shield on brings the pill back');
   assert.equal(shieldBack.saved, true, 'Spawn shield on is saved');
-  await evaluate(`(() => { document[Symbol.for('f7a2')].S.shieldUntil = 0; })()`);
+  await evaluate(`(() => { const S = document[Symbol.for('f7a2')].S; S.alive = true; S.lastMove = performance.now(); S.shieldUntil = 0; })()`);
   await sleep(300);
 
   // 4. Theme picker: carbon default, six flat options, choose light then rgb, saved, hue moves.
@@ -4751,10 +4779,10 @@ async function main() {
   assert.equal(paceUi.hasLine, true, 'the pace line lives in the session card');
   assert.equal(paceUi.rows.length, 2, 'background play and net guard rows exist');
   assert.equal(paceUi.rows[0].label, 'background play');
-  assert.notEqual(paceUi.rows[0].display, 'none', 'background play row shows in simple mode');
+  assert.equal(paceUi.rows[0].display, 'none', 'background play row is hidden in simple mode');
   assert.equal(paceUi.rows[0].checked, true, 'background play is on by default');
   assert.equal(paceUi.rows[1].label, 'net guard');
-  assert.notEqual(paceUi.rows[1].display, 'none', 'net guard row shows in simple mode');
+  assert.equal(paceUi.rows[1].display, 'none', 'net guard row is hidden in simple mode');
   assert.equal(paceUi.rows[1].checked, true, 'net guard is on by default');
   assert.equal(paceUi.up.text, 'pace +400 vs best');
   assert.match(paceUi.up.cls, /\bup\b/);
@@ -6175,12 +6203,17 @@ async function main() {
     const restoreBtn = cfgRow ? [...cfgRow.querySelectorAll('button')].find((b) => b.textContent === 'restore') : null;
     const cfgIo = document.querySelector('.sob-io');
     const fileInput = document.querySelector('.sob-file');
-    const pickFile = async (name, text) => {
+    const pickFile = async (name, text, want) => {
       const dt = new DataTransfer();
       dt.items.add(new File([text], name, { type: 'application/json' }));
       fileInput.files = dt.files;
       fileInput.dispatchEvent(new Event('change', { bubbles: true }));
-      await new Promise((r) => setTimeout(r, 30));
+      const until = performance.now() + 3000;
+      while (performance.now() < until) {
+        if (saved() === want) return saved();
+        await new Promise((r) => setTimeout(r, 10));
+      }
+      return saved();
     };
     const backupText = h.dbg.backupText();
     const cfgText = h.dbg.exportCfg();
@@ -6192,12 +6225,12 @@ async function main() {
       row: cfgRow ? [...cfgRow.querySelectorAll('button')].map((b) => b.textContent) : [],
       cfgTab: [...body.children].filter((el) => el.getAttribute && el.getAttribute('data-tab') === 'config').length,
     };
-    await pickFile('slither-backup.json', backupText);
-    out.file.backup = { boxApp: (() => { try { return JSON.parse(cfgIo.value).app; } catch (e) { return null; } })(), saved: saved(), restore: restoreBtn ? restoreBtn.textContent : '', cls: restoreBtn ? restoreBtn.className : '' };
-    await pickFile('slither-config.json', cfgText);
-    out.file.config = { boxZoom: (() => { try { return JSON.parse(cfgIo.value).zoom; } catch (e) { return null; } })(), saved: saved(), restore: restoreBtn ? restoreBtn.textContent : '' };
-    await pickFile('junk.json', 'not json');
-    out.file.bad = { saved: saved(), boxZoom: (() => { try { return JSON.parse(cfgIo.value).zoom; } catch (e) { return null; } })() };
+    const backupSaved = await pickFile('slither-backup.json', backupText, 'file loaded \u00b7 press restore');
+    out.file.backup = { boxApp: (() => { try { return JSON.parse(cfgIo.value).app; } catch (e) { return null; } })(), saved: backupSaved, restore: restoreBtn ? restoreBtn.textContent : '', cls: restoreBtn ? restoreBtn.className : '' };
+    const configSaved = await pickFile('slither-config.json', cfgText, 'file loaded \u00b7 press import');
+    out.file.config = { boxZoom: (() => { try { return JSON.parse(cfgIo.value).zoom; } catch (e) { return null; } })(), saved: configSaved, restore: restoreBtn ? restoreBtn.textContent : '' };
+    const badSaved = await pickFile('junk.json', 'not json', 'bad file');
+    out.file.bad = { saved: badSaved, boxZoom: (() => { try { return JSON.parse(cfgIo.value).zoom; } catch (e) { return null; } })() };
 
     // Remember tab and tab keys.
     const tuneTab = tabBtn('tune');
@@ -6620,6 +6653,217 @@ async function main() {
   assert.equal(nextUi13.filter.none.flash, 'filter none');
   assert.deepEqual(nextUi13.filter.norm, ['bright', 'none', 'none']);
   assert.deepEqual(nextUi13.filter.cssMap, ['brightness(1.15)', 'brightness(0.85) contrast(1.1)', 'sepia(0.25) saturate(1.15)', '']);
+
+  // 10ao. UI pass: simple mode rows, checkbox and slider styles, footer sticky,
+  // panel width, theme dot and advanced mode button (6.71.0).
+  const nextUi14 = await evaluate(`(async () => {
+    const h = document[Symbol.for('f7a2')];
+    const CFG = h.CFG;
+    const out = {};
+    const body = document.querySelector('.sob-body');
+    const panel = document.querySelector('.sob-panel');
+    const prevMode = CFG.mode;
+    const prevTab = CFG.tab;
+    const prevDisplay = panel.style.display;
+    const prevScroll = body.scrollTop;
+    if (panel.style.display === 'none') panel.style.display = 'block';
+    const modeBtn = document.querySelector('.sob-mode');
+    const tabs = document.querySelector('.sob-tabs');
+    const tabBtn = (name) => tabs && [...tabs.querySelectorAll('button')].find((b) => b.textContent === name);
+    const cs = (el, pseudo) => (el ? getComputedStyle(el, pseudo || null) : null);
+    const vis = (el) => (el ? cs(el).display : null);
+    const rowBy = (label) => [...body.children].find((el) => el.querySelector && el.querySelector('.sob-check') && [...el.children].some((c) => c.textContent === label));
+    const lineBy = (cls) => [...body.children].find((el) => el.classList && el.classList.contains(cls));
+    const setMode = (name) => {
+      if (modeBtn && modeBtn.textContent !== name) modeBtn.click();
+    };
+
+    // Simple mode: the moved rows and lines are hidden, the essentials show.
+    setMode('simple');
+    const simpleRows = {};
+    for (const label of ['auto reconnect', 'champion continue', 'background play', 'keep awake', 'net guard']) {
+      const row = rowBy(label);
+      simpleRows[label] = { exists: !!row, adv: row ? row.getAttribute('data-adv') : 'x', display: vis(row) };
+    }
+    const simpleLines = {};
+    for (const cls of ['sob-rate', 'sob-survive', 'sob-kpm', 'sob-boost', 'sob-loop', 'sob-fpsrow', 'sob-tilt', 'sob-pace', 'sob-budget']) {
+      const line = lineBy(cls);
+      simpleLines[cls] = { exists: !!line, adv: line ? line.getAttribute('data-adv') : 'x', display: vis(line) };
+    }
+    const keepRows = {};
+    for (const label of ['full auto', 'tilt guard', 'stop at champion']) {
+      const row = rowBy(label);
+      keepRows[label] = { exists: !!row, adv: row ? row.getAttribute('data-adv') : 'x', display: vis(row) };
+    }
+    const keepCards = {};
+    for (const cls of ['sob-runs', 'sob-sesscard', 'sob-goals', 'sob-daykills', 'sob-bars', 'sob-week', 'sob-diag', 'sob-foot']) {
+      const el = lineBy(cls);
+      keepCards[cls] = { exists: !!el, adv: el ? el.getAttribute('data-adv') : 'x', display: vis(el) };
+    }
+    const pick = document.querySelector('.sob-pick');
+    out.simple = {
+      mode: panel.dataset.mode,
+      rows: simpleRows,
+      lines: simpleLines,
+      keepRows,
+      keepCards,
+      pickAdv: pick ? pick.getAttribute('data-adv') : 'x',
+      tabsDisplay: vis(tabs),
+      searchDisplay: vis(document.querySelector('.sob-search-row')),
+    };
+
+    // Styles that do not depend on the mode.
+    const check = [...document.querySelectorAll('.sob-check')].find((b) => b.checked) || document.querySelector('.sob-check');
+    const btn = document.querySelector('.sob-btn');
+    const foot = document.querySelector('.sob-foot');
+    const theme = document.querySelector('.sob-theme');
+    const title = document.querySelector('.sob-title');
+    const close = document.querySelector('.sob-x');
+    const tab = document.querySelector('.sob-tab');
+    const mini = document.querySelector('.sob-mini');
+    const tempSrv = document.createElement('button');
+    tempSrv.className = 'sob-srv';
+    tempSrv.textContent = 'x';
+    body.appendChild(tempSrv);
+    const srvMinH = cs(tempSrv).minHeight;
+    body.removeChild(tempSrv);
+    const row = document.querySelector('.sob-row');
+    const search = document.querySelector('.sob-search');
+    const range = document.querySelector('.sob-slider input[type=range]');
+    const sub = document.querySelector('.sob-sub');
+    const modeSimpleBg = cs(modeBtn).backgroundColor;
+    const themeDot = cs(theme, '::before');
+    const temp = document.createElement('div');
+    temp.className = 'sob-rbar-empty';
+    temp.textContent = 'no runs yet';
+    body.appendChild(temp);
+    const emptyAlign = cs(temp).textAlign;
+    const emptyLine = cs(temp).lineHeight;
+    body.removeChild(temp);
+    body.scrollTop = body.scrollHeight;
+    const footRect = foot.getBoundingClientRect();
+    const bodyRect = body.getBoundingClientRect();
+    out.style = {
+      checkW: cs(check).width,
+      checkH: cs(check).height,
+      checkAppearance: cs(check).appearance || cs(check).webkitAppearance,
+      checkBg: cs(check).backgroundImage,
+      checkBorder: cs(check).borderTopWidth,
+      btnMinH: cs(btn).minHeight,
+      btnRadius: cs(btn).borderRadius,
+      footPos: cs(foot).position,
+      footBottom: cs(foot).bottom,
+      footInside: footRect.bottom <= bodyRect.bottom + 1,
+      footGap: Math.round(bodyRect.bottom - footRect.bottom),
+      panelW: cs(panel).width,
+      hudW: cs(document.querySelector('.sob-hud')).width,
+      themeDotContent: themeDot.content,
+      themeDotW: themeDot.width,
+      themeDotBg: themeDot.backgroundColor,
+      titleSize: cs(title).fontSize,
+      closeW: cs(close).width,
+      closeH: cs(close).height,
+      tabMinH: cs(tab).minHeight,
+      miniMinH: cs(mini).minHeight,
+      srvMinH: srvMinH,
+      rowMinH: cs(row).minHeight,
+      searchMinH: cs(search).minHeight,
+      rangeH: cs(range).height,
+      subBorder: cs(sub).borderLeftWidth,
+      emptyAlign,
+      emptyLine,
+      modeSimpleBg,
+    };
+
+    // Advanced mode: the moved rows show on the play tab and the budget line on stats.
+    setMode('advanced');
+    const playTab = tabBtn('play');
+    if (playTab) playTab.click();
+    const advRows = {};
+    for (const label of ['auto reconnect', 'champion continue', 'background play', 'keep awake', 'net guard']) {
+      const r = rowBy(label);
+      advRows[label] = { display: vis(r), tab: r ? r.getAttribute('data-tab') : 'x' };
+    }
+    const statsTab = tabBtn('stats');
+    if (statsTab) statsTab.click();
+    const budget = lineBy('sob-budget');
+    out.adv = {
+      mode: panel.dataset.mode,
+      rows: advRows,
+      budgetDisplay: vis(budget),
+      budgetTab: budget ? budget.getAttribute('data-tab') : 'x',
+      modeAdvBg: cs(modeBtn).backgroundColor,
+    };
+
+    // Restore.
+    setMode(prevMode);
+    const prevTabBtn = tabBtn(prevTab);
+    if (prevTabBtn) prevTabBtn.click();
+    body.scrollTop = prevScroll;
+    panel.style.display = prevDisplay;
+    h.dbg.applyVisibility();
+    return out;
+  })()`);
+  assert.equal(nextUi14.simple.mode, 'simple');
+  for (const label of ['auto reconnect', 'champion continue', 'background play', 'keep awake', 'net guard']) {
+    assert.equal(nextUi14.simple.rows[label].exists, true, label + ' row exists');
+    assert.equal(nextUi14.simple.rows[label].adv, '1', label + ' is advanced only');
+    assert.equal(nextUi14.simple.rows[label].display, 'none', label + ' is hidden in simple mode');
+  }
+  for (const cls of ['sob-rate', 'sob-survive', 'sob-kpm', 'sob-boost', 'sob-loop', 'sob-fpsrow', 'sob-tilt', 'sob-pace', 'sob-budget']) {
+    assert.equal(nextUi14.simple.lines[cls].exists, true, cls + ' line exists');
+    assert.equal(nextUi14.simple.lines[cls].adv, '1', cls + ' is advanced only');
+    assert.equal(nextUi14.simple.lines[cls].display, 'none', cls + ' is hidden in simple mode');
+  }
+  for (const label of ['full auto', 'tilt guard', 'stop at champion']) {
+    assert.equal(nextUi14.simple.keepRows[label].exists, true, label + ' row exists');
+    assert.equal(nextUi14.simple.keepRows[label].adv, null, label + ' stays in simple mode');
+    assert.notEqual(nextUi14.simple.keepRows[label].display, 'none', label + ' shows in simple mode');
+  }
+  for (const cls of ['sob-runs', 'sob-sesscard', 'sob-goals', 'sob-daykills', 'sob-bars', 'sob-week', 'sob-diag', 'sob-foot']) {
+    assert.equal(nextUi14.simple.keepCards[cls].exists, true, cls + ' exists');
+    assert.equal(nextUi14.simple.keepCards[cls].adv, null, cls + ' stays in simple mode');
+    assert.notEqual(nextUi14.simple.keepCards[cls].display, 'none', cls + ' shows in simple mode');
+  }
+  assert.equal(nextUi14.simple.pickAdv, null, 'the theme picker stays reachable');
+  assert.equal(nextUi14.simple.tabsDisplay, 'none', 'the tab bar is hidden in simple mode');
+  assert.equal(nextUi14.simple.searchDisplay, 'none', 'the search box is hidden in simple mode');
+  assert.equal(nextUi14.style.checkW, '18px', 'the checkbox is 18 px wide');
+  assert.equal(nextUi14.style.checkH, '18px', 'the checkbox is 18 px tall');
+  assert.equal(nextUi14.style.checkAppearance, 'none', 'the checkbox uses the custom look');
+  assert.match(nextUi14.style.checkBg, /svg/, 'the checked box draws a check mark');
+  assert.ok(parseFloat(nextUi14.style.checkBorder) >= 1, 'the checkbox has a visible border: ' + nextUi14.style.checkBorder);
+  assert.equal(nextUi14.style.btnMinH, '42px', 'the main button is 42 px tall');
+  assert.equal(nextUi14.style.btnRadius, '10px');
+  assert.equal(nextUi14.style.footPos, 'sticky', 'the footer sticks');
+  assert.equal(nextUi14.style.footBottom, '0px', 'the footer sticks at the bottom');
+  assert.equal(nextUi14.style.footInside, true, 'the footer is not clipped at the bottom');
+  assert.ok(nextUi14.style.footGap >= 0 && nextUi14.style.footGap <= 2, 'the footer sits on the bottom edge: ' + nextUi14.style.footGap);
+  assert.equal(nextUi14.style.panelW, '320px', 'the desktop panel is 320 px wide');
+  assert.equal(nextUi14.style.hudW, '248px', 'the desktop HUD is 248 px wide');
+  assert.notEqual(nextUi14.style.themeDotContent, 'none', 'the theme button shows an accent dot');
+  assert.equal(nextUi14.style.themeDotW, '8px');
+  assert.notEqual(nextUi14.style.themeDotBg, 'rgba(0, 0, 0, 0)', 'the accent dot has a color');
+  assert.equal(nextUi14.style.titleSize, '13px');
+  assert.equal(nextUi14.style.closeW, '28px');
+  assert.equal(nextUi14.style.closeH, '28px');
+  assert.equal(nextUi14.style.tabMinH, '34px');
+  assert.equal(nextUi14.style.miniMinH, '24px');
+  assert.equal(nextUi14.style.srvMinH, '32px');
+  assert.equal(nextUi14.style.rowMinH, '36px');
+  assert.equal(nextUi14.style.searchMinH, '30px');
+  assert.equal(nextUi14.style.rangeH, '26px');
+  assert.equal(nextUi14.style.subBorder, '2px');
+  assert.equal(nextUi14.style.emptyAlign, 'center', 'empty states are centered');
+  assert.equal(nextUi14.style.emptyLine, '28px');
+  assert.equal(nextUi14.adv.mode, 'advanced');
+  for (const label of ['auto reconnect', 'champion continue', 'background play', 'keep awake', 'net guard']) {
+    assert.notEqual(nextUi14.adv.rows[label].display, 'none', label + ' shows on the play tab');
+    assert.equal(nextUi14.adv.rows[label].tab, 'play');
+  }
+  assert.notEqual(nextUi14.adv.budgetDisplay, 'none', 'the budget line shows on the stats tab');
+  assert.equal(nextUi14.adv.budgetTab, 'stats');
+  assert.notEqual(nextUi14.adv.modeAdvBg, nextUi14.style.modeSimpleBg, 'the mode button shows the advanced state');
 
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
   console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, kills goal, close warning, HUD kills line, name chips, server id refresh, join wait, wake wait, radar range, daily budget, config download, minimap death mark, skin picker zoom fix, name line fix, settings search, backup and restore, trackpad wheel step, Escape close, reset defaults run switch, 1440/390 fit, server filter, load file, saved tab, tab keys, smooth zoom, Escape picker, stop at champion, daily kills, minimap death zones, game filter)');
