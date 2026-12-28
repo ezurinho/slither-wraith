@@ -432,25 +432,27 @@
       ctx.fill();
     }
     // Recent death spots: dim crosses from the dead zone list, so the minimap
-    // shows where the last few runs ended.
-    const zones = S.deadZones || [];
-    const zoneNow = Date.now();
-    ctx.save();
-    ctx.strokeStyle = "#e2573c";
-    ctx.lineWidth = 1;
-    ctx.globalAlpha = 0.45;
-    for (let i = 0; i < zones.length; i += 1) {
-      const z = zones[i];
-      if (!z || !isFinite(z.x) || !isFinite(z.y) || (z.until && z.until < zoneNow)) continue;
-      const zp = minimapPoint(z.x, z.y, S.x, S.y, view);
-      ctx.beginPath();
-      ctx.moveTo(zp.x - 2.5, zp.y - 2.5);
-      ctx.lineTo(zp.x + 2.5, zp.y + 2.5);
-      ctx.moveTo(zp.x + 2.5, zp.y - 2.5);
-      ctx.lineTo(zp.x - 2.5, zp.y + 2.5);
-      ctx.stroke();
+    // shows where the last few runs ended. The death zones row turns them off.
+    if (CFG.deathZones !== false) {
+      const zones = S.deadZones || [];
+      const zoneNow = Date.now();
+      ctx.save();
+      ctx.strokeStyle = "#e2573c";
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.45;
+      for (let i = 0; i < zones.length; i += 1) {
+        const z = zones[i];
+        if (!z || !isFinite(z.x) || !isFinite(z.y) || (z.until && z.until < zoneNow)) continue;
+        const zp = minimapPoint(z.x, z.y, S.x, S.y, view);
+        ctx.beginPath();
+        ctx.moveTo(zp.x - 2.5, zp.y - 2.5);
+        ctx.lineTo(zp.x + 2.5, zp.y + 2.5);
+        ctx.moveTo(zp.x + 2.5, zp.y - 2.5);
+        ctx.lineTo(zp.x - 2.5, zp.y + 2.5);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
-    ctx.restore();
     // Last death spot: a small red cross, the same mark the radar shows.
     if (S.deathSpot && isFinite(S.deathSpot.x) && isFinite(S.deathSpot.y)) {
       const dp = minimapPoint(S.deathSpot.x, S.deathSpot.y, S.x, S.y, view);

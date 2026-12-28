@@ -768,6 +768,8 @@
     filterBtnMap[name] = b;
     filterBtns.appendChild(b);
   });
+  const rDeathZones = checkRow("death zones", () => CFG.deathZones !== false, (v) => (CFG.deathZones = v));
+  rDeathZones.title = "Draw the recent death zones as dim crosses on the minimap";
   let srvAt = 0;
   let srvSig = "";
   function serverMatch(s, q) {
@@ -1838,6 +1840,7 @@
   body.appendChild(bgPickRow);
   body.appendChild(filterNow);
   body.appendChild(filterBtns);
+  body.appendChild(rDeathZones);
   refreshSavedServers();
   body.appendChild(runSec);
   body.appendChild(runBox);
@@ -1930,7 +1933,7 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, rMoving, subLoop, rFull, sLoopCap, rJoin, sJoinWait, rTilt, sTiltMax, rRestart, rReconnect, rChampion, rChampionMsg, rStopChamp, rBg, rAwake, subSafe, rEdge, rLag, rLow, rAutoLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, rStopGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rCloseWarn, subServer, serverNow, serverFilterRow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, rCosmetic, subBg, bgNow, bgBtns, bgPickRow, filterNow, filterBtns],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, rMoving, subLoop, rFull, sLoopCap, rJoin, sJoinWait, rTilt, sTiltMax, rRestart, rReconnect, rChampion, rChampionMsg, rStopChamp, rBg, rAwake, subSafe, rEdge, rLag, rLow, rAutoLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, rStopGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rCloseWarn, subServer, serverNow, serverFilterRow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, rCosmetic, subBg, bgNow, bgBtns, bgPickRow, filterNow, filterBtns, rDeathZones],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, runBudget, sessCard, lbSec, lbBox, lbLine, daySec, goalsBox, dayKills, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sWakeWait, sTurn, sClear, sZoom, sUiScale, sMinimapSize, sRadarRange, rWheel, rSmooth, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, sDayBudget, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, nameSec, nameRow, nameNow, keysSec, keysBox, keysLine, resetBtn, resetPanel],

@@ -212,7 +212,10 @@ at once, and line-mode wheels count about 33 px per line.
    canvas only (`window.mc` or the first canvas): `brightness(1.15)`,
    `brightness(0.85) contrast(1.1)` or `sepia(0.25) saturate(1.15)`. The active
    button has class `on` and `aria-pressed="true"`, the line reads `filter <name>`,
-   and the choice is saved in `sl.ui` (`filter`).
+   and the choice is saved in `sl.ui` (`filter`). Under the filter buttons sits the
+   `death zones` row (`CFG.deathZones`, on by default, visible in simple mode): off
+   skips the dim crosses for the recent death zones on the minimap, while the last
+   death spot keeps its bright cross.
    The **name** card (`.sob-sec` `name`, `.sob-name-row`, `.sob-name-input`,
    `.sob-name-now`, `.sob-name-hist`) sits on the config tab. `set` (or Enter) saves the trimmed
    name in `sl.name` (up to 24 chars) and fills the game `#nick` box; `clear` forgets
@@ -399,6 +402,7 @@ at once, and line-mode wheels count about 33 px per line.
 | `stopAtGoal` | `false` | stop the autopilot once when the session goal is reached (`GOAL` halt, state tag `halted`, loop line `fullauto: stopped: goal · loop N`); start resumes and reset goal arms it again |
 | `stopChampion` | `false` | stop the autopilot on the champion screen instead of pressing Save Message (`CHAMP` halt, state tag, loop line and tab title `champion`); only `true` turns it on |
 | `filter` | `none` | CSS filter on the game canvas only: `none`, `bright` (`brightness(1.15)`), `night` (`brightness(0.85) contrast(1.1)`) or `warm` (`sepia(0.25) saturate(1.15)`); junk falls back to `none` |
+| `deathZones` | `true` | draw the recent death zones as dim crosses on the minimap; off skips them and keeps the last death spot cross; only `false` turns it off |
 | `boostGuard` / `boostSafe` | `true` / `260` | hold a boost back while the nearest enemy head is inside the gap (100-600 px); drops a live burst inside 60% of the gap unless escaping |
 | `farmBoost` | `false` | boost bursts on a dense food cluster (`strength` >= 0.55) while `threat` < 0.25 |
 | `boostDuty` / `boostMinSize` | `0.34` / `320` | boost window share (5-100%) and the smallest length that may boost (0-2000) |
@@ -432,7 +436,7 @@ run switch.
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 510 unit tests
+npm run check          # syntax, version sync, 522 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -480,7 +484,9 @@ the saved tab across import, reset and restore, the `1`-`4` tab keys, smooth
 zoom gliding and snapping, and Escape closing the theme picker first. It also
 checks the `stop at champion` row and its halt, the `today kills` line and the
 daily kills totals, the minimap death zone crosses and the game view filter
-line, buttons and canvas filter.
+line, buttons and canvas filter. It also checks the `death zones` row: the row
+saves the choice, syncPanel follows it, export/import and reload carry it, and
+the minimap skips the death zone crosses while the last death spot still draws.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

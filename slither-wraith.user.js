@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.70.0
+// @version      6.71.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.70.0";
+  const VERSION = "6.71.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -263,6 +263,7 @@
     closeWarn: false,
     bg: "game",
     filter: "none",
+    deathZones: true,
     skinRandom: false,
     cosmeticRandom: false,
     lowGraphics: false,
@@ -1745,6 +1746,7 @@
     c.closeWarn = c.closeWarn === true;
     c.bg = normBg(c.bg);
     c.filter = normFilter(c.filter);
+    c.deathZones = c.deathZones !== false;
     c.skinRandom = c.skinRandom === true;
     c.cosmeticRandom = c.cosmeticRandom === true;
     c.lowGraphics = c.lowGraphics === true;
@@ -6374,6 +6376,8 @@
     filterBtnMap[name] = b;
     filterBtns.appendChild(b);
   });
+  const rDeathZones = checkRow("death zones", () => CFG.deathZones !== false, (v) => (CFG.deathZones = v));
+  rDeathZones.title = "Draw the recent death zones as dim crosses on the minimap";
   let srvAt = 0;
   let srvSig = "";
   function serverMatch(s, q) {
@@ -7444,6 +7448,7 @@
   body.appendChild(bgPickRow);
   body.appendChild(filterNow);
   body.appendChild(filterBtns);
+  body.appendChild(rDeathZones);
   refreshSavedServers();
   body.appendChild(runSec);
   body.appendChild(runBox);
@@ -7536,7 +7541,7 @@
   // Tab tags: CSS hides nodes from other tabs. The command bar and footer
   // have no tag, so they stay on every tab.
   const TAB_OF = {
-    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, rMoving, subLoop, rFull, sLoopCap, rJoin, sJoinWait, rTilt, sTiltMax, rRestart, rReconnect, rChampion, rChampionMsg, rStopChamp, rBg, rAwake, subSafe, rEdge, rLag, rLow, rAutoLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, rStopGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rCloseWarn, subServer, serverNow, serverFilterRow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, rCosmetic, subBg, bgNow, bgBtns, bgPickRow, filterNow, filterBtns],
+    play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, rMoving, subLoop, rFull, sLoopCap, rJoin, sJoinWait, rTilt, sTiltMax, rRestart, rReconnect, rChampion, rChampionMsg, rStopChamp, rBg, rAwake, subSafe, rEdge, rLag, rLow, rAutoLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, rStopGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rCloseWarn, subServer, serverNow, serverFilterRow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, rCosmetic, subBg, bgNow, bgBtns, bgPickRow, filterNow, filterBtns, rDeathZones],
     stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, runBudget, sessCard, lbSec, lbBox, lbLine, daySec, goalsBox, dayKills, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
     tune: [tuneSec, sCaution, sLook, sWakeWait, sTurn, sClear, sZoom, sUiScale, sMinimapSize, sRadarRange, rWheel, rSmooth, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, sDayBudget, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, nameSec, nameRow, nameNow, keysSec, keysBox, keysLine, resetBtn, resetPanel],
@@ -7826,6 +7831,7 @@
       filterBtnMap[name].className = "sob-mini" + (on ? " on" : "");
       filterBtnMap[name].setAttribute("aria-pressed", String(on));
     });
+    rDeathZones._box.checked = CFG.deathZones !== false;
     rSkin._box.checked = CFG.skinRandom === true;
     rCosmetic._box.checked = CFG.cosmeticRandom === true;
     rStats._box.checked = !!CFG.stats;
@@ -8464,25 +8470,27 @@
       ctx.fill();
     }
     // Recent death spots: dim crosses from the dead zone list, so the minimap
-    // shows where the last few runs ended.
-    const zones = S.deadZones || [];
-    const zoneNow = Date.now();
-    ctx.save();
-    ctx.strokeStyle = "#e2573c";
-    ctx.lineWidth = 1;
-    ctx.globalAlpha = 0.45;
-    for (let i = 0; i < zones.length; i += 1) {
-      const z = zones[i];
-      if (!z || !isFinite(z.x) || !isFinite(z.y) || (z.until && z.until < zoneNow)) continue;
-      const zp = minimapPoint(z.x, z.y, S.x, S.y, view);
-      ctx.beginPath();
-      ctx.moveTo(zp.x - 2.5, zp.y - 2.5);
-      ctx.lineTo(zp.x + 2.5, zp.y + 2.5);
-      ctx.moveTo(zp.x + 2.5, zp.y - 2.5);
-      ctx.lineTo(zp.x - 2.5, zp.y + 2.5);
-      ctx.stroke();
+    // shows where the last few runs ended. The death zones row turns them off.
+    if (CFG.deathZones !== false) {
+      const zones = S.deadZones || [];
+      const zoneNow = Date.now();
+      ctx.save();
+      ctx.strokeStyle = "#e2573c";
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.45;
+      for (let i = 0; i < zones.length; i += 1) {
+        const z = zones[i];
+        if (!z || !isFinite(z.x) || !isFinite(z.y) || (z.until && z.until < zoneNow)) continue;
+        const zp = minimapPoint(z.x, z.y, S.x, S.y, view);
+        ctx.beginPath();
+        ctx.moveTo(zp.x - 2.5, zp.y - 2.5);
+        ctx.lineTo(zp.x + 2.5, zp.y + 2.5);
+        ctx.moveTo(zp.x + 2.5, zp.y - 2.5);
+        ctx.lineTo(zp.x - 2.5, zp.y + 2.5);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
-    ctx.restore();
     // Last death spot: a small red cross, the same mark the radar shows.
     if (S.deathSpot && isFinite(S.deathSpot.x) && isFinite(S.deathSpot.y)) {
       const dp = minimapPoint(S.deathSpot.x, S.deathSpot.y, S.x, S.y, view);

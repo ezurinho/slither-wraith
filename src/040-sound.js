@@ -514,6 +514,7 @@
     c.closeWarn = c.closeWarn === true;
     c.bg = normBg(c.bg);
     c.filter = normFilter(c.filter);
+    c.deathZones = c.deathZones !== false;
     c.skinRandom = c.skinRandom === true;
     c.cosmeticRandom = c.cosmeticRandom === true;
     c.lowGraphics = c.lowGraphics === true;

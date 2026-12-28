@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.71.0 - 2026-12-28
+
+- **Death zones row.** New `death zones` row in the play tab (`deathZones`, on by default, visible in simple mode) turns the recent death zone crosses on the minimap on or off. The last death spot still draws its bright cross. The choice is saved in `sl.ui`, carried by export/import and backup, and old configs keep the zones on.
+- Research note `docs/research/round-6.71.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io list, NTL MOD, Frontier Slither, Best Slither.io Mod Menu + Bot by Cat, SLITHER.IO MOD MENU 143X, Slither.io Autoplay) and the change.
+- Tests: `tests/features671.test.js` (3 checks); 522 unit tests. Version bumped to 6.71.0 everywhere; script, meta and SHA256SUMS.txt rebuilt.
+
 ## 6.70.0 - 2026-12-23
 
 - **Stop at champion.** New `stop at champion` row in the play tab (`stopChampion`, off by default, visible in simple mode) next to `champion continue`. When you are the new champion and the bot is on, the autopilot stops instead of pressing Save Message: `S.halted` is set, the state tag, loop line and tab title say `champion`, the join timers are cleared and the log reads `champion: stop at champion, autopilot stopped`. The win is still counted and the saved message still fills the box. Start goes again.

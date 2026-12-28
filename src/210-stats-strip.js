@@ -190,6 +190,7 @@
       filterBtnMap[name].className = "sob-mini" + (on ? " on" : "");
       filterBtnMap[name].setAttribute("aria-pressed", String(on));
     });
+    rDeathZones._box.checked = CFG.deathZones !== false;
     rSkin._box.checked = CFG.skinRandom === true;
     rCosmetic._box.checked = CFG.cosmeticRandom === true;
     rStats._box.checked = !!CFG.stats;

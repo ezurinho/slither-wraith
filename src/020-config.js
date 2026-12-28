@@ -212,6 +212,7 @@
     closeWarn: false,
     bg: "game",
     filter: "none",
+    deathZones: true,
     skinRandom: false,
     cosmeticRandom: false,
     lowGraphics: false,
