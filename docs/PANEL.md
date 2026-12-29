@@ -12,7 +12,7 @@ dot pulse stops too, including on pseudo-elements).
 | root | class | where | what |
 |---|---|---|---|
 | stats strip | `.sob-stats` | top left | fps (game `window.fps`/`lrd_mtm` rate, script fallback; title says which), game server ping (`window.bso.ptm`, page probe fallback), real length (game `fpsls`/`fmlts`/`fam` formula), session peak, rank (`#3 / 412` from the game leaderboard packet, title adds `· best #N` and `· biggest N`, local fallback), hide `x` |
-| hud | `.sob-hud` | bottom left | state, length, fps (game rate when present), sparkline, threat radar, minimap `.sob-minimap` (140 px default, `minimapSize` 100-220 px, real arena wall + enemies + food + amber moving food dots + the last death spot as a red cross + dim red crosses for the recent death zones (up to 8, 5 minutes each), toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges, the `goal` line (`current / target`, `goal off` when the session goal is off, `done` when reached) and the `kills` line (session kills and kills per minute, `0` before the first kill); the `hud` row hides the whole HUD |
+| hud | `.sob-hud` | bottom left | state, length, fps (game rate when present), sparkline (line and soft fill follow the `--acc` accent, fallback `#3ddc8f`), threat radar, minimap `.sob-minimap` (140 px default, `minimapSize` 100-220 px, real arena wall + enemies + food + amber moving food dots + the last death spot as a red cross + dim red crosses for the recent death zones (up to 8, 5 minutes each), toggle `minimap`), danger badge (`data-near` / `data-near-state`), threat/boost/session gauges, the `goal` line (`current / target`, `goal off` when the session goal is off, `done` when reached) and the `kills` line (session kills and kills per minute, `0` before the first kill); the `hud` row hides the whole HUD |
 | panel | `.sob-panel` | top right, draggable by the header (drop position saved in `sl.panel`) | state tag, theme button, mode button, command bar, workspace tabs, stats cards, tuning |
 | death recap | `.sob-recap` | bottom centre, 6 s after a life ends | length, peak, kills, time, cause, `new best` badge, click to dismiss |
 | chip | `.sob-chip` | bottom right | `wraith`; opens the panel again when closed |
@@ -68,7 +68,8 @@ at once, and line-mode wheels count about 33 px per line.
    `--acc-bg`, `--acc-line` and `--acc-hover` variables on the panel, HUD,
    stats strip, chip, recap and goal toast; `theme accent` clears them and
    goes back to the skin accent. The input shows the skin accent when no
-   custom color is set.
+   custom color is set; picking another theme updates the swatch right away,
+   and a custom color still wins over the theme.
 3b. **tabs** (`.sob-tabs`, advanced only, sticky under the header):
    `play`, `stats`, `tune`, `config`. Every tab node is a direct child of the
    panel body with `data-tab="<id>"`. CSS hides nodes whose `data-tab` is not
@@ -107,7 +108,8 @@ at once, and line-mode wheels count about 33 px per line.
 6. **diagnostics** (`.sob-diag`): `game joining/menu/live/waiting` (while
    `window.want_play` or `window.connecting` is true the pill reads `game
    joining`; the menu pill adds `· join N.Ns` while full auto or auto restart
-   waits), `inject ok`, `run ok` or
+   waits, or `game menu · break Ns` while the human model is on a break
+   (`onBreak()`)), `inject ok`, `run ok` or
    `halted`, `server <ip:port>` while live (plus `· #N` from `window.real_sid`
    when known), `wall <dist>` (distance to the real
    arena border), `border <r>` / `border <r> · shrink` while the dynamic border
@@ -134,15 +136,19 @@ at once, and line-mode wheels count about 33 px per line.
    from `teamInfo(win)` while `window.team_mode` is on, and `script error · N`
    for a minute after a caught frame or paint error. While `menuOpen(win)` is
    truthy, the champion screen is up, or `window.want_play` is true, auto join
-   and auto restart wait and schedule nothing; the Play button comes from the
+   and auto restart wait and schedule nothing; while the human model is on a
+   break (`onBreak()`: `CFG.breaks` is on and `S.breakUntil` is still in the
+   future) auto join, auto restart and auto reconnect wait and schedule
+   nothing, and starting a break clears `S.joinAt`, `S.restartAt`,
+   `S.backoffMs` and `S.reconnectAt`; the Play button comes from the
    game `window.play_btn` object (`elem`, `disabled`) and a disabled button is
    never clicked.
 7. **play** rows: `boost`, `boost guard` (on), `farm boost` (off),
    `hunt small snakes`, `hunt assist` (off), `value food` (on), `moving food`
    (on), `sound cues`
-   (off), `break timer`, `shot on death` (off), `shot on kill` (off),
+   (off), `break timer` (on, `CFG.breaks`: starts a break after a random session; the break pauses auto join, auto restart and auto reconnect and clears the pending join, restart, backoff and reconnect timers), `shot on death` (off), `shot on kill` (off),
    `shot on best` (off), `shot on champion` (off), `shot on goal` (off, `CFG.autoShotGoal`),
-   `tab title` (off, `CFG.tabTitle`: puts length and goal progress in the browser tab title while live, shows `menu` / `stopped` / `goal done` / `off` on the other states, and restores the page title when off),
+   `tab title` (off, `CFG.tabTitle`: puts length and goal progress in the browser tab title while live, shows `menu` / `stopped` / `goal done` / `off` on the other states and `break` while on a break, and restores the page title when off),
    `close warning` (off, `CFG.closeWarn`: asks the browser before closing or reloading the tab while the bot is on and a race is open; the menu, a stopped bot and a halted bot never ask),
    `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
    `auto join`, `join wait` slider (1.5-10 s, `CFG.joinMaxMs` / `CFG.joinMinMs`, step 0.1), `auto restart`, `champion continue` (on), `champion message` row (advanced: `.sob-champ-msg` with `.sob-champ-input`, `save message` and `clear message`; saves `championMsg` and fills `#victory` / `window.victory` on a win; when empty, text typed by hand in the box is kept), `stop at champion` (off, `CFG.stopChampion`: on the champion screen the autopilot stops instead of pressing Save Message; the state tag, loop line and tab title say `champion`; pressing Start while the champion screen is still open sets `S.champContinue` so the bot presses Save Message and keeps going, and leaving the screen or a new champion screen clears it; visible in simple mode), `auto reconnect` (on), `background play` (on),
@@ -232,7 +238,7 @@ at once, and line-mode wheels count about 33 px per line.
    boost, stop now, screenshot, zoom in, zoom out and zoom reset. Click a
    button, then press a key; Escape cancels and `reset keys` restores the
    defaults. The keys line and the footer key help follow the current keys.
-8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more), the survival line `.sob-survive` (`best time` and `avg length` from the saved runs; `data-best-ms`, `data-avg-len`, `data-runs`), the kills-per-minute line `.sob-kpm` (`kills/min` and `kills/hh` from the session kills and elapsed time; `data-kpm`, `data-khh`, `data-kills`), the boost budget line `.sob-boost` (`boost 3.5s / 20s · 34% cap · 3.3s left` or `· held`, class `full`; `data-used`, `data-cap`, `data-left` from the logged bursts against `boostDuty`/`boostWindowMs`), the loop line `.sob-loop` (rejoin count and phase, stop reasons including `fullauto: stopped: goal · loop N`; `data-code`, `data-loops`, `data-full`, `data-backoff`), the FPS pill `.sob-fpsrow` (`fps 60 · ok`, `low N.N s`, `lag N.N s · backoff x2`; `data-code`, `data-fps`, `data-backoff`), the session summary card `.sob-sesscard` (runs, best, time, kills, avg, session peak, loops and average time per run; `data-runs`, `data-best`, `data-ms`, `data-kills`, `data-avg-len`, `data-peak`, `data-loops`, `data-per-run`, `data-delta`), the tilt guard line `.sob-tilt` (`tilt 2/4 short runs`, `tilt off` when disabled, `tilt —` before the first short run; `data-streak`, `data-max`, `data-on`, class `bad` at the limit), the pace line `.sob-pace` (`pace +240 vs best`, `pace -80 vs best`, `pace even`, `pace —`; `data-delta`, `data-best`, classes `up`/`down`), the daily budget line `.sob-budget` (`budget 34m left` from `sl.sess` and `S.playedMs`, or `budget —` before the first budget; `data-left`, `data-cap`), the run-to-run change (`· +120 vs prev` / `· -80 vs prev` from `runDeltaText`, newest two saved runs) and `reset runs`.
+8. **session**: `runs`, `last`, `best`, `kills` for this page load, the last-run score rate line `.sob-rate` (`data-kmin`, `data-khh`, `fast` at 40K/min or more), the survival line `.sob-survive` (`best time` and `avg length` from the saved runs; `data-best-ms`, `data-avg-len`, `data-runs`), the kills-per-minute line `.sob-kpm` (`kills/min` and `kills/hh` from the session kills and elapsed time; `data-kpm`, `data-khh`, `data-kills`), the boost budget line `.sob-boost` (`boost 3.5s / 20s · 34% cap · 3.3s left` or `· held`, class `full`; `data-used`, `data-cap`, `data-left` from the logged bursts against `boostDuty`/`boostWindowMs`), the loop line `.sob-loop` (rejoin count and phase, break countdown `fullauto: break 42 s · loop N` / `loop N · break` with `data-code="break"`, stop reasons including `fullauto: stopped: goal · loop N`; `data-code`, `data-loops`, `data-full`, `data-backoff`), the FPS pill `.sob-fpsrow` (`fps 60 · ok`, `low N.N s`, `lag N.N s · backoff x2`; `data-code`, `data-fps`, `data-backoff`), the session summary card `.sob-sesscard` (runs, best, time, kills, avg, session peak, loops and average time per run; `data-runs`, `data-best`, `data-ms`, `data-kills`, `data-avg-len`, `data-peak`, `data-loops`, `data-per-run`, `data-delta`), the tilt guard line `.sob-tilt` (`tilt 2/4 short runs`, `tilt off` when disabled, `tilt —` before the first short run; `data-streak`, `data-max`, `data-on`, class `bad` at the limit), the pace line `.sob-pace` (`pace +240 vs best`, `pace -80 vs best`, `pace even`, `pace —`; `data-delta`, `data-best`, classes `up`/`down`), the daily budget line `.sob-budget` (`budget 34m left` from `sl.sess` and `S.playedMs`, or `budget —` before the first budget; `data-left`, `data-cap`), the run-to-run change (`· +120 vs prev` / `· -80 vs prev` from `runDeltaText`, newest two saved runs) and `reset runs`.
 8b. **leaderboard** (`.sob-lb`, `.sob-lb-row`, `.sob-lb-line`): live top five
     players from the game leaderboard (`lbn` names, `lbp` scores, `lbs`
     ranks). Each row shows rank, name and score; the self row has class `self`.
@@ -294,8 +300,13 @@ at once, and line-mode wheels count about 33 px per line.
     requires four saved runs, `up`/`down` class), a `.sob-focus` line with
     `data-focus` (`wall` / `enemy` / `menu`) naming the setting to adjust,
     `copy summary`, which copies a one-line plain-text summary of those totals
-    (lifetime, focus and today), and `export json` which downloads `slither-stats-<yyyymmdd>.json`
-    (`version`, `exportedAt`, `lifetime`, `daily`, `runs`).
+    (lifetime, focus and today), `export json` which downloads `slither-stats-<yyyymmdd>.json`
+    (`version`, `exportedAt`, `lifetime`, `daily`, `runs`), and `export days`
+    (`.sob-mini`, `daysCsv(S.daily)`), which downloads
+    `slither-days-<yyyymmdd>.csv` with the header `date,runs,best,ms,kills,last`
+    and one row per saved day, oldest first; `last` is the length of the
+    newest run of that day and stays empty on old days, and the footer says
+    `exported` or `no export`.
 14. **health**: `fps avg`, `fps min` (last 60 one-second samples), `ping avg`,
     `ping max` (last 16 local favicon probes, one every 15 s), a
     `health good/fair/poor/waiting · jitter N ms · ping N probes` line and
@@ -350,7 +361,14 @@ at once, and line-mode wheels count about 33 px per line.
     an up-to-date tag stays hidden. The download (`saveVerifiedUpdate`) fails closed:
     no `SHA256SUMS.txt` entry, a hash mismatch or a file whose `@version` differs from
     the tag is never saved; the footer says `checksum missing`, `checksum mismatch` or
-    `version mismatch` and the release page opens instead.
+    `version mismatch` and the release page opens instead. **reset defaults**
+    keeps the run switch and today's `sl.sess` play time and cap, restores
+    every setting to its default, re-arms the session goal (`resetGoalState`:
+    `S.goalHit` and `S.goalAlert` clear and a kills goal starts from the
+    current `S.killSession`), clears the server filter (`S.srvFilter` and the
+    box) and refreshes the full server list. The open play time flushes to
+    `sl.sess` when the tab is hidden, before the page unloads (`beforeunload`)
+    and on `pagehide`; a sliver under 0.5 s is ignored.
 19. **death recap** (`.sob-recap`): off until a life ends; `.sob-recap.on` opens
     with `data-open="true"`, `data-cause`, title `died · <cause>` or
     `ended · menu`, a `.sob-recap-grid` of `length`, `peak`, `kills`, `time`,
@@ -446,13 +464,17 @@ The `backup` button writes every `sl.*` key above (except `sl.upd.*` and the
 game keys) into `slither-backup.json` as `{ app: "slither-wraith", version, at,
 data }`. `restore` writes a key back only when its value is a string with valid
 JSON (the name is a plain string, and `sl.ui` must be an object); it keeps the
-run switch.
+run switch. The open play time (`S.playedMs`) flushes into `sl.sess` when the
+tab is hidden, before the page unloads (`beforeunload`) and on `pagehide`, so
+a reload keeps the played time; a sliver under 0.5 s is ignored. The
+`export days` CSV reads `sl.daily` and writes one row per saved day
+(`date,runs,best,ms,kills,last`), oldest first.
 
 ## tests
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 537 unit tests
+npm run check          # syntax, version sync, 549 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -510,7 +532,17 @@ full 1000 server count. It also checks the daily kills goal row and slider
 (`goalDayKills`, clamp, import and reset), live week kills and last 14 days
 kills with the open run, saved run kills in history, bars, records and the
 last pill (CSV unchanged), the HUD length delta clear fix, the reset runs
-`goalKillBase` fix and the server filter count with the 12-row cap.
+`goalKillBase` fix and the server filter count with the 12-row cap. It also
+checks the 6.74.0 round: a break pauses auto join, auto restart and auto
+reconnect and clears their timers, the break countdown in the loop line, game
+pill and tab title, the victory box left alone while the bot is off (the win
+still counts), the sparkline accent and `#3ddc8f` fallback, the accent swatch
+following the theme, reset defaults re-arming the goal and clearing the server
+filter, the budget flush on hide, `beforeunload` and `pagehide`, and `daysCsv`
+with the `export days` button. The browser e2e also checks that the accent
+swatch follows the ember theme, keeps the replica snake alive around the
+spawn shield pill check, resets the run clock before each pace check paint
+and clears the run counters before the rate line check.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

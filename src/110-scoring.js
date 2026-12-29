@@ -122,7 +122,7 @@
       const h = S.heads[i];
       if (h.d > 800) continue;
 
-      // si su trayectoria pasa por nuestra cabeza, es choque frontal, no bait
+      // if its path crosses our head, it is a head-on crash, not bait
       const rx = S.x - h.x;
       const ry = S.y - h.y;
       const vv = h.vx * h.vx + h.vy * h.vy;

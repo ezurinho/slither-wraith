@@ -147,6 +147,15 @@ Do not open a public issue for a vulnerability.
 - The `close warning` row (`closeWarn`, saved in `sl.ui`) only adds a browser
   `beforeunload` prompt while the bot is on and a race is open. It sends no
   network request and writes nothing.
+- The `break timer` row (`breaks`, saved in `sl.ui`) and the human model break
+  (`onBreak()`: `CFG.breaks` on and `S.breakUntil` in the future) only change
+  local session state. While a break runs, auto join, auto restart and auto
+  reconnect wait and schedule nothing, and starting a break clears the pending
+  join, restart, backoff and reconnect timers. Nothing leaves the page.
+- The open play time (`S.playedMs`) is written to the local `sl.sess` key when
+  the tab is hidden, before the page unloads (`beforeunload`) and on
+  `pagehide`; a sliver under 0.5 s is ignored. The flush only touches the
+  script's own budget key and sends nothing.
 - The name chips read and write `sl.names` (up to 5 recent names) and fill the
   game `#nick` box through the same name card path. Nothing leaves the page.
 - The `join wait` slider (`joinMinMs` / `joinMaxMs`), the `wake wait` slider
@@ -158,6 +167,10 @@ Do not open a public issue for a vulnerability.
   the same settings JSON as `slither-config.json` through a local blob link;
   nothing is uploaded. The minimap death mark reads the last local death spot
   and draws it on the script's own canvas.
+- The `export days` button (`daysCsv`) builds a local CSV from `sl.daily`
+  (`date,runs,best,ms,kills,last`, oldest first) and saves it as
+  `slither-days-<yyyymmdd>.csv` through a local blob link like the other
+  exports. Nothing is uploaded.
 - The `refresh` button in the server card calls `requestServerList`, which
   uses the page own `getData` and `loadSos` hooks to read
   `https://slither.io/i80124.txt`, the same server list file the game itself
@@ -210,7 +223,11 @@ Do not open a public issue for a vulnerability.
 - The `accent` color input writes the script's own CSS custom properties
   (`--acc`, `--acc-2`, `--acc-bg`, `--acc-line`, `--acc-hover`) on the panel,
   HUD, stats strip, chip, recap and goal toast and saves the `#rrggbb` color in
-  `sl.ui`. It sends no network request and touches no game value.
+  `sl.ui`. It sends no network request and touches no game value. Picking a
+  theme updates the accent color input so the swatch matches the theme, and a
+  custom `accent` still wins. The HUD sparkline reads the `--acc` variable from
+  the script's own HUD through `getComputedStyle` and falls back to `#3ddc8f`;
+  it sends nothing.
 - The menu guard reads the game's own `window.choosing_skin`,
   `window.choosing_server`, `window.selecting_cosmetic`,
   `window.building_skin`, `window.entering_code` and
@@ -222,12 +239,15 @@ Do not open a public issue for a vulnerability.
   element the page exposes as the Play button (DOM fallback when the object is
   missing). A disabled button is never clicked. Nothing leaves the page.
 - The champion message setting lives in `sl.ui` (`championMsg`, up to 140
-  chars). On a win the script writes it into the game's own `window.victory`
-  (`#victory`) text box before Save Message is pressed. The first champion
-  frame clears old text from the last win. When `championMsg` is empty, the
-  script does not overwrite text typed by hand in that box before the Save
-  Message click. The champion win record is stored in `sl.champ` (`{ wins,
-  best }`). Nothing is uploaded.
+  chars). On a win while the bot is on, the script writes it into the game's
+  own `window.victory` (`#victory`) text box before Save Message is pressed.
+  The first champion frame while the bot is on clears old text from the last
+  win; when the bot is off the victory box is left alone, while the win is
+  still counted in `sl.champ`, the cue still plays and `shot on champion`
+  still saves its local PNG. When `championMsg` is empty, the script does not
+  overwrite text typed by hand in that box before the Save Message click. The
+  champion win record is stored in `sl.champ` (`{ wins, best }`). Nothing is
+  uploaded.
 - On the champion screen the script reads `window.want_victory_message`,
   `window.victory_score`, `window.victory_nick` and `window.victory`. With **champion continue**
   on it presses the game's Save Message button (`window.save_btn.elem` or the
@@ -238,6 +258,10 @@ Do not open a public issue for a vulnerability.
   request and writes nothing.
 - The **reset panel** button clears the script's own `sl.panel` key and puts
   the panel back at the default dock. It touches no game value.
+- The `reset defaults` button restores the script's own settings in `sl.ui`,
+  keeps the run switch and today's `sl.sess` play time and cap, re-arms the
+  local session goal (`resetGoalState`) and clears the local server filter
+  text. It touches no game value and sends nothing.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six

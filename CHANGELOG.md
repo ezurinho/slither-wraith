@@ -1,5 +1,17 @@
 # Changelog
 
+## 6.74.0 - 2026-12-29
+
+- **Break timer pauses the loop.** While the human model is on a break (`onBreak()`: `breaks` on and `S.breakUntil` in the future), auto join, auto restart and auto reconnect wait and schedule nothing. Starting a break clears `S.joinAt`, `S.restartAt`, `S.backoffMs` and `S.reconnectAt`. The loop line reads `fullauto: break 42 s · loop 3` (or `loop 3 · break`, `data-code="break"`), the tab title says `break`, and the diagnostics game pill reads `game menu · break 42s`.
+- **Champion box left alone while the bot is off.** On a win with the bot off, `championTick` still counts the win in `sl.champ`, plays the cue and saves `shot on champion`, but it no longer fills or clears the Save Message box. With the bot on the box is filled on first sight as before.
+- **Accent sparkline and theme swatch.** The HUD sparkline line and soft fill now read `--acc` from the HUD through `getComputedStyle` (`#3ddc8f` fallback), so it matches the theme or custom accent. Picking a theme now updates the accent color input in the picker; a custom accent still wins.
+- **Reset defaults re-arms the goal and clears the filter.** `reset defaults` now calls `resetGoalState()` (clears `S.goalHit` and `S.goalAlert`, starts a kills goal from the current session kills), clears `S.srvFilter` and the filter box, and refreshes the full server list. Today's `sl.sess` play time and cap stay.
+- **Budget flush on hide and unload.** The open play time (`S.playedMs`) now flushes into `sl.sess` when the tab is hidden, on `beforeunload` and on `pagehide`; a sliver under 0.5 s is ignored.
+- **Export days CSV.** The insights header adds an `export days` button (`daysCsv`) that downloads `slither-days-<yyyymmdd>.csv` with `date,runs,best,ms,kills,last` and one row per saved day, oldest first (`exported` / `no export` in the footer).
+- **E2E flake fixes.** The spawn shield pill check in `tools/browser-e2e.js` now keeps the replica snake alive around the check and uses the same `performance.now()` timebase for the shield window, so a respawn can no longer leave the pill on. The pace vs best check resets the run clock before each paint so the elapsed time is exactly the 10 s sample and a slow frame cannot shift the rounded delta, and the score rate line check clears the run counters before reading the empty line so a slow boot cannot count the static replica snake as a finished run.
+- Research note `docs/research/round-6.74.0.md` lists the sources. The live page and game script were not re-fetched this round; the note reuses the sources from rounds 6.72.0 and 6.73.0.
+- Tests: `tests/features674.test.js` (12 checks); 549 unit tests. Version bumped to 6.74.0 everywhere; script, meta and SHA256SUMS.txt rebuilt.
+
 ## 6.73.0 - 2026-12-29
 
 - **Daily kills goal.** New `daily kills` slider in tuning (`goalDayKills`, 1-50, default 5) and a fourth goal row `kills` in its own box under the three daily goals (`.sob-goals-kills`, `data-goal="kills"`). The bar counts the day kills plus the open run kills (`S.runOpen ? S.kills : 0`), shows `3 / 5` and turns `done` at the target; the goals boxes carry `data-kills` and `data-goal-kills`. The row is visible in simple mode and saved in `sl.ui`.

@@ -94,6 +94,12 @@
     return b.cap;
   }
 
+  // True while the human model is on a break. The break pauses auto join,
+  // auto restart and auto reconnect, so the bot really rests between runs.
+  function onBreak() {
+    return CFG.breaks === true && Number(S.breakUntil) > Date.now();
+  }
+
   function humanTick(t, dt) {
     const H = CFG.human;
     const wall = Date.now();
@@ -122,6 +128,10 @@
       S.sessionEnd = wall + rand(H.sessionMin, H.sessionMax) * 60000;
     } else if (wall >= S.sessionEnd) {
       S.breakUntil = wall + rand(H.breakMin, H.breakMax) * 1000;
+      S.joinAt = 0;
+      S.restartAt = 0;
+      S.backoffMs = 0;
+      S.reconnectAt = 0;
       S.state = "BREAK";
       S.kind = "warn";
       return false;

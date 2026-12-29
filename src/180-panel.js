@@ -1112,6 +1112,10 @@
   insCopy.type = "button";
   insCopy.title = "Copy a one-line summary of your saved stats";
   insSec.appendChild(insCopy);
+  const insDays = node("button", "sob-mini", "export days");
+  insDays.type = "button";
+  insDays.title = "Download the saved daily totals as CSV: date, runs, best, time, kills and last run";
+  insSec.appendChild(insDays);
   insCopy.addEventListener("click", function () {
     copySummary(statsLine(S.runsLog, S.life, S.daily, Date.now()));
   });
@@ -1163,6 +1167,10 @@
   });
   insJson.addEventListener("click", function () {
     const ok = downloadText("slither-stats-" + dayKey() + ".json", statsJson(S.runsLog, S.life, S.daily, Date.now()), "application/json");
+    flashSaved(ok ? "exported" : "no export");
+  });
+  insDays.addEventListener("click", function () {
+    const ok = downloadText("slither-days-" + dayKey() + ".csv", daysCsv(S.daily), "text/csv");
     flashSaved(ok ? "exported" : "no export");
   });
 

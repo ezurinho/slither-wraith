@@ -129,7 +129,8 @@
       }
     }
     hookSocket(t);
-    const reconnecting = reconnectTick(t);
+    const resting = onBreak();
+    const reconnecting = resting ? false : reconnectTick(t);
     if (t - S.fpsAt >= 1000) {
       const gf = gameFps(window, t);
       S.fps = gf != null ? gf : S.frames;
@@ -166,10 +167,11 @@
 
     // Auto join owns the menu while it has a join scheduled (it waits for a
     // live race first); auto restart takes over when auto join does not.
-    // While a socket reconnect is pending, neither one runs.
+    // While a socket reconnect is pending or the human model is on a break,
+    // neither one runs.
     championTick(t);
-    const joinedNow = reconnecting ? false : autoJoinTick(t);
-    if (!reconnecting && !joinedNow && !S.joinAt) autoRestartTick(t);
+    const joinedNow = (reconnecting || resting) ? false : autoJoinTick(t);
+    if (!reconnecting && !resting && !joinedNow && !S.joinAt) autoRestartTick(t);
 
     if (!CFG.enabled || (document.hidden && !bgReady())) {
       if (S.boosting) setBoost(false);

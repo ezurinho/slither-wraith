@@ -144,6 +144,7 @@
 
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) {
+      flushBudget();
       if (S.boosting && !bgReady()) setBoost(false);
       startBg();
     } else {

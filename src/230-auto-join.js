@@ -271,7 +271,7 @@
       S.champAt = t + rand(1200, 2400);
       S.champShot = false;
       playCue("champion");
-      applyChampionMsg(window);
+      if (CFG.enabled) applyChampionMsg(window);
       S.champ = S.champ && typeof S.champ === "object" ? S.champ : emptyChamp();
       S.champ.wins = Math.max(0, Math.round(Number(S.champ.wins) || 0)) + 1;
       if (info.score > (Number(S.champ.best) || 0)) S.champ.best = info.score;

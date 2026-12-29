@@ -54,6 +54,10 @@
     pickOpen = false;
     saveCfg();
     syncPanel();
+    resetGoalState();
+    S.srvFilter = "";
+    if (serverFilter.value) serverFilter.value = "";
+    refreshServerList(true);
     if (panelTab !== "play") setTab("play");
     if (CFG.enabled !== wasEnabled) {
       CFG.enabled = wasEnabled;

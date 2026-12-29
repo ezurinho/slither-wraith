@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.73.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.74.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.73.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.74.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -34,6 +34,32 @@ Three presets change caution distance, look-ahead, turn weight and boost duty:
 play time, breaks, the daily budget and deaths per minute; when the budget runs
 out the autopilot stops.
 
+- **Break timer**: while the human model is on a break (`break timer` row on),
+  auto join, auto restart and auto reconnect wait and schedule nothing.
+  Starting a break clears any pending join, restart, backoff or reconnect
+  timer. The loop line reads `fullauto: break 42 s · loop 3` (or
+  `loop 3 · break`), the tab title says `break`, and the game pill reads
+  `game menu · break 42s`.
+- **Champion box while the bot is off**: the win is still counted in
+  `sl.champ`, the champion cue still plays and `shot on champion` still saves
+  its PNG, but the Save Message box is left alone when the bot is off, so a
+  message typed by hand stays as it is.
+- **Sparkline and accent swatch**: the HUD sparkline now follows the accent
+  color of the HUD instead of a fixed green (`#ff8a4c` on ember, `#3ddc8f`
+  when the page has no computed styles). The accent swatch in the theme
+  picker follows the theme you pick, and a custom accent still wins over the
+  theme.
+- **Reset defaults**: it now re-arms the session goal (`S.goalHit` clears and
+  a kills goal starts from the current session kills) and clears the server
+  filter, so the full server list shows again. Today's play time and budget
+  cap stay as they are.
+- **Budget flush**: the open play time is saved to `sl.sess` when the tab is
+  hidden, before the page unloads and on `pagehide`, so a reload or a closed
+  tab does not lose up to 15 s of played time. A sliver under 0.5 s is
+  ignored.
+- **Export days**: the insights header adds an `export days` button that
+  downloads `slither-days-<yyyymmdd>.csv` with one row per saved day, oldest
+  first: `date,runs,best,ms,kills,last`.
 - **Simple / Advanced mode**: the header `simple` button flips the panel to
   `advanced` and back. Simple (default) keeps the basics: start/stop,
   presets, diagnostics, session, today goals, weekly recap and the footer.
@@ -191,8 +217,9 @@ out the autopilot stops.
   on a win. When the saved message is empty, text typed by hand on the win
   screen is kept when Save Message is pressed; a saved message replaces it.
   The lifetime card keeps `champion wins N · best X`, and with sound
-  cues on a rising champion cue plays when the win screen opens. The rows sit in
-  the loop section.
+  cues on a rising champion cue plays when the win screen opens. When the bot
+  is off the win is still counted and the cue still plays, but the Save
+  Message box is left alone. The rows sit in the loop section.
 - **Team mode**: when the game is in team mode the diagnostics row shows
   `team <a> · <b>` from the game team scores, or `team mode` before a score.
 - **Reset panel**: the config tab adds a `reset panel` button next to `reset
@@ -202,7 +229,9 @@ out the autopilot stops.
   doubles the wait (0.5 s up to 15 s) whenever the Play Again button is missing,
   and stops on the daily budget, the size cap or an optional loop cap. The
   session card reads `fullauto: playing · loop 3`, `fullauto: rejoin in 1.2 s ·
-  loop 3` or `fullauto: stopped: daily budget · loop 3`. The **full auto** row
+  loop 3`, `fullauto: break 42 s · loop 3` or `fullauto: stopped: daily budget ·
+  loop 3`. While the human model is on a break the loop waits and schedules
+  nothing. The **full auto** row
   turns it off. A **loop cap** slider right under it (0-50 runs, default `no cap`)
   sets how many runs one page load may play; at the limit the loop stops with
   `fullauto: stopped: loop cap · loop N`.
@@ -402,7 +431,10 @@ out the autopilot stops.
   (`focus wall · raise clearance`, `focus enemy · keep the boost gap`,
   `focus menu · turn on auto join`). **export json** downloads
   `slither-stats-<yyyymmdd>.json` with `version`, `exportedAt`, `lifetime`,
-  `daily` totals and `runs`.
+  `daily` totals and `runs`. **export days** downloads
+  `slither-days-<yyyymmdd>.csv` with one row per saved day, oldest first:
+  `date,runs,best,ms,kills,last` (`last` is the length of the newest run of
+  that day, empty on old days), with `exported` or `no export` in the footer.
 - **Steer trace** (`steer trace`): the card under health shows why the planner
   picked the last heading. It lists the reason (`escape`, `hunt`, `food`,
   `roam`, `hold`, `bait`, `shield`, `cluster`, `cruise`, `fallback`,
@@ -573,6 +605,7 @@ every config key.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
 - **6.61.0 real Play button, joining state, champion message and win record**: auto join and auto restart now use the game's own `play_btn` button object and wait while `want_play` or `connecting` is true, so a disabled Play button is never clicked and a slow join does not count extra loops. The header tag and diagnostics row say `joining` / `game joining` while the next race loads. The menu guard also covers the code entry box (`entering_code`, `menu open · code`) and the skin builder (`building_skin`). New `champion message` row (`championMsg`, 140 chars) fills the game Save Message box (`#victory` / `window.victory`) on a win, and `sl.champ` keeps `champion wins N · best X` on the lifetime card. Sound cues add a rising `champion` cue. The `reset defaults` and `reset panel` buttons now share one row so both fit on screen. `setBoost` writes `slither.wmd` directly when the page has no `setAcceleration`. Tests: `tests/features661.test.js` (12 checks) and browser e2e block 10ae; 437 unit tests. Research note `docs/research/round-6.61.0.md` lists the sources.
+- **6.74.0 break timer pause, champion box while off, accent sparkline, reset fixes, budget flush and days CSV**: while the human model is on a break, auto join, auto restart and auto reconnect wait; the loop line reads `fullauto: break 42 s · loop 3` (or `loop 3 · break`), the tab title says `break`, and the diagnostics game pill reads `game menu · break 42s`; starting a break clears pending join, restart, backoff and reconnect timers. On the champion screen the win is still counted, the cue plays and `shot on champion` still saves, but the Save Message box is only filled while the bot is on. The HUD sparkline uses the accent color from the HUD styles (`#ff8a4c` on ember, `#3ddc8f` fallback), the theme picker accent swatch follows the picked theme, `reset defaults` re-arms the session goal and clears the server filter, and the open play time flushes to `sl.sess` on tab hide, `beforeunload` and `pagehide`. The insights header adds `export days` (`slither-days-<yyyymmdd>.csv`, `date,runs,best,ms,kills,last`, oldest first). Also fixes flaky e2e checks: the spawn shield pill check keeps the replica snake alive around the check, the pace check resets the run clock before each paint so a slow frame cannot shift the rounded delta, and the rate line check clears the run counters before reading the empty line. Tests: `tests/features674.test.js` (12 checks); 549 unit tests. Research note `docs/research/round-6.74.0.md` lists the sources.
 - **6.73.0 daily kills goal, live week kills, kills in run history, server filter count and fixes**: the today card adds a fourth daily goal row `kills` in its own box (`.sob-goals-kills`) with a new `daily kills` slider in tuning (`goalDayKills`, 1-50, default 5); the bar counts the day kills plus the open run kills and turns `done` at the target. The weekly recap kills line and the last 14 days bar for today add the open run kills and time, and saved runs keep `kills` in `sl.runs` so history rows, run bars, records titles and the `last` diagnostics pill add `· N kills` (the CSV keeps its five columns). The server filter count names every match (`20 of 25 servers`) while the box still lists the top 12, with a `Showing the top 12 of 20 matches` title. Fixes: the HUD length delta clears when a new run has fewer than four samples, and `reset runs` clears `S.goalKillBase` so the kills session goal can be reached again. Tests: `tests/features673.test.js` (8 checks); 537 unit tests. Research note `docs/research/round-6.73.0.md` lists the sources.
 - **6.72.0 champion start fix, live today kills, weekly kills and server refresh**: pressing Start after a `stop at champion` halt now continues past the same champion screen (`S.champContinue`) instead of stopping again; the `today kills` line counts the open run right away and still saves each kill once on death; the weekly recap card adds a `week kills N · X/min` line (`.sob-week-kills`) and the day bar and last 14 days titles add `· N kills`; the server `refresh` button now works while a forced server is set (it turns `window.forcing` off around `loadSos` and puts it back) and counts up to 1000 servers instead of 64. Tests: `tests/features672.test.js` (7 checks); 529 unit tests. Research note `docs/research/round-6.72.0.md` lists the sources.
 - **6.71.0 death zones row**: new `death zones` row in the play tab (`deathZones`, on by default, visible in simple mode) turns the recent death zone crosses on the minimap on or off; the last death spot still draws its bright cross. The choice is saved in `sl.ui`, carried by export/import and backup, and old configs keep the zones on. Tests: `tests/features671.test.js` (3 checks); 522 unit tests. Research note `docs/research/round-6.71.0.md` lists the sources.
@@ -675,6 +708,15 @@ every config key.
   the game's own `window.sos` rows for the server id, ping and player count;
   saved servers show those values only when the server is in the current list.
   Panel scroll memory lives in memory for the page load and is not saved.
+- The `export days` button saves a local CSV file like the other exports
+  (`date,runs,best,ms,kills,last`, oldest first) and sends nothing. The play
+  budget flush only writes the local `sl.sess` key on tab hide,
+  `beforeunload` and `pagehide`. A break pauses auto join, auto restart and
+  auto reconnect only while the `break timer` row is on and the break has not
+  run out; after the break the human model checks the daily budget as usual.
+  The sparkline reads the `--acc` CSS variable from the HUD (fallback
+  `#3ddc8f`). Reset defaults clears the server filter and re-arms the session
+  goal, but keeps today's `sl.sess` play time and cap.
 - The e2e suite runs on a local replica of the game page. The domain check
   runs the real start-page snapshot under both hostnames in headless Chrome.
   Neither plays a live game on the public servers.
@@ -687,7 +729,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # joins src/ into the userscript, then writes meta and SHA256SUMS.txt
-npm run check   # syntax, version sync and 537 unit tests
+npm run check   # syntax, version sync and 549 unit tests
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```

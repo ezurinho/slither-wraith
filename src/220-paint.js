@@ -203,6 +203,18 @@
     return { on: on, d: d, closing: closing, level: level, rate: S.nearRate || 0 };
   }
 
+  // Accent color from the HUD CSS variables, with a plain fallback for
+  // headless runs and pages without computed styles.
+  function hudAccent(fallback) {
+    try {
+      if (typeof window.getComputedStyle === "function") {
+        const v = window.getComputedStyle(hud).getPropertyValue("--acc");
+        if (v && v.trim()) return v.trim();
+      }
+    } catch (_) { /* keep the fallback accent */ }
+    return fallback || "#3ddc8f";
+  }
+
   function drawSpark() {
     const dpr = window.devicePixelRatio || 1;
     const w = 198;
@@ -234,15 +246,18 @@
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = "#3ddc8f";
+    const acc = hudAccent("#3ddc8f");
+    ctx.strokeStyle = acc;
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
     ctx.lineTo(w, h);
     ctx.lineTo(0, h);
     ctx.closePath();
-    ctx.fillStyle = "rgba(61,220,143,.10)";
+    ctx.fillStyle = acc;
+    ctx.globalAlpha = 0.1;
     ctx.fill();
+    ctx.globalAlpha = 1;
   }
 
   // Threat radar: a small local map around the head. Self is the arrow in the
@@ -403,13 +418,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
     const view = minimapView(wallR(), size);
-    let acc = "#3ddc8f";
-    try {
-      if (typeof window.getComputedStyle === "function") {
-        const v = window.getComputedStyle(hud).getPropertyValue("--acc");
-        if (v && v.trim()) acc = v.trim();
-      }
-    } catch (_) { /* keep the carbon accent */ }
+    const acc = hudAccent("#3ddc8f");
     ctx.save();
     ctx.beginPath();
     ctx.arc(view.cx, view.cy, view.r, 0, Math.PI * 2);
@@ -518,13 +527,7 @@
     const span = Math.max(400, Math.min(1800, CFG.senseRadius || 1100));
     const edge = Math.min(w, h) / 2 - 5;
     const scale = edge / span;
-    let acc = "#3ddc8f";
-    try {
-      if (typeof window.getComputedStyle === "function") {
-        const v = window.getComputedStyle(hud).getPropertyValue("--acc");
-        if (v && v.trim()) acc = v.trim();
-      }
-    } catch (_) { /* keep the carbon accent */ }
+    const acc = hudAccent("#3ddc8f");
     ctx.strokeStyle = acc;
     ctx.lineWidth = 1;
     ctx.globalAlpha = 0.35;
@@ -872,6 +875,7 @@
     const base = BASE_TITLE ? " \u00b7 " + BASE_TITLE : "";
     if (!CFG.tabTitle) return BASE_TITLE;
     if (!CFG.enabled) return "off" + base;
+    if (S.state === "BREAK") return "break" + base;
     if (S.halted) return (S.state === "GOAL" ? "goal done" : S.state === "CHAMP" ? "champion" : "stopped") + base;
     if (window.playing === false) return "menu" + base;
     const goalOn = CFG.sessionGoal !== false;
@@ -1219,6 +1223,8 @@
     const waitAt = S.joinAt || S.restartAt;
     if (!joining && inMenu && CFG.enabled && !S.halted && waitAt) {
       dGame.textContent = "game menu · join " + Math.max(0, (waitAt - now()) / 1000).toFixed(1) + "s";
+    } else if (!joining && inMenu && CFG.enabled && !S.halted && onBreak()) {
+      dGame.textContent = "game menu · break " + Math.max(0, Math.ceil((S.breakUntil - Date.now()) / 1000)) + "s";
     }
     dGame.className = joining || inMenu || waiting ? "warn" : "ok";
     const srv = serverLabel(window);
@@ -1284,6 +1290,14 @@
     }
     if (!st || !st.enabled) {
       return { code: "off", count: loops, text: full ? "fullauto: off" + tail : "loop " + loops + " \u00b7 off", tone: "off" };
+    }
+    if (st && st.code === "BREAK") {
+      // The paint pass passes the live state only; breakLeft lets a pure call
+      // pin the countdown without a page clock.
+      const ms = st.breakLeft != null ? Number(st.breakLeft) : (Number(S.breakUntil) || 0) - Date.now();
+      const left = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+      const txt = full ? "fullauto: break" + (left > 0 ? " " + left + " s" : "") + tail : "loop " + loops + " \u00b7 break";
+      return { code: "break", count: loops, text: txt, tone: "warn" };
     }
     if (st.live) {
       return { code: "live", count: loops, text: full ? "fullauto: playing" + tail : "loop " + loops + " \u00b7 live", tone: "ok" };

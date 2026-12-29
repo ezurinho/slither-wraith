@@ -221,6 +221,26 @@
     }
     return rows.join("\n") + "\n";
   }
+  // Saved daily totals as CSV: one header row plus one row per saved day,
+  // oldest first, so a spreadsheet can chart the daily totals. Every field
+  // is numeric or a date, so nothing needs quoting.
+  function daysCsv(daily) {
+    const rows = ["date,runs,best,ms,kills,last"];
+    const days = daily && daily.days && typeof daily.days === "object" ? daily.days : {};
+    const keys = Object.keys(days).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); }).sort();
+    for (let i = 0; i < keys.length; i += 1) {
+      const d = days[keys[i]];
+      if (!d || typeof d !== "object") continue;
+      const runs = Math.max(0, Math.round(Number(d.runs) || 0));
+      const best = Math.max(0, Math.round(Number(d.best) || 0));
+      const ms = Math.max(0, Math.round(Number(d.ms) || 0));
+      const kills = Math.max(0, Math.round(Number(d.kills) || 0));
+      const lastOk = d.last != null && d.last !== "" && isFinite(Number(d.last));
+      const last = lastOk ? String(Math.max(0, Math.round(Number(d.last)))) : "";
+      rows.push([keys[i], runs, best, ms, kills, last].join(","));
+    }
+    return rows.join("\n") + "\n";
+  }
   const FOCUS_TIPS = {
     wall: "raise clearance",
     enemy: "keep the boost gap",

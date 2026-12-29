@@ -2865,6 +2865,9 @@ async function main() {
     const h = document[Symbol.for('f7a2')];
     const el = document.querySelector('.sob-rate');
     const val = () => document.querySelector('.sob-rate-val').textContent;
+    // A slow boot can let the static replica snake count as a finished run;
+    // clear the counters so the empty line check is not racing that timer.
+    h.S.runs = 0; h.S.lastRun = 0; h.S.lastRunMs = 0; h.dbg.paint();
     const before = { text: val(), kmin: el.getAttribute('data-kmin'), khh: el.getAttribute('data-khh'), cls: el.className };
     h.S.runs = 1; h.S.lastRun = 12000; h.S.lastRunMs = 120000; h.dbg.paint();
     const normal = { text: val(), kmin: el.getAttribute('data-kmin'), khh: el.getAttribute('data-khh'), cls: el.className };
@@ -3081,7 +3084,7 @@ async function main() {
   const clusterBack = await evaluate(`JSON.parse(localStorage.getItem('sl.ui')).clusterFeed`);
   assert.equal(clusterBack, true, 'Food cluster on is saved');
 
-  await evaluate(`(() => { document[Symbol.for('f7a2')].S.shieldUntil = 0; })()`);
+  await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; h.S.alive = true; h.S.lastMove = performance.now(); h.S.shieldUntil = 0; })()`);
   await sleep(400);
   const shieldIdle = await evaluate(`(() => {
     const p = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'spawn shield');
@@ -3089,7 +3092,7 @@ async function main() {
   })()`);
   assert.ok(shieldIdle.exists, 'the spawn shield pill exists');
   assert.equal(shieldIdle.display, 'none', 'the spawn shield pill is hidden outside the spawn window');
-  await evaluate(`(() => { document[Symbol.for('f7a2')].S.shieldUntil = Date.now() + 5000; })()`);
+  await evaluate(`(() => { document[Symbol.for('f7a2')].S.shieldUntil = performance.now() + 5000; })()`);
   await sleep(450);
   const shieldOn = await evaluate(`(() => {
     const p = [...document.querySelectorAll('.sob-diag span')].find((s) => s.textContent === 'spawn shield');
@@ -3117,7 +3120,7 @@ async function main() {
   })()`);
   assert.notEqual(shieldBack.display, 'none', 'Spawn shield on brings the pill back');
   assert.equal(shieldBack.saved, true, 'Spawn shield on is saved');
-  await evaluate(`(() => { document[Symbol.for('f7a2')].S.shieldUntil = 0; })()`);
+  await evaluate(`(() => { const h = document[Symbol.for('f7a2')]; h.S.alive = true; h.S.lastMove = performance.now(); h.S.shieldUntil = 0; })()`);
   await sleep(300);
 
   // 4. Theme picker: carbon default, six flat options, choose light then rgb, saved, hue moves.
@@ -3138,15 +3141,17 @@ async function main() {
   const ember = await evaluate(`(() => {
     const p = document.querySelector('.sob-panel');
     const pick = document.querySelector('.sob-pick');
+    const swatch = document.querySelector('.sob-accent-color');
     return { theme: p.dataset.theme, accent: getComputedStyle(p).getPropertyValue('--acc').trim(),
       stored: JSON.parse(localStorage.getItem('sl.ui')).theme, open: getComputedStyle(pick).display,
-      toggle: document.querySelector('.sob-theme').textContent };
+      input: swatch ? swatch.value : '', toggle: document.querySelector('.sob-theme').textContent };
   })()`);
   assert.equal(ember.theme, 'ember', 'ember skin applies');
   assert.equal(ember.stored, 'ember', 'ember choice is saved');
   assert.equal(ember.open, 'none', 'choosing a skin closes the picker');
   assert.equal(ember.toggle, 'ember');
   assert.equal(ember.accent.toLowerCase(), '#ff8a4c');
+  assert.equal(ember.input.toLowerCase(), '#ff8a4c', 'the accent swatch follows the new theme');
   await evaluate(`document.querySelector('.sob-theme').click()`);
   await sleep(100);
   await evaluate(`[...document.querySelectorAll('.sob-pick button')].find((b) => b.textContent === 'light').click()`);
@@ -4732,13 +4737,16 @@ async function main() {
     const bgRow = rows.find((r) => r.label === 'background play');
     const netRow = rows.find((r) => r.label === 'net guard');
     S.pace = { len: 2000, ms: 20000, pts: [[0, 100], [10000, 1100], [20000, 2000]] };
-    S.runOpen = true; S.runStartAt = performance.now() - 10000; S.size = 1500;
+    S.runOpen = true;
+    // Reset the run clock before each paint so the elapsed time is exactly the
+    // 10 s sample and a slow frame cannot shift the rounded pace delta.
+    S.size = 1500; S.runStartAt = performance.now() - 10000;
     h.dbg.paint();
     const up = { text: line ? line.textContent : '', cls: line ? line.className : '', delta: line ? line.getAttribute('data-delta') : '', best: line ? line.getAttribute('data-best') : '' };
-    S.size = 500;
+    S.size = 500; S.runStartAt = performance.now() - 10000;
     h.dbg.paint();
     const down = { text: line ? line.textContent : '', cls: line ? line.className : '' };
-    S.size = 1100;
+    S.size = 1100; S.runStartAt = performance.now() - 10000;
     h.dbg.paint();
     const even = { text: line ? line.textContent : '' };
     S.runOpen = false;

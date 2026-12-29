@@ -33,6 +33,7 @@
   // starts in carbon. The header button opens the flat picker.
   function applyTheme() {
     const theme = normTheme(CFG.theme);
+    pickAccent.value = normAccent(CFG.accent) || themeAccent(theme);
     [hud, panel, chip, stats].forEach(function (el) {
       el.dataset.theme = theme;
       el.dataset.host = HOST;
