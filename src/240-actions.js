@@ -29,6 +29,7 @@
       S.reconnectTries = 0;
       S.reconnectWindowAt = 0;
       S.reconnectGaveUp = false;
+      S.champContinue = !!championInfo(window);
       CFG.enabled = true;
     }
     saveCfg();

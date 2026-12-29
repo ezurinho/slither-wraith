@@ -126,10 +126,11 @@
       const h = top > 0 && r.best > 0 ? Math.max(8, Math.round(clamp(r.best / top, 0, 1) * 100)) : 0;
       bar.style.height = h + "%";
       cell.appendChild(bar);
-      cell.title = r.key + " \u00b7 " + (r.runs ? r.runs + " run" + (r.runs === 1 ? "" : "s") + " \u00b7 best " + commas(r.best) + (r.last != null ? " \u00b7 last " + commas(r.last) : "") : "no runs");
+      cell.title = r.key + " \u00b7 " + (r.runs ? r.runs + " run" + (r.runs === 1 ? "" : "s") + " \u00b7 best " + commas(r.best) + (r.last != null ? " \u00b7 last " + commas(r.last) : "") : "no runs") + (r.kills > 0 ? " \u00b7 " + r.kills + " kills" : "");
       cell.setAttribute("data-key", r.key);
       cell.setAttribute("data-runs", String(r.runs));
       cell.setAttribute("data-best", String(r.best));
+      cell.setAttribute("data-kills", String(r.kills));
       last14Strip.appendChild(cell);
     }
     if (last14Strip.setAttribute) {
@@ -145,6 +146,11 @@
     weekBest.textContent = recap.bestLen > 0 ? commas(recap.bestLen) : "\u2014";
     weekStreak.textContent = String(recap.streak) + (recap.bestStreak > recap.streak ? " (best " + recap.bestStreak + ")" : "");
     weekLine.textContent = weekRecapLine(recap);
+    const weekKillsN = Math.max(0, Math.round(Number(recap.kills) || 0));
+    const weekKpm = kpm(weekKillsN, recap.ms);
+    weekKills.textContent = weekKillsN > 0 ? "week kills " + weekKillsN + (weekKpm > 0 ? " \u00b7 " + fmtKpm(weekKpm) + "/min" : "") : "week kills 0";
+    weekKills.setAttribute("data-kills", String(weekKillsN));
+    weekBox.setAttribute("data-kills", String(weekKillsN));
     weekBox.setAttribute("data-played", String(recap.played));
     weekBox.setAttribute("data-runs", String(recap.runs));
     weekBox.setAttribute("data-best", String(recap.bestLen));
@@ -340,7 +346,8 @@
       const best = r && Number.isFinite(Number(r.best)) ? Math.max(0, Math.round(Number(r.best))) : 0;
       const last = r && Number.isFinite(Number(r.last)) ? Math.max(0, Math.round(Number(r.last))) : null;
       const runs = r && Number.isFinite(Number(r.runs)) ? Math.max(0, Math.round(Number(r.runs))) : 0;
-      out.push({ key: keys[i], runs: runs, best: best, last: last });
+      const kills = r && Number.isFinite(Number(r.kills)) ? Math.max(0, Math.round(Number(r.kills))) : 0;
+      out.push({ key: keys[i], runs: runs, best: best, last: last, kills: kills });
     }
     return out;
   }
@@ -695,7 +702,7 @@
     goalsBox.setAttribute("data-goal-runs", String(Math.round(CFG.goalRuns)));
     goalsBox.setAttribute("data-goal-best", String(Math.round(CFG.goalBest)));
     goalsBox.setAttribute("data-goal-min", String(Math.round(CFG.goalMin)));
-    const dayKillsN = Math.max(0, Math.round(Number(rec.kills) || 0));
+    const dayKillsN = Math.max(0, Math.round(Number(rec.kills) || 0)) + (S.runOpen ? Math.max(0, Math.round(Number(S.kills) || 0)) : 0);
     const dayKpm = kpm(dayKillsN, liveMs);
     dayKills.textContent = dayKillsN > 0 ? "today kills " + dayKillsN + (dayKpm > 0 ? " \u00b7 " + fmtKpm(dayKpm) + "/min" : "") : "today kills 0";
     dayKills.setAttribute("data-kills", String(dayKillsN));
@@ -710,7 +717,8 @@
       col.bar.style.height = Math.round(pct) + "%";
       col.lab.textContent = names[new Date(key + "T12:00:00").getDay()];
       col.col.className = "sob-bday" + (key === todayKey ? " on" : "") + (runsDay > 0 ? " has" : "");
-      col.col.title = key + " \u00b7 " + runsDay + " runs \u00b7 best " + commas(r ? r.best : 0) + " \u00b7 " + clock(r ? r.ms : 0);
+      const killsDay = key === todayKey ? dayKillsN : (r && Number.isFinite(Number(r.kills)) ? Math.max(0, Math.round(Number(r.kills))) : 0);
+      col.col.title = key + " \u00b7 " + runsDay + " runs \u00b7 best " + commas(r ? r.best : 0) + " \u00b7 " + clock(r ? r.ms : 0) + (killsDay > 0 ? " \u00b7 " + killsDay + " kills" : "");
     }
   }
 

@@ -118,6 +118,7 @@
     cursor: 0,
     heading: null,
     champSeen: false,
+    champContinue: false,
     champAt: 0,
     champShot: false,
     target: 0,

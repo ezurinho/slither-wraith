@@ -252,14 +252,17 @@
     let ms = 0;
     let bestLen = 0;
     let bestDay = "";
+    let kills = 0;
     for (let i = 0; i < keys.length; i += 1) {
       const r = days[keys[i]];
       const dayRuns = r && Number.isFinite(Number(r.runs)) ? Math.max(0, Math.round(Number(r.runs))) : 0;
       const dayBest = r && Number.isFinite(Number(r.best)) ? Math.max(0, Math.round(Number(r.best))) : 0;
       const dayMs = r && Number.isFinite(Number(r.ms)) ? Math.max(0, Math.round(Number(r.ms))) : 0;
+      const dayKills = r && Number.isFinite(Number(r.kills)) ? Math.max(0, Math.round(Number(r.kills))) : 0;
       if (dayRuns > 0) played += 1;
       runs += dayRuns;
       ms += dayMs;
+      kills += dayKills;
       if (dayBest > bestLen) {
         bestLen = dayBest;
         bestDay = keys[i];
@@ -293,6 +296,7 @@
       played: played,
       runs: runs,
       ms: ms,
+      kills: kills,
       bestLen: bestLen,
       bestDay: bestDay,
       streak: streak,

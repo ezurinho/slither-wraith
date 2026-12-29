@@ -53,9 +53,13 @@ Do not open a public issue for a vulnerability.
   written to the game scale.
 - The `stop at champion` row only changes the script's own autopilot state on
   the champion screen the game already shows; it reads no new page value and
-  sends no network request.
-- The `today kills` line reads the script's own `sl.daily` totals; `kills` is
-  added from the script's own kill counter and nothing is uploaded.
+  sends no network request. Pressing Start on the open champion screen sets
+  the local `S.champContinue` flag so the bot continues past that screen; it
+  touches no game value.
+- The `today kills` line reads the script's own `sl.daily` totals plus the
+  open run kill counter (`S.kills`); `kills` is added from the script's own
+  kill counter and nothing is uploaded. The `week kills` line and the day bar
+  and last 14 days titles read the same local `sl.daily` totals.
 - The game view filter only sets a CSS `filter` on the game canvas element
   (`window.mc` or the first canvas). It reads no page data, saves only the
   filter name in `sl.ui` and sends no network request.
@@ -146,9 +150,12 @@ Do not open a public issue for a vulnerability.
 - The `refresh` button in the server card calls `requestServerList`, which
   uses the page own `getData` and `loadSos` hooks to read
   `https://slither.io/i80124.txt`, the same server list file the game itself
-  loads at boot. This request runs only when you click `refresh` and sends no
-  game data or identifiers. When those hooks are missing the button only
-  re-reads the local `window.sos` list and sends nothing.
+  loads at boot. While `loadSos` runs the script turns `window.forcing` off
+  and puts the old value back after (even on a throw), so a forced server does
+  not block the refresh; the count reads up to 1000 servers. This request runs
+  only when you click `refresh` and sends no game data or identifiers. When
+  those hooks are missing the button only re-reads the local `window.sos` list
+  and sends nothing.
 - The `copy` button in the server card calls `serverCopyText` and writes the
   current or forced server address to your own clipboard through the browser
   clipboard API (with a local text box fallback). Nothing is uploaded.

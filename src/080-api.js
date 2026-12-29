@@ -288,7 +288,7 @@
   }
 
   function bestServer(win) {
-    const list = serverList(win, 64);
+    const list = serverList(win, 1000);
     let best = null;
     for (let i = 0; i < list.length; i += 1) {
       const s = list[i];
@@ -431,7 +431,7 @@
     const w = win || window;
     const finish = function (ok) {
       if (typeof done !== "function") return;
-      try { done(ok, serverList(w, 64).length); } catch (e) {}
+      try { done(ok, serverList(w, 1000).length); } catch (e) {}
     };
     try {
       if (typeof w.getData === "function" && typeof w.loadSos === "function") {
@@ -441,13 +441,21 @@
               finish(false);
               return;
             }
+            const hadForcing = Object.prototype.hasOwnProperty.call(w, "forcing");
+            const wasForcing = w.forcing;
+            let ok = true;
             try {
+              w.forcing = false;
               w.loadSos(data);
             } catch (e) {
-              finish(false);
-              return;
+              ok = false;
+            } finally {
+              try {
+                if (hadForcing) w.forcing = wasForcing;
+                else delete w.forcing;
+              } catch (e) {}
             }
-            finish(true);
+            finish(ok);
           },
         });
         return "fetch";

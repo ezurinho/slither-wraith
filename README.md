@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.71.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.72.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.71.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.72.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -287,6 +287,8 @@ out the autopilot stops.
   fresh server list. It calls the page own `getData` and `loadSos` hooks for
   `https://slither.io/i80124.txt`, the same file the game reads at boot, and
   falls back to the local `window.sos` list when those hooks are missing. The
+  refresh works while a forced server is set: it turns `window.forcing` off
+  around `loadSos` and puts it back after, and counts up to 1000 servers. The
   **best on join** row picks the active server with the lowest
   ping before each auto join, auto restart or auto reconnect. A server you
   picked by hand is kept. The **sort by players** row (`serverSortPlayers`, off
@@ -509,7 +511,7 @@ every config key.
 ## Features
 
 - **Records** (`.sob-records`, advanced): runs that beat every saved run before them, the last record's length and gain over the average, runs since, the longest gap between two records, and a bar list of the last ten runs, oldest to newest, with the record ones highlighted.
-- **Weekly recap** (`weekly recap`): the last seven local days from the saved daily totals: days played, runs, best day, current and best streak, with a `copy recap` button.
+- **Weekly recap** (`weekly recap`): the last seven local days from the saved daily totals: days played, runs, best day, current and best streak, a `week kills N · X/min` line (`.sob-week-kills`) and a `copy recap` button.
 - **This week vs last week** (`.sob-week-delta`): the weekly recap card also compares the last seven local days with the seven before: run delta, percentage, played-time delta, best-length change (`best 72 → 98`), arrow and an honest `no earlier week yet` state.
 - **Perception**: samples the minimap and the play area, keeps a short memory of
   enemy heads and bodies, and builds an occupancy grid.
@@ -562,6 +564,7 @@ every config key.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
 - **6.61.0 real Play button, joining state, champion message and win record**: auto join and auto restart now use the game's own `play_btn` button object and wait while `want_play` or `connecting` is true, so a disabled Play button is never clicked and a slow join does not count extra loops. The header tag and diagnostics row say `joining` / `game joining` while the next race loads. The menu guard also covers the code entry box (`entering_code`, `menu open · code`) and the skin builder (`building_skin`). New `champion message` row (`championMsg`, 140 chars) fills the game Save Message box (`#victory` / `window.victory`) on a win, and `sl.champ` keeps `champion wins N · best X` on the lifetime card. Sound cues add a rising `champion` cue. The `reset defaults` and `reset panel` buttons now share one row so both fit on screen. `setBoost` writes `slither.wmd` directly when the page has no `setAcceleration`. Tests: `tests/features661.test.js` (12 checks) and browser e2e block 10ae; 437 unit tests. Research note `docs/research/round-6.61.0.md` lists the sources.
+- **6.72.0 champion start fix, live today kills, weekly kills and server refresh**: pressing Start after a `stop at champion` halt now continues past the same champion screen (`S.champContinue`) instead of stopping again; the `today kills` line counts the open run right away and still saves each kill once on death; the weekly recap card adds a `week kills N · X/min` line (`.sob-week-kills`) and the day bar and last 14 days titles add `· N kills`; the server `refresh` button now works while a forced server is set (it turns `window.forcing` off around `loadSos` and puts it back) and counts up to 1000 servers instead of 64. Tests: `tests/features672.test.js` (7 checks); 529 unit tests. Research note `docs/research/round-6.72.0.md` lists the sources.
 - **6.71.0 death zones row**: new `death zones` row in the play tab (`deathZones`, on by default, visible in simple mode) turns the recent death zone crosses on the minimap on or off; the last death spot still draws its bright cross. The choice is saved in `sl.ui`, carried by export/import and backup, and old configs keep the zones on. Tests: `tests/features671.test.js` (3 checks); 522 unit tests. Research note `docs/research/round-6.71.0.md` lists the sources.
 - **6.70.0 stop at champion, daily kills, minimap death marks and game view filter**: new `stop at champion` row in the play tab (`stopChampion`, off by default) stops the autopilot on the champion screen instead of pressing Save Message, with `champion` in the state tag, loop line and tab title; the today card adds a `today kills N · X/min` line (`.sob-daykills`) and `sl.daily` days now keep `kills`; the minimap draws dim red crosses for the last few death zones (up to 8, 5 minutes each); new `filter` setting (`none`, `bright`, `night`, `warm`) with a `filter none` line and four buttons in the play tab sets a CSS filter on the game canvas only. Tests: `tests/features670.test.js` (9 checks) and browser e2e block 10an; 519 unit tests. Research note `docs/research/round-6.70.0.md` lists the sources.
 - **6.69.0 server filter, load file, remember tab, tab keys and smooth zoom**: the server card adds a `filter servers` box that searches the full `window.sos` list by ip, port or `#id` and shows `3 of 48 servers`; the config card adds a `load file` button that reads a config or backup JSON file into the box and arms the restore for a backup; the panel opens on the last tab used (`tab` in `sl.ui`); `1`-`4` switch tabs in advanced mode; the new `smooth zoom` row glides zoom changes; Escape closes the theme picker before the panel. Tests: `tests/features669.test.js` (8 checks) and browser e2e block 10am; 510 unit tests. Research note `docs/research/round-6.69.0.md` lists the sources.

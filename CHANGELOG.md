@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.72.0 - 2026-12-28
+
+- **Champion start fix.** Pressing Start after a `stop at champion` halt no longer stops again on the same champion screen. New `S.champContinue` flag: Start sets it when the champion screen is open, so the bot presses Save Message and keeps going; leaving the screen or a new champion screen clears it, so the next win still stops.
+- **Live today kills.** The `today kills` line now counts the kills of the open run right away (`S.runOpen ? S.kills : 0`), so kills show before the run ends. `recordDaily` still saves them once on death, so nothing is counted twice. The seven day bar titles add `· N kills` when the day has kills.
+- **Weekly kills and day titles.** `weekRecap` adds a `kills` sum for the last seven local days and the weekly recap card adds a `week kills N · X/min` line (`.sob-week-kills`, `data-kills`, also on `.sob-week`). The one-line recap text stays the same. `lastDays` rows keep `kills` and the last 14 days bar titles add `· N kills` when above zero.
+- **Server refresh while forced.** The `refresh` button now works while a forced server is set: `requestServerList` turns `window.forcing` off around the game `loadSos` call and puts it back after, even when the load throws. The server count and `bestServer` read up to 1000 servers instead of 64, so the footer count is not capped.
+- Research note `docs/research/round-6.72.0.md` lists the sources (current slither.io game script, Greasy Fork slither.io list, NTL MOD, Frontier Slither, Best Slither.io Mod Menu + Bot by Cat, SLITHER.IO MOD MENU 143X, Viros XL Slither Toolkit, Slither.io Autoplay, Slither.io Instant Respawn, Free Slither.io Cosmetics).
+- Tests: `tests/features672.test.js` (7 checks); 529 unit tests. Version bumped to 6.72.0 everywhere; script, meta and SHA256SUMS.txt rebuilt.
+
 ## 6.71.0 - 2026-12-28
 
 - **Death zones row.** New `death zones` row in the play tab (`deathZones`, on by default, visible in simple mode) turns the recent death zone crosses on the minimap on or off. The last death spot still draws its bright cross. The choice is saved in `sl.ui`, carried by export/import and backup, and old configs keep the zones on.

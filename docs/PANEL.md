@@ -145,7 +145,7 @@ at once, and line-mode wheels count about 33 px per line.
    `tab title` (off, `CFG.tabTitle`: puts length and goal progress in the browser tab title while live, shows `menu` / `stopped` / `goal done` / `off` on the other states, and restores the page title when off),
    `close warning` (off, `CFG.closeWarn`: asks the browser before closing or reloading the tab while the bot is on and a race is open; the menu, a stopped bot and a halted bot never ask),
    `stats strip`, `full auto`, `loop cap` slider (0-50 runs, `no cap` at 0, `CFG.fullAutoMaxLoops`), `tilt guard` row and `tilt limit` slider (2-12 short runs, `CFG.tiltMax`, `CFG.tiltGuard`),
-   `auto join`, `join wait` slider (1.5-10 s, `CFG.joinMaxMs` / `CFG.joinMinMs`, step 0.1), `auto restart`, `champion continue` (on), `champion message` row (advanced: `.sob-champ-msg` with `.sob-champ-input`, `save message` and `clear message`; saves `championMsg` and fills `#victory` / `window.victory` on a win; when empty, text typed by hand in the box is kept), `stop at champion` (off, `CFG.stopChampion`: on the champion screen the autopilot stops instead of pressing Save Message; the state tag, loop line and tab title say `champion`; visible in simple mode), `auto reconnect` (on), `background play` (on),
+   `auto join`, `join wait` slider (1.5-10 s, `CFG.joinMaxMs` / `CFG.joinMinMs`, step 0.1), `auto restart`, `champion continue` (on), `champion message` row (advanced: `.sob-champ-msg` with `.sob-champ-input`, `save message` and `clear message`; saves `championMsg` and fills `#victory` / `window.victory` on a win; when empty, text typed by hand in the box is kept), `stop at champion` (off, `CFG.stopChampion`: on the champion screen the autopilot stops instead of pressing Save Message; the state tag, loop line and tab title say `champion`; pressing Start while the champion screen is still open sets `S.champContinue` so the bot presses Save Message and keeps going, and leaving the screen or a new champion screen clears it; visible in simple mode), `auto reconnect` (on), `background play` (on),
    `keep awake` (off), `hud` (on), `radar`, `minimap`,
    `danger alert` (on), `session goal` (on), `stop at goal` (off, `CFG.stopAtGoal`), `edge guard`, `lag guard`,
    `low graphics` (off, writes `qual`, `want_quality`, `high_quality`, `gla`, `qsm` and `wdfg`), `auto low graphics` (off, `CFG.autoLowGraphics`: turns low graphics on after `lagHoldMs` under `lagMinFps` fps, even with the lag guard row off), `net guard` (on), `anti-stuck`, `food cluster` (on; reset defaults and import sync the row box),
@@ -176,7 +176,9 @@ at once, and line-mode wheels count about 33 px per line.
    `clear saved` removes them all, `refresh` asks the page for a fresh list
    (`requestServerList`: the page `getData` and `loadSos` hooks for
    `https://slither.io/i80124.txt`, with the local `window.sos` list as
-   fallback), `copy` (`serverCopyText`) puts the current server, or the forced
+   fallback; it turns `window.forcing` off around `loadSos` and puts it back
+   after, even on a throw, so a forced server does not block the refresh, and
+   the count and `bestServer` read up to 1000 servers), `copy` (`serverCopyText`) puts the current server, or the forced
    next server on the menu, on the clipboard (`copied` / `no server`), and
    each saved row (`.sob-srv-saved`) joins or removes one server; when the
    saved server is in the current `window.sos` list its row shows live ping and
@@ -242,7 +244,10 @@ at once, and line-mode wheels count about 33 px per line.
     the last seven local days (height is runs against `goalRuns`, today has
     `.on`); totals live in `sl.daily` and a live run counts towards best and
     minutes. A `.sob-daykills` line under the goals reads `today kills N ·
-    X/min` (or `today kills 0`) with `data-kills` from the day totals.
+    X/min` (or `today kills 0`) with `data-kills` from the day totals plus the
+    open run kills (`S.runOpen ? S.kills : 0`), so kills show before the run
+    ends and are saved once on death. Each `.sob-bday` title adds `· N kills`
+    when that day has kills.
 11. **session goal**: `.sob-sgoal` with mode buttons `length` / `time` /
     `kills` (`.sob-sgoal-mode`, `aria-pressed`), an editable `.sob-sgoal-input`
     (1-50 for kills), a flat progress bar and `current / target` readout, a
@@ -285,7 +290,7 @@ at once, and line-mode wheels count about 33 px per line.
     `health good/fair/poor/waiting · jitter N ms · ping N probes` line and
     `reset health`.
 15. **steer trace** (`.sob-trace`, `steer trace`): the last planner decision with `margin`, `danger`, `scored` (`N/total`), `reward`, a `why <reason> · <turn> · N rejected` line and a `recent N · reason count ...` mix, plus **reset trace** in the section header. It exposes `data-reason`, `data-deg`, `data-scored` and `data-rejected`; an empty trace shows `why —` / `recent —`. Reasons stay lowercase and bounded; junk sanitizes to `cruise` or empty.
-15b. **weekly recap** (`.sob-week`, `weekly recap`): `days` (`n/7`), `runs`, `best day`, `streak` (with `best N`), the `week N/7 days · N runs · avg N/day · best N (MM-DD) · streak N (best N)` line and `copy recap`; the numbers come from the saved daily totals of the last seven local days.
+15b. **weekly recap** (`.sob-week`, `weekly recap`): `days` (`n/7`), `runs`, `best day`, `streak` (with `best N`), the `week N/7 days · N runs · avg N/day · best N (MM-DD) · streak N (best N)` line, a `.sob-week-kills` line (`weekKills`: `week kills N · X/min` or `week kills 0`, `data-kills` on the line and on `.sob-week`) and `copy recap`; the numbers come from the saved daily totals of the last seven local days. `weekRecap` adds a `kills` sum and the one-line recap text stays the same. `lastDays` rows keep `kills` and the last 14 days bar titles add `· N kills` when above zero.
     The chip under it (`.sob-week-delta`, `weekDelta`) compares the current seven days with the seven before: `vs last week · runs +2 (+50%) · time +4m 10s · best 72 → 98` (the time delta is signed `+45s`/`-1m 5s`/`0s`, best stays `best 72` when equal), `↑`/`↓`/`→`, classes `up`/`down`/`flat`, data `data-diff`, `data-pct`, `data-now`, `data-before`, `data-diff-ms`, `data-best-now`, `data-best-before`, and `vs last week — no earlier week yet` without an earlier week.
 16. **tuning**: sliders `careful`, `look ahead`, `wake wait` (`human.respawnMax` / `human.respawnMin`, 0.4-1.8 s, step 0.1, default 1.8 s), `turn cost`, `clearance`
     (`padExtra`, 0-240 px), `zoom` (0.50x-1.50x, relative to the game zoom),
@@ -436,7 +441,7 @@ run switch.
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 522 unit tests
+npm run check          # syntax, version sync, 529 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -487,6 +492,10 @@ daily kills totals, the minimap death zone crosses and the game view filter
 line, buttons and canvas filter. It also checks the `death zones` row: the row
 saves the choice, syncPanel follows it, export/import and reload carry it, and
 the minimap skips the death zone crosses while the last death spot still draws.
+The unit suite also checks the champion start fix (`S.champContinue`), live
+today kills without double count, the week kills line, the last 14 days and day
+bar kills titles, and the server refresh while a forced server is set with the
+full 1000 server count.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

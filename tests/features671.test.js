@@ -293,7 +293,7 @@ function backupStore() {
 
 
 test('the userscript carries ' + VERSION + ' and the death zones row', () => {
-  assert.equal(VERSION, '6.71.0');
+  assert.equal(VERSION, '6.72.0');
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));

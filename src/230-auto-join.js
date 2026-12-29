@@ -260,12 +260,14 @@
     const info = championInfo(window);
     if (!info) {
       S.champSeen = false;
+      S.champContinue = false;
       S.champAt = 0;
       S.champShot = false;
       return false;
     }
     if (!S.champSeen) {
       S.champSeen = true;
+      S.champContinue = false;
       S.champAt = t + rand(1200, 2400);
       S.champShot = false;
       playCue("champion");
@@ -281,7 +283,7 @@
         else flashSaved("no screenshot");
       }
     }
-    if (CFG.stopChampion === true) {
+    if (CFG.stopChampion === true && S.champContinue !== true) {
       if (CFG.enabled && !S.halted) haltForChampion();
       return true;
     }
