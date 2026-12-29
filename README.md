@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.75.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.76.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.75.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.76.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -605,6 +605,7 @@ every config key.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
 - **6.61.0 real Play button, joining state, champion message and win record**: auto join and auto restart now use the game's own `play_btn` button object and wait while `want_play` or `connecting` is true, so a disabled Play button is never clicked and a slow join does not count extra loops. The header tag and diagnostics row say `joining` / `game joining` while the next race loads. The menu guard also covers the code entry box (`entering_code`, `menu open · code`) and the skin builder (`building_skin`). New `champion message` row (`championMsg`, 140 chars) fills the game Save Message box (`#victory` / `window.victory`) on a win, and `sl.champ` keeps `champion wins N · best X` on the lifetime card. Sound cues add a rising `champion` cue. The `reset defaults` and `reset panel` buttons now share one row so both fit on screen. `setBoost` writes `slither.wmd` directly when the page has no `setAcceleration`. Tests: `tests/features661.test.js` (12 checks) and browser e2e block 10ae; 437 unit tests. Research note `docs/research/round-6.61.0.md` lists the sources.
+- **6.76.0 repo agent learning, new checks and faster observation**: the repo agent now scores actions with a blended rate (55% context rate, 30% recency-weighted rate, 15% kind rate), keeps a failure streak per kind and per context that resets on a win, and puts a blocked action on a 6-hour cooldown before it can be tried again. When the top action is blocked, `run_cycle` explores the next allowed action (`explored`, `explored_from`, `skipped_blocked`), and equal scores prefer the less-tried kind. `status` adds `recent_rate`, `confidence` (with a low/medium/high label), `streak`, per-context rates, `blocked_active` and the last observation; idle cycles still save `last_observation` in memory. New checks `memory_health` and `ci_node` come with new actions `prune_memory` (removes expired blocks, trims history over 150 to 100) and `fix_ci_node` (raises an old workflow Node version); the browser adapter also checks `memory_health` and runs `prune_memory`. Observation is faster: a passing test run is cached in memory with a file fingerprint for up to 15 minutes and reruns when tests, source or tools change. Tests: `tests/features676.test.js` (26 checks); 599 unit tests. See the `Repo agent` section and `docs/research/round-6.76.0.md`.
 - **6.75.0 repo agent and panel agent line**: the repo gets one autonomous agent with no LLM (`src/agent.js`, built into the userscript as `window.SlitherWraithAgent`, plus the Node CLI `tools/agent-cli.mjs` using the same core). It runs OBSERVE (version lines, build freshness, checksums, README truth, agent docs, release docs, English check, memory schema, unit tests, CI workflows), DECIDE (rules score actions with `base * (0.25 + 0.75 * rate)`), ACT (sync version lines, rebuild the bundle, refresh checksums, fix README version or test count, fix agent docs, repair memory, write a check report) and LEARN (`.agent/memory.json`: stats per kind, blocked list and 200-entry history; two failures of the same kind and scope block the action, a success clears it). The panel adds a `.sob-agent` ledger line above the footer in every tab and every skin including light, showing `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`; the browser copy keeps its memory in `localStorage["sl.agent"]` and only repairs its memory or drops a stale staged update. Tests: `tests/features675.test.js` (24 checks); 573 unit tests. See the `Repo agent` section and `docs/research/round-6.75.0.md`.
 - **6.74.0 break timer pause, champion box while off, accent sparkline, reset fixes, budget flush and days CSV**: while the human model is on a break, auto join, auto restart and auto reconnect wait; the loop line reads `fullauto: break 42 s · loop 3` (or `loop 3 · break`), the tab title says `break`, and the diagnostics game pill reads `game menu · break 42s`; starting a break clears pending join, restart, backoff and reconnect timers. On the champion screen the win is still counted, the cue plays and `shot on champion` still saves, but the Save Message box is only filled while the bot is on. The HUD sparkline uses the accent color from the HUD styles (`#ff8a4c` on ember, `#3ddc8f` fallback), the theme picker accent swatch follows the picked theme, `reset defaults` re-arms the session goal and clears the server filter, and the open play time flushes to `sl.sess` on tab hide, `beforeunload` and `pagehide`. The insights header adds `export days` (`slither-days-<yyyymmdd>.csv`, `date,runs,best,ms,kills,last`, oldest first). Also fixes flaky e2e checks: the spawn shield pill check keeps the replica snake alive around the check, the pace check resets the run clock before each paint so a slow frame cannot shift the rounded delta, and the rate line check clears the run counters before reading the empty line. Tests: `tests/features674.test.js` (12 checks); 549 unit tests. Research note `docs/research/round-6.74.0.md` lists the sources.
 - **6.73.0 daily kills goal, live week kills, kills in run history, server filter count and fixes**: the today card adds a fourth daily goal row `kills` in its own box (`.sob-goals-kills`) with a new `daily kills` slider in tuning (`goalDayKills`, 1-50, default 5); the bar counts the day kills plus the open run kills and turns `done` at the target. The weekly recap kills line and the last 14 days bar for today add the open run kills and time, and saved runs keep `kills` in `sl.runs` so history rows, run bars, records titles and the `last` diagnostics pill add `· N kills` (the CSV keeps its five columns). The server filter count names every match (`20 of 25 servers`) while the box still lists the top 12, with a `Showing the top 12 of 20 matches` title. Fixes: the HUD length delta clears when a new run has fewer than four samples, and `reset runs` clears `S.goalKillBase` so the kills session goal can be reached again. Tests: `tests/features673.test.js` (8 checks); 537 unit tests. Research note `docs/research/round-6.73.0.md` lists the sources.
@@ -734,7 +735,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # joins src/ into the userscript, then writes meta and SHA256SUMS.txt
-npm run check   # syntax, version sync and 573 unit tests
+npm run check   # syntax, version sync and 599 unit tests
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```
@@ -755,33 +756,42 @@ This repo has one small autonomous agent. It has no LLM and is not a chatbot.
 It runs the same loop as the other ezurinho repos:
 
 1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, the docs,
-   the English check, the memory file and the unit tests.
+   the English check, the memory file, the CI workflows and the unit tests.
+   A passing test result is kept in memory with a file fingerprint, so the
+   next cycle in the same tree reuses it for up to 15 minutes.
 2. **Decide**: score the real actions with simple rules. The score is
-   `base * (0.25 + 0.75 * rate)`, where `rate` is the learned success rate of
-   that action kind.
-3. **Act**: run the best action that is not blocked. Actions only fix repo
-   files (sync the version lines, rebuild the bundle, refresh checksums, fix
-   the README version or test count, repair the memory, fix the agent docs,
+   `base * (0.25 + 0.75 * rate)`, where `rate` is the learned success rate
+   blended from the context rate (55%), the recency-weighted rate (30%) and
+   the kind rate (15%). The recency-weighted rate reacts faster to new wins
+   and losses, and the context rate learns which scope an action works in.
+3. **Act**: run the best action that is not blocked. When the top action is
+   blocked, the agent explores the next allowed action and records that in the
+   cycle report. Actions only fix repo files (sync the version lines, rebuild
+   the bundle, refresh checksums, fix the README version or test count, repair
+   the memory, prune old memory, fix the agent docs, fix the CI Node version,
    write a check report). Nothing is destructive and nothing is published.
 4. **Learn**: save every result in `.agent/memory.json`. A win raises the
    action rate and clears its failure streak. Two failures in a row for the
-   same action and scope block it until a success clears it.
+   same action and scope block it. A blocked action waits for a cooldown
+   (6 hours) before it can be tried again, and a success clears the block.
+   Status shows a confidence score for every action kind and the rates for
+   each context. Idle cycles still record the last observation in memory.
 
 The same core (`src/agent.js`) runs inside the userscript and shows one line
 in the panel (`agent: <last decision> · hit rate NN% (wins/tries) · N blocked`).
 The browser copy keeps its memory in `localStorage["sl.agent"]` with the same
-schema; it only repairs its own memory or drops a stale saved update.
+schema; it only repairs or prunes its own memory or drops a stale saved update.
 
 ```sh
 node tools/agent-cli.mjs run             # one cycle: observe, decide, act, learn
 node tools/agent-cli.mjs run --dry-run   # observe and decide only, no writes
 node tools/agent-cli.mjs run --json      # the full cycle report as JSON
-node tools/agent-cli.mjs status          # hit rate, per-kind stats, blocked list, last result
+node tools/agent-cli.mjs status          # hit rate, per-kind stats, confidence, blocked, last result
 node tools/agent-cli.mjs reset-memory    # archive memory and start fresh
 ```
 
-Memory file: `.agent/memory.json` (schema version 1: `stats`, `blocked`,
-`history`). Report line example:
+Memory file: `.agent/memory.json` (schema version 1: `stats`, `contexts`,
+`blocked`, `history`, `last_observation`, `test_cache`). Report line example:
 `agent: fix README version and test count · hit rate 67% (4/6) · 1 blocked`.
 
 ## Source layout
@@ -821,5 +831,5 @@ loaded one by one. The build joins the numbered files in name order and puts
 | `250-loop.js` | frame loop, safe tick, finish run, shot on death, random skin per run |
 | `260-keys.js` | rebindable keys, zoom, screenshot, wheel zoom, key repeat guard |
 | `270-update.js` | update check, verified download, stage, rollback |
-| `agent.js` | repo agent pure core, memory learning, browser adapter (joined before boot) |
+| `agent.js` | repo agent pure core, memory learning (context and recency rates, cooldown, confidence), browser adapter (joined before boot) |
 | `280-boot.js` | boot, agent cycle, debug hook, error chip, IIFE close |

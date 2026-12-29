@@ -5,13 +5,31 @@
       "wins": 1,
       "losses": 0,
       "tries": 1,
+      "streak": 0,
       "last": "2026-12-29T21:10:09.335Z"
     },
     "fix_readme_truth": {
+      "wins": 2,
+      "losses": 0,
+      "tries": 2,
+      "streak": 0,
+      "last": "2026-12-29T21:40:16.643Z"
+    }
+  },
+  "contexts": {
+    "fix_readme_truth::README.md": {
       "wins": 1,
       "losses": 0,
       "tries": 1,
-      "last": "2026-12-29T21:10:56.497Z"
+      "streak": 0,
+      "last": "2026-12-29T21:40:16.643Z"
+    },
+    "repair_memory::memory": {
+      "wins": 1,
+      "losses": 0,
+      "tries": 1,
+      "streak": 0,
+      "last": "2026-12-29T21:10:09.335Z"
     }
   },
   "blocked": [],
@@ -31,6 +49,34 @@
       "score": 0.4375,
       "ok": true,
       "detail": "README updated: test count"
+    },
+    {
+      "ts": "2026-12-29T21:40:16.643Z",
+      "kind": "fix_readme_truth",
+      "context": "README.md",
+      "score": 0.5249999999999999,
+      "ok": true,
+      "detail": "README updated: test count"
     }
-  ]
+  ],
+  "last_observation": {
+    "ts": "2026-12-29T21:43:01.666Z",
+    "version": "6.76.0",
+    "checks_ok": 12,
+    "checks_failed": 0,
+    "failing": [],
+    "tests_total": 599,
+    "tests_passed": 599,
+    "tests_failed": 0,
+    "errors": 0,
+    "chosen": ""
+  },
+  "test_cache": {
+    "fp": "8a92664e3bdc33b3558b2e7b2e7ed5eaea36e1692c3857945720e52cc78d9e72",
+    "total": 599,
+    "passed": 599,
+    "failed": 0,
+    "skipped": 0,
+    "at": "2026-12-29T21:42:54.216Z"
+  }
 }

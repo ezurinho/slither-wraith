@@ -450,9 +450,14 @@ and advanced mode on every tab. It reads the repo agent memory in
 The line has its own ledger style: a thin accent bar, a status dot and
 monospace numbers, and it follows every skin including light and rgb. The
 browser agent runs one cycle on boot; when there is nothing to fix it says
-`nothing to do`. Its checks are `storage`, `memory_valid`, `update_stage` and
-`panel_mounted`; its actions are `repair_memory` and `drop_stale_update`.
-The same core is `src/agent.js`; the Node CLI is `tools/agent-cli.mjs`.
+`nothing to do` and still saves the last observation in memory. Its checks
+are `storage`, `memory_valid`, `memory_health`, `update_stage` and
+`panel_mounted`; its actions are `repair_memory`, `prune_memory` and
+`drop_stale_update`. `memory_health` flags expired blocks or a long history,
+and `prune_memory` removes expired blocks and trims old history. The same core
+(`src/agent.js`) learns from every outcome with context rates, a recency
+rate, a failure streak, a cooldown before a blocked action is tried again and
+a confidence score per kind. The Node CLI is `tools/agent-cli.mjs`.
 The line carries `data-agent` (chosen kind or `idle`), `data-blocked` (blocked
 count) and `data-hit` (hit rate percent). The boot hook adds `agentRun`,
 `agent` and `paintAgent` to `dbg`.

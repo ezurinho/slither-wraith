@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.75.0
+// @version      6.76.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.75.0";
+  const VERSION = "6.76.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -11025,13 +11025,21 @@
   // OBSERVE -> DECIDE -> ACT -> LEARN on real repo checks and saves every
   // outcome in memory. The same core runs in the userscript (window.SlitherWraithAgent)
   // and in the Node CLI (tools/agent-cli.mjs). Memory schema version 1:
-  // { version, stats: { kind: { wins, losses, tries, last } }, blocked: [...], history: [...] }
+  // { version, stats, contexts, blocked, history, last_observation, test_cache }
+  // stats[kind] and contexts[kind::context] keep wins, losses, tries, streak, last.
   var SlitherWraithAgentCore = (function () {
     "use strict";
 
     const MEMORY_VERSION = 1;
     const HISTORY_MAX = 200;
     const BLOCK_AFTER = 2;
+    const COOLDOWN_MS = 6 * 60 * 60 * 1000;
+    const RECENT_DECAY = 0.7;
+    const RECENT_WINDOW = 20;
+    const CONFIDENCE_PRIOR = 4;
+    const HISTORY_WARN = 150;
+    const HISTORY_TRIM_TO = 100;
+    const CTX_SEP = "::";
 
     function nowIso() {
       return new Date().toISOString();
@@ -11049,15 +11057,55 @@
       if (n > 1) return 1;
       return n;
     }
+    function parseTime(v) {
+      const t = Date.parse(String(v == null ? "" : v));
+      return Number.isFinite(t) ? t : NaN;
+    }
+    function contextKey(kind, context) {
+      return String(kind) + CTX_SEP + String(context);
+    }
 
     function emptyMemory() {
-      return { version: MEMORY_VERSION, stats: {}, blocked: [], history: [] };
+      return {
+        version: MEMORY_VERSION,
+        stats: {},
+        contexts: {},
+        blocked: [],
+        history: [],
+        last_observation: null,
+        test_cache: null,
+      };
+    }
+
+    // Consecutive failures for one kind+context, read from the history tail.
+    function failureStreak(history, kind, context) {
+      let n = 0;
+      for (let i = history.length - 1; i >= 0; i -= 1) {
+        const h = history[i];
+        if (h.kind !== kind || h.context !== context) continue;
+        if (h.ok) break;
+        n += 1;
+      }
+      return n;
+    }
+
+    // Consecutive failures for one kind across every context.
+    function kindFailureStreak(history, kind) {
+      let n = 0;
+      for (let i = history.length - 1; i >= 0; i -= 1) {
+        const h = history[i];
+        if (h.kind !== kind) continue;
+        if (h.ok) break;
+        n += 1;
+      }
+      return n;
     }
 
     // Keep only valid fields so a hand-edited or older file can never crash a cycle.
     function sanitizeMemory(raw) {
       const out = emptyMemory();
       if (!isObj(raw)) return out;
+      const needKindStreak = [];
       if (isObj(raw.stats)) {
         Object.keys(raw.stats).forEach(function (kind) {
           const s = raw.stats[kind];
@@ -11070,8 +11118,29 @@
             wins: wins,
             losses: losses,
             tries: tries,
+            streak: count(s.streak),
             last: typeof s.last === "string" ? s.last : "",
           };
+          if (!Object.prototype.hasOwnProperty.call(s, "streak")) needKindStreak.push(kind);
+        });
+      }
+      const needCtxStreak = [];
+      if (isObj(raw.contexts)) {
+        Object.keys(raw.contexts).forEach(function (key) {
+          const s = raw.contexts[key];
+          if (!key || !isObj(s)) return;
+          const wins = count(s.wins);
+          const losses = count(s.losses);
+          const tries = Math.max(count(s.tries), wins + losses);
+          if (!wins && !losses && !tries) return;
+          out.contexts[key] = {
+            wins: wins,
+            losses: losses,
+            tries: tries,
+            streak: count(s.streak),
+            last: typeof s.last === "string" ? s.last : "",
+          };
+          if (!Object.prototype.hasOwnProperty.call(s, "streak")) needCtxStreak.push(key);
         });
       }
       if (Array.isArray(raw.blocked)) {
@@ -11088,6 +11157,7 @@
             context: context,
             failures: Math.max(BLOCK_AFTER, count(b.failures) || BLOCK_AFTER),
             since: typeof b.since === "string" ? b.since : "",
+            until: typeof b.until === "string" ? b.until : "",
           });
         });
       }
@@ -11105,6 +11175,62 @@
           });
         });
         out.history = list.slice(-HISTORY_MAX);
+      }
+      needKindStreak.forEach(function (kind) {
+        out.stats[kind].streak = kindFailureStreak(out.history, kind);
+      });
+      needCtxStreak.forEach(function (key) {
+        const at = key.indexOf(CTX_SEP);
+        if (at < 0) return;
+        out.contexts[key].streak = failureStreak(out.history, key.slice(0, at), key.slice(at + CTX_SEP.length));
+      });
+      // Older memory (or a partially filled map) has no context stats yet:
+      // rebuild the missing scopes from the saved history.
+      const derived = {};
+      out.history.forEach(function (h) {
+        const key = contextKey(h.kind, h.context);
+        if (!derived[key]) derived[key] = { wins: 0, losses: 0, tries: 0, streak: 0, last: "" };
+        const s = derived[key];
+        s.tries += 1;
+        if (h.ok) s.wins += 1;
+        else s.losses += 1;
+        if (h.ts && (!s.last || h.ts > s.last)) s.last = h.ts;
+      });
+      Object.keys(derived).forEach(function (key) {
+        if (out.contexts[key]) return;
+        const at = key.indexOf(CTX_SEP);
+        if (at < 0) return;
+        const d = derived[key];
+        d.streak = failureStreak(out.history, key.slice(0, at), key.slice(at + CTX_SEP.length));
+        out.contexts[key] = d;
+      });
+      if (isObj(raw.last_observation)) {
+        const o = raw.last_observation;
+        out.last_observation = {
+          ts: typeof o.ts === "string" ? o.ts : "",
+          version: typeof o.version === "string" ? o.version : "",
+          checks_ok: count(o.checks_ok),
+          checks_failed: count(o.checks_failed),
+          failing: Array.isArray(o.failing) ? o.failing.filter(function (x) { return typeof x === "string"; }).slice(0, 8) : [],
+          tests_total: count(o.tests_total),
+          tests_passed: count(o.tests_passed),
+          tests_failed: count(o.tests_failed),
+          errors: count(o.errors),
+          chosen: typeof o.chosen === "string" ? o.chosen : "",
+        };
+      }
+      if (isObj(raw.test_cache)) {
+        const c = raw.test_cache;
+        if (typeof c.fp === "string" && c.fp && typeof c.at === "string" && c.at && count(c.total) > 0) {
+          out.test_cache = {
+            fp: c.fp,
+            total: count(c.total),
+            passed: count(c.passed),
+            failed: count(c.failed),
+            skipped: count(c.skipped),
+            at: c.at,
+          };
+        }
       }
       return out;
     }
@@ -11126,7 +11252,28 @@
             return { ok: false, detail: "stat " + kind + " has a bad " + field };
           }
         }
+        if (s.streak !== undefined && (!Number.isFinite(Number(s.streak)) || Number(s.streak) < 0)) {
+          return { ok: false, detail: "stat " + kind + " has a bad streak" };
+        }
         if (typeof s.last !== "string") return { ok: false, detail: "stat " + kind + " has a bad last time" };
+      }
+      if (raw.contexts !== undefined) {
+        if (!isObj(raw.contexts)) return { ok: false, detail: "memory contexts is not an object" };
+        const keys = Object.keys(raw.contexts);
+        for (let i = 0; i < keys.length; i += 1) {
+          const key = keys[i];
+          const c = raw.contexts[key];
+          if (!isObj(c)) return { ok: false, detail: "context " + key + " is not an object" };
+          for (const field of ["wins", "losses", "tries"]) {
+            if (!Number.isFinite(Number(c[field])) || Number(c[field]) < 0) {
+              return { ok: false, detail: "context " + key + " has a bad " + field };
+            }
+          }
+          if (c.streak !== undefined && (!Number.isFinite(Number(c.streak)) || Number(c.streak) < 0)) {
+            return { ok: false, detail: "context " + key + " has a bad streak" };
+          }
+          if (typeof c.last !== "string") return { ok: false, detail: "context " + key + " has a bad last time" };
+        }
       }
       for (let i = 0; i < raw.blocked.length; i += 1) {
         const b = raw.blocked[i];
@@ -11136,6 +11283,9 @@
           return { ok: false, detail: "blocked entry " + i + " has fewer than " + BLOCK_AFTER + " failures" };
         }
         if (typeof b.since !== "string") return { ok: false, detail: "blocked entry " + i + " has no since time" };
+        if (b.until !== undefined && typeof b.until !== "string") {
+          return { ok: false, detail: "blocked entry " + i + " has a bad until time" };
+        }
       }
       for (let i = 0; i < raw.history.length; i += 1) {
         const h = raw.history[i];
@@ -11146,61 +11296,177 @@
         if (!Number.isFinite(Number(h.score))) return { ok: false, detail: "history entry " + i + " has a bad score" };
         if (typeof h.detail !== "string") return { ok: false, detail: "history entry " + i + " has a bad detail" };
       }
+      if (raw.last_observation !== undefined && raw.last_observation !== null) {
+        const o = raw.last_observation;
+        if (!isObj(o) || typeof o.ts !== "string" || typeof o.version !== "string") {
+          return { ok: false, detail: "last observation has a bad shape" };
+        }
+        for (const field of ["checks_ok", "checks_failed", "tests_total", "tests_passed", "tests_failed", "errors"]) {
+          if (!Number.isFinite(Number(o[field])) || Number(o[field]) < 0) {
+            return { ok: false, detail: "last observation has a bad " + field };
+          }
+        }
+        if (!Array.isArray(o.failing)) return { ok: false, detail: "last observation has no failing list" };
+        if (typeof o.chosen !== "string") return { ok: false, detail: "last observation has a bad chosen" };
+      }
+      if (raw.test_cache !== undefined && raw.test_cache !== null) {
+        const c = raw.test_cache;
+        if (!isObj(c) || typeof c.fp !== "string" || !c.fp || typeof c.at !== "string" || !c.at) {
+          return { ok: false, detail: "test cache has a bad shape" };
+        }
+        for (const field of ["total", "passed", "failed", "skipped"]) {
+          if (!Number.isFinite(Number(c[field])) || Number(c[field]) < 0) {
+            return { ok: false, detail: "test cache has a bad " + field };
+          }
+        }
+      }
       return { ok: true, detail: "memory is valid" };
+    }
+
+    function statRate(s) {
+      const wins = s ? count(s.wins) : 0;
+      const losses = s ? count(s.losses) : 0;
+      return (wins + 1) / (wins + losses + 2);
     }
 
     // Laplace prior: (wins + 1) / (wins + losses + 2). A new kind starts at 0.5.
     function rate(kind, memory) {
       const mem = memory || emptyMemory();
-      const s = mem.stats && mem.stats[kind];
-      const wins = s ? count(s.wins) : 0;
-      const losses = s ? count(s.losses) : 0;
+      return statRate(mem.stats && mem.stats[kind]);
+    }
+
+    // Context-aware rate: the same action can work in one scope and fail in another.
+    function contextRate(kind, context, memory) {
+      const mem = memory || emptyMemory();
+      const s = mem.contexts && mem.contexts[contextKey(kind, context)];
+      if (s && count(s.tries) > 0) return statRate(s);
+      return rate(kind, mem);
+    }
+
+    // Recency-weighted rate: the newest outcomes count more, so it reacts faster.
+    function recentRate(kind, memory) {
+      const mem = memory || emptyMemory();
+      const list = Array.isArray(mem.history) ? mem.history : [];
+      let wins = 0;
+      let losses = 0;
+      let weight = 1;
+      let seen = 0;
+      for (let i = list.length - 1; i >= 0 && seen < RECENT_WINDOW; i -= 1) {
+        const h = list[i];
+        if (!h || h.kind !== kind) continue;
+        if (h.ok) wins += weight;
+        else losses += weight;
+        weight *= RECENT_DECAY;
+        seen += 1;
+      }
+      if (!seen) return rate(kind, mem);
       return (wins + 1) / (wins + losses + 2);
+    }
+
+    // Blend: 55% context rate, 30% recent rate, 15% kind rate.
+    function effectiveRate(kind, context, memory) {
+      const mem = memory || emptyMemory();
+      const base = rate(kind, mem);
+      const ctxStats = mem.contexts && mem.contexts[contextKey(kind, context)];
+      const ctx = ctxStats && count(ctxStats.tries) > 0 ? statRate(ctxStats) : base;
+      const rec = recentRate(kind, mem);
+      if (ctx === base && rec === base) return base;
+      return 0.55 * ctx + 0.30 * rec + 0.15 * base;
+    }
+
+    // Confidence grows with the number of tries: tries / (tries + 4).
+    function confidence(kind, memory) {
+      const mem = memory || emptyMemory();
+      const s = mem.stats && mem.stats[kind];
+      const tries = s ? count(s.tries) : 0;
+      return tries / (tries + CONFIDENCE_PRIOR);
+    }
+
+    function confidenceLabel(kind, memory) {
+      const mem = memory || emptyMemory();
+      const s = mem.stats && mem.stats[kind];
+      const tries = s ? count(s.tries) : 0;
+      if (tries >= 5) return "high";
+      if (tries >= 2) return "medium";
+      return "low";
     }
 
     function scoreCandidate(base, rateValue) {
       return clamp01(base) * (0.25 + 0.75 * clamp01(rateValue));
     }
 
-    function isBlocked(kind, context, memory) {
+    function blockEntry(kind, context, memory) {
       const mem = memory || emptyMemory();
-      return (mem.blocked || []).some(function (b) {
-        return b.kind === kind && b.context === context;
-      });
-    }
-
-    // Consecutive failures for one kind+context, read from the history tail.
-    function failureStreak(history, kind, context) {
-      let n = 0;
-      for (let i = history.length - 1; i >= 0; i -= 1) {
-        const h = history[i];
-        if (h.kind !== kind || h.context !== context) continue;
-        if (h.ok) break;
-        n += 1;
+      const list = Array.isArray(mem.blocked) ? mem.blocked : [];
+      for (let i = 0; i < list.length; i += 1) {
+        if (list[i] && list[i].kind === kind && list[i].context === context) return list[i];
       }
-      return n;
+      return null;
     }
 
-    function applyOutcome(memory, candidate, result, ts) {
+    function blockUntilOf(entry, cooldownMs) {
+      if (!entry) return NaN;
+      const until = parseTime(entry.until);
+      if (Number.isFinite(until)) return until;
+      const since = parseTime(entry.since);
+      if (!Number.isFinite(since)) return NaN;
+      const ms = Number.isFinite(Number(cooldownMs)) ? Math.max(0, Number(cooldownMs)) : COOLDOWN_MS;
+      return since + ms;
+    }
+
+    // Without a time this asks "is it in the blocked list at all?" (the old
+    // contract). With a time it also respects the cooldown: an expired block
+    // can be tried again.
+    function isBlocked(kind, context, memory, nowIso, cooldownMs) {
+      const entry = blockEntry(kind, context, memory);
+      if (!entry) return false;
+      if (!nowIso) return true;
+      const until = blockUntilOf(entry, cooldownMs);
+      const now = parseTime(nowIso);
+      if (!Number.isFinite(until) || !Number.isFinite(now)) return true;
+      return now < until;
+    }
+
+    function cooldownLeft(kind, context, memory, nowIso, cooldownMs) {
+      const entry = blockEntry(kind, context, memory);
+      if (!entry) return 0;
+      const until = blockUntilOf(entry, cooldownMs);
+      const now = parseTime(nowIso);
+      if (!Number.isFinite(until) || !Number.isFinite(now)) return 0;
+      return Math.max(0, until - now);
+    }
+
+    function applyOutcome(memory, candidate, result, ts, options) {
       const mem = sanitizeMemory(memory);
+      const opts = options || {};
+      const cooldownMs = Number.isFinite(Number(opts.cooldownMs)) ? Math.max(0, Number(opts.cooldownMs)) : COOLDOWN_MS;
       const at = ts || nowIso();
       const ok = !!(result && result.ok);
       const kind = String(candidate.kind);
       const context = String(candidate.context == null ? "repo" : candidate.context);
       const detail = result && result.detail != null ? String(result.detail) : "";
       const score = Number.isFinite(Number(candidate.score)) ? Number(candidate.score) : 0;
+      const key = contextKey(kind, context);
 
       mem.history.push({ ts: at, kind: kind, context: context, score: score, ok: ok, detail: detail });
       if (mem.history.length > HISTORY_MAX) mem.history = mem.history.slice(-HISTORY_MAX);
 
-      const prev = mem.stats[kind] || { wins: 0, losses: 0, tries: 0, last: "" };
-      const stat = {
+      const prev = mem.stats[kind] || { wins: 0, losses: 0, tries: 0, streak: 0, last: "" };
+      mem.stats[kind] = {
         wins: count(prev.wins) + (ok ? 1 : 0),
         losses: count(prev.losses) + (ok ? 0 : 1),
         tries: count(prev.tries) + 1,
+        streak: ok ? 0 : count(prev.streak) + 1,
         last: at,
       };
-      mem.stats[kind] = stat;
+      const prevCtx = mem.contexts[key] || { wins: 0, losses: 0, tries: 0, streak: 0, last: "" };
+      mem.contexts[key] = {
+        wins: count(prevCtx.wins) + (ok ? 1 : 0),
+        losses: count(prevCtx.losses) + (ok ? 0 : 1),
+        tries: count(prevCtx.tries) + 1,
+        streak: ok ? 0 : count(prevCtx.streak) + 1,
+        last: at,
+      };
 
       const atIndex = mem.blocked.findIndex(function (b) {
         return b.kind === kind && b.context === context;
@@ -11209,16 +11475,119 @@
         if (atIndex >= 0) mem.blocked.splice(atIndex, 1);
       } else {
         const streak = failureStreak(mem.history, kind, context);
+        const atMs = parseTime(at);
+        const until = Number.isFinite(atMs) ? new Date(atMs + cooldownMs).toISOString() : "";
         if (atIndex >= 0) {
           mem.blocked[atIndex].failures = Math.max(mem.blocked[atIndex].failures + 1, streak);
+          mem.blocked[atIndex].since = at;
+          mem.blocked[atIndex].until = until;
         } else if (streak >= BLOCK_AFTER) {
-          mem.blocked.push({ kind: kind, context: context, failures: streak, since: at });
+          mem.blocked.push({ kind: kind, context: context, failures: streak, since: at, until: until });
         }
       }
       return mem;
     }
 
-    function summarize(memory, withLast) {
+    // Compact snapshot of one observation so an idle cycle still leaves a record.
+    function observationSummary(observation, ts, chosen) {
+      const obs = isObj(observation) ? observation : {};
+      const checks = Array.isArray(obs.checks) ? obs.checks : [];
+      const failing = [];
+      let okCount = 0;
+      for (let i = 0; i < checks.length; i += 1) {
+        const c = checks[i];
+        if (!c) continue;
+        if (c.ok) okCount += 1;
+        else if (failing.length < 8) failing.push(String(c.name || "check"));
+      }
+      const tests = isObj(obs.tests) ? obs.tests : {};
+      return {
+        ts: ts || nowIso(),
+        version: String(obs.version || ""),
+        checks_ok: okCount,
+        checks_failed: checks.length - okCount,
+        failing: failing,
+        tests_total: count(tests.total),
+        tests_passed: count(tests.passed),
+        tests_failed: count(tests.failed),
+        errors: Array.isArray(obs.errors) ? obs.errors.length : 0,
+        chosen: chosen ? String(chosen.kind) + ":" + String(chosen.context == null ? "repo" : chosen.context) : "",
+      };
+    }
+
+    function testCacheOf(observation) {
+      const tests = observation && isObj(observation.tests) ? observation.tests : null;
+      if (!tests || !tests.fingerprint) return null;
+      if (tests.command === "skipped" || tests.command === "not run in the browser") return null;
+      if (count(tests.total) <= 0 || count(tests.failed) > 0) return null;
+      const at = typeof tests.cached_at === "string" && tests.cached_at
+        ? tests.cached_at
+        : (typeof observation.timestamp === "string" ? observation.timestamp : "");
+      if (!at) return null;
+      return {
+        fp: String(tests.fingerprint),
+        total: count(tests.total),
+        passed: count(tests.passed),
+        failed: 0,
+        skipped: count(tests.skipped),
+        at: at,
+      };
+    }
+
+    function withObservation(memory, observation, ts, chosen) {
+      const mem = sanitizeMemory(memory);
+      if (observation) {
+        mem.last_observation = observationSummary(observation, ts, chosen);
+        const cache = testCacheOf(observation);
+        if (cache) mem.test_cache = cache;
+      }
+      return mem;
+    }
+
+    function memoryHealth(memory, nowIsoValue) {
+      const mem = sanitizeMemory(memory);
+      const now = nowIsoValue || nowIso();
+      const issues = [];
+      let expired = 0;
+      for (let i = 0; i < mem.blocked.length; i += 1) {
+        const b = mem.blocked[i];
+        if (!isBlocked(b.kind, b.context, mem, now)) expired += 1;
+      }
+      if (expired) issues.push(expired + " expired block" + (expired === 1 ? "" : "s"));
+      if (mem.history.length > HISTORY_WARN) issues.push("history has " + mem.history.length + " entries");
+      return {
+        ok: issues.length === 0,
+        expired: expired,
+        history: mem.history.length,
+        detail: issues.length ? issues.join("; ") : "memory has no expired blocks and a short history",
+      };
+    }
+
+    function pruneMemory(memory, nowIsoValue) {
+      const mem = sanitizeMemory(memory);
+      const now = nowIsoValue || nowIso();
+      const notes = [];
+      const beforeBlocked = mem.blocked.length;
+      mem.blocked = mem.blocked.filter(function (b) {
+        return isBlocked(b.kind, b.context, mem, now);
+      });
+      if (mem.blocked.length !== beforeBlocked) {
+        const n = beforeBlocked - mem.blocked.length;
+        notes.push(n + " expired block" + (n === 1 ? "" : "s") + " removed");
+      }
+      if (mem.history.length > HISTORY_WARN) {
+        const dropped = mem.history.length - HISTORY_TRIM_TO;
+        mem.history = mem.history.slice(-HISTORY_TRIM_TO);
+        notes.push(dropped + " old history entries dropped");
+      }
+      return {
+        memory: mem,
+        changed: notes.length > 0,
+        detail: notes.length ? notes.join(", ") : "memory is already clean",
+      };
+    }
+
+    function summarize(memory, withLast, nowIsoValue) {
       const mem = sanitizeMemory(memory);
       let wins = 0;
       let tries = 0;
@@ -11227,12 +11596,31 @@
         const s = mem.stats[kind];
         wins += s.wins;
         tries += s.tries;
+        const contexts = {};
+        const prefix = kind + CTX_SEP;
+        Object.keys(mem.contexts).sort().forEach(function (key) {
+          if (key.indexOf(prefix) !== 0) return;
+          const c = mem.contexts[key];
+          contexts[key.slice(prefix.length)] = {
+            wins: c.wins,
+            losses: c.losses,
+            tries: c.tries,
+            streak: c.streak,
+            rate: statRate(c),
+            last: c.last || "",
+          };
+        });
         perKind[kind] = {
           wins: s.wins,
           losses: s.losses,
           tries: s.tries,
           rate: rate(kind, mem),
+          recent_rate: recentRate(kind, mem),
+          confidence: confidence(kind, mem),
+          confidence_label: confidenceLabel(kind, mem),
+          streak: s.streak,
           last: s.last || "",
+          contexts: contexts,
         };
       });
       const out = {
@@ -11240,9 +11628,21 @@
         wins: wins,
         tries: tries,
         per_kind: perKind,
-        blocked: mem.blocked.slice(),
+        blocked: mem.blocked.map(function (b) {
+          return { kind: b.kind, context: b.context, failures: b.failures, since: b.since, until: b.until || "" };
+        }),
       };
-      if (withLast) out.last = mem.history.length ? mem.history[mem.history.length - 1] : null;
+      if (nowIsoValue) {
+        let active = 0;
+        for (let i = 0; i < mem.blocked.length; i += 1) {
+          if (isBlocked(mem.blocked[i].kind, mem.blocked[i].context, mem, nowIsoValue)) active += 1;
+        }
+        out.blocked_active = active;
+      }
+      if (withLast) {
+        out.last = mem.history.length ? mem.history[mem.history.length - 1] : null;
+        out.last_observation = mem.last_observation || null;
+      }
       return out;
     }
 
@@ -11287,7 +11687,7 @@
             title: String(c.title || kind),
             reason: String(c.reason || ""),
             base: base,
-            score: scoreCandidate(base, rate(kind, mem)),
+            score: scoreCandidate(base, effectiveRate(kind, context, mem)),
             expected: String(c.expected || ""),
           });
         }
@@ -11295,6 +11695,9 @@
       out.sort(function (a, b) {
         if (b.score !== a.score) return b.score - a.score;
         if (b.base !== a.base) return b.base - a.base;
+        const ta = count(mem.stats[a.kind] && mem.stats[a.kind].tries);
+        const tb = count(mem.stats[b.kind] && mem.stats[b.kind].tries);
+        if (ta !== tb) return ta - tb;
         if (a.kind !== b.kind) return a.kind < b.kind ? -1 : 1;
         if (a.context !== b.context) return a.context < b.context ? -1 : 1;
         return 0;
@@ -11307,6 +11710,7 @@
       const readMemory = typeof env.readMemory === "function" ? env.readMemory : function () { return null; };
       const writeMemory = typeof env.writeMemory === "function" ? env.writeMemory : function () {};
       const now = typeof env.now === "function" ? env.now : nowIso;
+      const cooldownMs = Number.isFinite(Number(env.cooldownMs)) ? Math.max(0, Number(env.cooldownMs)) : COOLDOWN_MS;
       const observeFn = typeof env.observe === "function" ? env.observe : function () {
         return {
           version: "",
@@ -11347,14 +11751,16 @@
         }
       }
 
-      function learn(candidate, result) {
-        const mem = applyOutcome(currentMemory(), candidate, result, now());
-        writeMemory(mem);
-        return summarize(mem, false);
+      function learn(candidate, result, observation) {
+        const at = now();
+        const mem = applyOutcome(currentMemory(), candidate, result, at, { cooldownMs: cooldownMs });
+        const next = observation ? withObservation(mem, observation, at, candidate) : mem;
+        writeMemory(next);
+        return summarize(next, false);
       }
 
       function status() {
-        return summarize(currentMemory(), true);
+        return summarize(currentMemory(), true, now());
       }
 
       function hit_rate() {
@@ -11364,12 +11770,21 @@
       function run_cycle(options) {
         const opts = options || {};
         const obs = observe(opts);
-        const before = currentMemory();
+        const rawBefore = readMemory();
+        const memoryWasValid = rawBefore == null || validateMemory(rawBefore).ok;
+        const before = sanitizeMemory(rawBefore);
+        const at = now();
         const candidates = decide(obs, before);
-        const allowed = candidates.filter(function (c) {
-          return !isBlocked(c.kind, c.context, before);
-        });
+        const skippedBlocked = [];
+        const allowed = [];
+        for (let i = 0; i < candidates.length; i += 1) {
+          const c = candidates[i];
+          if (isBlocked(c.kind, c.context, before, at, cooldownMs)) skippedBlocked.push(c.id);
+          else allowed.push(c);
+        }
+        const top = candidates.length ? candidates[0] : null;
         const chosen = allowed.length ? allowed[0] : null;
+        const explored = !!(chosen && top && top.id !== chosen.id && skippedBlocked.indexOf(top.id) >= 0);
         const dry = opts.dryRun === true || opts["dry-run"] === true;
         if (dry) {
           return {
@@ -11378,14 +11793,19 @@
             chosen: chosen,
             result: null,
             dry_run: true,
-            memory: summarize(before, false),
+            explored: explored,
+            explored_from: explored && top ? top.id : "",
+            skipped_blocked: skippedBlocked,
+            memory: summarize(before, false, at),
             report_line: reportLine(chosen ? chosen.title : "", before),
           };
         }
         let result = null;
         if (chosen) {
           result = act(chosen, Object.assign({}, opts, { observation: obs }));
-          learn(chosen, result);
+          learn(chosen, result, obs);
+        } else if (memoryWasValid) {
+          writeMemory(withObservation(before, obs, at, null));
         }
         const after = currentMemory();
         return {
@@ -11393,7 +11813,10 @@
           candidates: candidates,
           chosen: chosen,
           result: result,
-          memory: summarize(after, false),
+          explored: explored,
+          explored_from: explored && top ? top.id : "",
+          skipped_blocked: skippedBlocked,
+          memory: summarize(after, false, at),
           report_line: reportLine(chosen ? chosen.title : "", after),
         };
       }
@@ -11407,6 +11830,8 @@
         status: status,
         hit_rate: hit_rate,
         rate: function (kind) { return rate(kind, currentMemory()); },
+        effective_rate: function (kind, context) { return effectiveRate(kind, context == null ? "repo" : context, currentMemory()); },
+        confidence: function (kind) { return confidence(kind, currentMemory()); },
       };
     }
 
@@ -11414,14 +11839,33 @@
       MEMORY_VERSION: MEMORY_VERSION,
       HISTORY_MAX: HISTORY_MAX,
       BLOCK_AFTER: BLOCK_AFTER,
+      COOLDOWN_MS: COOLDOWN_MS,
+      RECENT_DECAY: RECENT_DECAY,
+      RECENT_WINDOW: RECENT_WINDOW,
+      CONFIDENCE_PRIOR: CONFIDENCE_PRIOR,
+      HISTORY_WARN: HISTORY_WARN,
+      HISTORY_TRIM_TO: HISTORY_TRIM_TO,
+      contextKey: contextKey,
       emptyMemory: emptyMemory,
       sanitizeMemory: sanitizeMemory,
       validateMemory: validateMemory,
       rate: rate,
+      contextRate: contextRate,
+      recentRate: recentRate,
+      effectiveRate: effectiveRate,
+      confidence: confidence,
+      confidenceLabel: confidenceLabel,
       score: scoreCandidate,
+      blockEntry: blockEntry,
       isBlocked: isBlocked,
+      cooldownLeft: cooldownLeft,
       failureStreak: failureStreak,
+      kindFailureStreak: kindFailureStreak,
       applyOutcome: applyOutcome,
+      observationSummary: observationSummary,
+      testCacheOf: testCacheOf,
+      memoryHealth: memoryHealth,
+      pruneMemory: pruneMemory,
       summarize: summarize,
       reportLine: reportLine,
       checkOf: checkOf,
@@ -11509,9 +11953,20 @@
             : raw === "__bad__"
               ? "memory is not valid JSON"
               : SlitherWraithAgentCore.validateMemory(raw).detail;
+        let healthOk = false;
+        let healthDetail = "memory is missing";
+        if (raw === "__bad__") healthDetail = "memory is invalid";
+        else if (valid) {
+          const health = SlitherWraithAgentCore.memoryHealth(raw, new Date().toISOString());
+          healthOk = health.ok;
+          healthDetail = health.detail;
+        } else if (raw !== null) {
+          healthDetail = "memory is invalid";
+        }
         const checks = [
           { name: "storage", ok: storageOk, detail: storageOk ? "localStorage works" : "localStorage is blocked" },
           { name: "memory_valid", ok: valid, detail: memoryDetail },
+          { name: "memory_health", ok: healthOk, detail: healthDetail },
           { name: "update_stage", ok: stageOk, detail: stageDetail },
           { name: "panel_mounted", ok: panelOk, detail: panelOk ? "panel and hud are mounted" : "panel is not mounted" },
         ];
@@ -11536,6 +11991,19 @@
             reason: "agent memory is missing or invalid",
             base: 0.85,
             expected: "fresh memory saved in sl.agent",
+          };
+        },
+        function (obs) {
+          const mv = check(obs, "memory_valid");
+          const mh = check(obs, "memory_health");
+          if (!mv || !mv.ok || !mh || mh.ok) return null;
+          return {
+            kind: "prune_memory",
+            context: "memory",
+            title: "prune agent memory",
+            reason: "memory has expired blocks or a long history",
+            base: 0.5,
+            expected: "clean memory saved in sl.agent",
           };
         },
         function (obs) {
@@ -11566,6 +12034,19 @@
           }
           fallback = fresh;
           return { ok: true, changed: true, detail: archived ? "memory archived and reset" : "memory started" };
+        },
+        prune_memory: function () {
+          const raw = readRawMemory();
+          if (raw === null || raw === "__bad__" || !SlitherWraithAgentCore.validateMemory(raw).ok) {
+            return { ok: false, changed: false, detail: "memory is not valid" };
+          }
+          const res = SlitherWraithAgentCore.pruneMemory(raw, new Date().toISOString());
+          if (!res.changed) return { ok: true, changed: false, detail: res.detail };
+          if (!setRaw(KEY, JSON.stringify(res.memory))) {
+            return { ok: false, changed: false, detail: "localStorage is blocked" };
+          }
+          fallback = res.memory;
+          return { ok: true, changed: true, detail: res.detail };
         },
         drop_stale_update: function () {
           const had = getRaw("sl.upd.stage") != null;
