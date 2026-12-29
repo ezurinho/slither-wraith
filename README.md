@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.72.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.73.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.72.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.73.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -375,14 +375,17 @@ out the autopilot stops.
   **kills** saved across reloads; **reset lifetime** clears them. The **causes** line under
   the card counts every saved run by what ended it (`wall`, `enemy`, `menu`)
   and resets with the same button. **run history** keeps the
-  last ten finished runs (length, cause `wall` / `enemy` / `menu`, duration and
-  time); **clear history** empties it and **export csv** downloads the saved runs
-  as `slither-runs-<yyyymmdd>.csv` (`cause,at,len,peak,ms`, one row per run, the
-  time in ISO-8601) with `exported` in the footer. Below the header, the four
+  last ten finished runs (length, cause `wall` / `enemy` / `menu`, duration,
+  time and kills); **clear history** empties it and **export csv** downloads the
+  saved runs as `slither-runs-<yyyymmdd>.csv` (`cause,at,len,peak,ms`, one row
+  per run, the time in ISO-8601) with `exported` in the footer. Each saved run
+  keeps its `kills`; old runs read as zero. A row adds `· 2 kills` when the run
+  had kills, and the run bar title and `data-kills` carry the same count.
+  Below the header, the four
   flat cause filters (`all`, `wall`, `enemy`, `menu`) narrow the rows and show
   `no <cause> runs yet` when that cause has none; `clear history` resets the
-  filter to `all`. The diagnostics row adds a `last 1.2k · 0:12 · enemy` pill
-  for the newest run.
+  filter to `all`. The diagnostics row adds a `last 1.2k · 0:12 · enemy · 2 kills`
+  pill for the newest run (the kills part is left out at zero).
 - **Kill counter and death recap**: an enemy that disappears while its last
   sample sat on your body adds one kill to the session card and to **lifetime**
   (`sl.life.kills`). When a life ends, a **death recap** card slides in for six
@@ -407,14 +410,20 @@ out the autopilot stops.
   `danger` and `reward`. It also shows a compact recent reason mix (`S.traceLog`,
   last 24 changes). **reset trace** clears the current trace and mix. Junk
   values never invent a heading or score.
-- **Today** (`today`): three daily goals saved in `sl.ui` and shown with flat
-  bars: **runs** (`goalRuns`, 10), **best** length (`goalBest`, 8,000) and
-  **play** minutes (`goalMin`, 20). A finished run adds its real length and
-  duration to the local day in `sl.daily`. The last 60 days are kept; the strip
-  shows 14. Each day keeps `runs`, `best`, `ms` and the newest run `last`. A
-  live run counts towards best and minutes. **reset today** clears only the
-  current day. Below the goals, seven day columns show the last week against
-  the runs goal. Their tooltip names date, runs, best and played time.
+- **Today** (`today`): four daily goals saved in `sl.ui` and shown with flat
+  bars: **runs** (`goalRuns`, 10), **best** length (`goalBest`, 8,000),
+  **play** minutes (`goalMin`, 20) and **kills** (`goalDayKills`, 1-50,
+  default 5). The daily kills goal sits in its own box (`.sob-goals-kills`)
+  right under the other three, reads `3 / 5`, turns `done` at the target and
+  shows in simple mode. It counts the saved day kills plus the open run kills
+  (`S.runOpen ? S.kills : 0`), so the bar moves while the run is open and the
+  kills are saved once on death. A finished run adds its real length,
+  duration and kills to the local day in `sl.daily`. The last 60 days are
+  kept; the strip shows 14. Each day keeps `runs`, `best`, `ms`, `kills` and
+  the newest run `last`. A live run counts towards best, minutes and kills.
+  **reset today** clears only the current day. Below the goals, seven day
+  columns show the last week against the runs goal. Their tooltip names date,
+  runs, best, played time and kills.
 - **Session goal** (`session goal`): one length or time target for the page
   session, saved in `sl.ui` (`sessionGoal`, `goalMode`, `goalLen` 5,000,
   `goalTimeMin` 15). Flat mode buttons and a number input edit it. A bar and
@@ -511,7 +520,7 @@ every config key.
 ## Features
 
 - **Records** (`.sob-records`, advanced): runs that beat every saved run before them, the last record's length and gain over the average, runs since, the longest gap between two records, and a bar list of the last ten runs, oldest to newest, with the record ones highlighted.
-- **Weekly recap** (`weekly recap`): the last seven local days from the saved daily totals: days played, runs, best day, current and best streak, a `week kills N · X/min` line (`.sob-week-kills`) and a `copy recap` button.
+- **Weekly recap** (`weekly recap`): the last seven local days from the saved daily totals: days played, runs, best day, current and best streak, a `week kills N · X/min` line (`.sob-week-kills`) and a `copy recap` button. The kills line and the last 14 days bar for today add the open run kills and time right away, so they move during a run and never count a kill twice after death.
 - **This week vs last week** (`.sob-week-delta`): the weekly recap card also compares the last seven local days with the seven before: run delta, percentage, played-time delta, best-length change (`best 72 → 98`), arrow and an honest `no earlier week yet` state.
 - **Perception**: samples the minimap and the play area, keeps a short memory of
   enemy heads and bodies, and builds an occupancy grid.
@@ -564,6 +573,7 @@ every config key.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
 - **6.61.0 real Play button, joining state, champion message and win record**: auto join and auto restart now use the game's own `play_btn` button object and wait while `want_play` or `connecting` is true, so a disabled Play button is never clicked and a slow join does not count extra loops. The header tag and diagnostics row say `joining` / `game joining` while the next race loads. The menu guard also covers the code entry box (`entering_code`, `menu open · code`) and the skin builder (`building_skin`). New `champion message` row (`championMsg`, 140 chars) fills the game Save Message box (`#victory` / `window.victory`) on a win, and `sl.champ` keeps `champion wins N · best X` on the lifetime card. Sound cues add a rising `champion` cue. The `reset defaults` and `reset panel` buttons now share one row so both fit on screen. `setBoost` writes `slither.wmd` directly when the page has no `setAcceleration`. Tests: `tests/features661.test.js` (12 checks) and browser e2e block 10ae; 437 unit tests. Research note `docs/research/round-6.61.0.md` lists the sources.
+- **6.73.0 daily kills goal, live week kills, kills in run history, server filter count and fixes**: the today card adds a fourth daily goal row `kills` in its own box (`.sob-goals-kills`) with a new `daily kills` slider in tuning (`goalDayKills`, 1-50, default 5); the bar counts the day kills plus the open run kills and turns `done` at the target. The weekly recap kills line and the last 14 days bar for today add the open run kills and time, and saved runs keep `kills` in `sl.runs` so history rows, run bars, records titles and the `last` diagnostics pill add `· N kills` (the CSV keeps its five columns). The server filter count names every match (`20 of 25 servers`) while the box still lists the top 12, with a `Showing the top 12 of 20 matches` title. Fixes: the HUD length delta clears when a new run has fewer than four samples, and `reset runs` clears `S.goalKillBase` so the kills session goal can be reached again. Tests: `tests/features673.test.js` (8 checks); 537 unit tests. Research note `docs/research/round-6.73.0.md` lists the sources.
 - **6.72.0 champion start fix, live today kills, weekly kills and server refresh**: pressing Start after a `stop at champion` halt now continues past the same champion screen (`S.champContinue`) instead of stopping again; the `today kills` line counts the open run right away and still saves each kill once on death; the weekly recap card adds a `week kills N · X/min` line (`.sob-week-kills`) and the day bar and last 14 days titles add `· N kills`; the server `refresh` button now works while a forced server is set (it turns `window.forcing` off around `loadSos` and puts it back) and counts up to 1000 servers instead of 64. Tests: `tests/features672.test.js` (7 checks); 529 unit tests. Research note `docs/research/round-6.72.0.md` lists the sources.
 - **6.71.0 death zones row**: new `death zones` row in the play tab (`deathZones`, on by default, visible in simple mode) turns the recent death zone crosses on the minimap on or off; the last death spot still draws its bright cross. The choice is saved in `sl.ui`, carried by export/import and backup, and old configs keep the zones on. Tests: `tests/features671.test.js` (3 checks); 522 unit tests. Research note `docs/research/round-6.71.0.md` lists the sources.
 - **6.70.0 stop at champion, daily kills, minimap death marks and game view filter**: new `stop at champion` row in the play tab (`stopChampion`, off by default) stops the autopilot on the champion screen instead of pressing Save Message, with `champion` in the state tag, loop line and tab title; the today card adds a `today kills N · X/min` line (`.sob-daykills`) and `sl.daily` days now keep `kills`; the minimap draws dim red crosses for the last few death zones (up to 8, 5 minutes each); new `filter` setting (`none`, `bright`, `night`, `warm`) with a `filter none` line and four buttons in the play tab sets a CSS filter on the game canvas only. Tests: `tests/features670.test.js` (9 checks) and browser e2e block 10an; 519 unit tests. Research note `docs/research/round-6.70.0.md` lists the sources.
@@ -632,7 +642,11 @@ every config key.
   graphics` row when fps stays low and its row is on. The `shot on goal` row
   saves a local PNG like the other shot rows. Both send nothing.
 - The `kills` goal counts kills since the last goal reset and never invents an
-  ETA. The `close warning` row only adds a browser `beforeunload` prompt while
+  ETA; `reset runs` clears its base too. The daily `kills` goal (`goalDayKills`)
+  counts the local `sl.daily` kills plus the open run kills and never invents
+  one. Saved runs keep `kills` in `localStorage["sl.runs"]`; old runs read as
+  zero and the CSV stays `cause,at,len,peak,ms`. The `close warning` row only
+  adds a browser `beforeunload` prompt while
   the bot is on and a run is open; it sends nothing. The HUD kills line reads
   the local session kills and session time. The name chips live in
   `localStorage["sl.names"]` as up to 5 names; reset defaults keeps them.
@@ -647,7 +661,9 @@ every config key.
   name is a plain string) and keeps the run switch. The wheel step only
   changes how the local zoom steps.
 - The server filter only reads the game's own `window.sos` list and keeps the
-  text in memory; it sends nothing and saves nothing. The `load file` button
+  text in memory; it sends nothing and saves nothing. Its count line names
+  every match while the box lists the top 12, and the title says
+  `Showing the top 12 of N matches` when some matches are hidden. The `load file` button
   reads one local JSON file into the config box; nothing is uploaded. The
   saved tab lives in `sl.ui` (`tab`). The tab keys only switch the panel tabs
   and never fire while a form control has focus or when the key is bound to an
@@ -671,7 +687,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # joins src/ into the userscript, then writes meta and SHA256SUMS.txt
-npm run check   # syntax, version sync and 522 unit tests
+npm run check   # syntax, version sync and 537 unit tests
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```

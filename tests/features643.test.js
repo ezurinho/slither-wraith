@@ -137,16 +137,16 @@ function walk(el, cls, out) {
 }
 
 test('the userscript carries ' + VERSION + ' and wires the audit fixes', () => {
-  assert.equal(VERSION, '6.72.0');
-  assert.ok(source.includes('// @version      6.72.0'));
-  assert.ok(source.includes('const VERSION = "6.72.0";'));
-  assert.ok(meta.includes('// @version      6.72.0'));
+  assert.equal(VERSION, '6.73.0');
+  assert.ok(source.includes('// @version      6.73.0'));
+  assert.ok(source.includes('const VERSION = "6.73.0";'));
+  assert.ok(meta.includes('// @version      6.73.0'));
   // recordDaily writes last and readDaily keeps it.
   assert.ok(source.includes('r.last = lastLen;'));
   assert.ok(source.includes('if (r.last != null && Number.isFinite(Number(r.last))) {'));
   // records highlight maps oldest-first indexes to the newest-first log.
   assert.ok(source.includes('const recIdx = runs.length - 1 - i;'));
-  assert.ok(source.includes('col.title = "run " + (runs.length - i) + " \\u00b7 " + commas(len) + (isRec ? " \\u00b7 record" : "");'));
+  assert.ok(source.includes('col.title = "run " + (runs.length - i) + " \\u00b7 " + commas(len) + (recKills > 0 ? " \\u00b7 " + recKills + " kills" : "") + (isRec ? " \\u00b7 record" : "");'));
   // corrupt timestamps are clamped or skipped, never thrown.
   assert.ok(source.includes('const iso = safeIso(r.at);'));
   assert.ok(source.includes('exportedAt: new Date(safeWhenMs(when)).toISOString(),'));
@@ -286,7 +286,7 @@ test('runsCsv and statsJson survive corrupt timestamps', () => {
     assert.ok(Number.isFinite(Date.parse(o.exportedAt)), 'exportedAt is a real ISO time');
     assert.ok(Math.abs(Date.parse(o.exportedAt) - Date.now()) < 60000, 'bad when falls back to now');
     const line = dbg.statsLine([], null, null, when);
-    assert.match(line, /^slither 6.72.0 /);
+    assert.match(line, /^slither 6.73.0 /);
     assert.ok(!line.includes('NaN'), 'statsLine never prints a NaN date');
   }
 });

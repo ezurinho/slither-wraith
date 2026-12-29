@@ -193,6 +193,7 @@
           ms: Math.max(0, Math.round(Number(r.ms) || 0)),
           cause: CAUSES.indexOf(r.cause) >= 0 ? r.cause : "enemy",
           at: Math.min(maxAt, Math.max(0, Math.round(Number(r.at) || 0))),
+          kills: Math.max(0, Math.round(Number(r.kills) || 0)),
         }));
     } catch (e) {
       return [];
@@ -579,6 +580,7 @@
         ms: Math.max(0, Math.round(Number(r.ms) || 0)),
         cause: CAUSES.indexOf(r.cause) >= 0 ? r.cause : "enemy",
         at: Math.max(0, Math.round(Number(r.at) || 0)),
+        kills: Math.max(0, Math.round(Number(r.kills) || 0)),
       }))
       .reverse();
     const sorted = src.map((r) => r.len).sort((a, b) => a - b);

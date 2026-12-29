@@ -231,6 +231,7 @@
     goalRuns: 10,
     goalBest: 8000,
     goalMin: 20,
+    goalDayKills: 5,
     sessionGoal: true,
     stopAtGoal: false,
     goalMode: "length",

@@ -119,7 +119,7 @@ at once, and line-mode wheels count about 33 px per line.
    `spawn shield`, `hunt assist`,
    `boost guard` while the guard holds a boost back, `prey N` while moving food
    orbs are in range, `last <len> · <time> ·
-   <cause>` for the newest finished run, `danger <dist>` when the nearest enemy
+   <cause>` for the newest finished run (plus `· N kills` when it had kills), `danger <dist>` when the nearest enemy
    head is inside `warnDist`, `goal done` while the session goal is reached,
    `bg play · N` for 30 s after the last game frame pumped in a hidden tab,
    `reconnect in N.Ns` / `reconnect try N` / `reconnect failed` for auto
@@ -162,9 +162,11 @@ at once, and line-mode wheels count about 33 px per line.
    ping then players) and each `.sob-srv` button joins that server. The
    `filter servers` box (`.sob-srv-filter`, `aria-label="Filter servers"`) in
    the `.sob-srv-filter-row` searches the full active list by ip, port or
-   `#id` and shows up to 12 matches; the count line (`.sob-srv-count`) reads
-   `3 of 48 servers`, `48 servers` with no filter, or `0 of 48 servers` with
-   `no server matches` in the box. The filter text lives in `S.srvFilter` and
+   `#id` and shows up to 12 matches; the count line (`.sob-srv-count`) names
+   every match (`20 of 25 servers`), `48 servers` with no filter, or
+   `0 of 48 servers` with `no server matches` in the box. Its title reads
+   `Showing the top 12 of 20 matches` while some matches are hidden and clears
+   when every match is listed or none match. The filter text lives in `S.srvFilter` and
    stays across list refreshes. Each row
    title adds `· server #N` from the game `sid` when it is above zero. The `ip:port` input
    with `join`, `auto` and `best` buttons joins a custom server, clears the
@@ -240,10 +242,15 @@ at once, and line-mode wheels count about 33 px per line.
    `enemy` and `menu`; a `.sob-champ-line` reads `champion wins N · best X`
    (or `champion wins —`) from `sl.champ`; reset lifetime clears it.
 10. **today**: `runs`, `best` and `play` goals (`goalRuns` / `goalBest` /
-    `goalMin`) with flat bars, `reset today`, and seven `.sob-bday` columns for
+    `goalMin`) with flat bars, plus a fourth `kills` goal row in its own box
+    `.sob-goals-kills` (`data-goal="kills"`, `goalDayKills`, 1-50, default 5,
+    visible in simple mode) that counts the day kills plus the open run kills
+    and reads `3 / 5`, class `done` at the target. Both `.sob-goals` boxes
+    carry `data-kills` and `data-goal-kills`. `reset today`, and seven
+    `.sob-bday` columns for
     the last seven local days (height is runs against `goalRuns`, today has
-    `.on`); totals live in `sl.daily` and a live run counts towards best and
-    minutes. A `.sob-daykills` line under the goals reads `today kills N ·
+    `.on`); totals live in `sl.daily` and a live run counts towards best,
+    minutes and kills. A `.sob-daykills` line under the goals reads `today kills N ·
     X/min` (or `today kills 0`) with `data-kills` from the day totals plus the
     open run kills (`S.runOpen ? S.kills : 0`), so kills show before the run
     ends and are saved once on death. Each `.sob-bday` title adds `· N kills`
@@ -262,16 +269,20 @@ at once, and line-mode wheels count about 33 px per line.
     once (`length goal · 5,000 reached` / `time goal · 15 min reached` /
     `kill goal · 3 kills reached`), adds the `goal done` pill and stays
     dismissed until reset or edit. A length reset starts from the current size
-    and a kills reset starts from the current session kills. A
+    and a kills reset starts from the current session kills; `reset runs`
+    clears `S.goalKillBase` too, so the kills goal can be reached again. A
     `.sob-sgoal-hist` line reads `done N` (or `done N · last length 2,000 ·
     14:05`, `last time 15 min`, `last kills 3`) from `sl.goalhist`; each arm
     counts once and `data-goal-done` repeats the count.
-12. **run history**: last ten finished runs (length, cause, duration and local
-    time) from `sl.runs`, `clear history` and `export csv` (downloads
+12. **run history**: last ten finished runs (length, cause, duration, local
+    time and kills) from `sl.runs` (`{ len, peak, ms, cause, at, kills }`;
+    old runs read as zero), `clear history` and `export csv` (downloads
     `slither-runs-<yyyymmdd>.csv` with `cause,at,len,peak,ms`, ISO-8601 time,
-    `exported` or `no export` in the footer). Above the rows, `.sob-runbars`
+    `exported` or `no export` in the footer; the CSV keeps its five columns).
+    A history row adds `· N kills` when the run had kills. Above the rows, `.sob-runbars`
     draws the last ten runs oldest to newest as `.sob-rbar` bars (`data-cause`,
-    `data-len`, `data-best`, `.best`, cause colour, range tooltip) and
+    `data-len`, `data-best`, `data-kills`, `.best`, cause colour, range tooltip
+    with `· N kills` when above zero) and
     `.sob-runline` reads `last N · longest X · median Y`; an empty log says
     `no runs yet`. The `.sob-filters` row has
     `.sob-filter` buttons `all`, `wall`, `enemy`, `menu` with
@@ -290,7 +301,7 @@ at once, and line-mode wheels count about 33 px per line.
     `health good/fair/poor/waiting · jitter N ms · ping N probes` line and
     `reset health`.
 15. **steer trace** (`.sob-trace`, `steer trace`): the last planner decision with `margin`, `danger`, `scored` (`N/total`), `reward`, a `why <reason> · <turn> · N rejected` line and a `recent N · reason count ...` mix, plus **reset trace** in the section header. It exposes `data-reason`, `data-deg`, `data-scored` and `data-rejected`; an empty trace shows `why —` / `recent —`. Reasons stay lowercase and bounded; junk sanitizes to `cruise` or empty.
-15b. **weekly recap** (`.sob-week`, `weekly recap`): `days` (`n/7`), `runs`, `best day`, `streak` (with `best N`), the `week N/7 days · N runs · avg N/day · best N (MM-DD) · streak N (best N)` line, a `.sob-week-kills` line (`weekKills`: `week kills N · X/min` or `week kills 0`, `data-kills` on the line and on `.sob-week`) and `copy recap`; the numbers come from the saved daily totals of the last seven local days. `weekRecap` adds a `kills` sum and the one-line recap text stays the same. `lastDays` rows keep `kills` and the last 14 days bar titles add `· N kills` when above zero.
+15b. **weekly recap** (`.sob-week`, `weekly recap`): `days` (`n/7`), `runs`, `best day`, `streak` (with `best N`), the `week N/7 days · N runs · avg N/day · best N (MM-DD) · streak N (best N)` line, a `.sob-week-kills` line (`weekKills`: `week kills N · X/min` or `week kills 0`, `data-kills` on the line and on `.sob-week`) and `copy recap`; the numbers come from the saved daily totals of the last seven local days plus the open run kills and time (`S.runOpen ? S.kills : 0`, `now() - S.runStartAt`), so the line moves during a run and never counts a kill twice after death. `weekRecap` adds a `kills` sum and the one-line recap text stays the same. `lastDays` rows keep `kills`; the last 14 days bar for today adds the open run kills to `data-kills` and its title, and other bar titles add `· N kills` when above zero.
     The chip under it (`.sob-week-delta`, `weekDelta`) compares the current seven days with the seven before: `vs last week · runs +2 (+50%) · time +4m 10s · best 72 → 98` (the time delta is signed `+45s`/`-1m 5s`/`0s`, best stays `best 72` when equal), `↑`/`↓`/`→`, classes `up`/`down`/`flat`, data `data-diff`, `data-pct`, `data-now`, `data-before`, `data-diff-ms`, `data-best-now`, `data-best-before`, and `vs last week — no earlier week yet` without an earlier week.
 16. **tuning**: sliders `careful`, `look ahead`, `wake wait` (`human.respawnMax` / `human.respawnMin`, 0.4-1.8 s, step 0.1, default 1.8 s), `turn cost`, `clearance`
     (`padExtra`, 0-240 px), `zoom` (0.50x-1.50x, relative to the game zoom),
@@ -300,7 +311,7 @@ at once, and line-mode wheels count about 33 px per line.
     `boost duty` (`boostDuty`, 5-100%), `boost min size` (`boostMinSize`,
     0-2000), `cue volume` (`soundVol`, 0-100%), `danger distance`
     (`warnDist`, 100-600 px),
-    `daily runs`, `daily best`, `daily minutes`, `daily budget` (`sl.sess` cap, 0-240 min, step 1, `auto` at 0 picks a random 55-140 min; any other value is today's play limit); section **kill**:
+    `daily runs`, `daily best`, `daily minutes`, `daily kills` (`goalDayKills`, 1-50, step 1, default 5; title `Kills today that fill the daily kills goal bar`), `daily budget` (`sl.sess` cap, 0-240 min, step 1, `auto` at 0 picks a random 55-140 min; any other value is today's play limit); section **kill**:
     `circle prey`, `kill weight`, `hotspot`.
 17. **config** (`.sob-io`): `export` writes the live settings as pretty JSON into
     the textarea (and tries the clipboard); `import` loads the JSON in the box
@@ -402,7 +413,7 @@ at once, and line-mode wheels count about 33 px per line.
 | `sound` / `soundVol` | `false` / `0.5` | sound cues for death, kill, goal, champion, reconnect and closing danger; volume 0-1 (slider 0-100%) |
 | `padExtra` | `26` | extra clearance pad around the head (0-240 px, the `clearance` slider); the turn radius still wins when larger |
 | `warnAlert` / `warnDist` | `true` / `300` | HUD/radar/diagnostics danger alert for the nearest enemy head; distance slider 100-600 px; closing means the gap shrinks faster than 20 px/s |
-| `goalRuns` / `goalBest` / `goalMin` | `10` / `8000` / `20` | daily goals for runs, best length and play minutes shown in the today card |
+| `goalRuns` / `goalBest` / `goalMin` / `goalDayKills` | `10` / `8000` / `20` / `5` | daily goals for runs, best length, play minutes and kills shown in the today card (`goalDayKills` 1-50, slider `daily kills`) |
 | `sessionGoal` / `goalMode` / `goalLen` / `goalTimeMin` / `goalKills` | `true` / `length` / `5000` / `15` / `3` | one-shot page-session goal by length (500-100000), time (1-240 min) or kills (1-50) with alert and reset |
 | `stopAtGoal` | `false` | stop the autopilot once when the session goal is reached (`GOAL` halt, state tag `halted`, loop line `fullauto: stopped: goal · loop N`); start resumes and reset goal arms it again |
 | `stopChampion` | `false` | stop the autopilot on the champion screen instead of pressing Save Message (`CHAMP` halt, state tag, loop line and tab title `champion`); only `true` turns it on |
@@ -418,7 +429,7 @@ at once, and line-mode wheels count about 33 px per line.
 |---|---|
 | `sl.ui` | settings object above |
 | `sl.sess` | `{ d: yyyymmdd, ms, cap }` daily play budget; the `daily budget` slider sets `cap` in ms (0 = auto picks a random 55-140 min) |
-| `sl.runs` | array of up to 10 `{ len, peak, ms, cause, at }`; cause is `wall`, `enemy` or `menu` |
+| `sl.runs` | array of up to 10 `{ len, peak, ms, cause, at, kills }`; cause is `wall`, `enemy` or `menu`; `kills` is the run kill count (old runs read as zero) |
 | `sl.life` | `{ runs, best, ms, kills, causes: { wall, enemy, menu } }` totals across page loads |
 | `sl.champ` | `{ wins, best }` champion screens seen and the best champion score across page loads; junk reads as zero; reset lifetime clears it |
 | `sl.daily` | `{ days: { "YYYY-MM-DD": { runs, best, ms, last, kills } } }` last 60 local days kept (the strip shows 14) for the today card, the fourteen-day strip and the best streak; `last` is the newest run of that day (absent on old days) and `kills` adds up the run kills of that day (absent when no run had kills) |
@@ -441,7 +452,7 @@ run switch.
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 529 unit tests
+npm run check          # syntax, version sync, 537 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 
@@ -495,7 +506,11 @@ the minimap skips the death zone crosses while the last death spot still draws.
 The unit suite also checks the champion start fix (`S.champContinue`), live
 today kills without double count, the week kills line, the last 14 days and day
 bar kills titles, and the server refresh while a forced server is set with the
-full 1000 server count.
+full 1000 server count. It also checks the daily kills goal row and slider
+(`goalDayKills`, clamp, import and reset), live week kills and last 14 days
+kills with the open run, saved run kills in history, bars, records and the
+last pill (CSV unchanged), the HUD length delta clear fix, the reset runs
+`goalKillBase` fix and the server filter count with the 12-row cap.
 `--shots` writes 1920, 1440, 1366, 1280, 1024 and 390 renders plus the play,
 stats, tune and config tabs, a zoom + server pill frame, a server + skin frame,
 a saved server frame, a cosmetic frame, a background frame, a leaderboard

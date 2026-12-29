@@ -26,7 +26,7 @@
       S.pace = { len: len, ms: ms, pts: pts };
       writePace(S.pace);
     }
-    S.runsLog.unshift({ len: len, peak: len, ms: ms, cause: why, at: Date.now() });
+    S.runsLog.unshift({ len: len, peak: len, ms: ms, cause: why, at: Date.now(), kills: Math.max(0, Math.round(Number(S.kills) || 0)) });
     if (S.runsLog.length > 10) S.runsLog.length = 10;
     writeRuns();
     recordDaily(len, ms, why, Date.now());

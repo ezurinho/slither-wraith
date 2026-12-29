@@ -223,7 +223,7 @@
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });
-    [sWarn, sGoalRuns, sGoalBest, sGoalMin].forEach(function (s) {
+    [sWarn, sGoalRuns, sGoalBest, sGoalMin, sGoalDayKills].forEach(function (s) {
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });

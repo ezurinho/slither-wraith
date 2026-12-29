@@ -44,7 +44,9 @@ Do not open a public issue for a vulnerability.
   saves nothing, reads no game value and sends no network request.
 - The server filter box (`filter servers`) only reads the game's own
   `window.sos` list that the server card already shows and keeps the text in
-  memory (`S.srvFilter`); it saves nothing and sends no network request.
+  memory (`S.srvFilter`); it saves nothing and sends no network request. Its
+  count line and title (`Showing the top 12 of N matches`) are built from the
+  same local list.
 - The `load file` button opens a hidden local file input and reads one JSON
   file into the config box. A backup file arms the restore button; a config
   file waits for `import`. Nothing is uploaded and no file is written.
@@ -58,8 +60,14 @@ Do not open a public issue for a vulnerability.
   touches no game value.
 - The `today kills` line reads the script's own `sl.daily` totals plus the
   open run kill counter (`S.kills`); `kills` is added from the script's own
-  kill counter and nothing is uploaded. The `week kills` line and the day bar
-  and last 14 days titles read the same local `sl.daily` totals.
+  kill counter and nothing is uploaded. The daily kills goal
+  (`goalDayKills`, saved in `sl.ui`) and its `kills` row read the same local
+  day total plus the open run kills. The `week kills` line and the day bar
+  and last 14 days titles read the same local `sl.daily` totals plus the open
+  run kills and time. Each saved run keeps its per-run `kills` count in
+  `sl.runs` (old runs read as zero); the history rows, run bars, records
+  titles and the `last` pill show it, and the CSV export keeps its five
+  columns. Nothing leaves the page.
 - The game view filter only sets a CSS `filter` on the game canvas element
   (`window.mc` or the first canvas). It reads no page data, saves only the
   filter name in `sl.ui` and sends no network request.
@@ -133,6 +141,9 @@ Do not open a public issue for a vulnerability.
   only.
 - The `kills` goal mode (`goalKills`, saved in `sl.ui`) counts kills from the
   game `slither.kill_count` value since the last reset and sends nothing.
+  `reset runs` clears the local `S.goalKillBase` too, so the goal can be
+  reached again. The HUD length delta is local display state and clears when a
+  new run has fewer than four samples.
 - The `close warning` row (`closeWarn`, saved in `sl.ui`) only adds a browser
   `beforeunload` prompt while the bot is on and a race is open. It sends no
   network request and writes nothing.

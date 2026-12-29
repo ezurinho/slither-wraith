@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.73.0 - 2026-12-29
+
+- **Daily kills goal.** New `daily kills` slider in tuning (`goalDayKills`, 1-50, default 5) and a fourth goal row `kills` in its own box under the three daily goals (`.sob-goals-kills`, `data-goal="kills"`). The bar counts the day kills plus the open run kills (`S.runOpen ? S.kills : 0`), shows `3 / 5` and turns `done` at the target; the goals boxes carry `data-kills` and `data-goal-kills`. The row is visible in simple mode and saved in `sl.ui`.
+- **Live week kills and last 14 days kills.** The weekly recap card adds the open run kills and time to the saved week, so the `week kills N · X/min` line moves while a run is open and never double counts after death. The last 14 days bar for today adds the open run kills to `data-kills` and its title.
+- **Kills in run history.** Each saved run in `sl.runs` keeps `kills` (`finishRun`); old runs read as zero. History rows add `· N kills`, the run timeline bars add `data-kills` and `· N kills` in the title, the records bars add `· N kills`, and the diagnostics `last` pill adds `· N kills`. The CSV keeps its five columns.
+- **Server filter count.** With a filter the count line names every match (`20 of 25 servers`) while the box still lists the top 12, with a title `Showing the top 12 of 20 matches`. A new matching server refreshes the count. The empty box clears the title.
+- **Fixes.** The HUD length delta clears when a new run has fewer than four samples instead of keeping the old delta. `reset runs` now clears `S.goalKillBase` too, so the kills session goal can be reached again.
+- Research note `docs/research/round-6.73.0.md` lists the sources. The live page and game script were not re-fetched this round (the web fetch limit was reached); the note reuses the sources from round 6.72.0.
+- Tests: `tests/features673.test.js` (8 checks); 537 unit tests. Version bumped to 6.73.0 everywhere; script, meta and SHA256SUMS.txt rebuilt.
+
 ## 6.72.0 - 2026-12-28
 
 - **Champion start fix.** Pressing Start after a `stop at champion` halt no longer stops again on the same champion screen. New `S.champContinue` flag: Start sets it when the champion screen is open, so the bot presses Save Message and keeps going; leaving the screen or a new champion screen clears it, so the next win still stops.

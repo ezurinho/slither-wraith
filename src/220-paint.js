@@ -37,7 +37,9 @@
         bar.setAttribute("data-len", String(r.len));
         bar.setAttribute("data-best", String(r.best));
         const when = r.at ? new Date(r.at).toTimeString().slice(0, 5) : "--:--";
-        bar.title = commas(r.len) + " \u00b7 " + r.cause + " \u00b7 " + clock(r.ms) + " \u00b7 " + when;
+        const runKills = Math.max(0, Math.round(Number(r.kills) || 0));
+        bar.title = commas(r.len) + " \u00b7 " + r.cause + " \u00b7 " + clock(r.ms) + " \u00b7 " + when + (runKills > 0 ? " \u00b7 " + runKills + " kills" : "");
+        bar.setAttribute("data-kills", String(runKills));
         bar.setAttribute("aria-label", "run " + commas(r.len) + " by " + r.cause);
         const fill = node("em", "");
         fill.style.height = r.pct + "%";
@@ -61,7 +63,8 @@
       row.appendChild(node("b", "", commas(r.len)));
       row.appendChild(node("span", "", r.cause));
       const when = r.at ? new Date(r.at).toTimeString().slice(0, 5) : "--:--";
-      row.appendChild(node("em", "", clock(r.ms) + " \u00b7 " + when));
+      const rowKills = Math.max(0, Math.round(Number(r.kills) || 0));
+      row.appendChild(node("em", "", clock(r.ms) + " \u00b7 " + when + (rowKills > 0 ? " \u00b7 " + rowKills + " kills" : "")));
       histBox.appendChild(row);
     }
   }
@@ -103,7 +106,8 @@
       col.appendChild(bar);
       const recIdx = runs.length - 1 - i;
       const isRec = rec.runs.some((x) => x.index === recIdx);
-      col.title = "run " + (runs.length - i) + " \u00b7 " + commas(len) + (isRec ? " \u00b7 record" : "");
+      const recKills = Math.max(0, Math.round(Number(r.kills) || 0));
+      col.title = "run " + (runs.length - i) + " \u00b7 " + commas(len) + (recKills > 0 ? " \u00b7 " + recKills + " kills" : "") + (isRec ? " \u00b7 record" : "");
       if (isRec) col.className += " rec";
       recBars.appendChild(col);
       painted += 1;
@@ -113,7 +117,9 @@
 
   function paintLast14() {
     if (!last14Strip) return;
-    const rows = lastDays(S.daily, dayStamp(Date.now()), 14);
+    const todayKey = dayStamp(Date.now());
+    const openKills = S.runOpen ? Math.max(0, Math.round(Number(S.kills) || 0)) : 0;
+    const rows = lastDays(S.daily, todayKey, 14);
     const line = lastDaysLine(rows);
     if (last14Line && last14Line.textContent !== line) last14Line.textContent = line;
     const top = rows.reduce(function (m, r) { return Math.max(m, r && r.best ? r.best : 0); }, 0);
@@ -126,11 +132,12 @@
       const h = top > 0 && r.best > 0 ? Math.max(8, Math.round(clamp(r.best / top, 0, 1) * 100)) : 0;
       bar.style.height = h + "%";
       cell.appendChild(bar);
-      cell.title = r.key + " \u00b7 " + (r.runs ? r.runs + " run" + (r.runs === 1 ? "" : "s") + " \u00b7 best " + commas(r.best) + (r.last != null ? " \u00b7 last " + commas(r.last) : "") : "no runs") + (r.kills > 0 ? " \u00b7 " + r.kills + " kills" : "");
+      const kills = Math.max(0, Math.round(Number(r.kills) || 0)) + (r.key === todayKey ? openKills : 0);
+      cell.title = r.key + " \u00b7 " + (r.runs ? r.runs + " run" + (r.runs === 1 ? "" : "s") + " \u00b7 best " + commas(r.best) + (r.last != null ? " \u00b7 last " + commas(r.last) : "") : "no runs") + (kills > 0 ? " \u00b7 " + kills + " kills" : "");
       cell.setAttribute("data-key", r.key);
       cell.setAttribute("data-runs", String(r.runs));
       cell.setAttribute("data-best", String(r.best));
-      cell.setAttribute("data-kills", String(r.kills));
+      cell.setAttribute("data-kills", String(kills));
       last14Strip.appendChild(cell);
     }
     if (last14Strip.setAttribute) {
@@ -146,8 +153,10 @@
     weekBest.textContent = recap.bestLen > 0 ? commas(recap.bestLen) : "\u2014";
     weekStreak.textContent = String(recap.streak) + (recap.bestStreak > recap.streak ? " (best " + recap.bestStreak + ")" : "");
     weekLine.textContent = weekRecapLine(recap);
-    const weekKillsN = Math.max(0, Math.round(Number(recap.kills) || 0));
-    const weekKpm = kpm(weekKillsN, recap.ms);
+    const openKills = S.runOpen ? Math.max(0, Math.round(Number(S.kills) || 0)) : 0;
+    const openMs = S.runOpen ? Math.max(0, now() - S.runStartAt) : 0;
+    const weekKillsN = Math.max(0, Math.round(Number(recap.kills) || 0)) + openKills;
+    const weekKpm = kpm(weekKillsN, recap.ms + openMs);
     weekKills.textContent = weekKillsN > 0 ? "week kills " + weekKillsN + (weekKpm > 0 ? " \u00b7 " + fmtKpm(weekKpm) + "/min" : "") : "week kills 0";
     weekKills.setAttribute("data-kills", String(weekKillsN));
     weekBox.setAttribute("data-kills", String(weekKillsN));
@@ -706,6 +715,12 @@
     const dayKpm = kpm(dayKillsN, liveMs);
     dayKills.textContent = dayKillsN > 0 ? "today kills " + dayKillsN + (dayKpm > 0 ? " \u00b7 " + fmtKpm(dayKpm) + "/min" : "") : "today kills 0";
     dayKills.setAttribute("data-kills", String(dayKillsN));
+    const goalKillsN = Math.max(1, Math.round(Number(CFG.goalDayKills) || 5));
+    setGoal(goalKillsRow, dayKillsN, goalKillsN, dayKillsN + " / " + goalKillsN);
+    goalsBox.setAttribute("data-kills", String(dayKillsN));
+    goalsBox.setAttribute("data-goal-kills", String(goalKillsN));
+    goalKillsBox.setAttribute("data-kills", String(dayKillsN));
+    goalKillsBox.setAttribute("data-goal-kills", String(goalKillsN));
     const days = recentDays(7);
     const names = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
     for (let i = 0; i < dayCols.length; i += 1) {
@@ -966,6 +981,9 @@
       const delta = Math.round(S.size - old);
       hDelta.textContent = (delta >= 0 ? "+" : "") + commas(delta);
       hDelta.className = "sob-delta" + (delta < 0 ? " neg" : "");
+    } else if (hDelta.textContent) {
+      hDelta.textContent = "";
+      hDelta.className = "sob-delta";
     }
 
     runCount.textContent = String(S.runs);
@@ -1052,7 +1070,8 @@
     paintRecords();
     const lastRec = S.runsLog[0];
     if (lastRec) {
-      dLast.textContent = "last " + commas(lastRec.len) + " \u00b7 " + clock(lastRec.ms) + " \u00b7 " + lastRec.cause;
+      const lastKills = Math.max(0, Math.round(Number(lastRec.kills) || 0));
+      dLast.textContent = "last " + commas(lastRec.len) + " \u00b7 " + clock(lastRec.ms) + " \u00b7 " + lastRec.cause + (lastKills > 0 ? " \u00b7 " + lastKills + " kills" : "");
       dLast.className = lastRec.cause === "wall" ? "bad" : "ok";
       dLast.style.display = "";
     } else {

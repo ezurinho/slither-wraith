@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.72.0
+// @version      6.73.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.72.0";
+  const VERSION = "6.73.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -282,6 +282,7 @@
     goalRuns: 10,
     goalBest: 8000,
     goalMin: 20,
+    goalDayKills: 5,
     sessionGoal: true,
     stopAtGoal: false,
     goalMode: "length",
@@ -667,6 +668,7 @@
           ms: Math.max(0, Math.round(Number(r.ms) || 0)),
           cause: CAUSES.indexOf(r.cause) >= 0 ? r.cause : "enemy",
           at: Math.min(maxAt, Math.max(0, Math.round(Number(r.at) || 0))),
+          kills: Math.max(0, Math.round(Number(r.kills) || 0)),
         }));
     } catch (e) {
       return [];
@@ -1053,6 +1055,7 @@
         ms: Math.max(0, Math.round(Number(r.ms) || 0)),
         cause: CAUSES.indexOf(r.cause) >= 0 ? r.cause : "enemy",
         at: Math.max(0, Math.round(Number(r.at) || 0)),
+        kills: Math.max(0, Math.round(Number(r.kills) || 0)),
       }))
       .reverse();
     const sorted = src.map((r) => r.len).sort((a, b) => a - b);
@@ -1683,9 +1686,11 @@
     num("goalRuns", 1, 50);
     num("goalBest", 1000, 100000);
     num("goalMin", 5, 240);
+    num("goalDayKills", 1, 50);
     c.goalRuns = Math.round(c.goalRuns);
     c.goalBest = Math.round(c.goalBest / 100) * 100;
     c.goalMin = Math.round(c.goalMin);
+    c.goalDayKills = Math.round(c.goalDayKills);
     num("goalLen", 500, 100000);
     num("goalTimeMin", 1, 240);
     num("goalKills", 1, 50);
@@ -6403,8 +6408,9 @@
     srvAt = t;
     const all = serverList(window, 1000, CFG.serverSortPlayers === true);
     const q = String(S.srvFilter || "").trim().toLowerCase();
-    const list = q ? all.filter(function (s) { return serverMatch(s, q); }).slice(0, 12) : all.slice(0, 4);
-    const sig = q + "|" + all.length + "|" + list.map(function (s) { return s.label + ":" + s.ptm + ":" + s.ac + ":" + s.sid; }).join("|");
+    const matches = q ? all.filter(function (s) { return serverMatch(s, q); }) : all;
+    const list = q ? matches.slice(0, 12) : all.slice(0, 4);
+    const sig = q + "|" + all.length + "|" + matches.length + "|" + list.map(function (s) { return s.label + ":" + s.ptm + ":" + s.ac + ":" + s.sid; }).join("|");
     if (!force && sig === srvSig) return;
     srvSig = sig;
     if (typeof serverBox.replaceChildren === "function") serverBox.replaceChildren();
@@ -6416,18 +6422,23 @@
       const has = window.sos && window.sos.length;
       serverBox.appendChild(node("div", "sob-srv-now", has ? "no servers" : "server list loading"));
       serverCount.textContent = "";
+      serverCount.title = "";
       refreshSavedServers();
       return;
     }
     if (!list.length) {
       serverBox.appendChild(node("div", "sob-srv-now", "no server matches"));
       serverCount.textContent = "0 of " + all.length + " servers";
+      serverCount.title = "";
       refreshSavedServers();
       return;
     }
     serverCount.textContent = q
-      ? list.length + " of " + all.length + " servers"
+      ? matches.length + " of " + all.length + " servers"
       : all.length + (all.length === 1 ? " server" : " servers");
+    serverCount.title = q && matches.length > list.length
+      ? "Showing the top " + list.length + " of " + matches.length + " matches"
+      : "";
     list.forEach(function (s) {
       const b = node("button", "sob-srv");
       b.type = "button";
@@ -6637,6 +6648,7 @@
     S.bestRun = 0;
     S.lastRunMs = 0;
     S.killSession = 0;
+    S.goalKillBase = 0;
     paint();
     flashSaved();
   });
@@ -6878,7 +6890,7 @@
   dayReset.title = "Clear today's runs, best and play time from the daily card";
   daySec.appendChild(dayReset);
   const goalsBox = node("div", "sob-goals");
-  function goalRow(name) {
+  function goalRow(name, parent) {
     const el = node("div", "sob-goal");
     el.setAttribute("data-goal", name);
     const label = node("i", "", name);
@@ -6889,12 +6901,17 @@
     el.appendChild(label);
     el.appendChild(track);
     el.appendChild(value);
-    goalsBox.appendChild(el);
+    (parent || goalsBox).appendChild(el);
     return { el: el, value: value, fill: fill };
   }
   const goalRunsRow = goalRow("runs");
   const goalBestRow = goalRow("best");
   const goalMinRow = goalRow("play");
+  // Daily kills goal: its own small box under the three goal rows, so the
+  // pinned three-row goals box keeps its shape.
+  const goalKillsBox = node("div", "sob-goals sob-goals-kills");
+  goalKillsBox.title = "Daily kills goal: kills today against the daily kills slider";
+  const goalKillsRow = goalRow("kills", goalKillsBox);
   const dayKills = node("div", "sob-daykills", "today kills 0");
   dayKills.title = "Kills today and kills per minute of play today";
   const dayBars = node("div", "sob-bars");
@@ -7049,6 +7066,8 @@
   const sGoalRuns = slider("daily runs", 1, 50, 1, () => CFG.goalRuns, (v) => (CFG.goalRuns = v), (v) => String(Math.round(v)));
   const sGoalBest = slider("daily best", 1000, 100000, 1000, () => CFG.goalBest, (v) => (CFG.goalBest = v), (v) => commas(v));
   const sGoalMin = slider("daily minutes", 5, 240, 5, () => CFG.goalMin, (v) => (CFG.goalMin = v), (v) => Math.round(v) + "m");
+  const sGoalDayKills = slider("daily kills", 1, 50, 1, () => CFG.goalDayKills, (v) => (CFG.goalDayKills = Math.round(v)), (v) => String(Math.round(v)));
+  sGoalDayKills.title = "Kills today that fill the daily kills goal bar";
   const sDayBudget = slider("daily budget", 0, 240, 1, () => dailyBudgetMin(), (v) => setDailyBudget(v), (v) => (v > 0 ? Math.round(v) + "m" : "auto"));
   sDayBudget.title = "Play time limit for today in minutes; the bot stops when it runs out. Auto picks a random limit between 55 and 140 minutes";
 
@@ -7482,6 +7501,7 @@
   body.appendChild(lbLine);
   body.appendChild(daySec);
   body.appendChild(goalsBox);
+  body.appendChild(goalKillsBox);
   body.appendChild(dayKills);
   body.appendChild(dayBars);
   body.appendChild(histSec);
@@ -7528,6 +7548,7 @@
   body.appendChild(sGoalRuns);
   body.appendChild(sGoalBest);
   body.appendChild(sGoalMin);
+  body.appendChild(sGoalDayKills);
   body.appendChild(sDayBudget);
   body.appendChild(killSec);
   body.appendChild(rCircle);
@@ -7558,8 +7579,8 @@
   // have no tag, so they stay on every tab.
   const TAB_OF = {
     play: [playSec, subBoost, rBoost, rBoostGuard, rFarmBoost, subHunt, rHunt, rHuntAssist, rValue, rMoving, subLoop, rFull, sLoopCap, rJoin, sJoinWait, rTilt, sTiltMax, rRestart, rReconnect, rChampion, rChampionMsg, rStopChamp, rBg, rAwake, subSafe, rEdge, rLag, rLow, rAutoLow, rNet, rStuck, rCluster, rShield, rWarn, rSessGoal, rStopGoal, subHud, rHud, rRadar, rMinimap, rStats, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rCloseWarn, subServer, serverNow, serverFilterRow, serverBox, serverRow, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, subSkin, skinNow, skinBtns, skinSetRow, rSkin, subCosmetic, cosmeticNow, cosmeticBtns, rCosmetic, subBg, bgNow, bgBtns, bgPickRow, filterNow, filterBtns, rDeathZones],
-    stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, runBudget, sessCard, lbSec, lbBox, lbLine, daySec, goalsBox, dayKills, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekKills, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
-    tune: [tuneSec, sCaution, sLook, sWakeWait, sTurn, sClear, sZoom, sUiScale, sMinimapSize, sRadarRange, rWheel, rSmooth, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, sDayBudget, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
+    stats: [runSec, runBox, runRate, runSurvive, runKpm, runBoost, runLoop, runFps, runTilt, runPace, runBudget, sessCard, lbSec, lbBox, lbLine, daySec, goalsBox, goalKillsBox, dayKills, dayBars, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, weekSec, weekBox, weekLine, weekKills, weekDeltaChip, recSec, recBox, recLine, recBars, last14Strip, last14Line, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox],
+    tune: [tuneSec, sCaution, sLook, sWakeWait, sTurn, sClear, sZoom, sUiScale, sMinimapSize, sRadarRange, rWheel, rSmooth, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, sGoalDayKills, sDayBudget, killSec, rCircle, sKill, sHot, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine],
     config: [cfgSec, cfgIo, nameSec, nameRow, nameNow, keysSec, keysBox, keysLine, resetBtn, resetPanel],
   };
   Object.keys(TAB_OF).forEach(function (id) {
@@ -7571,7 +7592,7 @@
   // Simple mode keeps the essentials (start/stop, presets, diagnostics, session,
   // today goals, weekly recap and the footer). Everything else is marked
   // data-adv and hidden by CSS while the panel is in simple mode.
-  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, subBg, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rMoving, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rCloseWarn, rStats, rHud, rJoin, sJoinWait, rRestart, rChampionMsg, rRadar, rMinimap, rWarn, rSessGoal, rStopGoal, rEdge, rLag, rLow, rAutoLow, rStuck, rCluster, rShield, serverNow, serverFilterRow, serverFilter, serverCount, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverCopy, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, rCosmetic, bgNow, bgBtns, bgBtnMap.game, bgBtnMap.black, bgBtnMap.slate, bgBtnMap.navy, bgBtnMap.moss, bgPickRow, bgPick, filterNow, filterBtns, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sWakeWait, sTurn, sClear, sZoom, sUiScale, sMinimapSize, sRadarRange, rWheel, rSmooth, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, sDayBudget, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameNow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn, resetPanel].forEach(function (el) {
+  [tabs, assistBtn, playSec, subBoost, subHunt, subLoop, subSafe, subHud, subServer, subSkin, subCosmetic, subBg, rBoost, rBoostGuard, rFarmBoost, rHunt, rHuntAssist, rValue, rMoving, rSound, rBreaks, rShot, rShotKill, rShotBest, rShotChampion, rShotGoal, rTabTitle, rCloseWarn, rStats, rHud, rJoin, sJoinWait, rRestart, rChampionMsg, rRadar, rMinimap, rWarn, rSessGoal, rStopGoal, rEdge, rLag, rLow, rAutoLow, rStuck, rCluster, rShield, serverNow, serverFilterRow, serverFilter, serverCount, serverBox, serverRow, serverInput, serverJoin, serverAuto, serverBest, serverSave, serverClearSaved, serverRefresh, serverCopy, serverSavedRow, serverSavedBox, rBestJoin, rSortPlayers, skinNow, skinPrevBtn, skinNextBtn, skinBtns, skinInput, skinSetBtn, skinSetRow, rSkin, cosmeticNow, cosmeticPrevBtn, cosmeticNextBtn, cosmeticNoneBtn, cosmeticBtns, rCosmetic, bgNow, bgBtns, bgBtnMap.game, bgBtnMap.black, bgBtnMap.slate, bgBtnMap.navy, bgBtnMap.moss, bgPickRow, bgPick, filterNow, filterBtns, lbSec, lbBox, lbLine, lifeSec, lifeBox, lifeCauses, sessGoalSec, sessGoalBox, histSec, histBars, histLine, histFilters, histBox, insSec, insBox, insFocus, recSec, recBox, recLine, recBars, healthSec, healthReset, healthBox, healthLine, traceSec, traceBox, traceWhy, traceMixLine, tuneSec, sCaution, sLook, sWakeWait, sTurn, sClear, sZoom, sUiScale, sMinimapSize, sRadarRange, rWheel, rSmooth, sBoostGap, sBoostDuty, sBoostMin, sSoundVol, sWarn, sGoalRuns, sGoalBest, sGoalMin, sGoalDayKills, sDayBudget, killSec, rCircle, sKill, sHot, cfgSec, cfgIo, nameSec, nameRow, nameNow, nameInput, nameSet, nameClear, keysSec, keysBox, keysLine, resetBtn, resetPanel].forEach(function (el) {
     if (el && typeof el.setAttribute === "function") el.setAttribute("data-adv", "1");
   });
 
@@ -7880,7 +7901,7 @@
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });
-    [sWarn, sGoalRuns, sGoalBest, sGoalMin].forEach(function (s) {
+    [sWarn, sGoalRuns, sGoalBest, sGoalMin, sGoalDayKills].forEach(function (s) {
       s._input.value = String(s._get());
       s._val.textContent = s._fmt(s._get());
     });
@@ -8091,7 +8112,9 @@
         bar.setAttribute("data-len", String(r.len));
         bar.setAttribute("data-best", String(r.best));
         const when = r.at ? new Date(r.at).toTimeString().slice(0, 5) : "--:--";
-        bar.title = commas(r.len) + " \u00b7 " + r.cause + " \u00b7 " + clock(r.ms) + " \u00b7 " + when;
+        const runKills = Math.max(0, Math.round(Number(r.kills) || 0));
+        bar.title = commas(r.len) + " \u00b7 " + r.cause + " \u00b7 " + clock(r.ms) + " \u00b7 " + when + (runKills > 0 ? " \u00b7 " + runKills + " kills" : "");
+        bar.setAttribute("data-kills", String(runKills));
         bar.setAttribute("aria-label", "run " + commas(r.len) + " by " + r.cause);
         const fill = node("em", "");
         fill.style.height = r.pct + "%";
@@ -8115,7 +8138,8 @@
       row.appendChild(node("b", "", commas(r.len)));
       row.appendChild(node("span", "", r.cause));
       const when = r.at ? new Date(r.at).toTimeString().slice(0, 5) : "--:--";
-      row.appendChild(node("em", "", clock(r.ms) + " \u00b7 " + when));
+      const rowKills = Math.max(0, Math.round(Number(r.kills) || 0));
+      row.appendChild(node("em", "", clock(r.ms) + " \u00b7 " + when + (rowKills > 0 ? " \u00b7 " + rowKills + " kills" : "")));
       histBox.appendChild(row);
     }
   }
@@ -8157,7 +8181,8 @@
       col.appendChild(bar);
       const recIdx = runs.length - 1 - i;
       const isRec = rec.runs.some((x) => x.index === recIdx);
-      col.title = "run " + (runs.length - i) + " \u00b7 " + commas(len) + (isRec ? " \u00b7 record" : "");
+      const recKills = Math.max(0, Math.round(Number(r.kills) || 0));
+      col.title = "run " + (runs.length - i) + " \u00b7 " + commas(len) + (recKills > 0 ? " \u00b7 " + recKills + " kills" : "") + (isRec ? " \u00b7 record" : "");
       if (isRec) col.className += " rec";
       recBars.appendChild(col);
       painted += 1;
@@ -8167,7 +8192,9 @@
 
   function paintLast14() {
     if (!last14Strip) return;
-    const rows = lastDays(S.daily, dayStamp(Date.now()), 14);
+    const todayKey = dayStamp(Date.now());
+    const openKills = S.runOpen ? Math.max(0, Math.round(Number(S.kills) || 0)) : 0;
+    const rows = lastDays(S.daily, todayKey, 14);
     const line = lastDaysLine(rows);
     if (last14Line && last14Line.textContent !== line) last14Line.textContent = line;
     const top = rows.reduce(function (m, r) { return Math.max(m, r && r.best ? r.best : 0); }, 0);
@@ -8180,11 +8207,12 @@
       const h = top > 0 && r.best > 0 ? Math.max(8, Math.round(clamp(r.best / top, 0, 1) * 100)) : 0;
       bar.style.height = h + "%";
       cell.appendChild(bar);
-      cell.title = r.key + " \u00b7 " + (r.runs ? r.runs + " run" + (r.runs === 1 ? "" : "s") + " \u00b7 best " + commas(r.best) + (r.last != null ? " \u00b7 last " + commas(r.last) : "") : "no runs") + (r.kills > 0 ? " \u00b7 " + r.kills + " kills" : "");
+      const kills = Math.max(0, Math.round(Number(r.kills) || 0)) + (r.key === todayKey ? openKills : 0);
+      cell.title = r.key + " \u00b7 " + (r.runs ? r.runs + " run" + (r.runs === 1 ? "" : "s") + " \u00b7 best " + commas(r.best) + (r.last != null ? " \u00b7 last " + commas(r.last) : "") : "no runs") + (kills > 0 ? " \u00b7 " + kills + " kills" : "");
       cell.setAttribute("data-key", r.key);
       cell.setAttribute("data-runs", String(r.runs));
       cell.setAttribute("data-best", String(r.best));
-      cell.setAttribute("data-kills", String(r.kills));
+      cell.setAttribute("data-kills", String(kills));
       last14Strip.appendChild(cell);
     }
     if (last14Strip.setAttribute) {
@@ -8200,8 +8228,10 @@
     weekBest.textContent = recap.bestLen > 0 ? commas(recap.bestLen) : "\u2014";
     weekStreak.textContent = String(recap.streak) + (recap.bestStreak > recap.streak ? " (best " + recap.bestStreak + ")" : "");
     weekLine.textContent = weekRecapLine(recap);
-    const weekKillsN = Math.max(0, Math.round(Number(recap.kills) || 0));
-    const weekKpm = kpm(weekKillsN, recap.ms);
+    const openKills = S.runOpen ? Math.max(0, Math.round(Number(S.kills) || 0)) : 0;
+    const openMs = S.runOpen ? Math.max(0, now() - S.runStartAt) : 0;
+    const weekKillsN = Math.max(0, Math.round(Number(recap.kills) || 0)) + openKills;
+    const weekKpm = kpm(weekKillsN, recap.ms + openMs);
     weekKills.textContent = weekKillsN > 0 ? "week kills " + weekKillsN + (weekKpm > 0 ? " \u00b7 " + fmtKpm(weekKpm) + "/min" : "") : "week kills 0";
     weekKills.setAttribute("data-kills", String(weekKillsN));
     weekBox.setAttribute("data-kills", String(weekKillsN));
@@ -8760,6 +8790,12 @@
     const dayKpm = kpm(dayKillsN, liveMs);
     dayKills.textContent = dayKillsN > 0 ? "today kills " + dayKillsN + (dayKpm > 0 ? " \u00b7 " + fmtKpm(dayKpm) + "/min" : "") : "today kills 0";
     dayKills.setAttribute("data-kills", String(dayKillsN));
+    const goalKillsN = Math.max(1, Math.round(Number(CFG.goalDayKills) || 5));
+    setGoal(goalKillsRow, dayKillsN, goalKillsN, dayKillsN + " / " + goalKillsN);
+    goalsBox.setAttribute("data-kills", String(dayKillsN));
+    goalsBox.setAttribute("data-goal-kills", String(goalKillsN));
+    goalKillsBox.setAttribute("data-kills", String(dayKillsN));
+    goalKillsBox.setAttribute("data-goal-kills", String(goalKillsN));
     const days = recentDays(7);
     const names = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
     for (let i = 0; i < dayCols.length; i += 1) {
@@ -9020,6 +9056,9 @@
       const delta = Math.round(S.size - old);
       hDelta.textContent = (delta >= 0 ? "+" : "") + commas(delta);
       hDelta.className = "sob-delta" + (delta < 0 ? " neg" : "");
+    } else if (hDelta.textContent) {
+      hDelta.textContent = "";
+      hDelta.className = "sob-delta";
     }
 
     runCount.textContent = String(S.runs);
@@ -9106,7 +9145,8 @@
     paintRecords();
     const lastRec = S.runsLog[0];
     if (lastRec) {
-      dLast.textContent = "last " + commas(lastRec.len) + " \u00b7 " + clock(lastRec.ms) + " \u00b7 " + lastRec.cause;
+      const lastKills = Math.max(0, Math.round(Number(lastRec.kills) || 0));
+      dLast.textContent = "last " + commas(lastRec.len) + " \u00b7 " + clock(lastRec.ms) + " \u00b7 " + lastRec.cause + (lastKills > 0 ? " \u00b7 " + lastKills + " kills" : "");
       dLast.className = lastRec.cause === "wall" ? "bad" : "ok";
       dLast.style.display = "";
     } else {
@@ -9775,7 +9815,7 @@
       S.pace = { len: len, ms: ms, pts: pts };
       writePace(S.pace);
     }
-    S.runsLog.unshift({ len: len, peak: len, ms: ms, cause: why, at: Date.now() });
+    S.runsLog.unshift({ len: len, peak: len, ms: ms, cause: why, at: Date.now(), kills: Math.max(0, Math.round(Number(S.kills) || 0)) });
     if (S.runsLog.length > 10) S.runsLog.length = 10;
     writeRuns();
     recordDaily(len, ms, why, Date.now());

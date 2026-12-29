@@ -39,7 +39,7 @@ const lib = build(['tiltShort', 'tiltStep', 'tiltLabel', 'tiltLine', 'loopState'
 const DOT = '\u00b7';
 
 test('the userscript carries ' + VERSION + ' and wires the tilt guard', () => {
-  assert.equal(VERSION, '6.72.0');
+  assert.equal(VERSION, '6.73.0');
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));
@@ -191,6 +191,6 @@ test('sessionSummary reads the newest two saved runs from the newest-first log',
   assert.equal(junk.last, 900);
   assert.equal(junk.prev, 800);
   // finishRun stores with unshift, so index 0 really is the newest.
-  assert.ok(source.includes('S.runsLog.unshift({ len: len, peak: len, ms: ms, cause: why, at: Date.now() });'));
+  assert.ok(source.includes('S.runsLog.unshift({ len: len, peak: len, ms: ms, cause: why, at: Date.now(), kills: Math.max(0, Math.round(Number(S.kills) || 0)) });'));
   assert.ok(source.includes('if (!gotLast) { last = Math.round(Number(r.len)); gotLast = true; }\n        else if (!gotPrev) { prev = Math.round(Number(r.len)); gotPrev = true; }'));
 });

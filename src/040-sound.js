@@ -447,9 +447,11 @@
     num("goalRuns", 1, 50);
     num("goalBest", 1000, 100000);
     num("goalMin", 5, 240);
+    num("goalDayKills", 1, 50);
     c.goalRuns = Math.round(c.goalRuns);
     c.goalBest = Math.round(c.goalBest / 100) * 100;
     c.goalMin = Math.round(c.goalMin);
+    c.goalDayKills = Math.round(c.goalDayKills);
     num("goalLen", 500, 100000);
     num("goalTimeMin", 1, 240);
     num("goalKills", 1, 50);
