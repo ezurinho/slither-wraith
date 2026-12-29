@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.75.0 - 2026-12-29
+
+- **Repo agent.** The repo gets one autonomous agent with no LLM: `src/agent.js` is the pure core built into the userscript (`window.SlitherWraithAgent`) and `tools/agent-cli.mjs` is the Node CLI using the same core. The loop is OBSERVE (version lines, build freshness, checksums, README truth, agent docs, release docs, English check, memory schema, unit tests, CI workflows), DECIDE (rules score candidates with `base * (0.25 + 0.75 * rate)`), ACT (sync version lines, rebuild the bundle, refresh checksums, fix README version or test count, fix agent docs, repair memory, write a check report) and LEARN (`.agent/memory.json`: stats per kind, blocked list, 200-entry history; two failures of the same kind and scope block the action, a success clears it). CLI: `node tools/agent-cli.mjs run [--dry-run] [--json]`, `status [--json]`, `reset-memory`.
+- **Agent line in the panel.** A new `.sob-agent` ledger row sits above the footer, visible in simple and advanced mode on every tab and follows every skin including light and rgb. The browser agent runs one cycle on boot with its own memory in `localStorage["sl.agent"]` (checks: storage, memory, staged update, panel; actions: repair memory, drop stale update) and shows `agent: <last decision> · hit rate NN% (wins/tries) · N blocked`.
+- **Docs and tests.** README adds the `Repo agent` section, `docs/PANEL.md` maps the agent line and `sl.agent`, `SECURITY.md` lists the agent keys and limits, and `docs/research/round-6.75.0.md` records the round. `tests/features675.test.js` proves the contract: initial rate 0.5, scores use it, wins raise the rate and the score, two failures block a kind and scope, a success clears the block, memory survives a reload, dry-run writes nothing, and a real cycle on a repo copy writes `.agent/memory.json`.
+- Tests: `tests/features675.test.js` (24 checks); 573 unit tests. Version bumped to 6.75.0 everywhere; script, meta and SHA256SUMS.txt rebuilt.
+
 ## 6.74.0 - 2026-12-29
 
 - **Break timer pauses the loop.** While the human model is on a break (`onBreak()`: `breaks` on and `S.breakUntil` in the future), auto join, auto restart and auto reconnect wait and schedule nothing. Starting a break clears `S.joinAt`, `S.restartAt`, `S.backoffMs` and `S.reconnectAt`. The loop line reads `fullauto: break 42 s · loop 3` (or `loop 3 · break`, `data-code="break"`), the tab title says `break`, and the diagnostics game pill reads `game menu · break 42s`.

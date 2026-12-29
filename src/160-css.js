@@ -172,6 +172,11 @@
   .sob-upd-get[hidden]{display:none}
   .sob-note.on{display:block}
   .sob-saved{font-size:10px;color:var(--dim);margin-top:8px;min-height:12px}
+  .sob-agent{display:flex;align-items:center;gap:7px;margin:10px 0 0;padding:6px 9px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;background:var(--raise);font:600 10px/1.45 ui-monospace,Consolas,monospace;color:var(--mut);letter-spacing:.01em;font-variant-numeric:tabular-nums;animation:sob-in 160ms ease-out}
+  .sob-agent-dot{width:6px;height:6px;border-radius:50%;background:var(--acc);flex:0 0 auto}
+  .sob-agent[data-blocked]:not([data-blocked="0"]){border-left-color:var(--warn)}
+  .sob-agent[data-blocked]:not([data-blocked="0"]) .sob-agent-dot{background:var(--warn)}
+  .sob-agent-text{overflow-wrap:anywhere}
   @media (max-width:560px){
     .sob-stats{left:10px;right:10px;justify-content:space-between}
     .sob-panel{top:56px;right:10px;left:10px;width:auto}

@@ -6629,8 +6629,54 @@ async function main() {
   assert.deepEqual(nextUi13.filter.norm, ['bright', 'none', 'none']);
   assert.deepEqual(nextUi13.filter.cssMap, ['brightness(1.15)', 'brightness(0.85) contrast(1.1)', 'sepia(0.25) saturate(1.15)', '']);
 
+  // 10ao. Repo agent line, browser memory and light skin (6.75.0).
+  const agentUi = await evaluate(`(() => {
+    const h = document[Symbol.for('f7a2')];
+    const out = {};
+    const panel = document.querySelector('.sob-panel');
+    const line = document.querySelector('.sob-agent');
+    const text = line ? line.querySelector('.sob-agent-text') : null;
+    out.exists = !!line;
+    out.text = text ? text.textContent : '';
+    out.visible = line ? getComputedStyle(line).display !== 'none' : false;
+    out.mem = localStorage.getItem('sl.agent');
+    out.agent = !!window.SlitherWraithAgent;
+    out.fns = window.SlitherWraithAgent
+      ? ['observe', 'decide', 'act', 'learn', 'run_cycle', 'status', 'hit_rate'].every((k) => typeof window.SlitherWraithAgent[k] === 'function')
+      : false;
+    const prevTheme = h.CFG.theme;
+    h.CFG.theme = 'light';
+    h.dbg.applyTheme();
+    h.dbg.paint();
+    const cs = getComputedStyle(line);
+    out.lightTheme = panel.dataset.theme;
+    out.lightDisplay = cs.display;
+    out.lightBorder = cs.borderLeftWidth;
+    const rep = h.dbg.agentRun();
+    out.repLine = rep ? rep.report_line : '';
+    out.lineAfter = text ? text.textContent : '';
+    out.blocked = line ? line.getAttribute('data-blocked') : null;
+    h.CFG.theme = prevTheme;
+    h.dbg.applyTheme();
+    h.dbg.paint();
+    return out;
+  })()`);
+  assert.equal(agentUi.exists, true, 'the agent line is in the panel');
+  assert.match(agentUi.text, /^agent: /);
+  assert.equal(agentUi.visible, true);
+  const agentMem = JSON.parse(agentUi.mem || 'null');
+  assert.ok(agentMem && agentMem.version === 1, 'the browser memory is saved in sl.agent');
+  assert.equal(agentUi.agent, true, 'window.SlitherWraithAgent is exposed');
+  assert.equal(agentUi.fns, true, 'the agent entry points exist');
+  assert.equal(agentUi.lightTheme, 'light', 'the light skin is active');
+  assert.equal(agentUi.lightDisplay, 'flex');
+  assert.ok(parseFloat(agentUi.lightBorder) >= 2, 'the agent line keeps its accent border in light mode');
+  assert.ok(agentUi.repLine.startsWith('agent: '), agentUi.repLine);
+  assert.equal(agentUi.lineAfter, agentUi.repLine, 'the panel line follows the latest cycle');
+  assert.equal(agentUi.blocked, '0');
+
   assert.equal(exceptions.length, 0, `page threw: ${exceptions.join(' | ')}`);
-  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, kills goal, close warning, HUD kills line, name chips, server id refresh, join wait, wake wait, radar range, daily budget, config download, minimap death mark, skin picker zoom fix, name line fix, settings search, backup and restore, trackpad wheel step, Escape close, reset defaults run switch, 1440/390 fit, server filter, load file, saved tab, tab keys, smooth zoom, Escape picker, stop at champion, daily kills, minimap death zones, game filter)');
+  console.log('browser-e2e: all checks passed (loop line, full auto + fps pill, carbon default, 6-skin picker, update pill + note, radar pixels, wall pill + arc, edge guard, lag guard, anti-stuck, food cluster, spawn shield, hunt assist, value food, config export/import, clearance slider, run csv export, insights card + json export, history cause filters, lowercase labels, RGB hue move + reload, reduce motion, auto join, session/lifetime/history stats, death causes, radar row, today goals, danger alert, health card, steer trace card, records card, last 14 days strip, kill counter, death recap, saved panel position, session goal alert + reset, sound cues + eta, run timeline + goal done history, background play, net guard, pace vs best, auto reconnect, keep awake, review fixes, zoom, error guard, zoom wheel + keys, screenshot, server pill, hud toggle, join countdown, break timer, server picker, skin controls, shot on death, keybinds, low graphics, best server, shot on kill, saved servers, skin picker, best on join, server refresh, leaderboard, ipv6 labels, player name, cosmetic picker, real arena wall, game rank, border pill, shot on best, background picker, real length, real kills, tainted servers, game ping, best rank, moving food, custom background, real game fps, game lag pill, relative zoom, server id, live nick, ui scale, biggest lobby, real turn rate, real heading, minimap size, custom accent color, menu guard, champion screen, team mode, reset panel, real Play button, joining state, code entry guard, champion message, champion wins, champion cue, reset row, stop at goal, copy server, kill cue, server refresh, stale champion message, full low graphics, typed champion message, random cosmetic, reconnect best server, auto low graphics, server sort by players, shot on goal, Enter to apply, reconnect cue, food cluster sync, panel scroll memory, tab title, HUD goal line, budget line, server details, kills goal, close warning, HUD kills line, name chips, server id refresh, join wait, wake wait, radar range, daily budget, config download, minimap death mark, skin picker zoom fix, name line fix, settings search, backup and restore, trackpad wheel step, Escape close, reset defaults run switch, 1440/390 fit, server filter, load file, saved tab, tab keys, smooth zoom, Escape picker, stop at champion, daily kills, minimap death zones, game filter, repo agent line)');
 
   cdp.close();
   await chrome.close();

@@ -1769,6 +1769,15 @@
   const keysLine = node("div", "sob-focus sob-keys", keysLineText());
   keysLine.title = "Keyboard shortcuts and the mouse wheel zoom";
 
+  const agentLine = node("div", "sob-agent", "");
+  const agentDot = node("span", "sob-agent-dot");
+  agentDot.setAttribute("aria-hidden", "true");
+  const agentText = node("span", "sob-agent-text", "agent: waiting");
+  agentLine.appendChild(agentDot);
+  agentLine.appendChild(agentText);
+  agentLine.title = "Repo agent: last decision, hit rate and blocked actions";
+  agentLine.setAttribute("data-agent", "idle");
+
   const saved = node("div", "sob-saved", "");
   saved.setAttribute("role", "status");
   saved.setAttribute("aria-live", "polite");
@@ -1954,6 +1963,7 @@
   body.appendChild(keysLine);
   body.appendChild(resetBtn);
   body.appendChild(resetPanel);
+  body.appendChild(agentLine);
   body.appendChild(saved);
   body.appendChild(foot);
 

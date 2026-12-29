@@ -441,6 +441,22 @@ at once, and line-mode wheels count about 33 px per line.
 | `farmBoost` | `false` | boost bursts on a dense food cluster (`strength` >= 0.55) while `threat` < 0.25 |
 | `boostDuty` / `boostMinSize` | `0.34` / `320` | boost window share (5-100%) and the smallest length that may boost (0-2000) |
 
+## repo agent line
+
+`.sob-agent` sits above the footer in the panel and stays visible in simple
+and advanced mode on every tab. It reads the repo agent memory in
+`localStorage["sl.agent"]` and shows one line:
+`agent: <last decision> · hit rate NN% (wins/tries) · N blocked`.
+The line has its own ledger style: a thin accent bar, a status dot and
+monospace numbers, and it follows every skin including light and rgb. The
+browser agent runs one cycle on boot; when there is nothing to fix it says
+`nothing to do`. Its checks are `storage`, `memory_valid`, `update_stage` and
+`panel_mounted`; its actions are `repair_memory` and `drop_stale_update`.
+The same core is `src/agent.js`; the Node CLI is `tools/agent-cli.mjs`.
+The line carries `data-agent` (chosen kind or `idle`), `data-blocked` (blocked
+count) and `data-hit` (hit rate percent). The boot hook adds `agentRun`,
+`agent` and `paintAgent` to `dbg`.
+
 ## storage
 
 | key | shape |
@@ -459,6 +475,8 @@ at once, and line-mode wheels count about 33 px per line.
 | `sl.name` | saved player name (up to 24 chars); filled into the game `#nick` box on boot; reset defaults keeps it |
 | `sl.names` | array of up to 5 recent player names, newest first; junk and duplicates are dropped on load; reset defaults keeps it |
 | `cosmetic` | the game's own cosmetic index (`-1` none, `0-31` accessory); the cosmetic card and the `random cosmetic` row write it |
+| `sl.agent` | repo agent memory with the same schema as `.agent/memory.json` (`{ version: 1, stats, blocked, history }`); the browser agent reads it on boot and writes the result of its cycle |
+| `sl.agent.archive` | last invalid `sl.agent` value kept when the browser agent repairs its memory (never sent anywhere) |
 
 The `backup` button writes every `sl.*` key above (except `sl.upd.*` and the
 game keys) into `slither-backup.json` as `{ app: "slither-wraith", version, at,
@@ -474,7 +492,7 @@ a reload keeps the played time; a sliver under 0.5 s is ignored. The
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 549 unit tests
+npm run check          # syntax, version sync, 573 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 

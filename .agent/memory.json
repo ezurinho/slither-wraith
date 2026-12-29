@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "stats": {
+    "repair_memory": {
+      "wins": 1,
+      "losses": 0,
+      "tries": 1,
+      "last": "2026-12-29T21:10:09.335Z"
+    },
+    "fix_readme_truth": {
+      "wins": 1,
+      "losses": 0,
+      "tries": 1,
+      "last": "2026-12-29T21:10:56.497Z"
+    }
+  },
+  "blocked": [],
+  "history": [
+    {
+      "ts": "2026-12-29T21:10:09.335Z",
+      "kind": "repair_memory",
+      "context": "memory",
+      "score": 0.53125,
+      "ok": true,
+      "detail": "memory started"
+    },
+    {
+      "ts": "2026-12-29T21:10:56.497Z",
+      "kind": "fix_readme_truth",
+      "context": "README.md",
+      "score": 0.4375,
+      "ok": true,
+      "detail": "README updated: test count"
+    }
+  ]
+}

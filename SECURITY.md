@@ -23,7 +23,8 @@ Do not open a public issue for a vulnerability.
   own `localStorage` keys (`sl.ui`, `sl.sess`, `sl.runs`, `sl.life`,
   `sl.daily`, `sl.goalhist`, `sl.panel`, `sl.pace`, `sl.srv`, `sl.name`,
   `sl.names`,
-  `sl.champ`, `sl.upd.at`, `sl.upd.stage`, `sl.upd.failed`, `sl.upd.last`).
+  `sl.champ`, `sl.upd.at`, `sl.upd.stage`, `sl.upd.failed`, `sl.upd.last`,
+  `sl.agent`, `sl.agent.archive`).
 - It installs key listeners for the rebindable actions (defaults: `F6` to
   `F10`, `z` / `x` / `c` for zoom and `p` for a screenshot), a wheel listener
   for the view zoom, and a pointerdown listener that only pauses takeover after
@@ -262,6 +263,13 @@ Do not open a public issue for a vulnerability.
   keeps the run switch and today's `sl.sess` play time and cap, re-arms the
   local session goal (`resetGoalState`) and clears the local server filter
   text. It touches no game value and sends nothing.
+- The repo agent line reads and writes its own memory in
+  `localStorage["sl.agent"]` (same schema as `.agent/memory.json`). In the
+  browser it only checks local state: storage, memory shape, a staged update
+  and the mounted panel. It can reset its own memory or drop an invalid staged
+  update; it sends no network request and touches no game value. The Node CLI
+  (`tools/agent-cli.mjs`) works only on repo files, never publishes a release
+  and never touches secrets.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six

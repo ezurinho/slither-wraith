@@ -898,6 +898,16 @@
       S.tabTitleSet = false;
     }
   }
+  function paintAgent() {
+    const text = S.agentLine || "agent: waiting";
+    if (agentText.textContent !== text) agentText.textContent = text;
+    const sum = S.agentSummary || {};
+    const blocked = Array.isArray(sum.blocked) ? sum.blocked.length : 0;
+    const pct = sum.tries ? Math.round((sum.wins / sum.tries) * 100) : 0;
+    agentLine.setAttribute("data-agent", S.agentReport && S.agentReport.chosen ? S.agentReport.chosen.kind : "idle");
+    agentLine.setAttribute("data-blocked", String(blocked));
+    agentLine.setAttribute("data-hit", String(pct));
+  }
   function paint() {
     const t = now();
     applyFilter();
@@ -934,6 +944,7 @@
     paintLeaderboard();
     paintGoal();
     paintTabTitle();
+    paintAgent();
     const nearUi = nearInfo();
     if (nearUi.on) {
       hAlert.textContent = "enemy " + distText(nearUi.d) + " px \u00b7 " + (nearUi.closing ? "closing" : "near");

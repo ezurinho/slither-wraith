@@ -3,27 +3,46 @@
 // The source lives in src/ as numbered files. The build joins them in name
 // order into slither-wraith.user.js, then writes the meta file and the
 // checksum list from that one script. One version in package.json, one header
-// in src/00-header.js, no hand-edited copies.
+// in src/000-header.js, no hand-edited copies. src/agent.js is the repo agent
+// core: it joins right before boot so it can use the shared helpers.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const srcDir = path.join(root, 'src');
-const scriptPath = path.join(root, 'slither-wraith.user.js');
-const metaPath = path.join(root, 'slither-wraith.meta.js');
-const sumsPath = path.join(root, 'SHA256SUMS.txt');
 const CLOSE = '// ==/UserScript==';
 const NL = '\n';
+const AGENT_FILE = 'agent.js';
+const BOOT_FILE = '280-boot.js';
 
-function sourceFiles() {
-  return fs.readdirSync(srcDir).filter((name) => name.endsWith('.js')).sort();
+function pathsFor(rootDir) {
+  const dir = path.resolve(rootDir || root);
+  return {
+    root: dir,
+    srcDir: path.join(dir, 'src'),
+    scriptPath: path.join(dir, 'slither-wraith.user.js'),
+    metaPath: path.join(dir, 'slither-wraith.meta.js'),
+    sumsPath: path.join(dir, 'SHA256SUMS.txt'),
+    pkgPath: path.join(dir, 'package.json'),
+  };
 }
 
-function assemble() {
-  const files = sourceFiles();
+function sourceFiles(rootDir) {
+  const { srcDir } = pathsFor(rootDir);
+  return fs.readdirSync(srcDir).filter((name) => /^\d{3}-[a-z0-9-]+\.js$/.test(name)).sort();
+}
+
+function assemble(rootDir) {
+  const { srcDir } = pathsFor(rootDir);
+  const files = sourceFiles(rootDir);
   if (files.length === 0) throw new Error('build: src/ has no .js files');
-  const parts = files.map((name) => fs.readFileSync(path.join(srcDir, name), 'utf8').split('\r').join(''));
+  const parts = [];
+  for (const name of files) {
+    if (name === BOOT_FILE && fs.existsSync(path.join(srcDir, AGENT_FILE))) {
+      parts.push(fs.readFileSync(path.join(srcDir, AGENT_FILE), 'utf8').split('\r').join(''));
+    }
+    parts.push(fs.readFileSync(path.join(srcDir, name), 'utf8').split('\r').join(''));
+  }
   return parts.join(NL);
 }
 
@@ -65,47 +84,78 @@ function versionError(header, source, expected) {
   return '';
 }
 
-function main() {
-  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const source = assemble();
+function plan(rootDir) {
+  const p = pathsFor(rootDir);
+  const pkg = JSON.parse(fs.readFileSync(p.pkgPath, 'utf8'));
+  const source = assemble(p.root);
   const header = headerOf(source);
-  if (!header) {
-    console.error('build: the userscript has no closing metadata line');
-    process.exit(1);
-  }
+  if (!header) throw new Error('build: the userscript has no closing metadata line');
   const error = versionError(header, source, pkg.version);
-  if (error) {
-    console.error(error);
-    process.exit(1);
-  }
+  if (error) throw new Error(error);
   const meta = metaOf(header);
   const sums = sumsOf(source, meta);
+  return { pkg, source, meta, sums };
+}
+
+function build(rootDir) {
+  const p = pathsFor(rootDir);
+  const planned = plan(p.root);
+  const current = {
+    script: fs.existsSync(p.scriptPath) ? fs.readFileSync(p.scriptPath, 'utf8').split('\r').join('') : '',
+    meta: fs.existsSync(p.metaPath) ? fs.readFileSync(p.metaPath, 'utf8').split('\r').join('') : '',
+    sums: fs.existsSync(p.sumsPath) ? fs.readFileSync(p.sumsPath, 'utf8').split('\r').join('') : '',
+  };
+  fs.writeFileSync(p.scriptPath, planned.source);
+  fs.writeFileSync(p.metaPath, planned.meta);
+  fs.writeFileSync(p.sumsPath, planned.sums);
+  return {
+    version: planned.pkg.version,
+    changed: current.script !== planned.source || current.meta !== planned.meta || current.sums !== planned.sums,
+  };
+}
+
+function main() {
   const check = process.argv.includes('--check');
+  let planned;
+  try {
+    planned = plan(root);
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
   if (check) {
-    const currentScript = fs.existsSync(scriptPath) ? fs.readFileSync(scriptPath, 'utf8').split('\r').join('') : '';
-    if (currentScript !== source) {
+    const p = pathsFor(root);
+    const currentScript = fs.existsSync(p.scriptPath) ? fs.readFileSync(p.scriptPath, 'utf8').split('\r').join('') : '';
+    if (currentScript !== planned.source) {
       console.error('build: slither-wraith.user.js is stale. Run npm run build.');
       process.exit(1);
     }
-    const currentMeta = fs.existsSync(metaPath) ? fs.readFileSync(metaPath, 'utf8').split('\r').join('') : '';
-    if (currentMeta !== meta) {
+    const currentMeta = fs.existsSync(p.metaPath) ? fs.readFileSync(p.metaPath, 'utf8').split('\r').join('') : '';
+    if (currentMeta !== planned.meta) {
       console.error('build: slither-wraith.meta.js is stale. Run npm run build.');
       process.exit(1);
     }
-    const currentSums = fs.existsSync(sumsPath) ? fs.readFileSync(sumsPath, 'utf8').split('\r').join('') : '';
-    if (currentSums !== sums) {
+    const currentSums = fs.existsSync(p.sumsPath) ? fs.readFileSync(p.sumsPath, 'utf8').split('\r').join('') : '';
+    if (currentSums !== planned.sums) {
       console.error('build: SHA256SUMS.txt is stale. Run npm run build.');
       process.exit(1);
     }
-    console.log('build: script, meta and checksums are current at ' + pkg.version);
+    console.log('build: script, meta and checksums are current at ' + planned.pkg.version);
     return;
   }
-  fs.writeFileSync(scriptPath, source);
-  fs.writeFileSync(metaPath, meta);
-  fs.writeFileSync(sumsPath, sums);
-  console.log('build: wrote slither-wraith.user.js, slither-wraith.meta.js and SHA256SUMS.txt at ' + pkg.version);
+  let result;
+  try {
+    result = build(root);
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+  console.log('build: wrote slither-wraith.user.js, slither-wraith.meta.js and SHA256SUMS.txt at ' + result.version);
 }
 
 if (require.main === module) main();
 
-module.exports = { sourceFiles, assemble, headerOf, versionOf, versionConstOf, metaOf, sumsOf, versionError };
+module.exports = {
+  root, AGENT_FILE, BOOT_FILE,
+  pathsFor, sourceFiles, assemble, headerOf, versionOf, versionConstOf, metaOf, sumsOf, versionError, plan, build,
+};
