@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Repo agent CLI for slither-wraith. It imports the same pure core that is
 // built into the userscript (src/agent.js) and adds the Node checks and
-// actions: version lines, build freshness, checksums, line endings, secrets,
+// actions: version lines, build freshness, script syntax, checksums, line
+// endings, secrets, source layout, CI pins, workflow timeouts and permissions,
 // changelog entry, README truth, agent docs, English check, memory validity,
 // unit tests and CI state.
 //
@@ -12,6 +13,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -37,35 +39,42 @@ const README_AGENT_SECTION = [
   'This repo has one small autonomous agent. It has no LLM and is not a chatbot.',
   'It runs the same loop as the other ezurinho repos:',
   '',
-  '1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, line',
-  '   endings, secrets, the README source layout (`source_layout`), the CI',
-  '   action pins (`ci_pins`), the changelog entry, the docs, the English check,',
+  '1. **Observe**: read the version lines, the build, the script syntax',
+  '   (`script_syntax`), `SHA256SUMS.txt`, line endings, secrets, the README',
+  '   source layout (`source_layout`), the CI action pins (`ci_pins`), the',
+  '   workflow timeouts (`workflow_timeouts`) and top-level permissions',
+  '   (`workflow_permissions`), the changelog entry, the docs, the English check,',
   '   the memory file, the CI workflows and the unit tests. Every text file is',
-  '   read once per cycle. A passing test result is kept in memory with a file',
-  '   fingerprint for up to 30 minutes, and a fresh CI lookup is kept in',
-  '   `ci_cache` for 10 minutes.',
+  '   read once per cycle, and `tests_ms` records how long the test run took. A',
+  '   passing test result is kept in memory with a file fingerprint for up to',
+  '   30 minutes, and a fresh CI lookup is kept in `ci_cache` for 10 minutes.',
   '2. **Decide**: score the real actions with simple rules. The score is',
   '   `base * (0.25 + 0.75 * rate)`, where `rate` is the learned success rate',
   '   blended from the context rate (55%), the recency-weighted rate (30%) and',
   '   the kind rate (15%). The best allowed action is picked by its UCB score',
   '   (the score plus a small exploration bonus from the time-decayed tries),',
-  '   so a close, uncertain action still gets a fair chance.',
+  '   so a close, uncertain action still gets a fair chance. A one-strike',
+  '   action (one failure, not blocked yet) loses a small part of its score',
+  '   (`cautionPenalty`, 15% for one failure), so a healthy action',
+  '   can go first and the failing one is not blocked by a quick retry.',
   '3. **Act**: run the best action that is not blocked. When the top action is',
   '   blocked, the agent explores the next allowed action and records that in the',
   '   cycle report. Actions only fix repo files (sync the version lines, rebuild',
   '   the bundle, refresh checksums, fix the README version or test count, repair',
   '   the memory, prune old memory, fix the agent docs, fix the CI Node version,',
   '   fix line endings, fix the changelog top entry, fix the README source',
-  '   layout with `fix_source_layout`, write a check report). Nothing is',
-  '   destructive and nothing is published.',
+  '   layout with `fix_source_layout`, fix workflow timeouts with',
+  '   `fix_workflow_timeouts`, write a check report). Nothing is destructive and',
+  '   nothing is published.',
   '4. **Learn**: save every result in `.agent/memory.json`. A win raises the',
   '   action rate and clears its failure streak. Two failures in a row for the',
   '   same action and scope block it. A blocked action waits for a cooldown',
   '   (6 hours, then longer after repeated failures) before it can be tried',
-  '   again, and a success clears the block. Status shows a confidence score for',
-  '   every action kind and context, the rates for each context, and a',
-  '   time-aware `time_rate` that fades old outcomes (3 day half-life). Idle',
-  '   cycles still record the last observation in memory.',
+  '   again, and a success clears the block. Status shows a confidence score, a',
+  '   Wilson 95% lower bound (`low_bound`) and the `win_streak` for every action',
+  '   kind and context, the rates for each context, and a time-aware `time_rate`',
+  '   that fades old outcomes (3 day half-life). Idle cycles still record the',
+  '   last observation in memory.',
   '',
   'The same core (`src/agent.js`) runs inside the userscript and shows one line',
   'in the panel (`agent: <last decision> · hit rate NN% (wins/tries) · N blocked`).',
@@ -88,7 +97,12 @@ const README_AGENT_SECTION = [
   'keeps the top CHANGELOG entry on the current version and date. The',
   '`source_layout` check keeps the README Source layout table on every `src/`',
   'file and `fix_source_layout` repairs it. The `ci_pins` check keeps every',
-  'workflow action pinned to a full commit SHA. Report line example:',
+  'workflow action pinned to a full commit SHA. The `script_syntax` check',
+  'parses the built userscript without running it, and the',
+  '`workflow_timeouts` check keeps `timeout-minutes` on every workflow job',
+  'with `fix_workflow_timeouts` to add a safe 15 minute default. The',
+  '`workflow_permissions` check requires a top-level `permissions` block and',
+  'writes a check report when it is missing. Report line example:',
   '`agent: fix README version and test count · hit rate 67% (4/6) · 1 blocked`.',
   '',
 ].join('\n');
@@ -109,11 +123,15 @@ const PANEL_AGENT_SECTION = [
   '`drop_stale_update`. `memory_health` flags expired blocks or a long history,',
   'and `prune_memory` cleans them. The same core is `src/agent.js`; the Node CLI',
   'is `tools/agent-cli.mjs`. A blocked action waits for a cooldown (6 hours,',
-  'then longer after repeated failures), status shows a confidence score for',
-  'every kind and context, and decisions add a UCB exploration bonus with',
-  'time-decayed tries. Status also shows a time-aware `time_rate` per kind and',
-  'context. The CLI adds the `source_layout` check (with `fix_source_layout`)',
-  'and the `ci_pins` check for pinned workflow actions. Report line example:',
+  'then longer after repeated failures), status shows a confidence score, a',
+  'Wilson 95% lower bound (`low_bound`) and the `win_streak` for every kind and',
+  'context, and decisions add a UCB exploration bonus with time-decayed tries',
+  'and a caution penalty (`cautionPenalty`, 15%) after one failure. Status also shows a time-aware',
+  '`time_rate` per kind and context. The CLI adds the `source_layout` check',
+  '(with `fix_source_layout`), the `ci_pins` check for pinned workflow actions,',
+  'the `script_syntax` check that parses the built userscript without running',
+  'it, the `workflow_timeouts` check (with `fix_workflow_timeouts`) and the',
+  '`workflow_permissions` check. Report line example:',
   '`agent: fix README version and test count · hit rate 67% (4/6) · 1 blocked`.',
   '',
 ].join('\n');
@@ -131,11 +149,18 @@ const SECURITY_AGENT_LINE = [
   '  endings and `fix_line_endings` converts CRLF files back to LF. Its',
   '  `source_layout` check keeps the README Source layout table on every src',
   '  file, and its `ci_pins` check keeps every workflow action pinned to a full',
-  '  commit SHA. It caches a passing test run (`test_cache`) and the last CI run',
-  '  (`ci_cache`) in memory to skip slow work. A blocked action waits for a',
-  '  cooldown (6 hours, then longer after repeated failures) before it can be',
-  '  tried again, and decisions add a UCB exploration bonus with time-decayed',
-  '  tries. The status adds a time-aware `time_rate`.',
+  '  commit SHA. Its `script_syntax` check parses the built userscript with',
+  '  `vm.Script` and never runs it. Its `workflow_timeouts` check keeps',
+  '  `timeout-minutes` on every workflow job and `fix_workflow_timeouts` only',
+  '  adds a safe 15 minute default. Its `workflow_permissions` check requires a',
+  '  top-level `permissions` block and only writes a check report, so a workflow',
+  '  token is never widened. It caches a passing test run (`test_cache`) and the',
+  '  last CI run (`ci_cache`) in memory to skip slow work. A blocked action waits',
+  '  for a cooldown (6 hours, then longer after repeated failures) before it can',
+  '  be tried again, decisions add a UCB exploration bonus with time-decayed',
+  '  tries, and a one-strike action loses a small part of its score',
+  '  (`cautionPenalty`). The status adds a time-aware `time_rate`, a Wilson 95%',
+  '  lower bound (`low_bound`) and the `win_streak`.',
   '',
 ].join('\n');
 
@@ -155,6 +180,12 @@ const README_AGENT_NOTES = [
   { token: 'ci_pins', label: 'README has no CI pins check note', text: '- `ci_pins` checks every workflow action is pinned to a full commit SHA.' },
   { token: 'UCB', label: 'README has no UCB exploration note', text: '- Decisions add a UCB exploration bonus from the time-decayed tries, so a close, uncertain action gets a fair chance.' },
   { token: 'time_rate', label: 'README has no time rate note', text: '- `status` adds a time-aware `time_rate` that fades old outcomes (3 day half-life).' },
+  { token: 'cautionPenalty', label: 'README has no caution note', text: '- A one-strike action loses a small part of its score (`cautionPenalty`) so a healthy action can go first.' },
+  { token: 'low_bound', label: 'README has no low bound note', text: '- `status` shows a Wilson 95% lower bound (`low_bound`) for every kind and context.' },
+  { token: 'win_streak', label: 'README has no win streak note', text: '- `status` shows the `win_streak` (consecutive wins) for every kind and context.' },
+  { token: 'script_syntax', label: 'README has no script syntax check note', text: '- `script_syntax` parses the built userscript without running it.' },
+  { token: 'workflow_timeouts', label: 'README has no workflow timeouts check note', text: '- `workflow_timeouts` keeps `timeout-minutes` on every workflow job and `fix_workflow_timeouts` adds a safe 15 minute default.' },
+  { token: 'workflow_permissions', label: 'README has no workflow permissions check note', text: '- `workflow_permissions` requires a top-level `permissions` block in every workflow and reports a missing one.' },
 ];
 
 const PANEL_AGENT_NOTES = [
@@ -166,6 +197,12 @@ const PANEL_AGENT_NOTES = [
   { token: 'time_rate', label: 'PANEL has no time rate note', text: '- Status shows a time-aware `time_rate` per kind and context.' },
   { token: 'source_layout', label: 'PANEL has no source layout check note', text: '- The CLI checks `source_layout` and `ci_pins`, and `fix_source_layout` repairs the README table.' },
   { token: 'ci_pins', label: 'PANEL has no CI pins check note', text: '- `ci_pins` checks every workflow action is pinned to a full commit SHA.' },
+  { token: 'low_bound', label: 'PANEL has no low bound note', text: '- Status shows a Wilson 95% lower bound (`low_bound`) and the `win_streak` per kind and context.' },
+  { token: 'win_streak', label: 'PANEL has no win streak note', text: '- `win_streak` counts consecutive wins in status.' },
+  { token: 'cautionPenalty', label: 'PANEL has no caution note', text: '- A one-strike action loses a small part of its score (`cautionPenalty`).' },
+  { token: 'script_syntax', label: 'PANEL has no script syntax check note', text: '- The CLI checks `script_syntax` by parsing the built userscript without running it.' },
+  { token: 'workflow_timeouts', label: 'PANEL has no workflow timeouts check note', text: '- The CLI checks `workflow_timeouts` (with `fix_workflow_timeouts`) and `workflow_permissions`.' },
+  { token: 'workflow_permissions', label: 'PANEL has no workflow permissions check note', text: '- `workflow_permissions` requires a top-level permissions block.' },
 ];
 
 function readText(file) {
@@ -470,6 +507,151 @@ function scanCiPins(rootDir, reader) {
     }
   }
   return { files: files.length, total, hits };
+}
+
+const JOB_LINE = /^ {2}([A-Za-z0-9_-]+):\s*(#.*)?$/;
+const JOB_END = /^\S/;
+const TIMEOUT_LINE = /^ {4,}timeout-minutes:\s*(\d+)\s*(#.*)?$/;
+
+function workflowFiles(rootDir) {
+  const dir = path.join(rootDir, '.github', 'workflows');
+  return exists(dir) ? fs.readdirSync(dir).filter((n) => /\.ya?ml$/.test(n)).sort() : [];
+}
+
+function scanWorkflowTimeouts(rootDir, reader) {
+  const read = reader ? (file) => reader.lf(file) : readLf;
+  const dir = path.join(rootDir, '.github', 'workflows');
+  const files = workflowFiles(rootDir);
+  const bad = [];
+  let jobs = 0;
+  for (const name of files) {
+    const lines = read(path.join(dir, name)).split('\n');
+    let inJobs = false;
+    let job = '';
+    let hasTimeout = false;
+    const endJob = () => {
+      if (!job) return;
+      jobs += 1;
+      if (!hasTimeout) bad.push(name + ': job ' + job + ' has no timeout-minutes');
+    };
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (/^jobs:\s*(#.*)?$/.test(line)) { endJob(); job = ''; inJobs = true; continue; }
+      if (!inJobs) continue;
+      if (JOB_END.test(line)) { endJob(); job = ''; inJobs = false; continue; }
+      const jm = JOB_LINE.exec(line);
+      if (jm) { endJob(); job = jm[1]; hasTimeout = false; continue; }
+      if (!job) continue;
+      const tm = TIMEOUT_LINE.exec(line);
+      if (tm) {
+        hasTimeout = true;
+        const v = Number(tm[1]);
+        if (v < 1 || v > 120) bad.push(name + ': job ' + job + ' timeout-minutes is ' + v);
+      }
+    }
+    endJob();
+  }
+  return {
+    ok: files.length > 0 && bad.length === 0,
+    files: files.length,
+    jobs: jobs,
+    bad: bad,
+    detail: !files.length ? 'no workflow files found' : bad.length ? bad.join('; ') : files.length + ' workflows, ' + jobs + ' jobs set timeout-minutes',
+  };
+}
+
+function scanWorkflowPermissions(rootDir, reader) {
+  const read = reader ? (file) => reader.lf(file) : readLf;
+  const dir = path.join(rootDir, '.github', 'workflows');
+  const files = workflowFiles(rootDir);
+  const bad = [];
+  for (const name of files) {
+    const lines = read(path.join(dir, name)).split('\n');
+    if (!lines.some((l) => /^permissions:\s*(\S.*)?$/.test(l))) bad.push(name + ' has no top-level permissions');
+  }
+  return {
+    ok: files.length > 0 && bad.length === 0,
+    files: files.length,
+    bad: bad,
+    detail: !files.length ? 'no workflow files found' : bad.length ? bad.join('; ') : 'all ' + files.length + ' workflows set top-level permissions',
+  };
+}
+
+// Add a safe 15 minute timeout to every job that has none, and clamp an
+// out-of-range value. It never touches permissions or any other key.
+function fixWorkflowTimeoutsText(before) {
+  const lines = before.split('\n');
+  const out = [];
+  const notes = [];
+  let inJobs = false;
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    out.push(line);
+    if (/^jobs:\s*(#.*)?$/.test(line)) { inJobs = true; i += 1; continue; }
+    if (!inJobs) { i += 1; continue; }
+    if (JOB_END.test(line)) { inJobs = false; i += 1; continue; }
+    const jm = JOB_LINE.exec(line);
+    if (!jm) { i += 1; continue; }
+    const body = [];
+    let j = i + 1;
+    while (j < lines.length && !JOB_LINE.test(lines[j]) && !JOB_END.test(lines[j])) {
+      body.push(lines[j]);
+      j += 1;
+    }
+    let found = false;
+    for (let k = 0; k < body.length; k += 1) {
+      const tm = TIMEOUT_LINE.exec(body[k]);
+      if (!tm) continue;
+      found = true;
+      const v = Number(tm[1]);
+      if (v < 1 || v > 120) {
+        body[k] = body[k].replace(/timeout-minutes:\s*\d+/, 'timeout-minutes: 15');
+        notes.push(jm[1] + ' timeout clamped');
+      }
+      break;
+    }
+    if (!found) {
+      body.unshift('    timeout-minutes: 15');
+      notes.push(jm[1] + ' timeout');
+    }
+    out.push(...body);
+    i = j;
+  }
+  return { text: out.join('\n'), notes: notes };
+}
+
+function applyWorkflowTimeouts(rootDir) {
+  const dir = path.join(rootDir, '.github', 'workflows');
+  const files = workflowFiles(rootDir);
+  if (!files.length) return { ok: false, changed: false, detail: 'workflow folder is missing' };
+  let changed = false;
+  const notes = [];
+  for (const name of files) {
+    const file = path.join(dir, name);
+    const before = readLf(file);
+    const res = fixWorkflowTimeoutsText(before);
+    if (res.text === before) continue;
+    fs.writeFileSync(file, res.text);
+    changed = true;
+    for (const note of res.notes) notes.push(name + ' ' + note);
+  }
+  if (!changed) return { ok: true, changed: false, detail: 'workflow timeouts are already current' };
+  return { ok: true, changed: true, detail: 'workflow timeouts fixed: ' + notes.join(', ') };
+}
+
+// Compile the built userscript without running it. vm.Script only parses.
+function checkScriptSyntax(rootDir, reader) {
+  const file = path.join(rootDir, 'slither-wraith.user.js');
+  const text = reader ? reader.text(file) : readText(file);
+  if (!text) return { ok: false, detail: 'slither-wraith.user.js is missing' };
+  try {
+    new vm.Script(text, { filename: 'slither-wraith.user.js' });
+    return { ok: true, detail: 'slither-wraith.user.js parses' };
+  } catch (err) {
+    const msg = String(err && err.message ? err.message : err).split('\n')[0].slice(0, 160);
+    return { ok: false, detail: 'slither-wraith.user.js does not parse: ' + msg };
+  }
 }
 
 function runUnitTests(rootDir, options) {
@@ -815,6 +997,7 @@ export function createNodeAgent(rootDir, options) {
     const cacheAge = testCache && typeof testCache.at === 'string' ? nowMs - Date.parse(testCache.at) : NaN;
     const useCache = !o.skipTests && !!fingerprint && !!testCache && testCache.fp === fingerprint && testCache.failed === 0 && testCache.total > 0 && Number.isFinite(cacheAge) && cacheAge >= 0 && cacheAge < TEST_CACHE_MS;
     let testRun;
+    let testMs = 0;
     if (useCache) {
       testRun = {
         tests: {
@@ -826,12 +1009,16 @@ export function createNodeAgent(rootDir, options) {
           cached: true,
           cached_at: testCache.at,
           fingerprint: fingerprint,
+          ms: 0,
         },
         errors: [],
       };
     } else {
+      const testStarted = Date.now();
       testRun = runUnitTests(root, o);
+      testMs = Math.max(0, Date.now() - testStarted);
       testRun.tests.cached = false;
+      testRun.tests.ms = testMs;
       if (fingerprint) testRun.tests.fingerprint = fingerprint;
     }
     const tests = testRun.tests;
@@ -851,6 +1038,9 @@ export function createNodeAgent(rootDir, options) {
     const sourceLayout = scanSourceLayout(root, readme);
     const ciPins = scanCiPins(root, reader);
     const ciPinsOk = ciPins.hits.length === 0;
+    const scriptSyntax = checkScriptSyntax(root, reader);
+    const wfTimeouts = scanWorkflowTimeouts(root, reader);
+    const wfPermissions = scanWorkflowPermissions(root, reader);
     const changelogHead = parseChangelogHead(changelog, version);
     const changelogEntryOk = changelogHead.ok;
 
@@ -881,6 +1071,9 @@ export function createNodeAgent(rootDir, options) {
     if (!security.includes('line_endings') && !security.includes('line endings')) agentDocsBad.push('SECURITY has no line endings note');
     if (!security.includes('source_layout')) agentDocsBad.push('SECURITY has no source layout check note');
     if (!security.includes('ci_pins')) agentDocsBad.push('SECURITY has no CI pins check note');
+    if (!security.includes('workflow_timeouts')) agentDocsBad.push('SECURITY has no workflow timeouts check note');
+    if (!security.includes('script_syntax')) agentDocsBad.push('SECURITY has no script syntax check note');
+    if (!security.includes('low_bound')) agentDocsBad.push('SECURITY has no low bound note');
     const agentDocsOk = agentDocsBad.length === 0;
 
     const releaseBad = [];
@@ -926,6 +1119,7 @@ export function createNodeAgent(rootDir, options) {
     const checks = [
       { name: 'version_sync', ok: versionOk, detail: versionOk ? 'version ' + version + ' everywhere' : versionBad.join('; ') },
       { name: 'build_fresh', ok: buildOk, detail: buildOk ? 'script and meta match src/' : freshBad.join('; ') },
+      { name: 'script_syntax', ok: scriptSyntax.ok, detail: scriptSyntax.detail },
       { name: 'checksums', ok: sumsOk, detail: sumsDetail },
       { name: 'line_endings', ok: lineEndingsOk, detail: lineEndingsOk ? 'all ' + lineEndings.files + ' text files use LF' : lineEndings.hits.join('; ') },
       { name: 'secrets', ok: secretsOk, detail: secretsOk ? 'no secret-like tokens in ' + secrets.files + ' files' : secrets.hits.join('; ') },
@@ -941,6 +1135,8 @@ export function createNodeAgent(rootDir, options) {
       { name: 'memory_health', ok: healthOk, detail: healthDetail },
       { name: 'ci_workflows', ok: ciOk, detail: ciDetail },
       { name: 'ci_node', ok: ciNode.ok, detail: ciNode.detail },
+      { name: 'workflow_timeouts', ok: wfTimeouts.ok, detail: wfTimeouts.detail },
+      { name: 'workflow_permissions', ok: wfPermissions.ok, detail: wfPermissions.detail },
     ];
 
     const errors = [];
@@ -1014,7 +1210,12 @@ export function createNodeAgent(rootDir, options) {
       (obs) => {
         const c = check(obs, 'secrets');
         if (!c || c.ok) return null;
-        return { kind: 'write_check_report', context: 'secrets', title: 'write a check report for the secrets check', reason: 'token-like strings were found in repo text', base: 0.6, expected: '.agent/check-report.md lists the file and line' };
+        return { kind: 'write_check_report', context: 'secrets', title: 'write a check report for the secrets check', reason: 'token-like strings were found in repo text', base: 0.76, expected: '.agent/check-report.md lists the file and line' };
+      },
+      (obs) => {
+        const c = check(obs, 'script_syntax');
+        if (!c || c.ok) return null;
+        return { kind: 'write_check_report', context: 'script_syntax', title: 'write a check report for the script syntax', reason: 'the built userscript does not parse', base: 0.78, expected: '.agent/check-report.md lists the syntax error' };
       },
       (obs) => {
         const c = check(obs, 'ci_pins');
@@ -1024,6 +1225,8 @@ export function createNodeAgent(rootDir, options) {
       (obs) => {
         const c = check(obs, 'readme_truth');
         if (!c || c.ok) return null;
+        const t = check(obs, 'tests');
+        if (t && !t.ok) return null;
         return { kind: 'fix_readme_truth', context: 'README.md', title: 'fix README version and test count', reason: 'README version or test count is stale', base: 0.7, expected: 'README shows the current version and test count' };
       },
       (obs) => {
@@ -1035,6 +1238,16 @@ export function createNodeAgent(rootDir, options) {
         const c = check(obs, 'ci_node');
         if (!c || c.ok) return null;
         return { kind: 'fix_ci_node', context: 'ci', title: 'fix the CI Node version', reason: 'a workflow uses an old Node version', base: 0.55, expected: 'workflows use the Node version from package.json' };
+      },
+      (obs) => {
+        const c = check(obs, 'workflow_timeouts');
+        if (!c || c.ok) return null;
+        return { kind: 'fix_workflow_timeouts', context: '.github/workflows', title: 'fix workflow timeouts', reason: 'a workflow job has no timeout-minutes', base: 0.55, expected: 'every workflow job sets timeout-minutes' };
+      },
+      (obs) => {
+        const c = check(obs, 'workflow_permissions');
+        if (!c || c.ok) return null;
+        return { kind: 'write_check_report', context: 'workflow_permissions', title: 'write a check report for workflow permissions', reason: 'a workflow has no top-level permissions block', base: 0.55, expected: '.agent/check-report.md lists the workflow without permissions' };
       },
       (obs) => {
         const c = check(obs, 'release_docs');
@@ -1213,6 +1426,7 @@ export function createNodeAgent(rootDir, options) {
         if (!changed) return { ok: false, changed: false, detail: 'no workflow node-version line to update' };
         return { ok: true, changed: true, detail: 'CI Node version set to ' + ci.need + ' in ' + notes.join(', ') };
       },
+      fix_workflow_timeouts: () => applyWorkflowTimeouts(root),
       fix_readme_truth: (candidate, actionOptions) => {
         const readmePath = path.join(root, 'README.md');
         if (!exists(readmePath)) return { ok: false, changed: false, detail: 'README.md is missing' };
@@ -1303,7 +1517,10 @@ export function createNodeAgent(rootDir, options) {
             !text.includes('secrets') ||
             (!text.includes('line_endings') && !text.includes('line endings')) ||
             !text.includes('source_layout') ||
-            !text.includes('ci_pins')
+            !text.includes('ci_pins') ||
+            !text.includes('workflow_timeouts') ||
+            !text.includes('script_syntax') ||
+            !text.includes('low_bound')
           ) {
             fs.writeFileSync(securityPath, text.replace(/\s*$/, '\n\n') + SECURITY_AGENT_LINE);
             notes.push('SECURITY agent note');
@@ -1372,7 +1589,9 @@ function printStatus(summary) {
         + (s.recent_rate != null ? ', recent ' + Math.round(s.recent_rate * 100) + '%' : '')
         + (s.confidence != null ? ', confidence ' + Math.round(s.confidence * 100) + '% (' + (s.confidence_label || 'low') + ')' : '')
         + (s.streak ? ', streak ' + s.streak : '')
-        + (s.time_rate != null ? ', time ' + Math.round(s.time_rate * 100) + '%' : ''));
+        + (s.time_rate != null ? ', time ' + Math.round(s.time_rate * 100) + '%' : '')
+        + (s.low_bound != null ? ', low ' + Math.round(s.low_bound * 100) + '%' : '')
+        + (s.win_streak ? ', win streak ' + s.win_streak : ''));
       const ctxNames = Object.keys(s.contexts || {});
       for (const ctx of ctxNames) {
         const c = s.contexts[ctx];
@@ -1380,11 +1599,14 @@ function printStatus(summary) {
           + (c.recent_rate != null ? ', recent ' + Math.round(c.recent_rate * 100) + '%' : '')
           + (c.confidence != null ? ', confidence ' + Math.round(c.confidence * 100) + '% (' + (c.confidence_label || 'low') + ')' : '')
           + (c.streak ? ', streak ' + c.streak : '')
-          + (c.time_rate != null ? ', time ' + Math.round(c.time_rate * 100) + '%' : ''));
+          + (c.time_rate != null ? ', time ' + Math.round(c.time_rate * 100) + '%' : '')
+          + (c.low_bound != null ? ', low ' + Math.round(c.low_bound * 100) + '%' : '')
+          + (c.win_streak ? ', win streak ' + c.win_streak : ''));
       }
     }
     if (summary.confidence != null) {
-      console.log('confidence: ' + Math.round(summary.confidence * 100) + '% (' + (summary.confidence_label || 'low') + ')');
+      console.log('confidence: ' + Math.round(summary.confidence * 100) + '% (' + (summary.confidence_label || 'low') + ')'
+        + (summary.low_bound != null ? ' \u00b7 low bound ' + Math.round(summary.low_bound * 100) + '%' : ''));
     }
   }
   if (summary.last) {
@@ -1398,7 +1620,8 @@ function printStatus(summary) {
     console.log('observation: ' + o.ts + ' version ' + (o.version || '?') + ' \u00b7 ' + o.checks_ok + ' checks ok'
       + (o.checks_failed ? ', ' + o.checks_failed + ' failed (' + (o.failing || []).join(', ') + ')' : '')
       + (o.chosen ? ' \u00b7 ' + o.chosen : ' \u00b7 nothing chosen')
-      + (o.ms != null ? ' \u00b7 ' + o.ms + ' ms' : ''));
+      + (o.ms != null ? ' \u00b7 ' + o.ms + ' ms' : '')
+      + (o.tests_ms != null ? ' (tests ' + o.tests_ms + ' ms)' : ''));
   }
   if (summary.ci_cache && summary.ci_cache.last) {
     const ci = summary.ci_cache;

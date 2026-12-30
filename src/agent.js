@@ -6,8 +6,10 @@
   // and in the Node CLI (tools/agent-cli.mjs). Memory schema version 1:
   // { version, stats, contexts, blocked, history, last_observation, test_cache, ci_cache }
   // stats[kind] and contexts[kind::context] keep wins, losses, tries, streak, last.
-  // Decisions pick the allowed candidate with the best UCB score, and the
-  // tries fade with wall-clock age so stale actions get tried again sooner.
+  // Decisions pick the allowed candidate with the best UCB score; a one-strike
+  // action loses a small part of its score (caution) and the tries fade with
+  // wall-clock age so stale actions get tried again sooner. Status adds a
+  // Wilson 95% lower bound and the win streak for every kind and context.
   var SlitherWraithAgentCore = (function () {
     "use strict";
 
@@ -22,6 +24,8 @@
     const CONFIDENCE_PRIOR = 4;
     const UCB_C = 0.1;
     const TIME_HALF_LIFE_MS = 3 * 24 * 60 * 60 * 1000;
+    const CAUTION_PENALTY = 0.15;
+    const WILSON_Z = 1.96;
     const HISTORY_WARN = 150;
     const HISTORY_TRIM_TO = 100;
     const CACHE_STALE_MS = 24 * 60 * 60 * 1000;
@@ -83,6 +87,23 @@
         const h = history[i];
         if (h.kind !== kind) continue;
         if (h.ok) break;
+        n += 1;
+      }
+      return n;
+    }
+
+    // Consecutive wins for one kind (and optional context), read from the
+    // history tail, so status can show the momentum after a run of wins.
+    function winStreak(history, kind, context) {
+      const list = Array.isArray(history) ? history : [];
+      const withContext = context != null;
+      const want = String(context == null ? "repo" : context);
+      let n = 0;
+      for (let i = list.length - 1; i >= 0; i -= 1) {
+        const h = list[i];
+        if (!h || h.kind !== kind) continue;
+        if (withContext && h.context !== want) continue;
+        if (!h.ok) break;
         n += 1;
       }
       return n;
@@ -205,6 +226,7 @@
           errors: count(o.errors),
           chosen: typeof o.chosen === "string" ? o.chosen : "",
           ms: count(o.ms),
+          tests_ms: count(o.tests_ms),
         };
       }
       if (isObj(raw.test_cache)) {
@@ -319,6 +341,9 @@
         if (typeof o.chosen !== "string") return { ok: false, detail: "last observation has a bad chosen" };
         if (o.ms !== undefined && (!Number.isFinite(Number(o.ms)) || Number(o.ms) < 0)) {
           return { ok: false, detail: "last observation has a bad ms" };
+        }
+        if (o.tests_ms !== undefined && (!Number.isFinite(Number(o.tests_ms)) || Number(o.tests_ms) < 0)) {
+          return { ok: false, detail: "last observation has a bad tests_ms" };
         }
       }
       if (raw.test_cache !== undefined && raw.test_cache !== null) {
@@ -466,6 +491,22 @@
       return n / (n + CONFIDENCE_PRIOR);
     }
 
+    // Wilson score lower bound (95% by default): how low the true success
+    // rate can still be with the outcomes seen so far. No tries keeps the
+    // 0.5 prior, and a long run of wins raises the bound toward the rate.
+    function wilsonLower(wins, losses, z) {
+      const w = count(wins);
+      const l = count(losses);
+      const n = w + l;
+      if (n <= 0) return 0.5;
+      const zz = Number.isFinite(Number(z)) && Number(z) > 0 ? Number(z) : WILSON_Z;
+      const p = w / n;
+      const denom = 1 + (zz * zz) / n;
+      const center = p + (zz * zz) / (2 * n);
+      const margin = zz * Math.sqrt((p * (1 - p)) / n + (zz * zz) / (4 * n * n));
+      return clamp01((center - margin) / denom);
+    }
+
     function labelFromTries(tries) {
       const n = count(tries);
       if (n >= 5) return "high";
@@ -536,6 +577,20 @@
       return tries;
     }
 
+    // One failure is a warning, not a block yet: the action stays allowed but
+    // loses a small part of its score so a healthy action can go first. A
+    // blocked action is handled by the cooldown instead, so only a streak of
+    // exactly one gets the caution.
+    function cautionPenalty(candidate, memory) {
+      const mem = memory || emptyMemory();
+      const c = isObj(candidate) ? candidate : {};
+      const kind = String(c.kind == null ? "" : c.kind);
+      const context = String(c.context == null ? "repo" : c.context);
+      const streak = failureStreak(Array.isArray(mem.history) ? mem.history : [], kind, context);
+      if (streak !== 1) return 0;
+      return CAUTION_PENALTY;
+    }
+
     // UCB exploration: a candidate tried fewer times gets a bigger bonus, so
     // a close, uncertain action gets a fair chance next to a well-known one.
     function ucbBonus(candidate, memory, atIso) {
@@ -552,7 +607,8 @@
 
     function ucbScore(candidate, memory, atIso) {
       const score = candidate && Number.isFinite(Number(candidate.score)) ? Number(candidate.score) : 0;
-      return score + ucbBonus(candidate, memory, atIso);
+      const penalty = cautionPenalty(candidate, memory);
+      return score * (1 - penalty) + ucbBonus(candidate, memory, atIso);
     }
 
     // Pick the allowed candidate with the highest UCB score. Ties keep the
@@ -571,8 +627,8 @@
         }
       }
       if (!best) return null;
-      const baseScore = Number.isFinite(Number(best.score)) ? Number(best.score) : 0;
-      return { candidate: best, score: bestScore, bonus: Math.max(0, bestScore - baseScore) };
+      const bonus = ucbBonus(best, memory, atIso);
+      return { candidate: best, score: ucbScore(best, memory, atIso), bonus: Math.max(0, bonus), caution: cautionPenalty(best, memory) };
     }
 
     function blockEntry(kind, context, memory) {
@@ -704,6 +760,7 @@
         errors: Array.isArray(obs.errors) ? obs.errors.length : 0,
         chosen: chosen ? String(chosen.kind) + ":" + String(chosen.context == null ? "repo" : chosen.context) : "",
         ms: count(durationMs),
+        tests_ms: count(tests.ms),
       };
     }
 
@@ -845,6 +902,8 @@
             time_rate: contextTimeRecentRate(kind, ctx, mem, nowValue),
             confidence: contextConfidence(kind, ctx, mem),
             confidence_label: contextConfidenceLabel(kind, ctx, mem),
+            low_bound: wilsonLower(c.wins, c.losses),
+            win_streak: winStreak(mem.history, kind, ctx),
             last: c.last || "",
           };
         });
@@ -857,6 +916,8 @@
           time_rate: timeRecentRate(kind, mem, nowValue),
           confidence: confidence(kind, mem),
           confidence_label: confidenceLabel(kind, mem),
+          low_bound: wilsonLower(s.wins, s.losses),
+          win_streak: winStreak(mem.history, kind, null),
           streak: s.streak,
           last: s.last || "",
           contexts: contexts,
@@ -868,6 +929,7 @@
         tries: tries,
         confidence: confidenceFromTries(tries),
         confidence_label: labelFromTries(tries),
+        low_bound: wilsonLower(wins, tries - wins),
         per_kind: perKind,
         blocked: mem.blocked.map(function (b) {
           return { kind: b.kind, context: b.context, failures: b.failures, since: b.since, until: b.until || "" };
@@ -1044,6 +1106,7 @@
             explored_from: explored && top ? top.id : "",
             explore_reason: exploreReason,
             chosen_ucb: picked ? picked.score : 0,
+            chosen_caution: chosen ? cautionPenalty(chosen, before) : 0,
             skipped_blocked: skippedBlocked,
             observe_ms: observeMs,
             memory: summarize(before, false, at),
@@ -1067,6 +1130,7 @@
           explored_from: explored && top ? top.id : "",
           explore_reason: exploreReason,
           chosen_ucb: picked ? picked.score : 0,
+          chosen_caution: chosen ? cautionPenalty(chosen, before) : 0,
           skipped_blocked: skippedBlocked,
           observe_ms: observeMs,
           memory: summarize(after, false, at),
@@ -1100,6 +1164,8 @@
       CONFIDENCE_PRIOR: CONFIDENCE_PRIOR,
       UCB_C: UCB_C,
       TIME_HALF_LIFE_MS: TIME_HALF_LIFE_MS,
+      CAUTION_PENALTY: CAUTION_PENALTY,
+      WILSON_Z: WILSON_Z,
       HISTORY_WARN: HISTORY_WARN,
       HISTORY_TRIM_TO: HISTORY_TRIM_TO,
       CACHE_STALE_MS: CACHE_STALE_MS,
@@ -1118,10 +1184,12 @@
       confidenceLabel: confidenceLabel,
       contextConfidence: contextConfidence,
       contextConfidenceLabel: contextConfidenceLabel,
+      wilsonLower: wilsonLower,
       score: scoreCandidate,
       totalTries: totalTries,
       candidateTries: candidateTries,
       effectiveTries: effectiveTries,
+      cautionPenalty: cautionPenalty,
       ucbBonus: ucbBonus,
       ucbScore: ucbScore,
       pickAllowed: pickAllowed,
@@ -1131,6 +1199,7 @@
       cooldownLeft: cooldownLeft,
       failureStreak: failureStreak,
       kindFailureStreak: kindFailureStreak,
+      winStreak: winStreak,
       applyOutcome: applyOutcome,
       observationSummary: observationSummary,
       withObservation: withObservation,

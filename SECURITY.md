@@ -276,12 +276,20 @@ Do not open a public issue for a vulnerability.
   CRLF files back to LF. Its `source_layout` check keeps the README Source
   layout table on every src file and `fix_source_layout` repairs it. Its
   `ci_pins` check keeps every workflow action pinned to a full commit SHA and
-  reports an unpinned action without changing the workflow. It caches a
-  passing test run (`test_cache`) and the last CI run (`ci_cache`) in memory
-  to skip slow work. A blocked action waits for a cooldown (6 hours, then
-  longer after repeated failures) before it can be tried again, and decisions
-  add a UCB exploration bonus from the time-decayed tries. The status adds a
-  time-aware `time_rate`.
+  reports an unpinned action without changing the workflow. Its
+  `script_syntax` check parses the built userscript with `vm.Script` and never
+  runs it. Its `workflow_timeouts` check keeps `timeout-minutes` (1-120) on
+  every workflow job and `fix_workflow_timeouts` only adds a safe 15 minute
+  default or clamps an out-of-range value; it never edits permissions or any
+  other workflow key. Its `workflow_permissions` check requires a top-level
+  `permissions` block and only writes a check report, so a token is never
+  widened. It caches a passing test run (`test_cache`) and the last CI run
+  (`ci_cache`) in memory to skip slow work. A blocked action waits for a
+  cooldown (6 hours, then longer after repeated failures) before it can be
+  tried again, decisions add a UCB exploration bonus from the time-decayed
+  tries, and a one-strike action loses a small part of its score
+  (`cautionPenalty`). The status adds a time-aware `time_rate`, a Wilson 95%
+  lower bound (`low_bound`) and the `win_streak`.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six
