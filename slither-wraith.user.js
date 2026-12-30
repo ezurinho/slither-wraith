@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.77.0
+// @version      6.78.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.77.0";
+  const VERSION = "6.78.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -11027,6 +11027,8 @@
   // and in the Node CLI (tools/agent-cli.mjs). Memory schema version 1:
   // { version, stats, contexts, blocked, history, last_observation, test_cache, ci_cache }
   // stats[kind] and contexts[kind::context] keep wins, losses, tries, streak, last.
+  // Decisions pick the allowed candidate with the best UCB score, and the
+  // tries fade with wall-clock age so stale actions get tried again sooner.
   var SlitherWraithAgentCore = (function () {
     "use strict";
 
@@ -11039,6 +11041,8 @@
     const RECENT_DECAY = 0.6;
     const RECENT_WINDOW = 12;
     const CONFIDENCE_PRIOR = 4;
+    const UCB_C = 0.1;
+    const TIME_HALF_LIFE_MS = 3 * 24 * 60 * 60 * 1000;
     const HISTORY_WARN = 150;
     const HISTORY_TRIM_TO = 100;
     const CACHE_STALE_MS = 24 * 60 * 60 * 1000;
@@ -11428,6 +11432,44 @@
       return (wins + 1) / (wins + losses + 2);
     }
 
+    // Time-aware recency: outcomes fade by wall-clock age (3 day half-life)
+    // instead of only by position, so old wins do not hide fresh losses.
+    function timeWeightedRate(kind, context, memory, atIso) {
+      const mem = memory || emptyMemory();
+      const list = Array.isArray(mem.history) ? mem.history : [];
+      const now = parseTime(atIso || nowIso());
+      const withContext = context != null;
+      const want = String(context == null ? "repo" : context);
+      let wins = 0;
+      let losses = 0;
+      let weight = 1;
+      let seen = 0;
+      for (let i = list.length - 1; i >= 0 && seen < RECENT_WINDOW; i -= 1) {
+        const h = list[i];
+        if (!h || h.kind !== kind) continue;
+        if (withContext && h.context !== want) continue;
+        let w = weight;
+        const ts = parseTime(h.ts);
+        if (Number.isFinite(now) && Number.isFinite(ts)) {
+          w = Math.pow(0.5, Math.max(0, now - ts) / TIME_HALF_LIFE_MS);
+        }
+        if (h.ok) wins += w;
+        else losses += w;
+        weight *= RECENT_DECAY;
+        seen += 1;
+      }
+      if (!seen) return withContext ? contextRate(kind, context, mem) : rate(kind, mem);
+      return (wins + 1) / (wins + losses + 2);
+    }
+
+    function timeRecentRate(kind, memory, atIso) {
+      return timeWeightedRate(kind, null, memory, atIso);
+    }
+
+    function contextTimeRecentRate(kind, context, memory, atIso) {
+      return timeWeightedRate(kind, context, memory, atIso);
+    }
+
     // Blend: 55% context rate, 30% recent rate, 15% kind rate.
     function effectiveRate(kind, context, memory) {
       const mem = memory || emptyMemory();
@@ -11478,6 +11520,80 @@
 
     function scoreCandidate(base, rateValue) {
       return clamp01(base) * (0.25 + 0.75 * clamp01(rateValue));
+    }
+
+    function totalTries(memory) {
+      const mem = memory || emptyMemory();
+      const stats = mem.stats && isObj(mem.stats) ? mem.stats : {};
+      let total = 0;
+      Object.keys(stats).forEach(function (kind) {
+        total += count(stats[kind] && stats[kind].tries);
+      });
+      return total;
+    }
+
+    function candidateTries(kind, context, memory) {
+      const mem = memory || emptyMemory();
+      const ctx = mem.contexts && mem.contexts[contextKey(kind, context)];
+      if (ctx && count(ctx.tries) > 0) return count(ctx.tries);
+      const s = mem.stats && mem.stats[kind];
+      return s ? count(s.tries) : 0;
+    }
+
+    // Tries fade with wall-clock age, so a stale action counts as less tried
+    // and gets a bigger exploration bonus again.
+    function effectiveTries(kind, context, memory, atIso) {
+      const mem = memory || emptyMemory();
+      const ctx = mem.contexts && mem.contexts[contextKey(kind, context)];
+      const s = mem.stats && mem.stats[kind];
+      const src = ctx && count(ctx.tries) > 0 ? ctx : s;
+      if (!src) return 0;
+      const tries = count(src.tries);
+      const last = parseTime(src.last);
+      const now = parseTime(atIso || nowIso());
+      if (Number.isFinite(last) && Number.isFinite(now) && now > last) {
+        return tries * Math.pow(0.5, (now - last) / TIME_HALF_LIFE_MS);
+      }
+      return tries;
+    }
+
+    // UCB exploration: a candidate tried fewer times gets a bigger bonus, so
+    // a close, uncertain action gets a fair chance next to a well-known one.
+    function ucbBonus(candidate, memory, atIso) {
+      const mem = memory || emptyMemory();
+      const c = isObj(candidate) ? candidate : {};
+      const kind = String(c.kind == null ? "" : c.kind);
+      const context = String(c.context == null ? "repo" : c.context);
+      const base = clamp01(c.base);
+      const total = totalTries(mem);
+      const n = effectiveTries(kind, context, mem, atIso);
+      const explore = Math.sqrt(Math.log(total + 2) / (n + 1));
+      return UCB_C * base * explore;
+    }
+
+    function ucbScore(candidate, memory, atIso) {
+      const score = candidate && Number.isFinite(Number(candidate.score)) ? Number(candidate.score) : 0;
+      return score + ucbBonus(candidate, memory, atIso);
+    }
+
+    // Pick the allowed candidate with the highest UCB score. Ties keep the
+    // decide() order, which already prefers the higher base and fewer tries.
+    function pickAllowed(candidates, memory, atIso) {
+      const list = Array.isArray(candidates) ? candidates : [];
+      let best = null;
+      let bestScore = -Infinity;
+      for (let i = 0; i < list.length; i += 1) {
+        const c = list[i];
+        if (!c) continue;
+        const s = ucbScore(c, memory, atIso);
+        if (s > bestScore + 1e-12) {
+          best = c;
+          bestScore = s;
+        }
+      }
+      if (!best) return null;
+      const baseScore = Number.isFinite(Number(best.score)) ? Number(best.score) : 0;
+      return { candidate: best, score: bestScore, bonus: Math.max(0, bestScore - baseScore) };
     }
 
     function blockEntry(kind, context, memory) {
@@ -11726,6 +11842,7 @@
 
     function summarize(memory, withLast, nowIsoValue) {
       const mem = sanitizeMemory(memory);
+      const nowValue = nowIsoValue || nowIso();
       let wins = 0;
       let tries = 0;
       const perKind = {};
@@ -11746,6 +11863,7 @@
             streak: c.streak,
             rate: statRate(c),
             recent_rate: contextRecentRate(kind, ctx, mem),
+            time_rate: contextTimeRecentRate(kind, ctx, mem, nowValue),
             confidence: contextConfidence(kind, ctx, mem),
             confidence_label: contextConfidenceLabel(kind, ctx, mem),
             last: c.last || "",
@@ -11757,6 +11875,7 @@
           tries: s.tries,
           rate: rate(kind, mem),
           recent_rate: recentRate(kind, mem),
+          time_rate: timeRecentRate(kind, mem, nowValue),
           confidence: confidence(kind, mem),
           confidence_label: confidenceLabel(kind, mem),
           streak: s.streak,
@@ -11928,9 +12047,12 @@
           if (isBlocked(c.kind, c.context, before, at, cooldownMs)) skippedBlocked.push(c.id);
           else allowed.push(c);
         }
+        const picked = pickAllowed(allowed, before, at);
+        const chosen = picked ? picked.candidate : null;
         const top = candidates.length ? candidates[0] : null;
-        const chosen = allowed.length ? allowed[0] : null;
-        const explored = !!(chosen && top && top.id !== chosen.id && skippedBlocked.indexOf(top.id) >= 0);
+        const topBlocked = !!(top && skippedBlocked.indexOf(top.id) >= 0);
+        const explored = !!(chosen && top && top.id !== chosen.id);
+        const exploreReason = explored ? (topBlocked ? "blocked" : "ucb") : "";
         const dry = opts.dryRun === true || opts["dry-run"] === true;
         if (dry) {
           return {
@@ -11941,6 +12063,8 @@
             dry_run: true,
             explored: explored,
             explored_from: explored && top ? top.id : "",
+            explore_reason: exploreReason,
+            chosen_ucb: picked ? picked.score : 0,
             skipped_blocked: skippedBlocked,
             observe_ms: observeMs,
             memory: summarize(before, false, at),
@@ -11962,6 +12086,8 @@
           result: result,
           explored: explored,
           explored_from: explored && top ? top.id : "",
+          explore_reason: exploreReason,
+          chosen_ucb: picked ? picked.score : 0,
           skipped_blocked: skippedBlocked,
           observe_ms: observeMs,
           memory: summarize(after, false, at),
@@ -11993,6 +12119,8 @@
       RECENT_DECAY: RECENT_DECAY,
       RECENT_WINDOW: RECENT_WINDOW,
       CONFIDENCE_PRIOR: CONFIDENCE_PRIOR,
+      UCB_C: UCB_C,
+      TIME_HALF_LIFE_MS: TIME_HALF_LIFE_MS,
       HISTORY_WARN: HISTORY_WARN,
       HISTORY_TRIM_TO: HISTORY_TRIM_TO,
       CACHE_STALE_MS: CACHE_STALE_MS,
@@ -12004,12 +12132,20 @@
       contextRate: contextRate,
       recentRate: recentRate,
       contextRecentRate: contextRecentRate,
+      timeRecentRate: timeRecentRate,
+      contextTimeRecentRate: contextTimeRecentRate,
       effectiveRate: effectiveRate,
       confidence: confidence,
       confidenceLabel: confidenceLabel,
       contextConfidence: contextConfidence,
       contextConfidenceLabel: contextConfidenceLabel,
       score: scoreCandidate,
+      totalTries: totalTries,
+      candidateTries: candidateTries,
+      effectiveTries: effectiveTries,
+      ucbBonus: ucbBonus,
+      ucbScore: ucbScore,
+      pickAllowed: pickAllowed,
       blockEntry: blockEntry,
       cooldownFor: cooldownFor,
       isBlocked: isBlocked,

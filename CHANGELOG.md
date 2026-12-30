@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.78.0 - 2026-12-30
+
+- **Repo agent learns with UCB exploration and time-aware rates.** `run_cycle` now picks the allowed action with the best UCB score: the candidate score plus a small exploration bonus from the tries (`UCB_C = 0.1`, `base * sqrt(ln(total tries + 2) / (tries + 1))`). The tries fade with wall-clock age (3 day half-life), so an action that has not run for a while gets a fresh chance. The new `time_rate` in `status` (per kind and context) weights each outcome by wall-clock age instead of only by position. The cycle report adds `explore_reason` (`blocked` or `ucb`) and `chosen_ucb`.
+- **New check `source_layout` and action `fix_source_layout`.** The check keeps the README Source layout table on every `src/` file in build order. The action adds missing rows (using the file section comment when there is no row yet), drops stale rows and keeps the existing descriptions. `fix_agent_docs` also repairs the Source layout table when it is missing.
+- **New check `ci_pins`.** It checks that every `uses:` action in `.github/workflows/*.yml` is pinned to a full 40-character commit SHA and reports an unpinned action with file and line. The agent writes a check report for it.
+- **Faster observation.** Every text file is read once per cycle (`makeReader`), and the line endings, secrets, English check and test fingerprint reuse that reader and the shared file list. The tests check report base is now 0.72 (was 0.5), so a failing suite is reported before a stale README test count.
+- **Docs and tests.** README, `docs/PANEL.md`, `SECURITY.md` and `docs/research/round-6.78.0.md` cover the new checks and learning. `tests/features678.test.js` proves the UCB bonus, the time-decayed tries, the time-aware rate, `source_layout` and `fix_source_layout`, `ci_pins` and its report, status output, the full repo copy cycle and the browser adapter. Memory schema stays version 1, so 6.77 memory files still load. Real run: `agent: fix README version and test count · hit rate 100% (6/6) · 0 blocked`.
+- Tests: `tests/features678.test.js` (11 checks); 624 unit tests. Version bumped to 6.78.0 everywhere; script, meta and SHA256SUMS.txt rebuilt.
+
 ## 6.77.0 - 2026-12-29
 
 - **Repo agent learns faster.** The recency-weighted rate now uses decay 0.6 over the newest 12 outcomes (was 0.7 over 20), so fresh wins and losses move the score sooner, and the failure streak still resets on a win. A blocked action waits for a cooldown that doubles after repeated failures (6 hours at first, then 12, 24 and so on up to 7 days), and a win clears the block. `status` shows a confidence score and a recent rate for every context, plus an overall confidence score; the CLI prints them and `last_observation` records the cycle time in `ms`.

@@ -273,10 +273,15 @@ Do not open a public issue for a vulnerability.
   release and never touches secrets. Its `secrets` check scans repo text for
   token-like strings and reports only the file and line, never the value. Its
   `line_endings` check keeps LF line endings and `fix_line_endings` converts
-  CRLF files back to LF. It caches a passing test run (`test_cache`) and the
-  last CI run (`ci_cache`) in memory to skip slow work. A blocked action waits
-  for a cooldown (6 hours, then longer after repeated failures) before it can
-  be tried again.
+  CRLF files back to LF. Its `source_layout` check keeps the README Source
+  layout table on every src file and `fix_source_layout` repairs it. Its
+  `ci_pins` check keeps every workflow action pinned to a full commit SHA and
+  reports an unpinned action without changing the workflow. It caches a
+  passing test run (`test_cache`) and the last CI run (`ci_cache`) in memory
+  to skip slow work. A blocked action waits for a cooldown (6 hours, then
+  longer after repeated failures) before it can be tried again, and decisions
+  add a UCB exploration bonus from the time-decayed tries. The status adds a
+  time-aware `time_rate`.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six

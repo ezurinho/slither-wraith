@@ -9,20 +9,20 @@
       "last": "2026-12-29T21:10:09.335Z"
     },
     "fix_readme_truth": {
-      "wins": 3,
+      "wins": 5,
       "losses": 0,
-      "tries": 3,
+      "tries": 5,
       "streak": 0,
-      "last": "2026-12-30T05:24:23.353Z"
+      "last": "2026-12-30T14:10:09.107Z"
     }
   },
   "contexts": {
     "fix_readme_truth::README.md": {
-      "wins": 2,
+      "wins": 4,
       "losses": 0,
-      "tries": 2,
+      "tries": 4,
       "streak": 0,
-      "last": "2026-12-30T05:24:23.353Z"
+      "last": "2026-12-30T14:10:09.107Z"
     },
     "repair_memory::memory": {
       "wins": 1,
@@ -65,36 +65,52 @@
       "score": 0.5403125,
       "ok": true,
       "detail": "README updated: test count"
+    },
+    {
+      "ts": "2026-12-30T14:08:21.422Z",
+      "kind": "fix_readme_truth",
+      "context": "README.md",
+      "score": 0.5722897727272727,
+      "ok": true,
+      "detail": "README updated: test count"
+    },
+    {
+      "ts": "2026-12-30T14:10:09.107Z",
+      "kind": "fix_readme_truth",
+      "context": "README.md",
+      "score": 0.5914094827586207,
+      "ok": true,
+      "detail": "README updated: test count"
     }
   ],
   "last_observation": {
-    "ts": "2026-12-30T05:27:50.969Z",
-    "version": "6.77.0",
-    "checks_ok": 15,
+    "ts": "2026-12-30T14:10:13.507Z",
+    "version": "6.78.0",
+    "checks_ok": 17,
     "checks_failed": 0,
     "failing": [],
-    "tests_total": 613,
-    "tests_passed": 613,
+    "tests_total": 624,
+    "tests_passed": 624,
     "tests_failed": 0,
     "errors": 0,
     "chosen": "",
-    "ms": 248
+    "ms": 93
   },
   "test_cache": {
-    "fp": "23afeceaddefe034eb4b4dcd122ac6ac10427ed49cf91d179bd48362babff759",
-    "total": 613,
-    "passed": 613,
+    "fp": "8aeb3f2b41668c98e2f8394d850b6f42fa83dc7938b7b45f8c62ded4789c6a69",
+    "total": 624,
+    "passed": 624,
     "failed": 0,
     "skipped": 0,
-    "at": "2026-12-30T05:24:23.348Z"
+    "at": "2026-12-30T14:10:09.104Z"
   },
   "ci_cache": {
     "repo": "ezurinho/slither-wraith",
-    "at": "2026-12-30T05:24:23.346Z",
+    "at": "2026-12-30T14:08:21.417Z",
     "last": {
       "status": "completed",
       "conclusion": "success",
-      "headSha": "64fc9aeb959f46935edac0b610282edc0841aaf4",
+      "headSha": "ac5d74d0e12086a0f8bdcf434179deadac9a5674",
       "workflow": "Release"
     }
   }
