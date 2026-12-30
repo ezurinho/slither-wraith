@@ -28,6 +28,9 @@ const REPORT_FILE = path.join('.agent', 'check-report.md');
 const TEST_CACHE_MS = 30 * 60 * 1000;
 const CI_CACHE_MS = 10 * 60 * 1000;
 const CI_REPO = 'ezurinho/slither-wraith';
+const META_UPDATE_URL = 'https://github.com/ezurinho/slither-wraith/releases/latest/download/slither-wraith.meta.js';
+const META_DOWNLOAD_URL = 'https://github.com/ezurinho/slither-wraith/releases/latest/download/slither-wraith.user.js';
+const META_MATCHES = ['*://slither.io/*', '*://www.slither.io/*', '*://slither.com/*', '*://www.slither.com/*'];
 
 // Words and characters that only show up when a Spanish leftover slips in.
 const SPANISH_CHARS = /[¿¡ñáéíóúü]/i;
@@ -40,11 +43,13 @@ const README_AGENT_SECTION = [
   'It runs the same loop as the other ezurinho repos:',
   '',
   '1. **Observe**: read the version lines, the build, the script syntax',
-  '   (`script_syntax`), `SHA256SUMS.txt`, line endings, secrets, the README',
+  '   (`script_syntax`), the userscript header (`userscript_meta`), `SHA256SUMS.txt`,',
+  '   line endings, trailing spaces (`whitespace`), secrets, the README',
   '   source layout (`source_layout`), the CI action pins (`ci_pins`), the',
-  '   workflow timeouts (`workflow_timeouts`) and top-level permissions',
-  '   (`workflow_permissions`), the changelog entry, the docs, the English check,',
-  '   the memory file, the CI workflows and the unit tests. Every text file is',
+  '   workflow timeouts (`workflow_timeouts`), top-level permissions',
+  '   (`workflow_permissions`) and workflow safety (`workflow_safety`), the',
+  '   changelog entry, the docs, the English check, the memory file, the CI',
+  '   workflows and the unit tests. Every text file is',
   '   read once per cycle, and `tests_ms` records how long the test run took. A',
   '   passing test result is kept in memory with a file fingerprint for up to',
   '   30 minutes, and a fresh CI lookup is kept in `ci_cache` for 10 minutes.',
@@ -56,25 +61,29 @@ const README_AGENT_SECTION = [
   '   so a close, uncertain action still gets a fair chance. A one-strike',
   '   action (one failure, not blocked yet) loses a small part of its score',
   '   (`cautionPenalty`, 15% for one failure), so a healthy action',
-  '   can go first and the failing one is not blocked by a quick retry.',
+  '   can go first and the failing one is not blocked by a quick retry. The',
+  '   caution fades with wall-clock age (3 day half-life), so an old one-off',
+  '   failure does not keep a fresh try down forever.',
   '3. **Act**: run the best action that is not blocked. When the top action is',
   '   blocked, the agent explores the next allowed action and records that in the',
   '   cycle report. Actions only fix repo files (sync the version lines, rebuild',
   '   the bundle, refresh checksums, fix the README version or test count, repair',
   '   the memory, prune old memory, fix the agent docs, fix the CI Node version,',
-  '   fix line endings, fix the changelog top entry, fix the README source',
-  '   layout with `fix_source_layout`, fix workflow timeouts with',
-  '   `fix_workflow_timeouts`, write a check report). Nothing is destructive and',
-  '   nothing is published.',
+  '   fix line endings, fix trailing spaces with `fix_whitespace`, fix the',
+  '   changelog top entry, fix the README source layout with `fix_source_layout`,',
+  '   fix workflow timeouts with `fix_workflow_timeouts`, fix the userscript',
+  '   update URLs with `fix_meta_urls`, write a check report). Nothing is',
+  '   destructive and nothing is published.',
   '4. **Learn**: save every result in `.agent/memory.json`. A win raises the',
   '   action rate and clears its failure streak. Two failures in a row for the',
   '   same action and scope block it. A blocked action waits for a cooldown',
   '   (6 hours, then longer after repeated failures) before it can be tried',
   '   again, and a success clears the block. Status shows a confidence score, a',
   '   Wilson 95% lower bound (`low_bound`) and the `win_streak` for every action',
-  '   kind and context, the rates for each context, and a time-aware `time_rate`',
-  '   that fades old outcomes (3 day half-life). Idle cycles still record the',
-  '   last observation in memory.',
+  '   kind and context, the rates for each context, the recent hit rate over the',
+  '   newest outcomes and the `hit_trend` (up, down or flat), and a time-aware',
+  '   `time_rate` that fades old outcomes (3 day half-life). Idle cycles still',
+  '   record the last observation in memory.',
   '',
   'The same core (`src/agent.js`) runs inside the userscript and shows one line',
   'in the panel (`agent: <last decision> · hit rate NN% (wins/tries) · N blocked`).',
@@ -102,7 +111,13 @@ const README_AGENT_SECTION = [
   '`workflow_timeouts` check keeps `timeout-minutes` on every workflow job',
   'with `fix_workflow_timeouts` to add a safe 15 minute default. The',
   '`workflow_permissions` check requires a top-level `permissions` block and',
-  'writes a check report when it is missing. Report line example:',
+  'writes a check report when it is missing. The `workflow_safety` check reports',
+  'a `pull_request_target` trigger or a `github.event` value used straight in a',
+  'run line. The `userscript_meta` check keeps the header update and download',
+  'URLs on this repo\'s release files and `fix_meta_urls` repairs them; a missing',
+  'header key writes a check report. The `whitespace` check keeps text files',
+  'free of trailing spaces and makes sure each file ends with a newline, and',
+  '`fix_whitespace` cleans them. Report line example:',
   '`agent: fix README version and test count · hit rate 67% (4/6) · 1 blocked`.',
   '',
 ].join('\n');
@@ -126,12 +141,16 @@ const PANEL_AGENT_SECTION = [
   'then longer after repeated failures), status shows a confidence score, a',
   'Wilson 95% lower bound (`low_bound`) and the `win_streak` for every kind and',
   'context, and decisions add a UCB exploration bonus with time-decayed tries',
-  'and a caution penalty (`cautionPenalty`, 15%) after one failure. Status also shows a time-aware',
-  '`time_rate` per kind and context. The CLI adds the `source_layout` check',
+  'and a caution penalty (`cautionPenalty`, 15%) after one failure that fades',
+  'with age (3 day half-life). Status also shows a time-aware',
+  '`time_rate` per kind and context, the recent hit rate and the `hit_trend`.',
+  'The CLI adds the `source_layout` check',
   '(with `fix_source_layout`), the `ci_pins` check for pinned workflow actions,',
   'the `script_syntax` check that parses the built userscript without running',
-  'it, the `workflow_timeouts` check (with `fix_workflow_timeouts`) and the',
-  '`workflow_permissions` check. Report line example:',
+  'it, the `workflow_timeouts` check (with `fix_workflow_timeouts`), the',
+  '`workflow_permissions` check, the `workflow_safety` check, the',
+  '`userscript_meta` check (with `fix_meta_urls`) and the `whitespace` check',
+  '(with `fix_whitespace`). Report line example:',
   '`agent: fix README version and test count · hit rate 67% (4/6) · 1 blocked`.',
   '',
 ].join('\n');
@@ -154,13 +173,19 @@ const SECURITY_AGENT_LINE = [
   '  `timeout-minutes` on every workflow job and `fix_workflow_timeouts` only',
   '  adds a safe 15 minute default. Its `workflow_permissions` check requires a',
   '  top-level `permissions` block and only writes a check report, so a workflow',
-  '  token is never widened. It caches a passing test run (`test_cache`) and the',
-  '  last CI run (`ci_cache`) in memory to skip slow work. A blocked action waits',
-  '  for a cooldown (6 hours, then longer after repeated failures) before it can',
-  '  be tried again, decisions add a UCB exploration bonus with time-decayed',
-  '  tries, and a one-strike action loses a small part of its score',
-  '  (`cautionPenalty`). The status adds a time-aware `time_rate`, a Wilson 95%',
-  '  lower bound (`low_bound`) and the `win_streak`.',
+  '  token is never widened. Its `workflow_safety` check only reports a',
+  '  `pull_request_target` trigger or a `github.event` value used in a run line.',
+  '  Its `userscript_meta` check keeps the header update and download URLs on',
+  '  this repo\'s release files and `fix_meta_urls` only rewrites those two',
+  '  lines. Its `whitespace` check only trims trailing spaces and adds a missing',
+  '  final newline with `fix_whitespace`. It caches a passing test run',
+  '  (`test_cache`) and the last CI run (`ci_cache`) in memory to skip slow work.',
+  '  A blocked action waits for a cooldown (6 hours, then longer after repeated',
+  '  failures) before it can be tried again, decisions add a UCB exploration',
+  '  bonus with time-decayed tries, and a one-strike action loses a small part',
+  '  of its score (`cautionPenalty`) that fades with age. The status adds a',
+  '  time-aware `time_rate`, a Wilson 95% lower bound (`low_bound`), the',
+  '  `win_streak` and the recent hit rate with `hit_trend`.',
   '',
 ].join('\n');
 
@@ -186,6 +211,10 @@ const README_AGENT_NOTES = [
   { token: 'script_syntax', label: 'README has no script syntax check note', text: '- `script_syntax` parses the built userscript without running it.' },
   { token: 'workflow_timeouts', label: 'README has no workflow timeouts check note', text: '- `workflow_timeouts` keeps `timeout-minutes` on every workflow job and `fix_workflow_timeouts` adds a safe 15 minute default.' },
   { token: 'workflow_permissions', label: 'README has no workflow permissions check note', text: '- `workflow_permissions` requires a top-level `permissions` block in every workflow and reports a missing one.' },
+  { token: 'userscript_meta', label: 'README has no userscript meta check note', text: '- `userscript_meta` keeps the header update and download URLs on this repo\'s release files and `fix_meta_urls` repairs them.' },
+  { token: 'workflow_safety', label: 'README has no workflow safety check note', text: '- `workflow_safety` reports a `pull_request_target` trigger or a `github.event` value used in a run line.' },
+  { token: 'whitespace', label: 'README has no whitespace check note', text: '- `whitespace` keeps text files free of trailing spaces and makes sure each file ends with a newline; `fix_whitespace` cleans them.' },
+  { token: 'hit_trend', label: 'README has no hit trend note', text: '- `status` adds the recent hit rate over the newest outcomes and the `hit_trend` (up, down or flat).' },
 ];
 
 const PANEL_AGENT_NOTES = [
@@ -203,6 +232,10 @@ const PANEL_AGENT_NOTES = [
   { token: 'script_syntax', label: 'PANEL has no script syntax check note', text: '- The CLI checks `script_syntax` by parsing the built userscript without running it.' },
   { token: 'workflow_timeouts', label: 'PANEL has no workflow timeouts check note', text: '- The CLI checks `workflow_timeouts` (with `fix_workflow_timeouts`) and `workflow_permissions`.' },
   { token: 'workflow_permissions', label: 'PANEL has no workflow permissions check note', text: '- `workflow_permissions` requires a top-level permissions block.' },
+  { token: 'userscript_meta', label: 'PANEL has no userscript meta check note', text: '- The CLI checks `userscript_meta` (with `fix_meta_urls`) and `workflow_safety`.' },
+  { token: 'workflow_safety', label: 'PANEL has no workflow safety check note', text: '- `workflow_safety` reports an unsafe workflow trigger or run line.' },
+  { token: 'whitespace', label: 'PANEL has no whitespace check note', text: '- `whitespace` keeps text files clean and `fix_whitespace` repairs them.' },
+  { token: 'hit_trend', label: 'PANEL has no hit trend note', text: '- Status shows the recent hit rate and the `hit_trend`.' },
 ];
 
 function readText(file) {
@@ -654,6 +687,159 @@ function checkScriptSyntax(rootDir, reader) {
   }
 }
 
+function parseMetaHeader(text) {
+  const keys = {};
+  const matches = [];
+  for (const line of String(text || '').split('\n')) {
+    const m = /^\/\/\s*@([A-Za-z-]+)(?:\s+(.*))?$/.exec(line.trim());
+    if (!m) continue;
+    const key = m[1];
+    const value = (m[2] || '').trim();
+    if (key === 'match') matches.push(value);
+    else if (!(key in keys)) keys[key] = value;
+  }
+  return { keys, matches };
+}
+
+// The userscript header is the auto-update contract: the update and download
+// URLs must point at this repo's release files, and the match lines must
+// cover both game domains. A wrong URL breaks auto-update with no error.
+function scanUserscriptMeta(rootDir, reader) {
+  const file = path.join(rootDir, 'src', '000-header.js');
+  const text = reader ? reader.lf(file) : readLf(file);
+  if (!text) {
+    return { ok: false, detail: 'src/000-header.js is missing', url_bad: ['src/000-header.js is missing'], key_bad: [] };
+  }
+  const header = parseMetaHeader(text);
+  const urlBad = [];
+  if (header.keys.updateURL !== META_UPDATE_URL) urlBad.push('@updateURL is ' + (header.keys.updateURL || 'missing'));
+  if (header.keys.downloadURL !== META_DOWNLOAD_URL) urlBad.push('@downloadURL is ' + (header.keys.downloadURL || 'missing'));
+  const keyBad = [];
+  for (const key of ['name', 'namespace', 'version', 'description', 'author', 'license']) {
+    if (!header.keys[key]) keyBad.push('@' + key + ' is missing');
+  }
+  if (header.keys['run-at'] !== 'document-idle') keyBad.push('@run-at is not document-idle');
+  if (header.keys.grant !== 'none') keyBad.push('@grant is not none');
+  if (!/^\/\/\s*@noframes\b/m.test(text)) keyBad.push('@noframes is missing');
+  for (const match of META_MATCHES) {
+    if (!header.matches.includes(match)) keyBad.push('@match ' + match + ' is missing');
+  }
+  const ok = urlBad.length === 0 && keyBad.length === 0;
+  return {
+    ok,
+    detail: ok ? 'header has the update URLs and required keys' : urlBad.concat(keyBad).join('; '),
+    url_bad: urlBad,
+    key_bad: keyBad,
+  };
+}
+
+function fixMetaUrlsText(before) {
+  const lines = String(before || '').split('\n');
+  const openAt = lines.findIndex((l) => /^\/\/\s*==UserScript==/.test(l));
+  const closeAt = lines.findIndex((l) => /^\/\/\s*==\/UserScript==/.test(l));
+  if (openAt < 0 || closeAt < 0 || closeAt < openAt) return { ok: false, text: before, notes: [] };
+  const out = lines.slice();
+  const notes = [];
+  const setUrl = (key, value, label) => {
+    const close = out.findIndex((l) => /^\/\/\s*==\/UserScript==/.test(l));
+    const re = new RegExp('^(\\/\\/\\s*@' + key + '\\s+).*$');
+    let at = -1;
+    for (let i = openAt + 1; i < close; i += 1) {
+      if (re.test(out[i])) { at = i; break; }
+    }
+    if (at >= 0) {
+      const next = out[at].replace(re, '$1' + value);
+      if (next !== out[at]) { out[at] = next; notes.push(label); }
+      return;
+    }
+    let insertAt = close;
+    for (let i = openAt + 1; i < close; i += 1) {
+      if (/^\/\/\s*@match\b/.test(out[i])) { insertAt = i; break; }
+    }
+    const pad = key === 'updateURL' ? '    ' : '  ';
+    out.splice(insertAt, 0, '// @' + key + pad + value);
+    notes.push(label);
+  };
+  setUrl('updateURL', META_UPDATE_URL, 'update URL');
+  setUrl('downloadURL', META_DOWNLOAD_URL, 'download URL');
+  return { ok: true, text: out.join('\n'), notes };
+}
+
+// GitHub Actions security basics: never trigger on pull_request_target (the
+// base repo token and secrets are in reach) and never put attacker-controlled
+// github.event or github.head_ref values straight inside a run shell line.
+function scanWorkflowSafety(rootDir, reader) {
+  const dir = path.join(rootDir, '.github', 'workflows');
+  const files = workflowFiles(rootDir);
+  if (!files.length) return { ok: false, detail: 'workflow folder is missing', hits: ['workflow folder is missing'] };
+  const hits = [];
+  const unsafeExpr = /\$\{\{[^}]*\b(?:github\.event|github\.head_ref)\b[^}]*\}\}/;
+  for (const name of files) {
+    const text = reader ? reader.lf(path.join(dir, name)) : readLf(path.join(dir, name));
+    const lines = text.split('\n');
+    let inOn = false;
+    let onIndent = -1;
+    let runIndent = -1;
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const indent = line.length - line.replace(/^\s*/, '').length;
+      if (runIndent >= 0) {
+        if (indent > runIndent) {
+          if (unsafeExpr.test(line) && hits.length < 8) hits.push(name + ':' + (i + 1) + ': unsafe expression in run');
+          continue;
+        }
+        runIndent = -1;
+      }
+      if (/^on:\s*/.test(trimmed) && indent === 0) {
+        const rest = trimmed.slice(3).trim();
+        if (rest.includes('pull_request_target') && hits.length < 8) hits.push(name + ':' + (i + 1) + ': pull_request_target trigger');
+        if (!rest) { inOn = true; onIndent = indent; }
+        continue;
+      }
+      if (inOn) {
+        if (indent <= onIndent) inOn = false;
+        else if (/^pull_request_target\s*:/.test(trimmed) && hits.length < 8) hits.push(name + ':' + (i + 1) + ': pull_request_target trigger');
+      }
+      const runMatch = /^(?:-\s+)?run:\s*(.*)$/.exec(trimmed);
+      if (runMatch) {
+        const rest = runMatch[1].trim();
+        if (/^[|>][-+0-9]*$/.test(rest)) runIndent = indent;
+        else if (rest && unsafeExpr.test(rest) && hits.length < 8) hits.push(name + ':' + (i + 1) + ': unsafe expression in run');
+      }
+    }
+  }
+  const ok = hits.length === 0;
+  return { ok, detail: ok ? 'workflows have safe triggers and run lines' : hits.join('; '), hits };
+}
+
+// Trailing spaces and a missing final newline are easy to add by accident and
+// make diffs noisy, so the agent keeps repo text files clean.
+function scanWhitespace(rootDir, reader, list) {
+  const files = list || repoTextFiles(rootDir);
+  const read = reader ? (file) => reader.lf(file) : readLf;
+  const hits = [];
+  let scanned = 0;
+  for (const rel of files) {
+    const text = read(path.join(rootDir, rel));
+    if (!text) continue;
+    scanned += 1;
+    const lines = text.split('\n');
+    for (let i = 0; i < lines.length && hits.length < 8; i += 1) {
+      if (/[ \t]+$/.test(lines[i])) hits.push(relName(rel) + ':' + (i + 1) + ': trailing space');
+    }
+    if (hits.length < 8 && !text.endsWith('\n')) hits.push(relName(rel) + ': no final newline');
+    if (hits.length >= 8) break;
+  }
+  return { files: scanned, hits: hits.slice(0, 8) };
+}
+
+function fixWhitespaceText(text) {
+  const trimmed = String(text || '').split('\n').map((line) => line.replace(/[ \t]+$/, '')).join('\n');
+  return trimmed.replace(/\n*$/, '\n');
+}
+
 function runUnitTests(rootDir, options) {
   const opts = options || {};
   const files = listTestFiles(rootDir);
@@ -1041,6 +1227,10 @@ export function createNodeAgent(rootDir, options) {
     const scriptSyntax = checkScriptSyntax(root, reader);
     const wfTimeouts = scanWorkflowTimeouts(root, reader);
     const wfPermissions = scanWorkflowPermissions(root, reader);
+    const userscriptMeta = scanUserscriptMeta(root, reader);
+    const wfSafety = scanWorkflowSafety(root, reader);
+    const whitespace = scanWhitespace(root, reader, textFiles);
+    const whitespaceOk = whitespace.hits.length === 0;
     const changelogHead = parseChangelogHead(changelog, version);
     const changelogEntryOk = changelogHead.ok;
 
@@ -1074,6 +1264,10 @@ export function createNodeAgent(rootDir, options) {
     if (!security.includes('workflow_timeouts')) agentDocsBad.push('SECURITY has no workflow timeouts check note');
     if (!security.includes('script_syntax')) agentDocsBad.push('SECURITY has no script syntax check note');
     if (!security.includes('low_bound')) agentDocsBad.push('SECURITY has no low bound note');
+    if (!security.includes('userscript_meta')) agentDocsBad.push('SECURITY has no userscript meta check note');
+    if (!security.includes('workflow_safety')) agentDocsBad.push('SECURITY has no workflow safety check note');
+    if (!security.includes('whitespace')) agentDocsBad.push('SECURITY has no whitespace check note');
+    if (!security.includes('hit_trend')) agentDocsBad.push('SECURITY has no hit trend note');
     const agentDocsOk = agentDocsBad.length === 0;
 
     const releaseBad = [];
@@ -1120,8 +1314,10 @@ export function createNodeAgent(rootDir, options) {
       { name: 'version_sync', ok: versionOk, detail: versionOk ? 'version ' + version + ' everywhere' : versionBad.join('; ') },
       { name: 'build_fresh', ok: buildOk, detail: buildOk ? 'script and meta match src/' : freshBad.join('; ') },
       { name: 'script_syntax', ok: scriptSyntax.ok, detail: scriptSyntax.detail },
+      { name: 'userscript_meta', ok: userscriptMeta.ok, detail: userscriptMeta.detail, url_bad: userscriptMeta.url_bad, key_bad: userscriptMeta.key_bad },
       { name: 'checksums', ok: sumsOk, detail: sumsDetail },
       { name: 'line_endings', ok: lineEndingsOk, detail: lineEndingsOk ? 'all ' + lineEndings.files + ' text files use LF' : lineEndings.hits.join('; ') },
+      { name: 'whitespace', ok: whitespaceOk, detail: whitespaceOk ? 'all ' + whitespace.files + ' text files are clean' : whitespace.hits.join('; ') },
       { name: 'secrets', ok: secretsOk, detail: secretsOk ? 'no secret-like tokens in ' + secrets.files + ' files' : secrets.hits.join('; ') },
       { name: 'source_layout', ok: sourceLayout.ok, detail: sourceLayout.detail },
       { name: 'ci_pins', ok: ciPinsOk, detail: ciPinsOk ? 'all ' + ciPins.total + ' workflow actions are pinned to a commit SHA' : ciPins.hits.join('; ') },
@@ -1137,6 +1333,7 @@ export function createNodeAgent(rootDir, options) {
       { name: 'ci_node', ok: ciNode.ok, detail: ciNode.detail },
       { name: 'workflow_timeouts', ok: wfTimeouts.ok, detail: wfTimeouts.detail },
       { name: 'workflow_permissions', ok: wfPermissions.ok, detail: wfPermissions.detail },
+      { name: 'workflow_safety', ok: wfSafety.ok, detail: wfSafety.detail },
     ];
 
     const errors = [];
@@ -1198,6 +1395,11 @@ export function createNodeAgent(rootDir, options) {
         return { kind: 'fix_line_endings', context: 'repo', title: 'fix line endings', reason: 'some repo files have CRLF line endings', base: 0.8, expected: 'every text file uses LF' };
       },
       (obs) => {
+        const c = check(obs, 'whitespace');
+        if (!c || c.ok) return null;
+        return { kind: 'fix_whitespace', context: 'repo', title: 'fix whitespace', reason: 'some text files have trailing spaces or no final newline', base: 0.55, expected: 'every text file is clean' };
+      },
+      (obs) => {
         const c = check(obs, 'source_layout');
         if (!c || c.ok) return null;
         return { kind: 'fix_source_layout', context: 'README.md', title: 'fix the README source layout', reason: 'README source layout is missing or stale', base: 0.6, expected: 'README source layout lists every src file' };
@@ -1216,6 +1418,16 @@ export function createNodeAgent(rootDir, options) {
         const c = check(obs, 'script_syntax');
         if (!c || c.ok) return null;
         return { kind: 'write_check_report', context: 'script_syntax', title: 'write a check report for the script syntax', reason: 'the built userscript does not parse', base: 0.78, expected: '.agent/check-report.md lists the syntax error' };
+      },
+      (obs) => {
+        const c = check(obs, 'userscript_meta');
+        if (!c || c.ok || !Array.isArray(c.url_bad) || !c.url_bad.length) return null;
+        return { kind: 'fix_meta_urls', context: 'src/000-header.js', title: 'fix the userscript update URLs', reason: 'the header update or download URL is wrong or missing', base: 0.75, expected: '@updateURL and @downloadURL point to the release files' };
+      },
+      (obs) => {
+        const c = check(obs, 'userscript_meta');
+        if (!c || c.ok || !Array.isArray(c.key_bad) || !c.key_bad.length) return null;
+        return { kind: 'write_check_report', context: 'userscript_meta', title: 'write a check report for the userscript header', reason: 'the userscript header is missing required keys or matches', base: 0.55, expected: '.agent/check-report.md lists the missing header keys' };
       },
       (obs) => {
         const c = check(obs, 'ci_pins');
@@ -1248,6 +1460,11 @@ export function createNodeAgent(rootDir, options) {
         const c = check(obs, 'workflow_permissions');
         if (!c || c.ok) return null;
         return { kind: 'write_check_report', context: 'workflow_permissions', title: 'write a check report for workflow permissions', reason: 'a workflow has no top-level permissions block', base: 0.55, expected: '.agent/check-report.md lists the workflow without permissions' };
+      },
+      (obs) => {
+        const c = check(obs, 'workflow_safety');
+        if (!c || c.ok) return null;
+        return { kind: 'write_check_report', context: 'workflow_safety', title: 'write a check report for workflow safety', reason: 'a workflow uses an unsafe trigger or expression', base: 0.55, expected: '.agent/check-report.md lists the unsafe workflow lines' };
       },
       (obs) => {
         const c = check(obs, 'release_docs');
@@ -1330,6 +1547,22 @@ export function createNodeAgent(rootDir, options) {
         if (!fixed.length) return { ok: true, changed: false, detail: 'line endings are already LF' };
         const names = fixed.slice(0, 4).map(relName).join(', ') + (fixed.length > 4 ? ', ...' : '');
         return { ok: true, changed: true, detail: 'converted CRLF to LF in ' + fixed.length + ' file' + (fixed.length === 1 ? '' : 's') + ': ' + names };
+      },
+      fix_whitespace: () => {
+        const files = repoTextFiles(root);
+        const fixed = [];
+        for (const rel of files) {
+          const file = path.join(root, rel);
+          const text = readText(file);
+          if (!text) continue;
+          const next = fixWhitespaceText(text);
+          if (next === text) continue;
+          fs.writeFileSync(file, next);
+          fixed.push(rel);
+        }
+        if (!fixed.length) return { ok: true, changed: false, detail: 'whitespace is already clean' };
+        const names = fixed.slice(0, 4).map(relName).join(', ') + (fixed.length > 4 ? ', ...' : '');
+        return { ok: true, changed: true, detail: 'whitespace fixed in ' + fixed.length + ' file' + (fixed.length === 1 ? '' : 's') + ': ' + names };
       },
       fix_changelog_entry: () => {
         const changelogPath = path.join(root, 'CHANGELOG.md');
@@ -1427,6 +1660,16 @@ export function createNodeAgent(rootDir, options) {
         return { ok: true, changed: true, detail: 'CI Node version set to ' + ci.need + ' in ' + notes.join(', ') };
       },
       fix_workflow_timeouts: () => applyWorkflowTimeouts(root),
+      fix_meta_urls: () => {
+        const headerPath = path.join(root, 'src', '000-header.js');
+        if (!exists(headerPath)) return { ok: false, changed: false, detail: 'src/000-header.js is missing' };
+        const before = readLf(headerPath);
+        const res = fixMetaUrlsText(before);
+        if (!res.ok) return { ok: false, changed: false, detail: 'the userscript header block is missing' };
+        if (res.text === before) return { ok: true, changed: false, detail: 'the update URLs are already current' };
+        fs.writeFileSync(headerPath, res.text);
+        return { ok: true, changed: true, detail: 'header updated: ' + res.notes.join(', ') };
+      },
       fix_readme_truth: (candidate, actionOptions) => {
         const readmePath = path.join(root, 'README.md');
         if (!exists(readmePath)) return { ok: false, changed: false, detail: 'README.md is missing' };
@@ -1520,7 +1763,11 @@ export function createNodeAgent(rootDir, options) {
             !text.includes('ci_pins') ||
             !text.includes('workflow_timeouts') ||
             !text.includes('script_syntax') ||
-            !text.includes('low_bound')
+            !text.includes('low_bound') ||
+            !text.includes('userscript_meta') ||
+            !text.includes('workflow_safety') ||
+            !text.includes('whitespace') ||
+            !text.includes('hit_trend')
           ) {
             fs.writeFileSync(securityPath, text.replace(/\s*$/, '\n\n') + SECURITY_AGENT_LINE);
             notes.push('SECURITY agent note');
@@ -1607,6 +1854,9 @@ function printStatus(summary) {
     if (summary.confidence != null) {
       console.log('confidence: ' + Math.round(summary.confidence * 100) + '% (' + (summary.confidence_label || 'low') + ')'
         + (summary.low_bound != null ? ' \u00b7 low bound ' + Math.round(summary.low_bound * 100) + '%' : ''));
+    }
+    if (summary.recent_tries > 0) {
+      console.log('recent: ' + Math.round(summary.recent_hit_rate * 100) + '% hit (last ' + summary.recent_tries + ') \u00b7 trend ' + (summary.hit_trend || 'flat'));
     }
   }
   if (summary.last) {

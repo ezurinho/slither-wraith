@@ -448,11 +448,11 @@ test('browser adapter: shared core adds UCB and time_rate and keeps the report l
 
 /* ---------------- build and docs tests ---------------- */
 
-test('the userscript carries 6.79.0 and the new agent learning tokens', () => {
-  assert.equal(VERSION, '6.79.0');
-  assert.ok(source.includes('// @version      6.79.0'));
-  assert.ok(source.includes('const VERSION = "6.79.0";'));
-  assert.ok(meta.includes('// @version      6.79.0'));
+test('the userscript carries 6.80.0 and the new agent learning tokens', () => {
+  assert.equal(VERSION, '6.80.0');
+  assert.ok(source.includes('// @version      6.80.0'));
+  assert.ok(source.includes('const VERSION = "6.80.0";'));
+  assert.ok(meta.includes('// @version      6.80.0'));
   const assembled = build.assemble();
   const agentAt = assembled.indexOf('var SlitherWraithAgentCore = (function () {');
   const bootAt = assembled.indexOf('/* ---------------- boot ---------------- */');
@@ -467,13 +467,13 @@ test('the userscript carries 6.79.0 and the new agent learning tokens', () => {
   assert.ok(!/gradient\(/.test(source), 'the agent line adds no gradients');
 });
 
-test('the docs describe the 6.79.0 agent checks, learning and real run', () => {
+test('the docs describe the 6.80.0 agent checks, learning and real run', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.79.0.md'), 'utf8');
-  assert.ok(readme.includes('6.79.0'), 'README names 6.79.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.80.0.md'), 'utf8');
+  assert.ok(readme.includes('6.80.0'), 'README names 6.80.0');
   assert.ok(readme.includes('## Repo agent'), 'README has the Repo agent section');
   for (const term of ['source_layout', 'fix_source_layout', 'ci_pins', 'UCB', 'time_rate', 'time-aware', 'read once per cycle', '3 day half-life']) {
     assert.ok(readme.includes(term), 'README explains ' + term);
@@ -487,11 +487,11 @@ test('the docs describe the 6.79.0 agent checks, learning and real run', () => {
   assert.ok(panel.includes(realLine), 'PANEL shows the real run line');
   assert.ok(security.includes('source_layout'), 'SECURITY covers source_layout');
   assert.ok(security.includes('ci_pins'), 'SECURITY covers ci_pins');
-  assert.ok(changelog.includes('## 6.79.0'), 'CHANGELOG has the 6.79.0 entry');
+  assert.ok(changelog.includes('## 6.80.0'), 'CHANGELOG has the 6.80.0 entry');
   for (const term of ['UCB', 'time_rate', 'source_layout', 'fix_source_layout', 'ci_pins']) {
     assert.ok(changelog.includes(term), 'CHANGELOG names ' + term);
   }
-  assert.ok(research.includes('6.79.0'), 'round 6.79.0 research note exists');
+  assert.ok(research.includes('6.80.0'), 'round 6.80.0 research note exists');
   for (const term of ['UCB', 'time_rate', 'source_layout', 'ci_pins', realLine]) {
     assert.ok(research.includes(term), 'the research note covers ' + term);
   }

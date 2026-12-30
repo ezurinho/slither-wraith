@@ -460,17 +460,23 @@ rate (decay 0.6 over the newest 12 outcomes), a failure streak that resets on a
 win, a cooldown before a blocked action is tried again (6 hours, then longer
 after repeated failures), a confidence score per kind and per context, and a
 UCB exploration bonus from the time-decayed tries. A one-strike action loses a
-small part of its score (`cautionPenalty`, 15% for one failure), so
-a healthy action goes first. `status` also shows a recent rate, a time-aware
+small part of its score (`cautionPenalty`, 15% for one failure) that fades
+with age (3 day half-life), so a healthy action goes first and an old failure
+stops pulling the action down. `status` also shows a recent rate, a time-aware
 `time_rate`, a Wilson 95% lower bound (`low_bound`) and the `win_streak` per
-kind and context plus an overall confidence score and low bound. The Node CLI
+kind and context plus an overall confidence score and low bound, the recent
+hit rate over the newest outcomes and the `hit_trend`. The Node CLI
 is `tools/agent-cli.mjs`; it adds the `line_endings`, `secrets`,
 `source_layout` (with `fix_source_layout`), `ci_pins`, `script_syntax`,
-`workflow_timeouts` (with `fix_workflow_timeouts`), `workflow_permissions` and
-`changelog_entry` checks. When the tests check fails, the README truth action
-waits, so the failing suite is reported first. Real repo cycle line:
+`workflow_timeouts` (with `fix_workflow_timeouts`), `workflow_permissions`,
+`workflow_safety`, `userscript_meta` (with `fix_meta_urls`), `whitespace` (with
+`fix_whitespace`) and `changelog_entry` checks. When the tests check fails,
+the README truth action waits, so the failing suite is reported first. Real
+repo cycle line:
 `agent: fix README version and test count · hit rate 100% (7/7) · 0 blocked`,
-then `agent: nothing to do · hit rate 100% (8/8) · 0 blocked`.
+then `agent: nothing to do · hit rate 100% (8/8) · 0 blocked`,
+then `agent: fix README version and test count · hit rate 100% (9/9) · 0 blocked`,
+then `agent: nothing to do · hit rate 100% (9/9) · 0 blocked`.
 The line carries `data-agent` (chosen kind or `idle`), `data-blocked` (blocked
 count) and `data-hit` (hit rate percent). The boot hook adds `agentRun`,
 `agent` and `paintAgent` to `dbg`.

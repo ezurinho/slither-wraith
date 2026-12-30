@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.79.0
+// @version      6.80.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.79.0";
+  const VERSION = "6.80.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -1257,6 +1257,7 @@
       return false;
     }
   }
+
   /* ---------------- sound cues ---------------- */
 
   // Short synthesized cues, no audio files: death is a falling two-tone, goal
@@ -11028,9 +11029,10 @@
   // { version, stats, contexts, blocked, history, last_observation, test_cache, ci_cache }
   // stats[kind] and contexts[kind::context] keep wins, losses, tries, streak, last.
   // Decisions pick the allowed candidate with the best UCB score; a one-strike
-  // action loses a small part of its score (caution) and the tries fade with
-  // wall-clock age so stale actions get tried again sooner. Status adds a
-  // Wilson 95% lower bound and the win streak for every kind and context.
+  // action loses a small part of its score (caution, which fades with age) and
+  // the tries fade with wall-clock age so stale actions get tried again
+  // sooner. Status adds a Wilson 95% lower bound, the win streak for every
+  // kind and context, and the recent hit rate and trend.
   var SlitherWraithAgentCore = (function () {
     "use strict";
 
@@ -11128,6 +11130,22 @@
         n += 1;
       }
       return n;
+    }
+
+    // Wins and tries over the newest outcomes (any kind), so status can show
+    // whether the agent is doing better or worse than its all-time hit rate.
+    function recentOutcomes(history, windowSize) {
+      const list = Array.isArray(history) ? history : [];
+      const size = Number.isFinite(Number(windowSize)) ? Math.max(1, Math.floor(Number(windowSize))) : RECENT_WINDOW;
+      let wins = 0;
+      let tries = 0;
+      for (let i = list.length - 1; i >= 0 && tries < size; i -= 1) {
+        const h = list[i];
+        if (!h) continue;
+        tries += 1;
+        if (h.ok) wins += 1;
+      }
+      return { wins: wins, tries: tries };
     }
 
     // Keep only valid fields so a hand-edited or older file can never crash a cycle.
@@ -11601,15 +11619,30 @@
     // One failure is a warning, not a block yet: the action stays allowed but
     // loses a small part of its score so a healthy action can go first. A
     // blocked action is handled by the cooldown instead, so only a streak of
-    // exactly one gets the caution.
-    function cautionPenalty(candidate, memory) {
+    // exactly one gets the caution. With a time given, the caution fades with
+    // wall-clock age (the same 3 day half-life as the rates): an old one-off
+    // failure should not keep a fresh try down forever.
+    function cautionPenalty(candidate, memory, atIso) {
       const mem = memory || emptyMemory();
       const c = isObj(candidate) ? candidate : {};
       const kind = String(c.kind == null ? "" : c.kind);
       const context = String(c.context == null ? "repo" : c.context);
-      const streak = failureStreak(Array.isArray(mem.history) ? mem.history : [], kind, context);
+      const history = Array.isArray(mem.history) ? mem.history : [];
+      const streak = failureStreak(history, kind, context);
       if (streak !== 1) return 0;
-      return CAUTION_PENALTY;
+      if (atIso == null) return CAUTION_PENALTY;
+      let lastTs = NaN;
+      for (let i = history.length - 1; i >= 0; i -= 1) {
+        const h = history[i];
+        if (h && h.kind === kind && h.context === context) {
+          lastTs = parseTime(h.ts);
+          break;
+        }
+      }
+      const now = parseTime(atIso);
+      if (!Number.isFinite(lastTs) || !Number.isFinite(now)) return CAUTION_PENALTY;
+      const age = Math.max(0, now - lastTs);
+      return CAUTION_PENALTY * Math.pow(0.5, age / TIME_HALF_LIFE_MS);
     }
 
     // UCB exploration: a candidate tried fewer times gets a bigger bonus, so
@@ -11628,7 +11661,7 @@
 
     function ucbScore(candidate, memory, atIso) {
       const score = candidate && Number.isFinite(Number(candidate.score)) ? Number(candidate.score) : 0;
-      const penalty = cautionPenalty(candidate, memory);
+      const penalty = cautionPenalty(candidate, memory, atIso);
       return score * (1 - penalty) + ucbBonus(candidate, memory, atIso);
     }
 
@@ -11649,7 +11682,7 @@
       }
       if (!best) return null;
       const bonus = ucbBonus(best, memory, atIso);
-      return { candidate: best, score: ucbScore(best, memory, atIso), bonus: Math.max(0, bonus), caution: cautionPenalty(best, memory) };
+      return { candidate: best, score: ucbScore(best, memory, atIso), bonus: Math.max(0, bonus), caution: cautionPenalty(best, memory, atIso) };
     }
 
     function blockEntry(kind, context, memory) {
@@ -11944,10 +11977,19 @@
           contexts: contexts,
         };
       });
+      const hitRate = tries > 0 ? wins / tries : 0;
+      const recent = recentOutcomes(mem.history, RECENT_WINDOW);
+      const recentHit = recent.tries > 0 ? recent.wins / recent.tries : 0;
+      const trend = recent.tries > 0
+        ? (recentHit > hitRate + 0.05 ? "up" : (recentHit < hitRate - 0.05 ? "down" : "flat"))
+        : "flat";
       const out = {
-        hit_rate: tries > 0 ? wins / tries : 0,
+        hit_rate: hitRate,
         wins: wins,
         tries: tries,
+        recent_hit_rate: recentHit,
+        recent_tries: recent.tries,
+        hit_trend: trend,
         confidence: confidenceFromTries(tries),
         confidence_label: labelFromTries(tries),
         low_bound: wilsonLower(wins, tries - wins),
@@ -12127,7 +12169,7 @@
             explored_from: explored && top ? top.id : "",
             explore_reason: exploreReason,
             chosen_ucb: picked ? picked.score : 0,
-            chosen_caution: chosen ? cautionPenalty(chosen, before) : 0,
+            chosen_caution: chosen ? cautionPenalty(chosen, before, at) : 0,
             skipped_blocked: skippedBlocked,
             observe_ms: observeMs,
             memory: summarize(before, false, at),
@@ -12151,7 +12193,7 @@
           explored_from: explored && top ? top.id : "",
           explore_reason: exploreReason,
           chosen_ucb: picked ? picked.score : 0,
-          chosen_caution: chosen ? cautionPenalty(chosen, before) : 0,
+          chosen_caution: chosen ? cautionPenalty(chosen, before, at) : 0,
           skipped_blocked: skippedBlocked,
           observe_ms: observeMs,
           memory: summarize(after, false, at),
@@ -12221,6 +12263,7 @@
       failureStreak: failureStreak,
       kindFailureStreak: kindFailureStreak,
       winStreak: winStreak,
+      recentOutcomes: recentOutcomes,
       applyOutcome: applyOutcome,
       observationSummary: observationSummary,
       withObservation: withObservation,

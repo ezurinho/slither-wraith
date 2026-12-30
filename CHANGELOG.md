@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.80.0 - 2026-12-30
+
+- **Time-decayed caution.** `cautionPenalty` now fades with wall-clock age (the same 3 day half-life as the rates): the 15% one-strike penalty is full right after a failure and halves every 3 days, so an old one-off failure does not keep a fresh try down forever. `ucbScore`, `pickAllowed` and `chosen_caution` pass the cycle time and use the aged value; a blocked action is still handled by the cooldown, not caution.
+- **Status shows the recent hit rate and the trend.** `summarize` adds `recent_hit_rate` over the newest 12 outcomes, the `recent_tries` count and `hit_trend` (`up` when the recent rate is 5 points over the all-time rate, `down` when it is 5 points under, else `flat`). `recentOutcomes(history, window)` is exported, and the CLI prints `recent: NN% hit (last N) · trend up`.
+- **New check `userscript_meta` and action `fix_meta_urls`.** The check reads `src/000-header.js` and requires the exact `@updateURL` and `@downloadURL` release files for this repo plus the required keys (`@name`, `@namespace`, `@version`, `@description`, `@author`, `@license`, `@run-at document-idle`, `@grant none`, `@noframes` and the four slither.io and slither.com `@match` lines). `fix_meta_urls` rewrites or adds only the two URL lines; a missing header key writes a check report.
+- **New check `workflow_safety`.** It reports a `pull_request_target` trigger or a `github.event` / `github.head_ref` value placed straight inside a `run:` line (inline or block), and writes a check report. A `github.token` env value is not flagged.
+- **New check `whitespace` and action `fix_whitespace`.** Text files must have no trailing spaces or tabs and must end with a newline; `fix_whitespace` trims trailing spaces and adds the missing final newline (idempotent, safe).
+- **Docs and tests.** README, `docs/PANEL.md`, `SECURITY.md` and `docs/research/round-6.80.0.md` cover the new checks and learning. `tests/features680.test.js` proves the aged caution, `recentOutcomes` and the trend, `userscript_meta` with `fix_meta_urls` and its report, `workflow_safety`, `whitespace` with `fix_whitespace`, status output, the full repo copy cycle with the 23 checks and the browser adapter. Memory schema stays version 1, so 6.79 memory files still load. Real run: `agent: fix README version and test count · hit rate 100% (9/9) · 0 blocked`, then `agent: nothing to do · hit rate 100% (9/9) · 0 blocked`.
+- Tests: `tests/features680.test.js` (10 checks); 647 unit tests. Version bumped to 6.80.0 everywhere; script, meta and SHA256SUMS.txt rebuilt.
+
 ## 6.79.0 - 2026-12-30
 
 - **Repo agent adds caution after one failure.** A one-strike action (one failure in a row for the same kind and scope, not blocked yet) loses a small part of its score in `ucbScore`: `cautionPenalty` takes 15% for a streak of exactly one failure, so a healthy action goes first and the failing one is not blocked by a quick retry; a blocked action is handled by the cooldown instead. The cycle report adds `chosen_caution` and `pickAllowed` returns the caution it applied. `UCB` stays the same.

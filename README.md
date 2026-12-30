@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.79.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.80.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.79.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.80.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -605,6 +605,7 @@ every config key.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
 - **6.61.0 real Play button, joining state, champion message and win record**: auto join and auto restart now use the game's own `play_btn` button object and wait while `want_play` or `connecting` is true, so a disabled Play button is never clicked and a slow join does not count extra loops. The header tag and diagnostics row say `joining` / `game joining` while the next race loads. The menu guard also covers the code entry box (`entering_code`, `menu open · code`) and the skin builder (`building_skin`). New `champion message` row (`championMsg`, 140 chars) fills the game Save Message box (`#victory` / `window.victory`) on a win, and `sl.champ` keeps `champion wins N · best X` on the lifetime card. Sound cues add a rising `champion` cue. The `reset defaults` and `reset panel` buttons now share one row so both fit on screen. `setBoost` writes `slither.wmd` directly when the page has no `setAcceleration`. Tests: `tests/features661.test.js` (12 checks) and browser e2e block 10ae; 437 unit tests. Research note `docs/research/round-6.61.0.md` lists the sources.
+- **6.80.0 repo agent: header and workflow safety checks, whitespace clean-up, time-decayed caution and recent trend**: the one-strike caution (`cautionPenalty`, 15%) now fades with wall-clock age (3 day half-life), so an old one-off failure does not keep a fresh try down forever. Status adds the recent hit rate over the newest 12 outcomes, the `recent_tries` count and the `hit_trend` (`up`, `down` or `flat`), and the CLI prints `recent: NN% hit (last N) · trend up`. New checks: `userscript_meta` keeps the userscript header update and download URLs on this repo's release files and `fix_meta_urls` repairs them (a missing header key writes a check report); `workflow_safety` reports a `pull_request_target` trigger or a `github.event` value used in a run line; `whitespace` keeps text files free of trailing spaces and makes sure each file ends with a newline, and `fix_whitespace` cleans them. Tests: `tests/features680.test.js` (10 checks); 647 unit tests. Real run: `agent: fix README version and test count · hit rate 100% (9/9) · 0 blocked`, then `agent: nothing to do · hit rate 100% (9/9) · 0 blocked`. See the `Repo agent` section and `docs/research/round-6.80.0.md`.
 - **6.79.0 repo agent: one-strike caution, Wilson lower bound, win streak, workflow timeouts and script syntax checks**: a one-strike action (one failure, not blocked yet) loses a small part of its score (`cautionPenalty`, 15% for one failure), so a healthy action goes first and the failing one is not blocked by a quick retry. `status` adds a Wilson 95% lower bound (`low_bound`) and the `win_streak` for every kind and context, and the cycle report adds `chosen_caution`. New checks: `script_syntax` parses the built userscript with `vm.Script` without running it; `workflow_timeouts` keeps `timeout-minutes` (1-120) on every workflow job and `fix_workflow_timeouts` adds a safe 15 minute default; `workflow_permissions` requires a top-level `permissions` block and writes a check report when it is missing. The secrets check report base is now 0.76, and observation records `tests_ms` next to `ms`. When the tests check fails, the README truth action waits so the failing suite is reported first. Tests: `tests/features679.test.js` (13 checks); 637 unit tests. Real run: `agent: fix README version and test count · hit rate 100% (7/7) · 0 blocked`, then `agent: write a check report for the tests · hit rate 100% (8/8) · 0 blocked` (a loaded run reported the failing tests first), then `agent: nothing to do · hit rate 100% (8/8) · 0 blocked`. See the `Repo agent` section and `docs/research/round-6.79.0.md`.
 - **6.78.0 repo agent: UCB exploration, time-aware rates, source layout and CI pins checks**: the repo agent now picks the allowed action with the best UCB score (the score plus a small exploration bonus from the time-decayed tries), so a close, uncertain action gets a fair chance; the tries fade with wall-clock age (3 day half-life). `status` adds a time-aware `time_rate` for every kind and context, and the cycle report adds `explore_reason` and `chosen_ucb`. New checks: `source_layout` keeps the README Source layout table on every `src/` file and `fix_source_layout` repairs missing or stale rows; `ci_pins` keeps every workflow action pinned to a full commit SHA. Observation reads every text file once per cycle, the tests report base is 0.72 so a failing suite is reported before a stale README count, and `agent_docs` requires the new notes. Tests: `tests/features678.test.js` (11 checks); 624 unit tests. Real run: `agent: fix README version and test count · hit rate 100% (6/6) · 0 blocked`, then `agent: nothing to do · hit rate 100% (6/6) · 0 blocked`. See the `Repo agent` section and `docs/research/round-6.78.0.md`.
 - **6.77.0 repo agent: faster learning, line endings, secrets and changelog checks**: the repo agent learns faster: the recency rate now uses decay 0.6 over the newest 12 outcomes, so fresh wins and losses move the score sooner, and a failure streak still resets on a win. A blocked action waits for a cooldown that doubles after repeated failures (6 hours at first, then 12, 24 and so on up to 7 days) and a win clears the block. `status` now shows a confidence score and a recent rate for every context and an overall confidence score; the CLI prints them. New checks: `line_endings` keeps LF line endings and `fix_line_endings` converts CRLF files back to LF; `secrets` scans repo text for token-like strings and reports only the file and line; `changelog_entry` keeps the top CHANGELOG entry on the current version and date and `fix_changelog_entry` moves or adds it. Observation is faster and more useful: a fresh CI lookup is kept in `ci_cache` for 10 minutes so the next cycle skips the `gh` call (and falls back to the last good cache when `gh` fails), the passing test cache lasts 30 minutes, and `last_observation` records the cycle time in `ms`. `memory_health` and `prune_memory` also clean an old CI cache and a failed test cache. Tests: `tests/features677.test.js` (14 checks); 613 unit tests. See the `Repo agent` section and `docs/research/round-6.77.0.md`.
@@ -738,7 +739,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # joins src/ into the userscript, then writes meta and SHA256SUMS.txt
-npm run check   # syntax, version sync and 637 unit tests
+npm run check   # syntax, version sync and 647 unit tests
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```
@@ -759,12 +760,14 @@ This repo has one small autonomous agent. It has no LLM and is not a chatbot.
 It runs the same loop as the other ezurinho repos:
 
 1. **Observe**: read the version lines, the build, the script syntax
-   (`script_syntax`), `SHA256SUMS.txt`, line endings (`line_endings`), secrets
+   (`script_syntax`), the userscript header (`userscript_meta`), `SHA256SUMS.txt`,
+   line endings (`line_endings`), trailing spaces (`whitespace`), secrets
    (`secrets`), the README source layout (`source_layout`), the CI action pins
-   (`ci_pins`), the workflow timeouts (`workflow_timeouts`) and top-level
-   permissions (`workflow_permissions`), the changelog top entry
-   (`changelog_entry`), the docs, the English check, the memory file, the CI
-   workflows and the unit tests. Every text file is read once per cycle. A
+   (`ci_pins`), the workflow timeouts (`workflow_timeouts`), top-level
+   permissions (`workflow_permissions`) and workflow safety (`workflow_safety`),
+   the changelog top entry (`changelog_entry`), the docs, the English check,
+   the memory file, the CI workflows and the unit tests. Every text file is
+   read once per cycle. A
    passing test result is kept in memory with a file fingerprint for up to
    30 minutes, so the next cycle in the same tree reuses it. A fresh CI lookup
    is kept in `ci_cache` for 10 minutes, so the next cycle skips the `gh` call
@@ -784,15 +787,18 @@ It runs the same loop as the other ezurinho repos:
    action goes first and the failing one is not blocked by a quick retry.
    When the tests check fails, the README truth action waits, so a failing
    suite is reported first even when the README action has a high learned
-   rate.
+   rate. The caution fades with wall-clock age (3 day half-life), so an old
+   one-off failure does not keep a fresh try down forever.
 3. **Act**: run the best action that is not blocked. When the top action is
    blocked, the agent explores the next allowed action and records that in the
    cycle report (`explore_reason` is `blocked` or `ucb`, and `chosen_caution`
    shows the caution penalty). Actions only fix repo files (sync the version
    lines, rebuild the bundle, refresh checksums, fix line endings with
-   `fix_line_endings`, fix the changelog top entry with `fix_changelog_entry`,
-   fix the README source layout with `fix_source_layout`, fix workflow
-   timeouts with `fix_workflow_timeouts`, fix the README version or test count,
+   `fix_line_endings`, fix trailing spaces with `fix_whitespace`, fix the
+   changelog top entry with `fix_changelog_entry`, fix the README source layout
+   with `fix_source_layout`, fix workflow timeouts with `fix_workflow_timeouts`,
+   fix the userscript update URLs with `fix_meta_urls`, fix the README version
+   or test count,
    repair the memory, prune old memory with `prune_memory`, fix the agent docs,
    fix the CI Node version with `fix_ci_node`, write a check report). Nothing
    is destructive and nothing is published.
@@ -804,8 +810,9 @@ It runs the same loop as the other ezurinho repos:
    `status` shows a confidence score for every action kind and context, a
    Wilson 95% lower bound (`low_bound`), the `win_streak` (consecutive wins),
    the recent rate and a time-aware `time_rate` for every kind and context
-   (old outcomes fade with a 3 day half-life), the overall confidence score
-   and the rates for each context. `memory_health` flags expired blocks, a
+   (old outcomes fade with a 3 day half-life), the overall confidence score,
+   the rates for each context, the recent hit rate over the newest outcomes
+   and the `hit_trend` (`up`, `down` or `flat`). `memory_health` flags expired blocks, a
    long history, an old CI cache or a failed test cache, and `prune_memory`
    cleans them. Idle cycles still record the last observation in memory.
 
@@ -815,7 +822,9 @@ The browser copy keeps its memory in `localStorage["sl.agent"]` with the same
 schema; it only repairs or prunes its own memory or drops a stale saved update.
 Real runs on this repo: `agent: fix README version and test count · hit rate 100% (7/7) · 0 blocked`,
 then `agent: write a check report for the tests · hit rate 100% (8/8) · 0 blocked` (a loaded run
-reported the failing tests first), then `agent: nothing to do · hit rate 100% (8/8) · 0 blocked`.
+reported the failing tests first), then `agent: nothing to do · hit rate 100% (8/8) · 0 blocked`,
+then `agent: fix README version and test count · hit rate 100% (9/9) · 0 blocked`,
+then `agent: nothing to do · hit rate 100% (9/9) · 0 blocked`.
 
 ```sh
 node tools/agent-cli.mjs run             # one cycle: observe, decide, act, learn
@@ -834,6 +843,12 @@ userscript without running it. The `workflow_timeouts` check keeps
 `timeout-minutes` (1-120) on every workflow job and `fix_workflow_timeouts`
 adds a safe 15 minute default; the `workflow_permissions` check requires a
 top-level `permissions` block and writes a check report when it is missing.
+The `workflow_safety` check reports a `pull_request_target` trigger or a
+`github.event` value used straight in a run line. The `userscript_meta` check
+keeps the header update and download URLs on this repo's release files and
+`fix_meta_urls` repairs them; a missing header key writes a check report. The
+`whitespace` check keeps text files free of trailing spaces and makes sure
+each file ends with a newline, and `fix_whitespace` cleans them.
 The `line_endings` check keeps LF line endings and `fix_line_endings` converts
 CRLF files back to LF. The `secrets` check scans repo text for token-like
 strings and reports only the file and line. The `changelog_entry` check keeps
