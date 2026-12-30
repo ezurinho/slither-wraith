@@ -455,9 +455,14 @@ are `storage`, `memory_valid`, `memory_health`, `update_stage` and
 `panel_mounted`; its actions are `repair_memory`, `prune_memory` and
 `drop_stale_update`. `memory_health` flags expired blocks or a long history,
 and `prune_memory` removes expired blocks and trims old history. The same core
-(`src/agent.js`) learns from every outcome with context rates, a recency
-rate, a failure streak, a cooldown before a blocked action is tried again and
-a confidence score per kind. The Node CLI is `tools/agent-cli.mjs`.
+(`src/agent.js`) learns from every outcome with context rates, a faster recency
+rate (decay 0.6 over the newest 12 outcomes), a failure streak that resets on a
+win, a cooldown before a blocked action is tried again (6 hours, then longer
+after repeated failures) and a confidence score per kind and per context.
+`status` also shows a recent rate per context and an overall confidence score.
+The Node CLI is `tools/agent-cli.mjs`; it adds the `line_endings` and `secrets`
+checks and the `changelog_entry` check. Real repo cycle line:
+`agent: fix README version and test count · hit rate 100% (4/4) · 0 blocked`.
 The line carries `data-agent` (chosen kind or `idle`), `data-blocked` (blocked
 count) and `data-hit` (hit rate percent). The boot hook adds `agentRun`,
 `agent` and `paintAgent` to `dbg`.

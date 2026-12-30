@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Repo agent CLI for slither-wraith. It imports the same pure core that is
 // built into the userscript (src/agent.js) and adds the Node checks and
-// actions: version lines, build freshness, checksums, README truth, agent
-// docs, English check, memory validity, unit tests and CI state.
+// actions: version lines, build freshness, checksums, line endings, secrets,
+// changelog entry, README truth, agent docs, English check, memory validity,
+// unit tests and CI state.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json]
 //   node tools/agent-cli.mjs status [--json]
@@ -22,7 +23,9 @@ const CLI_PATH = fileURLToPath(import.meta.url);
 const REPO_ROOT = path.resolve(path.dirname(CLI_PATH), '..');
 const MEMORY_FILE = path.join('.agent', 'memory.json');
 const REPORT_FILE = path.join('.agent', 'check-report.md');
-const TEST_CACHE_MS = 15 * 60 * 1000;
+const TEST_CACHE_MS = 30 * 60 * 1000;
+const CI_CACHE_MS = 10 * 60 * 1000;
+const CI_REPO = 'ezurinho/slither-wraith';
 
 // Words and characters that only show up when a Spanish leftover slips in.
 const SPANISH_CHARS = /[¿¡ñáéíóúü]/i;
@@ -34,10 +37,11 @@ const README_AGENT_SECTION = [
   'This repo has one small autonomous agent. It has no LLM and is not a chatbot.',
   'It runs the same loop as the other ezurinho repos:',
   '',
-  '1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, the docs,',
-  '   the English check, the memory file, the CI workflows and the unit tests.',
-  '   A passing test result is kept in memory with a file fingerprint, so the',
-  '   next cycle in the same tree reuses it for up to 15 minutes.',
+  '1. **Observe**: read the version lines, the build, `SHA256SUMS.txt`, line',
+  '   endings, secrets, the changelog entry, the docs, the English check, the',
+  '   memory file, the CI workflows and the unit tests. A passing test result is',
+  '   kept in memory with a file fingerprint for up to 30 minutes, and a fresh CI',
+  '   lookup is kept in `ci_cache` for 10 minutes.',
   '2. **Decide**: score the real actions with simple rules. The score is',
   '   `base * (0.25 + 0.75 * rate)`, where `rate` is the learned success rate',
   '   blended from the context rate (55%), the recency-weighted rate (30%) and',
@@ -47,13 +51,15 @@ const README_AGENT_SECTION = [
   '   cycle report. Actions only fix repo files (sync the version lines, rebuild',
   '   the bundle, refresh checksums, fix the README version or test count, repair',
   '   the memory, prune old memory, fix the agent docs, fix the CI Node version,',
-  '   write a check report). Nothing is destructive and nothing is published.',
+  '   fix line endings, fix the changelog top entry, write a check report).',
+  '   Nothing is destructive and nothing is published.',
   '4. **Learn**: save every result in `.agent/memory.json`. A win raises the',
   '   action rate and clears its failure streak. Two failures in a row for the',
   '   same action and scope block it. A blocked action waits for a cooldown',
-  '   (6 hours) before it can be tried again, and a success clears the block.',
-  '   Status shows a confidence score for every action kind and the rates for',
-  '   each context. Idle cycles still record the last observation in memory.',
+  '   (6 hours, then longer after repeated failures) before it can be tried',
+  '   again, and a success clears the block. Status shows a confidence score for',
+  '   every action kind and context and the rates for each context. Idle cycles',
+  '   still record the last observation in memory.',
   '',
   'The same core (`src/agent.js`) runs inside the userscript and shows one line',
   'in the panel (`agent: <last decision> · hit rate NN% (wins/tries) · N blocked`).',
@@ -69,8 +75,12 @@ const README_AGENT_SECTION = [
   '```',
   '',
   'Memory file: `.agent/memory.json` (schema version 1: `stats`, `contexts`,',
-  '`blocked`, `history`, `last_observation`, `test_cache`). Report line example:',
-  '`agent: fix README version and test count · hit rate 67% (4/6) · 1 blocked`.',
+  '`blocked`, `history`, `last_observation`, `test_cache`, `ci_cache`). The',
+  '`line_endings` check keeps LF line endings and `fix_line_endings` converts',
+  'CRLF files back to LF. The `secrets` check scans repo text for token-like',
+  'strings and reports only the file and line. The `changelog_entry` check',
+  'keeps the top CHANGELOG entry on the current version and date. Report line',
+  'example: `agent: fix README version and test count · hit rate 67% (4/6) · 1 blocked`.',
   '',
 ].join('\n');
 
@@ -89,7 +99,10 @@ const PANEL_AGENT_SECTION = [
   '`panel_mounted`; its actions are `repair_memory`, `prune_memory` and',
   '`drop_stale_update`. `memory_health` flags expired blocks or a long history,',
   'and `prune_memory` cleans them. The same core is `src/agent.js`; the Node CLI',
-  'is `tools/agent-cli.mjs`.',
+  'is `tools/agent-cli.mjs`. A blocked action waits for a cooldown (6 hours,',
+  'then longer after repeated failures), and status shows a confidence score',
+  'for every kind and context. Report line example:',
+  '`agent: fix README version and test count · hit rate 67% (4/6) · 1 blocked`.',
   '',
 ].join('\n');
 
@@ -100,7 +113,13 @@ const SECURITY_AGENT_LINE = [
   '  a staged update and the mounted panel. It can reset or prune its own',
   '  memory or drop an invalid staged update; it sends no network request and',
   '  touches no game value. The Node CLI (`tools/agent-cli.mjs`) works only on',
-  '  repo files, never publishes a release and never touches secrets.',
+  '  repo files, never publishes a release and never touches secrets. Its',
+  '  `secrets` check scans repo text for token-like strings and reports only',
+  '  the file and line, never the value. Its `line_endings` check keeps LF line',
+  '  endings and `fix_line_endings` converts CRLF files back to LF. It caches a',
+  '  passing test run (`test_cache`) and the last CI run (`ci_cache`) in memory',
+  '  to skip slow work, and a blocked action waits for a cooldown (6 hours, then',
+  '  longer after repeated failures) before it can be tried again.',
   '',
 ].join('\n');
 
@@ -158,6 +177,91 @@ function listTestFiles(rootDir) {
   const dir = path.join(rootDir, 'tests');
   if (!exists(dir)) return [];
   return fs.readdirSync(dir).filter((name) => name.endsWith('.test.js')).sort().map((name) => path.join('tests', name));
+}
+
+function repoTextFiles(rootDir) {
+  const files = [];
+  for (const name of ['README.md', 'CHANGELOG.md', 'SECURITY.md', 'package.json', 'slither-wraith.user.js', 'slither-wraith.meta.js', 'SHA256SUMS.txt', path.join('.agent', 'memory.json')]) {
+    if (exists(path.join(rootDir, name))) files.push(name);
+  }
+  const addDir = (rel, test) => {
+    const dir = path.join(rootDir, rel);
+    if (!exists(dir)) return;
+    for (const name of fs.readdirSync(dir).filter(test).sort()) files.push(path.join(rel, name));
+  };
+  addDir('src', (n) => n.endsWith('.js'));
+  addDir('tools', (n) => /\.(js|mjs)$/.test(n));
+  addDir('tests', (n) => n.endsWith('.test.js'));
+  addDir(path.join('docs', 'research'), (n) => n.endsWith('.md'));
+  if (exists(path.join(rootDir, 'docs', 'PANEL.md'))) files.push(path.join('docs', 'PANEL.md'));
+  addDir(path.join('.github', 'workflows'), (n) => /\.ya?ml$/.test(n));
+  return files;
+}
+
+function relName(rel) {
+  return String(rel).split(path.sep).join('/');
+}
+
+function scanLineEndings(rootDir) {
+  const files = repoTextFiles(rootDir);
+  const hits = [];
+  for (const rel of files) {
+    const text = readText(path.join(rootDir, rel));
+    if (text.includes('\r') && hits.length < 8) hits.push(relName(rel) + ': CRLF line endings');
+  }
+  return { files: files.length, hits };
+}
+
+const SECRET_PATTERNS = [
+  /\bgh[pousr]_[A-Za-z0-9]{20,}/,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}/,
+  /\bsk-[A-Za-z0-9]{20,}/,
+  /\bsk_live_[A-Za-z0-9]{16,}/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\bxox[baprs]-[A-Za-z0-9-]{10,}/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+];
+
+function scanSecrets(rootDir) {
+  const files = repoTextFiles(rootDir);
+  const hits = [];
+  const cliRel = path.join('tools', 'agent-cli.mjs');
+  for (const rel of files) {
+    const lines = readLf(path.join(rootDir, rel)).split('\n');
+    let inPatterns = false;
+    for (let i = 0; i < lines.length && hits.length < 8; i += 1) {
+      const line = lines[i];
+      if (rel === cliRel) {
+        if (line.includes('const SECRET_PATTERNS = [')) { inPatterns = true; continue; }
+        if (inPatterns) { if (line.trim() === '];') inPatterns = false; continue; }
+      }
+      for (const re of SECRET_PATTERNS) {
+        if (re.test(line)) {
+          hits.push(relName(rel) + ':' + (i + 1) + ': secret-like token');
+          break;
+        }
+      }
+    }
+  }
+  return { files: files.length, hits };
+}
+
+function todayStamp(date) {
+  const d = date || new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
+function parseChangelogHead(text, version) {
+  const lines = String(text || '').split('\n');
+  const idx = lines.findIndex((l) => /^## /.test(l));
+  if (idx < 0) return { ok: false, detail: 'CHANGELOG has no version heading', index: -1 };
+  const heading = lines[idx];
+  const m = /^## (\d+\.\d+\.\d+) - (\d{4}-\d{2}-\d{2})$/.exec(heading);
+  if (m && m[1] === version) return { ok: true, detail: 'CHANGELOG starts with ' + heading.slice(3), index: idx };
+  return { ok: false, detail: 'CHANGELOG top entry is "' + heading.slice(3) + '", expected ' + version + ' with a date', index: idx };
 }
 
 function runUnitTests(rootDir, options) {
@@ -244,35 +348,64 @@ function scanEnglish(rootDir) {
   return { files: files.length, hits };
 }
 
-function readCi(rootDir, options) {
+function readCi(rootDir, options, cachedMemory) {
   const opts = options || {};
   const dir = path.join(rootDir, '.github', 'workflows');
   const workflows = exists(dir) ? fs.readdirSync(dir).filter((n) => /\.ya?ml$/.test(n)).sort() : [];
-  let last = 'unknown';
+  const repo = CI_REPO;
+  const clock = typeof opts.now === 'function' ? opts.now : () => new Date().toISOString();
   if (workflows.length && !opts.skipCi && process.env.AGENT_OFFLINE !== '1') {
-    const repo = 'ezurinho/slither-wraith';
+    const cache = cachedMemory && cachedMemory.ci_cache;
+    if (!opts.refreshCi && cache && cache.repo === repo && cache.last && cache.at) {
+      const age = Date.parse(clock()) - Date.parse(cache.at);
+      if (Number.isFinite(age) && age >= 0 && age < CI_CACHE_MS) {
+        return { workflows, repo, last: cache.last, cached: true, at: cache.at };
+      }
+    }
+    let fresh = null;
     try {
-      const run = spawnSync('gh', ['run', 'list', '--repo', repo, '--limit', '1', '--json', 'status,conclusion,headSha,workflowName'], {
-        encoding: 'utf8',
-        timeout: 5000,
-        windowsHide: true,
-      });
-      if (run.status === 0 && run.stdout) {
-        const rows = JSON.parse(run.stdout);
-        if (Array.isArray(rows) && rows.length) {
-          last = {
-            status: rows[0].status || 'unknown',
-            conclusion: rows[0].conclusion || 'unknown',
-            headSha: rows[0].headSha || '',
-            workflow: rows[0].workflowName || '',
-          };
+      if (typeof opts.fetchCi === 'function') {
+        fresh = opts.fetchCi(repo);
+      } else {
+        const run = spawnSync('gh', ['run', 'list', '--repo', repo, '--limit', '1', '--json', 'status,conclusion,headSha,workflowName'], {
+          encoding: 'utf8',
+          timeout: 5000,
+          windowsHide: true,
+        });
+        if (run.status === 0 && run.stdout) {
+          const rows = JSON.parse(run.stdout);
+          if (Array.isArray(rows) && rows.length) {
+            fresh = {
+              status: rows[0].status || 'unknown',
+              conclusion: rows[0].conclusion || 'unknown',
+              headSha: rows[0].headSha || '',
+              workflow: rows[0].workflowName || '',
+            };
+          }
         }
       }
     } catch (_) {
-      last = 'unknown';
+      fresh = null;
+    }
+    if (fresh && typeof fresh === 'object') {
+      return {
+        workflows,
+        repo,
+        last: {
+          status: String(fresh.status || 'unknown'),
+          conclusion: String(fresh.conclusion || 'unknown'),
+          headSha: String(fresh.headSha || ''),
+          workflow: String(fresh.workflow || fresh.workflowName || ''),
+        },
+        cached: false,
+        at: clock(),
+      };
+    }
+    if (cache && cache.repo === repo && cache.last && cache.at) {
+      return { workflows, repo, last: cache.last, cached: true, at: cache.at };
     }
   }
-  return { workflows, last };
+  return { workflows, repo, last: 'unknown', cached: false, at: '' };
 }
 
 function countDeps(rootDir, pkg) {
@@ -387,6 +520,7 @@ function ensureNodeVersion(text, need) {
 export function createNodeAgent(rootDir, options) {
   const root = path.resolve(rootDir || REPO_ROOT);
   const opts = options || {};
+  const clock = typeof opts.now === 'function' ? opts.now : () => new Date().toISOString();
   const memoryPath = path.join(root, MEMORY_FILE);
   const reportPath = path.join(root, REPORT_FILE);
 
@@ -465,7 +599,8 @@ export function createNodeAgent(rootDir, options) {
     const cachedMemory = core.sanitizeMemory(memoryRaw);
     const fingerprint = o.skipTests ? '' : testFingerprint(root);
     const testCache = cachedMemory.test_cache;
-    const cacheAge = testCache && typeof testCache.at === 'string' ? Date.now() - Date.parse(testCache.at) : NaN;
+    const nowMs = Date.parse(clock());
+    const cacheAge = testCache && typeof testCache.at === 'string' ? nowMs - Date.parse(testCache.at) : NaN;
     const useCache = !o.skipTests && !!fingerprint && !!testCache && testCache.fp === fingerprint && testCache.failed === 0 && testCache.total > 0 && Number.isFinite(cacheAge) && cacheAge >= 0 && cacheAge < TEST_CACHE_MS;
     let testRun;
     if (useCache) {
@@ -497,6 +632,12 @@ export function createNodeAgent(rootDir, options) {
     const changelog = readLf(path.join(root, 'CHANGELOG.md'));
     const researchRel = path.join('docs', 'research', 'round-' + (version || '0.0.0') + '.md');
     const research = readLf(path.join(root, researchRel));
+    const lineEndings = scanLineEndings(root);
+    const lineEndingsOk = lineEndings.hits.length === 0;
+    const secrets = scanSecrets(root);
+    const secretsOk = secrets.hits.length === 0;
+    const changelogHead = parseChangelogHead(changelog, version);
+    const changelogEntryOk = changelogHead.ok;
 
     const readmeBad = [];
     if (!readme) readmeBad.push('README.md is missing');
@@ -518,12 +659,20 @@ export function createNodeAgent(rootDir, options) {
     if (!readme.includes('agent:')) agentDocsBad.push('README has no report line example');
     if (!readme.includes('cooldown')) agentDocsBad.push('README has no cooldown note');
     if (!readme.includes('confidence')) agentDocsBad.push('README has no confidence note');
+    if (!readme.includes('fix_line_endings')) agentDocsBad.push('README has no line endings action note');
+    if (!readme.includes('changelog_entry')) agentDocsBad.push('README has no changelog check note');
+    if (!readme.includes('secrets')) agentDocsBad.push('README has no secrets check note');
+    if (!readme.includes('ci_cache')) agentDocsBad.push('README has no CI cache note');
     if (!panelDoc.includes('sob-agent')) agentDocsBad.push('PANEL has no agent line');
     if (!panelDoc.includes('sl.agent')) agentDocsBad.push('PANEL has no sl.agent key');
     if (!panelDoc.includes('memory_health')) agentDocsBad.push('PANEL has no memory_health check');
     if (!panelDoc.includes('prune_memory')) agentDocsBad.push('PANEL has no prune_memory action');
+    if (!panelDoc.includes('cooldown')) agentDocsBad.push('PANEL has no cooldown note');
+    if (!panelDoc.includes('confidence')) agentDocsBad.push('PANEL has no confidence note');
     if (!security.includes('sl.agent')) agentDocsBad.push('SECURITY has no sl.agent key');
     if (!security.includes('tools/agent-cli.mjs')) agentDocsBad.push('SECURITY has no CLI note');
+    if (!security.includes('secrets')) agentDocsBad.push('SECURITY has no secrets check note');
+    if (!security.includes('line_endings') && !security.includes('line endings')) agentDocsBad.push('SECURITY has no line endings note');
     const agentDocsOk = agentDocsBad.length === 0;
 
     const releaseBad = [];
@@ -534,7 +683,7 @@ export function createNodeAgent(rootDir, options) {
     const english = scanEnglish(root);
     const englishOk = english.hits.length === 0;
 
-    const nowIso = new Date().toISOString();
+    const nowIso = clock();
     const memRawText = readLf(memoryPath);
     let parsedMemory = null;
     let memoryOk = false;
@@ -561,7 +710,7 @@ export function createNodeAgent(rootDir, options) {
       healthDetail = 'memory is invalid';
     }
 
-    const ci = readCi(root, o);
+    const ci = readCi(root, Object.assign({}, o, { now: clock, fetchCi: opts.fetchCi }), cachedMemory);
     const ciOk = ci.workflows.includes('check.yml') && ci.workflows.includes('release.yml');
     const ciDetail = ciOk ? 'workflows ' + ci.workflows.join(', ') : 'missing check.yml or release.yml';
     const ciNode = readCiNode(root, pkg);
@@ -570,6 +719,9 @@ export function createNodeAgent(rootDir, options) {
       { name: 'version_sync', ok: versionOk, detail: versionOk ? 'version ' + version + ' everywhere' : versionBad.join('; ') },
       { name: 'build_fresh', ok: buildOk, detail: buildOk ? 'script and meta match src/' : freshBad.join('; ') },
       { name: 'checksums', ok: sumsOk, detail: sumsDetail },
+      { name: 'line_endings', ok: lineEndingsOk, detail: lineEndingsOk ? 'all ' + lineEndings.files + ' text files use LF' : lineEndings.hits.join('; ') },
+      { name: 'secrets', ok: secretsOk, detail: secretsOk ? 'no secret-like tokens in ' + secrets.files + ' files' : secrets.hits.join('; ') },
+      { name: 'changelog_entry', ok: changelogEntryOk, detail: changelogHead.detail },
       { name: 'tests', ok: testsOk, detail: testsSkipped ? 'tests skipped' : tests.total ? tests.passed + '/' + tests.total + ' tests passed' + (tests.failed ? ', ' + tests.failed + ' failed' : '') + (tests.cached ? ' (cached)' : '') : 'no tests ran' },
       { name: 'readme_truth', ok: readmeOk, detail: readmeOk ? 'README version and test count are current' : readmeBad.join('; ') },
       { name: 'agent_docs', ok: agentDocsOk, detail: agentDocsOk ? 'README, PANEL and SECURITY cover the repo agent' : agentDocsBad.join('; ') },
@@ -598,10 +750,10 @@ export function createNodeAgent(rootDir, options) {
       version,
       tests,
       checks,
-      ci: { workflows: ci.workflows, last: ci.last },
+      ci: { workflows: ci.workflows, last: ci.last, cached: ci.cached, at: ci.at, repo: ci.repo },
       errors: errors.slice(0, 10),
       deps: countDeps(root, pkg),
-      timestamp: new Date().toISOString(),
+      timestamp: clock(),
     };
   }
 
@@ -627,12 +779,27 @@ export function createNodeAgent(rootDir, options) {
         const mv = check(obs, 'memory_valid');
         const mh = check(obs, 'memory_health');
         if (!mv || !mv.ok || !mh || mh.ok) return null;
-        return { kind: 'prune_memory', context: 'memory', title: 'prune agent memory', reason: 'memory has expired blocks or a long history', base: 0.5, expected: 'memory has no expired blocks and a short history' };
+        return { kind: 'prune_memory', context: 'memory', title: 'prune agent memory', reason: 'memory has expired blocks, old caches or a long history', base: 0.5, expected: 'memory has no expired blocks, old caches and a short history' };
       },
       (obs) => {
         const c = check(obs, 'checksums');
         if (!c || c.ok) return null;
         return { kind: 'refresh_checksums', context: 'SHA256SUMS.txt', title: 'refresh checksums', reason: 'SHA256SUMS.txt does not match the built files', base: 0.8, expected: 'SHA256SUMS.txt matches the script and meta' };
+      },
+      (obs) => {
+        const c = check(obs, 'line_endings');
+        if (!c || c.ok) return null;
+        return { kind: 'fix_line_endings', context: 'repo', title: 'fix line endings', reason: 'some repo files have CRLF line endings', base: 0.8, expected: 'every text file uses LF' };
+      },
+      (obs) => {
+        const c = check(obs, 'changelog_entry');
+        if (!c || c.ok) return null;
+        return { kind: 'fix_changelog_entry', context: 'CHANGELOG.md', title: 'fix the CHANGELOG top entry', reason: 'CHANGELOG does not start with the current version and date', base: 0.6, expected: 'CHANGELOG starts with the current version and date' };
+      },
+      (obs) => {
+        const c = check(obs, 'secrets');
+        if (!c || c.ok) return null;
+        return { kind: 'write_check_report', context: 'secrets', title: 'write a check report for the secrets check', reason: 'token-like strings were found in repo text', base: 0.6, expected: '.agent/check-report.md lists the file and line' };
       },
       (obs) => {
         const c = check(obs, 'readme_truth');
@@ -717,6 +884,59 @@ export function createNodeAgent(rootDir, options) {
         fs.writeFileSync(sumsPath, sums);
         return { ok: true, changed: true, detail: 'checksums refreshed' };
       },
+      fix_line_endings: () => {
+        const files = repoTextFiles(root);
+        const fixed = [];
+        for (const rel of files) {
+          const file = path.join(root, rel);
+          const text = readText(file);
+          if (!text.includes('\r')) continue;
+          fs.writeFileSync(file, text.replace(/\r\n/g, '\n').replace(/\r/g, '\n'));
+          fixed.push(rel);
+        }
+        if (!fixed.length) return { ok: true, changed: false, detail: 'line endings are already LF' };
+        const names = fixed.slice(0, 4).map(relName).join(', ') + (fixed.length > 4 ? ', ...' : '');
+        return { ok: true, changed: true, detail: 'converted CRLF to LF in ' + fixed.length + ' file' + (fixed.length === 1 ? '' : 's') + ': ' + names };
+      },
+      fix_changelog_entry: () => {
+        const changelogPath = path.join(root, 'CHANGELOG.md');
+        if (!exists(changelogPath)) return { ok: false, changed: false, detail: 'CHANGELOG.md is missing' };
+        const pkg = readPkg(root);
+        const version = pkg && typeof pkg.version === 'string' ? pkg.version : '';
+        if (!version) return { ok: false, changed: false, detail: 'package.json has no version' };
+        const text = readLf(changelogPath);
+        if (parseChangelogHead(text, version).ok) return { ok: true, changed: false, detail: 'CHANGELOG already starts with ' + version };
+        const lines = text.split('\n');
+        const today = todayStamp();
+        const escaped = version.replace(/\./g, '\\.');
+        const headingRe = new RegExp('^## ' + escaped + '(\\s|$)');
+        let sectionAt = -1;
+        for (let i = 0; i < lines.length; i += 1) {
+          if (headingRe.test(lines[i])) { sectionAt = i; break; }
+        }
+        let out;
+        let detail;
+        if (sectionAt >= 0) {
+          let end = lines.length;
+          for (let i = sectionAt + 1; i < lines.length; i += 1) {
+            if (/^## /.test(lines[i])) { end = i; break; }
+          }
+          const section = lines.slice(sectionAt, end);
+          section[0] = '## ' + version + ' - ' + today;
+          const rest = lines.slice(0, sectionAt).concat(lines.slice(end));
+          const headerAt = rest.findIndex((l) => /^# /.test(l));
+          out = headerAt >= 0 ? rest.slice(0, headerAt + 1).concat([''], section, rest.slice(headerAt + 1)) : section.concat([''], rest);
+          detail = 'CHANGELOG moved the ' + version + ' entry to the top';
+        } else {
+          const entry = ['## ' + version + ' - ' + today, '', '- Version ' + version + '.', ''];
+          const headerAt = lines.findIndex((l) => /^# /.test(l));
+          out = headerAt >= 0 ? lines.slice(0, headerAt + 1).concat([''], entry, lines.slice(headerAt + 1)) : entry.concat(lines);
+          detail = 'CHANGELOG added the ' + version + ' entry';
+        }
+        const fixed = out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '').replace(/\s*$/, '\n');
+        fs.writeFileSync(changelogPath, fixed);
+        return { ok: true, changed: true, detail: detail };
+      },
       repair_memory: () => {
         const dir = path.dirname(memoryPath);
         fs.mkdirSync(dir, { recursive: true });
@@ -746,7 +966,7 @@ export function createNodeAgent(rootDir, options) {
           return { ok: false, changed: false, detail: 'memory file is not valid JSON' };
         }
         if (!core.validateMemory(parsed).ok) return { ok: false, changed: false, detail: 'memory file is invalid' };
-        const res = core.pruneMemory(parsed, new Date().toISOString());
+        const res = core.pruneMemory(parsed, clock());
         if (!res.changed) return { ok: true, changed: false, detail: res.detail };
         writeMemory(res.memory);
         return { ok: true, changed: true, detail: res.detail };
@@ -819,7 +1039,11 @@ export function createNodeAgent(rootDir, options) {
             if (!text.includes('.agent/memory.json')) extra.push('- Memory file: `.agent/memory.json`.');
             if (!text.includes('agent:')) extra.push('- Report line example: `agent: fix README version and test count \u00b7 hit rate 67% (4/6) \u00b7 1 blocked`.');
             if (!text.includes('cooldown')) extra.push('- A blocked action waits for a cooldown before the agent can try it again.');
-            if (!text.includes('confidence')) extra.push('- `status` shows a confidence score for every action kind.');
+            if (!text.includes('confidence')) extra.push('- `status` shows a confidence score for every action kind and context.');
+            if (!text.includes('fix_line_endings')) extra.push('- `line_endings` checks every text file uses LF and `fix_line_endings` converts CRLF files back to LF.');
+            if (!text.includes('changelog_entry')) extra.push('- `changelog_entry` checks the top CHANGELOG entry and `fix_changelog_entry` moves or adds it.');
+            if (!text.includes('secrets')) extra.push('- `secrets` scans repo text for token-like strings and reports only the file and line.');
+            if (!text.includes('ci_cache')) extra.push('- A fresh CI lookup is kept in `ci_cache` for 10 minutes, so the next cycle skips the `gh` call.');
             if (extra.length) {
               fs.writeFileSync(readmePath, text.replace(/\s*$/, '\n\n') + '### Agent notes\n\n' + extra.join('\n') + '\n');
               notes.push('README agent notes');
@@ -831,13 +1055,16 @@ export function createNodeAgent(rootDir, options) {
           const needLine = !text.includes('sob-agent');
           const needKey = !text.includes('sl.agent');
           const needHealth = !text.includes('memory_health') || !text.includes('prune_memory');
-          if (needLine || needKey || needHealth) {
+          const needLearn = !text.includes('cooldown') || !text.includes('confidence');
+          if (needLine || needKey || needHealth || needLearn) {
             if (!text.includes('## repo agent line')) {
               fs.writeFileSync(panelPath, text.replace(/\s*$/, '\n\n') + PANEL_AGENT_SECTION);
               notes.push('PANEL agent line');
             } else {
               const extra = [];
               if (needHealth) extra.push('- `memory_health` flags expired blocks or a long history; `prune_memory` cleans them.');
+              if (!text.includes('cooldown')) extra.push('- A blocked action waits for a cooldown (6 hours, then longer after repeated failures) before it can be tried again.');
+              if (!text.includes('confidence')) extra.push('- `status` shows a confidence score for every kind and context, and the recency rate reacts faster.');
               if (needLine) extra.push('- `.sob-agent` shows the agent line above the footer.');
               if (needKey) extra.push('- Memory key: `sl.agent`.');
               fs.writeFileSync(panelPath, text.replace(/\s*$/, '\n\n') + extra.join('\n') + '\n');
@@ -847,7 +1074,7 @@ export function createNodeAgent(rootDir, options) {
         }
         if (exists(securityPath)) {
           const text = readLf(securityPath);
-          if (!text.includes('sl.agent') || !text.includes('tools/agent-cli.mjs')) {
+          if (!text.includes('sl.agent') || !text.includes('tools/agent-cli.mjs') || !text.includes('secrets') || (!text.includes('line_endings') && !text.includes('line endings'))) {
             fs.writeFileSync(securityPath, text.replace(/\s*$/, '\n\n') + SECURITY_AGENT_LINE);
             notes.push('SECURITY agent note');
           }
@@ -878,7 +1105,7 @@ export function createNodeAgent(rootDir, options) {
   }
 
   const agent = core.createAgent({
-    now: () => new Date().toISOString(),
+    now: clock,
     readMemory,
     writeMemory,
     observe,
@@ -918,8 +1145,14 @@ function printStatus(summary) {
       const ctxNames = Object.keys(s.contexts || {});
       for (const ctx of ctxNames) {
         const c = s.contexts[ctx];
-        console.log('    context ' + ctx + ': ' + c.wins + '/' + c.tries + ' wins, rate ' + Math.round(c.rate * 100) + '%');
+        console.log('    context ' + ctx + ': ' + c.wins + '/' + c.tries + ' wins, rate ' + Math.round(c.rate * 100) + '%'
+          + (c.recent_rate != null ? ', recent ' + Math.round(c.recent_rate * 100) + '%' : '')
+          + (c.confidence != null ? ', confidence ' + Math.round(c.confidence * 100) + '% (' + (c.confidence_label || 'low') + ')' : '')
+          + (c.streak ? ', streak ' + c.streak : ''));
       }
+    }
+    if (summary.confidence != null) {
+      console.log('confidence: ' + Math.round(summary.confidence * 100) + '% (' + (summary.confidence_label || 'low') + ')');
     }
   }
   if (summary.last) {
@@ -932,7 +1165,12 @@ function printStatus(summary) {
     const o = summary.last_observation;
     console.log('observation: ' + o.ts + ' version ' + (o.version || '?') + ' \u00b7 ' + o.checks_ok + ' checks ok'
       + (o.checks_failed ? ', ' + o.checks_failed + ' failed (' + (o.failing || []).join(', ') + ')' : '')
-      + (o.chosen ? ' \u00b7 ' + o.chosen : ' \u00b7 nothing chosen'));
+      + (o.chosen ? ' \u00b7 ' + o.chosen : ' \u00b7 nothing chosen')
+      + (o.ms != null ? ' \u00b7 ' + o.ms + ' ms' : ''));
+  }
+  if (summary.ci_cache && summary.ci_cache.last) {
+    const ci = summary.ci_cache;
+    console.log('ci: ' + ci.last.status + ' (' + ci.last.conclusion + ') ' + (ci.last.workflow || 'workflow') + ' at ' + ci.at);
   }
   if (summary.blocked && summary.blocked.length) {
     console.log('blocked:');

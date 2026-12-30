@@ -4,7 +4,7 @@
   // OBSERVE -> DECIDE -> ACT -> LEARN on real repo checks and saves every
   // outcome in memory. The same core runs in the userscript (window.SlitherWraithAgent)
   // and in the Node CLI (tools/agent-cli.mjs). Memory schema version 1:
-  // { version, stats, contexts, blocked, history, last_observation, test_cache }
+  // { version, stats, contexts, blocked, history, last_observation, test_cache, ci_cache }
   // stats[kind] and contexts[kind::context] keep wins, losses, tries, streak, last.
   var SlitherWraithAgentCore = (function () {
     "use strict";
@@ -13,11 +13,14 @@
     const HISTORY_MAX = 200;
     const BLOCK_AFTER = 2;
     const COOLDOWN_MS = 6 * 60 * 60 * 1000;
-    const RECENT_DECAY = 0.7;
-    const RECENT_WINDOW = 20;
+    const MAX_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+    const COOLDOWN_BACKOFF_AFTER = 3;
+    const RECENT_DECAY = 0.6;
+    const RECENT_WINDOW = 12;
     const CONFIDENCE_PRIOR = 4;
     const HISTORY_WARN = 150;
     const HISTORY_TRIM_TO = 100;
+    const CACHE_STALE_MS = 24 * 60 * 60 * 1000;
     const CTX_SEP = "::";
 
     function nowIso() {
@@ -53,6 +56,7 @@
         history: [],
         last_observation: null,
         test_cache: null,
+        ci_cache: null,
       };
     }
 
@@ -196,6 +200,7 @@
           tests_failed: count(o.tests_failed),
           errors: count(o.errors),
           chosen: typeof o.chosen === "string" ? o.chosen : "",
+          ms: count(o.ms),
         };
       }
       if (isObj(raw.test_cache)) {
@@ -208,6 +213,27 @@
             failed: count(c.failed),
             skipped: count(c.skipped),
             at: c.at,
+          };
+        }
+      }
+      if (isObj(raw.ci_cache)) {
+        const c = raw.ci_cache;
+        if (
+          typeof c.repo === "string" && c.repo &&
+          typeof c.at === "string" && c.at &&
+          isObj(c.last) &&
+          typeof c.last.status === "string" &&
+          typeof c.last.conclusion === "string"
+        ) {
+          out.ci_cache = {
+            repo: c.repo,
+            at: c.at,
+            last: {
+              status: c.last.status,
+              conclusion: c.last.conclusion,
+              headSha: typeof c.last.headSha === "string" ? c.last.headSha : "",
+              workflow: typeof c.last.workflow === "string" ? c.last.workflow : "",
+            },
           };
         }
       }
@@ -287,6 +313,9 @@
         }
         if (!Array.isArray(o.failing)) return { ok: false, detail: "last observation has no failing list" };
         if (typeof o.chosen !== "string") return { ok: false, detail: "last observation has a bad chosen" };
+        if (o.ms !== undefined && (!Number.isFinite(Number(o.ms)) || Number(o.ms) < 0)) {
+          return { ok: false, detail: "last observation has a bad ms" };
+        }
       }
       if (raw.test_cache !== undefined && raw.test_cache !== null) {
         const c = raw.test_cache;
@@ -296,6 +325,20 @@
         for (const field of ["total", "passed", "failed", "skipped"]) {
           if (!Number.isFinite(Number(c[field])) || Number(c[field]) < 0) {
             return { ok: false, detail: "test cache has a bad " + field };
+          }
+        }
+      }
+      if (raw.ci_cache !== undefined && raw.ci_cache !== null) {
+        const c = raw.ci_cache;
+        if (!isObj(c) || typeof c.repo !== "string" || !c.repo || typeof c.at !== "string" || !c.at || !isObj(c.last)) {
+          return { ok: false, detail: "ci cache has a bad shape" };
+        }
+        if (typeof c.last.status !== "string" || typeof c.last.conclusion !== "string") {
+          return { ok: false, detail: "ci cache has a bad last run" };
+        }
+        for (const field of ["headSha", "workflow"]) {
+          if (c.last[field] !== undefined && typeof c.last[field] !== "string") {
+            return { ok: false, detail: "ci cache has a bad " + field };
           }
         }
       }
@@ -342,6 +385,28 @@
       return (wins + 1) / (wins + losses + 2);
     }
 
+    // Recency-weighted rate for one scope: the newest outcomes in that scope
+    // count more, and older ones fall off faster than the all-time rate.
+    function contextRecentRate(kind, context, memory) {
+      const mem = memory || emptyMemory();
+      const list = Array.isArray(mem.history) ? mem.history : [];
+      const want = String(context == null ? "repo" : context);
+      let wins = 0;
+      let losses = 0;
+      let weight = 1;
+      let seen = 0;
+      for (let i = list.length - 1; i >= 0 && seen < RECENT_WINDOW; i -= 1) {
+        const h = list[i];
+        if (!h || h.kind !== kind || h.context !== want) continue;
+        if (h.ok) wins += weight;
+        else losses += weight;
+        weight *= RECENT_DECAY;
+        seen += 1;
+      }
+      if (!seen) return contextRate(kind, context, mem);
+      return (wins + 1) / (wins + losses + 2);
+    }
+
     // Blend: 55% context rate, 30% recent rate, 15% kind rate.
     function effectiveRate(kind, context, memory) {
       const mem = memory || emptyMemory();
@@ -354,20 +419,40 @@
     }
 
     // Confidence grows with the number of tries: tries / (tries + 4).
+    function confidenceFromTries(tries) {
+      const n = count(tries);
+      return n / (n + CONFIDENCE_PRIOR);
+    }
+
+    function labelFromTries(tries) {
+      const n = count(tries);
+      if (n >= 5) return "high";
+      if (n >= 2) return "medium";
+      return "low";
+    }
+
     function confidence(kind, memory) {
       const mem = memory || emptyMemory();
       const s = mem.stats && mem.stats[kind];
-      const tries = s ? count(s.tries) : 0;
-      return tries / (tries + CONFIDENCE_PRIOR);
+      return confidenceFromTries(s ? s.tries : 0);
     }
 
     function confidenceLabel(kind, memory) {
       const mem = memory || emptyMemory();
       const s = mem.stats && mem.stats[kind];
-      const tries = s ? count(s.tries) : 0;
-      if (tries >= 5) return "high";
-      if (tries >= 2) return "medium";
-      return "low";
+      return labelFromTries(s ? s.tries : 0);
+    }
+
+    function contextConfidence(kind, context, memory) {
+      const mem = memory || emptyMemory();
+      const s = mem.contexts && mem.contexts[contextKey(kind, context)];
+      return confidenceFromTries(s ? s.tries : 0);
+    }
+
+    function contextConfidenceLabel(kind, context, memory) {
+      const mem = memory || emptyMemory();
+      const s = mem.contexts && mem.contexts[contextKey(kind, context)];
+      return labelFromTries(s ? s.tries : 0);
     }
 
     function scoreCandidate(base, rateValue) {
@@ -383,14 +468,24 @@
       return null;
     }
 
+    // Cooldown grows after repeated failures: 6 hours for the first blocks,
+    // then 12, 24 and so on, up to 7 days.
+    function cooldownFor(failures, baseMs) {
+      const base = Number.isFinite(Number(baseMs)) ? Math.max(0, Number(baseMs)) : COOLDOWN_MS;
+      const fails = Math.max(BLOCK_AFTER, count(failures) || BLOCK_AFTER);
+      const extra = Math.max(0, fails - COOLDOWN_BACKOFF_AFTER);
+      const ms = base * Math.pow(2, extra);
+      const cap = Math.max(base, MAX_COOLDOWN_MS);
+      return Math.min(ms, cap);
+    }
+
     function blockUntilOf(entry, cooldownMs) {
       if (!entry) return NaN;
       const until = parseTime(entry.until);
       if (Number.isFinite(until)) return until;
       const since = parseTime(entry.since);
       if (!Number.isFinite(since)) return NaN;
-      const ms = Number.isFinite(Number(cooldownMs)) ? Math.max(0, Number(cooldownMs)) : COOLDOWN_MS;
-      return since + ms;
+      return since + cooldownFor(entry.failures, cooldownMs);
     }
 
     // Without a time this asks "is it in the blocked list at all?" (the old
@@ -454,21 +549,22 @@
         if (atIndex >= 0) mem.blocked.splice(atIndex, 1);
       } else {
         const streak = failureStreak(mem.history, kind, context);
+        const failures = atIndex >= 0 ? Math.max(mem.blocked[atIndex].failures + 1, streak) : streak;
         const atMs = parseTime(at);
-        const until = Number.isFinite(atMs) ? new Date(atMs + cooldownMs).toISOString() : "";
+        const until = Number.isFinite(atMs) ? new Date(atMs + cooldownFor(failures, cooldownMs)).toISOString() : "";
         if (atIndex >= 0) {
-          mem.blocked[atIndex].failures = Math.max(mem.blocked[atIndex].failures + 1, streak);
+          mem.blocked[atIndex].failures = failures;
           mem.blocked[atIndex].since = at;
           mem.blocked[atIndex].until = until;
         } else if (streak >= BLOCK_AFTER) {
-          mem.blocked.push({ kind: kind, context: context, failures: streak, since: at, until: until });
+          mem.blocked.push({ kind: kind, context: context, failures: failures, since: at, until: until });
         }
       }
       return mem;
     }
 
     // Compact snapshot of one observation so an idle cycle still leaves a record.
-    function observationSummary(observation, ts, chosen) {
+    function observationSummary(observation, ts, chosen, durationMs) {
       const obs = isObj(observation) ? observation : {};
       const checks = Array.isArray(obs.checks) ? obs.checks : [];
       const failing = [];
@@ -491,6 +587,7 @@
         tests_failed: count(tests.failed),
         errors: Array.isArray(obs.errors) ? obs.errors.length : 0,
         chosen: chosen ? String(chosen.kind) + ":" + String(chosen.context == null ? "repo" : chosen.context) : "",
+        ms: count(durationMs),
       };
     }
 
@@ -513,12 +610,34 @@
       };
     }
 
-    function withObservation(memory, observation, ts, chosen) {
+    function ciCacheOf(observation) {
+      const ci = observation && isObj(observation.ci) ? observation.ci : null;
+      if (!ci || !isObj(ci.last)) return null;
+      const last = ci.last;
+      if (typeof last.status !== "string" || !last.status || typeof last.conclusion !== "string") return null;
+      const repo = typeof ci.repo === "string" && ci.repo ? ci.repo : "ezurinho/slither-wraith";
+      const at = typeof ci.at === "string" && ci.at ? ci.at : (typeof observation.timestamp === "string" ? observation.timestamp : "");
+      if (!at) return null;
+      return {
+        repo: repo,
+        at: at,
+        last: {
+          status: last.status,
+          conclusion: last.conclusion,
+          headSha: typeof last.headSha === "string" ? last.headSha : "",
+          workflow: typeof last.workflow === "string" ? last.workflow : "",
+        },
+      };
+    }
+
+    function withObservation(memory, observation, ts, chosen, durationMs) {
       const mem = sanitizeMemory(memory);
       if (observation) {
-        mem.last_observation = observationSummary(observation, ts, chosen);
+        mem.last_observation = observationSummary(observation, ts, chosen, durationMs);
         const cache = testCacheOf(observation);
         if (cache) mem.test_cache = cache;
+        const ciCache = ciCacheOf(observation);
+        if (ciCache) mem.ci_cache = ciCache;
       }
       return mem;
     }
@@ -526,6 +645,7 @@
     function memoryHealth(memory, nowIsoValue) {
       const mem = sanitizeMemory(memory);
       const now = nowIsoValue || nowIso();
+      const nowMs = parseTime(now);
       const issues = [];
       let expired = 0;
       for (let i = 0; i < mem.blocked.length; i += 1) {
@@ -534,17 +654,23 @@
       }
       if (expired) issues.push(expired + " expired block" + (expired === 1 ? "" : "s"));
       if (mem.history.length > HISTORY_WARN) issues.push("history has " + mem.history.length + " entries");
+      if (mem.test_cache && count(mem.test_cache.failed) > 0) issues.push("test cache has failures");
+      if (mem.ci_cache) {
+        const at = parseTime(mem.ci_cache.at);
+        if (!Number.isFinite(at) || (Number.isFinite(nowMs) && nowMs - at > CACHE_STALE_MS)) issues.push("old CI cache");
+      }
       return {
         ok: issues.length === 0,
         expired: expired,
         history: mem.history.length,
-        detail: issues.length ? issues.join("; ") : "memory has no expired blocks and a short history",
+        detail: issues.length ? issues.join("; ") : "memory has no expired blocks, old caches or a long history",
       };
     }
 
     function pruneMemory(memory, nowIsoValue) {
       const mem = sanitizeMemory(memory);
       const now = nowIsoValue || nowIso();
+      const nowMs = parseTime(now);
       const notes = [];
       const beforeBlocked = mem.blocked.length;
       mem.blocked = mem.blocked.filter(function (b) {
@@ -558,6 +684,17 @@
         const dropped = mem.history.length - HISTORY_TRIM_TO;
         mem.history = mem.history.slice(-HISTORY_TRIM_TO);
         notes.push(dropped + " old history entries dropped");
+      }
+      if (mem.test_cache && count(mem.test_cache.failed) > 0) {
+        mem.test_cache = null;
+        notes.push("failed test cache removed");
+      }
+      if (mem.ci_cache) {
+        const at = parseTime(mem.ci_cache.at);
+        if (!Number.isFinite(at) || (Number.isFinite(nowMs) && nowMs - at > CACHE_STALE_MS)) {
+          mem.ci_cache = null;
+          notes.push("old CI cache removed");
+        }
       }
       return {
         memory: mem,
@@ -580,12 +717,16 @@
         Object.keys(mem.contexts).sort().forEach(function (key) {
           if (key.indexOf(prefix) !== 0) return;
           const c = mem.contexts[key];
-          contexts[key.slice(prefix.length)] = {
+          const ctx = key.slice(prefix.length);
+          contexts[ctx] = {
             wins: c.wins,
             losses: c.losses,
             tries: c.tries,
             streak: c.streak,
             rate: statRate(c),
+            recent_rate: contextRecentRate(kind, ctx, mem),
+            confidence: contextConfidence(kind, ctx, mem),
+            confidence_label: contextConfidenceLabel(kind, ctx, mem),
             last: c.last || "",
           };
         });
@@ -606,6 +747,8 @@
         hit_rate: tries > 0 ? wins / tries : 0,
         wins: wins,
         tries: tries,
+        confidence: confidenceFromTries(tries),
+        confidence_label: labelFromTries(tries),
         per_kind: perKind,
         blocked: mem.blocked.map(function (b) {
           return { kind: b.kind, context: b.context, failures: b.failures, since: b.since, until: b.until || "" };
@@ -621,6 +764,7 @@
       if (withLast) {
         out.last = mem.history.length ? mem.history[mem.history.length - 1] : null;
         out.last_observation = mem.last_observation || null;
+        out.ci_cache = mem.ci_cache || null;
       }
       return out;
     }
@@ -730,10 +874,10 @@
         }
       }
 
-      function learn(candidate, result, observation) {
+      function learn(candidate, result, observation, durationMs) {
         const at = now();
         const mem = applyOutcome(currentMemory(), candidate, result, at, { cooldownMs: cooldownMs });
-        const next = observation ? withObservation(mem, observation, at, candidate) : mem;
+        const next = observation ? withObservation(mem, observation, at, candidate, durationMs) : mem;
         writeMemory(next);
         return summarize(next, false);
       }
@@ -748,7 +892,9 @@
 
       function run_cycle(options) {
         const opts = options || {};
+        const startedAt = Date.now();
         const obs = observe(opts);
+        const observeMs = Math.max(0, Date.now() - startedAt);
         const rawBefore = readMemory();
         const memoryWasValid = rawBefore == null || validateMemory(rawBefore).ok;
         const before = sanitizeMemory(rawBefore);
@@ -775,6 +921,7 @@
             explored: explored,
             explored_from: explored && top ? top.id : "",
             skipped_blocked: skippedBlocked,
+            observe_ms: observeMs,
             memory: summarize(before, false, at),
             report_line: reportLine(chosen ? chosen.title : "", before),
           };
@@ -782,9 +929,9 @@
         let result = null;
         if (chosen) {
           result = act(chosen, Object.assign({}, opts, { observation: obs }));
-          learn(chosen, result, obs);
+          learn(chosen, result, obs, observeMs);
         } else if (memoryWasValid) {
-          writeMemory(withObservation(before, obs, at, null));
+          writeMemory(withObservation(before, obs, at, null, observeMs));
         }
         const after = currentMemory();
         return {
@@ -795,6 +942,7 @@
           explored: explored,
           explored_from: explored && top ? top.id : "",
           skipped_blocked: skippedBlocked,
+          observe_ms: observeMs,
           memory: summarize(after, false, at),
           report_line: reportLine(chosen ? chosen.title : "", after),
         };
@@ -819,11 +967,14 @@
       HISTORY_MAX: HISTORY_MAX,
       BLOCK_AFTER: BLOCK_AFTER,
       COOLDOWN_MS: COOLDOWN_MS,
+      MAX_COOLDOWN_MS: MAX_COOLDOWN_MS,
+      COOLDOWN_BACKOFF_AFTER: COOLDOWN_BACKOFF_AFTER,
       RECENT_DECAY: RECENT_DECAY,
       RECENT_WINDOW: RECENT_WINDOW,
       CONFIDENCE_PRIOR: CONFIDENCE_PRIOR,
       HISTORY_WARN: HISTORY_WARN,
       HISTORY_TRIM_TO: HISTORY_TRIM_TO,
+      CACHE_STALE_MS: CACHE_STALE_MS,
       contextKey: contextKey,
       emptyMemory: emptyMemory,
       sanitizeMemory: sanitizeMemory,
@@ -831,18 +982,24 @@
       rate: rate,
       contextRate: contextRate,
       recentRate: recentRate,
+      contextRecentRate: contextRecentRate,
       effectiveRate: effectiveRate,
       confidence: confidence,
       confidenceLabel: confidenceLabel,
+      contextConfidence: contextConfidence,
+      contextConfidenceLabel: contextConfidenceLabel,
       score: scoreCandidate,
       blockEntry: blockEntry,
+      cooldownFor: cooldownFor,
       isBlocked: isBlocked,
       cooldownLeft: cooldownLeft,
       failureStreak: failureStreak,
       kindFailureStreak: kindFailureStreak,
       applyOutcome: applyOutcome,
       observationSummary: observationSummary,
+      withObservation: withObservation,
       testCacheOf: testCacheOf,
+      ciCacheOf: ciCacheOf,
       memoryHealth: memoryHealth,
       pruneMemory: pruneMemory,
       summarize: summarize,

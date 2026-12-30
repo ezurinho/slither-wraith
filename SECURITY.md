@@ -270,8 +270,13 @@ Do not open a public issue for a vulnerability.
   memory (remove expired blocks and trim old history) or drop an invalid
   staged update; it sends no network request and touches no game value. The
   Node CLI (`tools/agent-cli.mjs`) works only on repo files, never publishes a
-  release and never touches secrets. A blocked action waits for a cooldown
-  (6 hours) before it can be tried again.
+  release and never touches secrets. Its `secrets` check scans repo text for
+  token-like strings and reports only the file and line, never the value. Its
+  `line_endings` check keeps LF line endings and `fix_line_endings` converts
+  CRLF files back to LF. It caches a passing test run (`test_cache`) and the
+  last CI run (`ci_cache`) in memory to skip slow work. A blocked action waits
+  for a cooldown (6 hours, then longer after repeated failures) before it can
+  be tried again.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six

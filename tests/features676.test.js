@@ -40,7 +40,7 @@ function fakeAgent(options) {
     cooldownMs: opts.cooldownMs,
     readMemory: () => (opts.nullMemory ? null : memory),
     writeMemory: (mem) => { memory = mem; writes.push(mem); },
-    observe: () => opts.observation || { version: '6.76.0', checks: [], errors: [], tests: { total: 1, passed: 1, failed: 0, skipped: 0, command: 'fake' }, timestamp: currentNow },
+    observe: () => opts.observation || { version: '6.77.0', checks: [], errors: [], tests: { total: 1, passed: 1, failed: 0, skipped: 0, command: 'fake' }, timestamp: currentNow },
     rules: opts.rules || [],
     actions: actions,
   });
@@ -266,7 +266,7 @@ test('core: confidence grows with tries and shows in status', () => {
 
 test('core: idle cycles record the last observation in memory', () => {
   const obs = {
-    version: '6.76.0',
+    version: '6.77.0',
     tests: { total: 5, passed: 5, failed: 0, skipped: 0, command: 'fake' },
     checks: [
       { name: 'version_sync', ok: true, detail: 'ok' },
@@ -285,7 +285,7 @@ test('core: idle cycles record the last observation in memory', () => {
   const mem = fake.getMemory();
   assert.equal(mem.history.length, 0, 'no history entry is added when nothing ran');
   assert.deepEqual(mem.stats, {});
-  assert.equal(mem.last_observation.version, '6.76.0');
+  assert.equal(mem.last_observation.version, '6.77.0');
   assert.equal(mem.last_observation.checks_ok, 2);
   assert.equal(mem.last_observation.checks_failed, 1);
   assert.deepEqual(mem.last_observation.failing, ['english']);
@@ -305,7 +305,7 @@ test('core: idle cycles record the last observation in memory', () => {
 
 test('core: observation snapshot and test cache are saved with outcomes', () => {
   const obs = {
-    version: '6.76.0',
+    version: '6.77.0',
     tests: { total: 10, passed: 10, failed: 0, skipped: 0, command: 'node --test', fingerprint: 'fp1' },
     checks: [{ name: 'tests', ok: true, detail: '10/10' }],
     errors: [],
@@ -400,7 +400,7 @@ test('core: memory validation accepts the old 6.75 shape and rejects bad new fie
   assert.equal(core.validateMemory({ version: 1, stats: {}, contexts: 'x', blocked: [], history: [] }).ok, false);
   assert.equal(core.validateMemory({ version: 1, stats: { a: { wins: 1, losses: 0, tries: 1, streak: -1, last: 't' } }, blocked: [], history: [] }).ok, false);
   assert.equal(core.validateMemory({ version: 1, stats: {}, blocked: [{ kind: 'x', context: 'c', failures: 2, since: 't', until: 5 }], history: [] }).ok, false);
-  assert.equal(core.validateMemory({ version: 1, stats: {}, blocked: [], history: [], last_observation: { ts: 't', version: '6.76.0', checks_ok: 1, checks_failed: 0, tests_total: 0, tests_passed: 0, tests_failed: 0, errors: 0, chosen: '' } }).ok, false, 'last observation needs a failing list');
+  assert.equal(core.validateMemory({ version: 1, stats: {}, blocked: [], history: [], last_observation: { ts: 't', version: '6.77.0', checks_ok: 1, checks_failed: 0, tests_total: 0, tests_passed: 0, tests_failed: 0, errors: 0, chosen: '' } }).ok, false, 'last observation needs a failing list');
   assert.equal(core.validateMemory({ version: 1, stats: {}, blocked: [], history: [], test_cache: { fp: 'x', at: 't', total: -1, passed: 0, failed: 0, skipped: 0 } }).ok, false);
   const dirty = core.sanitizeMemory({ version: 1, stats: {}, contexts: { 'a::b': { wins: 1, losses: 0, tries: 1, last: 't' }, bad: 'x' }, blocked: [], history: [], test_cache: { fp: 'x', at: 't', total: 2, passed: 2, failed: 0, skipped: 0 } });
   assert.equal(dirty.contexts['a::b'].wins, 1);
@@ -1069,11 +1069,11 @@ test('browser: a stale update win is learned in its own context', () => {
 
 /* ---------------- build and docs tests ---------------- */
 
-test('the userscript carries 6.76.0 and builds the upgraded agent core before boot', () => {
-  assert.equal(VERSION, '6.76.0');
-  assert.ok(source.includes('// @version      6.76.0'));
-  assert.ok(source.includes('const VERSION = "6.76.0";'));
-  assert.ok(meta.includes('// @version      6.76.0'));
+test('the userscript carries 6.77.0 and builds the upgraded agent core before boot', () => {
+  assert.equal(VERSION, '6.77.0');
+  assert.ok(source.includes('// @version      6.77.0'));
+  assert.ok(source.includes('const VERSION = "6.77.0";'));
+  assert.ok(meta.includes('// @version      6.77.0'));
   assert.ok(build.sourceFiles().every((n) => /^\d{3}-[a-z0-9-]+\.js$/.test(n)), 'numbered files keep the build contract');
   assert.ok(!build.sourceFiles().includes('agent.js'), 'agent.js is a loose module');
   const assembled = build.assemble();
@@ -1090,13 +1090,13 @@ test('the userscript carries 6.76.0 and builds the upgraded agent core before bo
   assert.ok(!/gradient\(/.test(source), 'the agent line adds no gradients');
 });
 
-test('the docs describe the 6.76.0 agent learning upgrades in simple English', () => {
+test('the docs describe the 6.77.0 agent learning upgrades in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.76.0.md'), 'utf8');
-  assert.ok(readme.includes('6.76.0'), 'README names 6.76.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.77.0.md'), 'utf8');
+  assert.ok(readme.includes('6.77.0'), 'README names 6.77.0');
   assert.ok(readme.includes('## Repo agent'), 'README has the Repo agent section');
   assert.ok(readme.includes('node tools/agent-cli.mjs run'), 'README lists the CLI run command');
   assert.ok(readme.includes('node tools/agent-cli.mjs status'), 'README lists the CLI status command');
@@ -1117,11 +1117,11 @@ test('the docs describe the 6.76.0 agent learning upgrades in simple English', (
   assert.ok(security.includes('tools/agent-cli.mjs'), 'SECURITY mentions the CLI');
   assert.ok(security.includes('prune'), 'SECURITY covers prune_memory');
   assert.ok(security.includes('cooldown'), 'SECURITY mentions the cooldown');
-  assert.ok(changelog.includes('## 6.76.0'), 'CHANGELOG has the 6.76.0 entry');
+  assert.ok(changelog.includes('## 6.77.0'), 'CHANGELOG has the 6.77.0 entry');
   assert.ok(changelog.includes('Repo agent'), 'CHANGELOG names the repo agent');
   assert.ok(changelog.includes('prune_memory'), 'CHANGELOG names the new action');
   assert.ok(changelog.includes('cooldown'), 'CHANGELOG names the cooldown');
-  assert.ok(research.includes('6.76.0'), 'round 6.76.0 research note exists');
+  assert.ok(research.includes('6.77.0'), 'round 6.77.0 research note exists');
   assert.ok(research.includes('cooldown'), 'the research note covers the cooldown');
   assert.ok(research.includes('test cache') || research.includes('fingerprint'), 'the research note covers the faster observation');
   assert.ok(fs.existsSync(path.join(root, 'docs', 'research', 'round-6.75.0.md')), 'the 6.75.0 note is kept');
