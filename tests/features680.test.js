@@ -145,6 +145,7 @@ function makeFixture() {
   }
   copyDir(path.join(root, 'src'), path.join(dir, 'src'));
   copyDir(path.join(root, '.github'), path.join(dir, '.github'));
+  copyDir(path.join(root, 'tools'), path.join(dir, 'tools'));
   fs.mkdirSync(path.join(dir, 'docs', 'research'), { recursive: true });
   fs.copyFileSync(path.join(root, 'docs', 'PANEL.md'), path.join(dir, 'docs', 'PANEL.md'));
   fs.mkdirSync(path.join(dir, 'docs', 'renders'), { recursive: true });
@@ -370,11 +371,11 @@ test('cli: status prints recent hit rate and hit trend, and the full repo copy c
       const r1 = runJson(dir2, ['run']);
       assert.equal(r1.chosen, null, 'the clean fixture has nothing to fix');
       const checks = Object.fromEntries(r1.observation.checks.map((c) => [c.name, c]));
-      for (const name of ['version_sync', 'build_fresh', 'script_syntax', 'userscript_meta', 'checksums', 'line_endings', 'whitespace', 'secrets', 'source_layout', 'docs_links', 'ci_pins', 'changelog_entry', 'tests', 'test_focus', 'readme_truth', 'agent_docs', 'release_docs', 'english', 'memory_valid', 'memory_health', 'ci_workflows', 'ci_node', 'package_scripts', 'workflow_timeouts', 'workflow_permissions', 'workflow_safety']) {
+      for (const name of ['version_sync', 'build_fresh', 'script_syntax', 'userscript_meta', 'checksums', 'line_endings', 'whitespace', 'secrets', 'source_layout', 'docs_links', 'ci_pins', 'changelog_entry', 'tests', 'test_focus', 'readme_truth', 'agent_docs', 'release_docs', 'release_workflow', 'english', 'memory_valid', 'memory_health', 'ci_workflows', 'ci_node', 'package_scripts', 'tool_paths', 'workflow_timeouts', 'workflow_permissions', 'workflow_safety']) {
         assert.ok(checks[name], 'observation has the ' + name + ' check');
         assert.equal(checks[name].ok, true, name + ' is ok: ' + checks[name].detail);
       }
-      assert.equal(r1.observation.checks.length, 26);
+      assert.equal(r1.observation.checks.length, 28);
       assert.equal(r1.observation.tests.cached, false);
       assert.equal(r1.observation.tests.total, 2);
       const mem1 = readMemoryFile(dir2);
@@ -436,11 +437,11 @@ test('browser adapter: shared core shows the recent hit rate and hit trend', () 
 
 /* ---------------- build and docs tests ---------------- */
 
-test('the userscript carries 6.81.0 and the new agent tokens', () => {
-  assert.equal(VERSION, '6.81.0');
-  assert.ok(source.includes('// @version      6.81.0'));
-  assert.ok(source.includes('const VERSION = "6.81.0";'));
-  assert.ok(meta.includes('// @version      6.81.0'));
+test('the userscript carries 6.82.0 and the new agent tokens', () => {
+  assert.equal(VERSION, '6.82.0');
+  assert.ok(source.includes('// @version      6.82.0'));
+  assert.ok(source.includes('const VERSION = "6.82.0";'));
+  assert.ok(meta.includes('// @version      6.82.0'));
   const assembled = build.assemble();
   const agentAt = assembled.indexOf('var SlitherWraithAgentCore = (function () {');
   const bootAt = assembled.indexOf('/* ---------------- boot ---------------- */');
@@ -455,13 +456,13 @@ test('the userscript carries 6.81.0 and the new agent tokens', () => {
   assert.ok(!/gradient\(/.test(source), 'the agent line adds no gradients');
 });
 
-test('the docs describe the 6.81.0 agent checks, learning and real run', () => {
+test('the docs describe the 6.82.0 agent checks, learning and real run', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.81.0.md'), 'utf8');
-  assert.ok(readme.includes('6.81.0'), 'README names 6.81.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.82.0.md'), 'utf8');
+  assert.ok(readme.includes('6.82.0'), 'README names 6.82.0');
   assert.ok(readme.includes('## Repo agent'), 'README has the Repo agent section');
   for (const term of ['userscript_meta', 'fix_meta_urls', 'workflow_safety', 'whitespace', 'fix_whitespace', 'hit_trend', 'recent hit rate', 'caution fades']) {
     assert.ok(readme.includes(term), 'README explains ' + term);
@@ -481,11 +482,11 @@ test('the docs describe the 6.81.0 agent checks, learning and real run', () => {
   assert.ok(security.includes('workflow_safety'), 'SECURITY covers workflow_safety');
   assert.ok(security.includes('whitespace'), 'SECURITY covers whitespace');
   assert.ok(security.includes('hit_trend'), 'SECURITY covers hit_trend');
-  assert.ok(changelog.includes('## 6.81.0'), 'CHANGELOG has the 6.81.0 entry');
+  assert.ok(changelog.includes('## 6.82.0'), 'CHANGELOG has the 6.82.0 entry');
   for (const term of ['userscript_meta', 'fix_meta_urls', 'workflow_safety', 'whitespace', 'fix_whitespace', 'hit_trend', 'recent hit rate']) {
     assert.ok(changelog.includes(term), 'CHANGELOG names ' + term);
   }
-  assert.ok(research.includes('6.81.0'), 'round 6.81.0 research note exists');
+  assert.ok(research.includes('6.82.0'), 'round 6.82.0 research note exists');
   for (const term of ['userscript_meta', 'fix_meta_urls', 'workflow_safety', 'whitespace', 'fix_whitespace', 'hit_trend', 'recent hit rate', 'caution fades', oldLine, realLine, cleanLine]) {
     assert.ok(research.includes(term), 'the research note covers ' + term);
   }

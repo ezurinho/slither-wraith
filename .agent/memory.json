@@ -9,11 +9,11 @@
       "last": "2026-12-29T21:10:09.335Z"
     },
     "fix_readme_truth": {
-      "wins": 8,
+      "wins": 9,
       "losses": 0,
-      "tries": 8,
+      "tries": 9,
       "streak": 0,
-      "last": "2026-12-31T00:07:10.752Z"
+      "last": "2026-12-31T01:32:52.203Z"
     },
     "write_check_report": {
       "wins": 1,
@@ -25,11 +25,11 @@
   },
   "contexts": {
     "fix_readme_truth::README.md": {
-      "wins": 7,
+      "wins": 8,
       "losses": 0,
-      "tries": 7,
+      "tries": 8,
       "streak": 0,
-      "last": "2026-12-31T00:07:10.752Z"
+      "last": "2026-12-31T01:32:52.203Z"
     },
     "repair_memory::memory": {
       "wins": 1,
@@ -127,38 +127,46 @@
       "score": 0.6196033310037705,
       "ok": true,
       "detail": "README updated: version badge, current version"
+    },
+    {
+      "ts": "2026-12-31T01:32:52.203Z",
+      "kind": "fix_readme_truth",
+      "context": "README.md",
+      "score": 0.6247119984667597,
+      "ok": true,
+      "detail": "README updated: test count"
     }
   ],
   "last_observation": {
-    "ts": "2026-12-31T00:07:15.146Z",
-    "version": "6.81.0",
-    "checks_ok": 26,
+    "ts": "2026-12-31T01:34:09.222Z",
+    "version": "6.82.0",
+    "checks_ok": 28,
     "checks_failed": 0,
     "failing": [],
-    "tests_total": 0,
-    "tests_passed": 0,
+    "tests_total": 672,
+    "tests_passed": 672,
     "tests_failed": 0,
     "errors": 0,
     "chosen": "",
-    "ms": 220,
-    "tests_ms": 1,
-    "checks_ms": 219
+    "ms": 3567,
+    "tests_ms": 0,
+    "checks_ms": 3567
   },
   "test_cache": {
-    "fp": "3a34f87323fbf5fdcbe8a9c0964b3197171bd3422124d86e998541ff685b1c3d",
-    "total": 647,
-    "passed": 647,
+    "fp": "7bd8941a15a876120305dfab6b3ee8447089f987ecaa388e065613f6fbc48707",
+    "total": 672,
+    "passed": 672,
     "failed": 0,
     "skipped": 0,
-    "at": "2026-12-30T21:12:29.166Z"
+    "at": "2026-12-31T01:32:52.196Z"
   },
   "ci_cache": {
     "repo": "ezurinho/slither-wraith",
-    "at": "2026-12-31T00:07:10.742Z",
+    "at": "2026-12-31T01:34:09.220Z",
     "last": {
       "status": "completed",
       "conclusion": "success",
-      "headSha": "0a53417a88574d2f5066b2c0fa6751d5822052f1",
+      "headSha": "531ac55d3937e829652ec2c878817460a454a6e5",
       "workflow": "Release"
     }
   }

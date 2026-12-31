@@ -6,11 +6,13 @@
   // and in the Node CLI (tools/agent-cli.mjs). Memory schema version 1:
   // { version, stats, contexts, blocked, history, last_observation, test_cache, ci_cache }
   // stats[kind] and contexts[kind::context] keep wins, losses, tries, streak, last.
-  // Decisions pick the allowed candidate with the best UCB score; a one-strike
-  // action loses a small part of its score (caution, which fades with age) and
-  // the tries fade with wall-clock age so stale actions get tried again
-  // sooner. Status adds a Wilson 95% lower bound, the win streak for every
-  // kind and context, and the recent hit rate and trend.
+  // Decisions pick the allowed candidate with the best UCB score; the
+  // exploration bonus is scaled by the overall hit rate (more exploration
+  // after misses, less after wins), a one-strike action loses a small part of
+  // its score (caution, which fades with age) and the tries fade with
+  // wall-clock age so stale actions get tried again sooner. Status adds a
+  // Wilson 95% lower bound, the win streak, the last ok and last fail time for
+  // every kind and context, and the recent hit rate and trend.
   var SlitherWraithAgentCore = (function () {
     "use strict";
 
@@ -24,6 +26,7 @@
     const RECENT_WINDOW = 12;
     const CONFIDENCE_PRIOR = 4;
     const UCB_C = 0.1;
+    const EXPLORE_SPREAD = 0.5;
     const TIME_HALF_LIFE_MS = 3 * 24 * 60 * 60 * 1000;
     const CAUTION_PENALTY = 0.15;
     const WILSON_Z = 1.96;
@@ -108,6 +111,25 @@
         n += 1;
       }
       return n;
+    }
+
+    // Newest ok and failed time for one kind (and optional context), so status
+    // can show when an action last worked and when it last failed.
+    function lastOutcomeTimes(history, kind, context) {
+      const list = Array.isArray(history) ? history : [];
+      const withContext = context != null;
+      const want = String(context == null ? "repo" : context);
+      let ok = "";
+      let fail = "";
+      for (let i = list.length - 1; i >= 0; i -= 1) {
+        const h = list[i];
+        if (!h || h.kind !== kind) continue;
+        if (withContext && h.context !== want) continue;
+        if (h.ok && !ok) ok = typeof h.ts === "string" ? h.ts : "";
+        else if (!h.ok && !fail) fail = typeof h.ts === "string" ? h.ts : "";
+        if (ok && fail) break;
+      }
+      return { ok: ok, fail: fail };
     }
 
     // Wins and tries over the newest outcomes (any kind), so status can show
@@ -575,6 +597,23 @@
       return total;
     }
 
+    // Adaptive exploration: after misses (low overall hit rate) the agent
+    // explores more, and after wins it exploits more. The bonus is scaled by
+    // 1.25 at a 0% hit rate, 1.0 at 50% and 0.75 at 100%, with no tries at 1.
+    function exploreScale(memory) {
+      const mem = memory || emptyMemory();
+      const total = totalTries(mem);
+      if (!total) return 1;
+      const stats = mem.stats && isObj(mem.stats) ? mem.stats : {};
+      let wins = 0;
+      Object.keys(stats).forEach(function (kind) {
+        wins += count(stats[kind] && stats[kind].wins);
+      });
+      const hit = wins / total;
+      const raw = 1 + (0.5 - hit) * EXPLORE_SPREAD;
+      return Math.max(1 - EXPLORE_SPREAD / 2, Math.min(1 + EXPLORE_SPREAD / 2, raw));
+    }
+
     function candidateTries(kind, context, memory) {
       const mem = memory || emptyMemory();
       const ctx = mem.contexts && mem.contexts[contextKey(kind, context)];
@@ -640,7 +679,7 @@
       const total = totalTries(mem);
       const n = effectiveTries(kind, context, mem, atIso);
       const explore = Math.sqrt(Math.log(total + 2) / (n + 1));
-      return UCB_C * base * explore;
+      return UCB_C * base * explore * exploreScale(mem);
     }
 
     function ucbScore(candidate, memory, atIso) {
@@ -666,7 +705,13 @@
       }
       if (!best) return null;
       const bonus = ucbBonus(best, memory, atIso);
-      return { candidate: best, score: ucbScore(best, memory, atIso), bonus: Math.max(0, bonus), caution: cautionPenalty(best, memory, atIso) };
+      return {
+        candidate: best,
+        score: ucbScore(best, memory, atIso),
+        bonus: Math.max(0, bonus),
+        caution: cautionPenalty(best, memory, atIso),
+        explore_scale: exploreScale(memory),
+      };
     }
 
     function blockEntry(kind, context, memory) {
@@ -931,6 +976,7 @@
           if (key.indexOf(prefix) !== 0) return;
           const c = mem.contexts[key];
           const ctx = key.slice(prefix.length);
+          const ctxTimes = lastOutcomeTimes(mem.history, kind, ctx);
           contexts[ctx] = {
             wins: c.wins,
             losses: c.losses,
@@ -944,8 +990,11 @@
             low_bound: wilsonLower(c.wins, c.losses),
             win_streak: winStreak(mem.history, kind, ctx),
             last: c.last || "",
+            last_ok: ctxTimes.ok,
+            last_fail: ctxTimes.fail,
           };
         });
+        const kindTimes = lastOutcomeTimes(mem.history, kind, null);
         perKind[kind] = {
           wins: s.wins,
           losses: s.losses,
@@ -959,6 +1008,8 @@
           win_streak: winStreak(mem.history, kind, null),
           streak: s.streak,
           last: s.last || "",
+          last_ok: kindTimes.ok,
+          last_fail: kindTimes.fail,
           contexts: contexts,
         };
       });
@@ -975,6 +1026,7 @@
         recent_hit_rate: recentHit,
         recent_tries: recent.tries,
         hit_trend: trend,
+        explore_scale: exploreScale(mem),
         confidence: confidenceFromTries(tries),
         confidence_label: labelFromTries(tries),
         low_bound: wilsonLower(wins, tries - wins),
@@ -1217,6 +1269,7 @@
       RECENT_WINDOW: RECENT_WINDOW,
       CONFIDENCE_PRIOR: CONFIDENCE_PRIOR,
       UCB_C: UCB_C,
+      EXPLORE_SPREAD: EXPLORE_SPREAD,
       TIME_HALF_LIFE_MS: TIME_HALF_LIFE_MS,
       CAUTION_PENALTY: CAUTION_PENALTY,
       WILSON_Z: WILSON_Z,
@@ -1241,6 +1294,7 @@
       wilsonLower: wilsonLower,
       score: scoreCandidate,
       totalTries: totalTries,
+      exploreScale: exploreScale,
       candidateTries: candidateTries,
       effectiveTries: effectiveTries,
       cautionPenalty: cautionPenalty,
@@ -1254,6 +1308,7 @@
       failureStreak: failureStreak,
       kindFailureStreak: kindFailureStreak,
       winStreak: winStreak,
+      lastOutcomeTimes: lastOutcomeTimes,
       recentOutcomes: recentOutcomes,
       applyOutcome: applyOutcome,
       observationSummary: observationSummary,

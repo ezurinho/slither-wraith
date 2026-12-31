@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.82.0 - 2026-12-30
+
+- **Adaptive exploration.** The UCB exploration bonus in `ucbBonus` is now scaled by the overall hit rate (`exploreScale(memory)`, exported with `EXPLORE_SPREAD = 0.5`): x1.25 at a 0% hit rate (more exploration after misses), x1.0 at 50%, x0.75 at 100% (more exploitation after wins) and x1 with no tries, clamped to 0.75..1.25. `pickAllowed` adds `explore_scale` to its result and `summarize` adds it to the summary.
+- **Status shows `last_ok` and `last_fail`.** `lastOutcomeTimes(history, kind, context)` finds the newest ok and failed time for a kind and for a context; `summarize` adds `last_ok` and `last_fail` to every kind and context entry. The CLI prints `, last ok YYYY-MM-DD HH:MM` and `, last fail YYYY-MM-DD HH:MM` on those lines and an `explore: NN% bonus scale` line.
+- **New check `tool_paths`.** `scanToolPaths` reports every `node tools/<file>.m?js` command in the README, the workflows and the npm scripts that points to a missing file. It only writes a check report (scope `tool_paths`, base 0.5).
+- **New check `release_workflow`.** `scanReleaseWorkflow` reports a `release.yml` that lost the `v*` tag trigger, `npm run build`, `npm run check`, the tag version check against `package.json`, `sha256sum -c SHA256SUMS.txt`, `gh release upload` or one of the three release assets. It only writes a check report (scope `release_workflow`, base 0.5).
+- **Sharper `docs_links` and new action `fix_docs_links`.** `scanDocLinks` now also returns `broken` entries with the raw link and the relative path (`next`) to the one file in the repo with that file name (anchor kept), or an empty string when zero or more than one file matches. `fix_docs_links` (base 0.6) rewrites `](raw)` to `](next)` in the doc files when a unique match exists; a link with no unique match still writes a check report (scope `docs_links`, base 0.55). The repo now has 28 checks.
+- **Docs and tests.** README, `docs/PANEL.md`, `SECURITY.md` and `docs/research/round-6.82.0.md` cover the new checks and learning. `tests/features682.test.js` (12 checks) proves the adaptive exploration scale, `last_ok`/`last_fail`/`explore_scale` in summarize and status, `tool_paths`, `release_workflow`, `docs_links` with `fix_docs_links` and the report fallback, the clean fixture cycle with 28 checks, the real repo copy cycle, the browser adapter and the docs.
+- Tests: `tests/features682.test.js` (12 checks); 672 unit tests. Version bumped to 6.82.0 everywhere; script, meta and SHA256SUMS.txt rebuilt. Real run: `agent: fix README version and test count · hit rate 100% (11/11) · 0 blocked`, then `agent: nothing to do · hit rate 100% (11/11) · 0 blocked`.
+
 ## 6.81.0 - 2026-12-30
 
 - **Scope-aware recent rate.** The 30% recent part of the learned rate in `effectiveRate` now follows the action's own scope: `contextRecentRate(kind, context, memory)` is blended in when that scope has outcomes, so a fresh win or loss in one scope lifts or lowers that scope without dragging every other scope of the same kind; a scope without history still uses the kind `recentRate`. The 55/30/15 weights, the single-scope blend and the 0.5 prior stay the same.

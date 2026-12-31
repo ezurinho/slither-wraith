@@ -223,6 +223,7 @@ function makeFixture() {
   }
   copyDir(path.join(root, 'src'), path.join(dir, 'src'));
   copyDir(path.join(root, '.github'), path.join(dir, '.github'));
+  copyDir(path.join(root, 'tools'), path.join(dir, 'tools'));
   fs.mkdirSync(path.join(dir, 'docs', 'research'), { recursive: true });
   fs.copyFileSync(path.join(root, 'docs', 'PANEL.md'), path.join(dir, 'docs', 'PANEL.md'));
   fs.mkdirSync(path.join(dir, 'docs', 'renders'), { recursive: true });
@@ -558,11 +559,11 @@ test('browser adapter: shared core learns faster and status shows context confid
 
 /* ---------------- build and docs tests ---------------- */
 
-test('the userscript carries 6.81.0 and the new agent learning tokens', () => {
-  assert.equal(VERSION, '6.81.0');
-  assert.ok(source.includes('// @version      6.81.0'));
-  assert.ok(source.includes('const VERSION = "6.81.0";'));
-  assert.ok(meta.includes('// @version      6.81.0'));
+test('the userscript carries 6.82.0 and the new agent learning tokens', () => {
+  assert.equal(VERSION, '6.82.0');
+  assert.ok(source.includes('// @version      6.82.0'));
+  assert.ok(source.includes('const VERSION = "6.82.0";'));
+  assert.ok(meta.includes('// @version      6.82.0'));
   const assembled = build.assemble();
   const agentAt = assembled.indexOf('var SlitherWraithAgentCore = (function () {');
   const bootAt = assembled.indexOf('/* ---------------- boot ---------------- */');
@@ -573,13 +574,13 @@ test('the userscript carries 6.81.0 and the new agent learning tokens', () => {
   assert.ok(!/gradient\(/.test(source), 'the agent line adds no gradients');
 });
 
-test('the docs describe the 6.81.0 agent checks, learning and real run', () => {
+test('the docs describe the 6.82.0 agent checks, learning and real run', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.81.0.md'), 'utf8');
-  assert.ok(readme.includes('6.81.0'), 'README names 6.81.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.82.0.md'), 'utf8');
+  assert.ok(readme.includes('6.82.0'), 'README names 6.82.0');
   assert.ok(readme.includes('## Repo agent'), 'README has the Repo agent section');
   for (const term of ['line_endings', 'fix_line_endings', 'secrets', 'changelog_entry', 'ci_cache', '30 minutes', '10 minutes', 'cooldown', 'confidence']) {
     assert.ok(readme.includes(term), 'README explains ' + term);
@@ -589,10 +590,10 @@ test('the docs describe the 6.81.0 agent checks, learning and real run', () => {
   assert.ok(panel.includes('confidence'), 'PANEL covers confidence');
   assert.ok(security.includes('secrets'), 'SECURITY covers the secrets check');
   assert.ok(security.includes('line_endings') || security.includes('line endings'), 'SECURITY covers line endings');
-  assert.ok(changelog.includes('## 6.81.0'), 'CHANGELOG has the 6.81.0 entry');
+  assert.ok(changelog.includes('## 6.82.0'), 'CHANGELOG has the 6.82.0 entry');
   assert.ok(changelog.includes('line_endings'), 'CHANGELOG names the line endings check');
   assert.ok(changelog.includes('secrets'), 'CHANGELOG names the secrets check');
-  assert.ok(research.includes('6.81.0'), 'round 6.81.0 research note exists');
+  assert.ok(research.includes('6.82.0'), 'round 6.82.0 research note exists');
   assert.ok(research.includes('line_endings'), 'the research note covers line endings');
   assert.ok(research.includes('ci_cache'), 'the research note covers the CI cache');
   assert.ok(research.includes('agent: fix README version and test count ' + DOT + ' hit rate 100% (7/7) ' + DOT + ' 0 blocked'), 'the research note shows the real run line');

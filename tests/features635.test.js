@@ -34,9 +34,9 @@ const backoff = build(['nextBackoff', 'inputInterval']);
 const nextBackoff = backoff.nextBackoff;
 const inputInterval = backoff.inputInterval;
 
-test('the userscript carries 6.81.0 and exposes the full auto and fps helpers', () => {
-  assert.match(source, /\/\/ @version\s+6.81.0/);
-  assert.match(source, /const VERSION = "6.81.0";/);
+test('the userscript carries 6.82.0 and exposes the full auto and fps helpers', () => {
+  assert.match(source, /\/\/ @version\s+6.82.0/);
+  assert.match(source, /const VERSION = "6.82.0";/);
   assert.match(source, /fpsState: fpsState, fpsLine: fpsLine, nextBackoff: nextBackoff, inputInterval: inputInterval/);
   assert.match(source, /const rFull = checkRow\("full auto", \(\) => CFG\.fullAuto, \(v\) => \(CFG\.fullAuto = v\)\);/);
   assert.match(source, /const runFps = node\("div", "sob-kpm sob-fpsrow"\);/);
