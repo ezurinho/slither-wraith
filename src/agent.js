@@ -7,9 +7,10 @@
   // { version, stats, contexts, blocked, history, last_observation, test_cache, ci_cache }
   // stats[kind] and contexts[kind::context] keep wins, losses, tries, streak, last.
   // Decisions pick the allowed candidate with the best UCB score; the
-  // exploration bonus is scaled by the overall hit rate (more exploration
-  // after misses, less after wins), a one-strike action loses a small part of
-  // its score (caution, which fades with age) and the tries fade with
+  // exploration bonus follows the action scope hit rate (kind and context,
+  // then the kind, then the overall hit rate) so a failing scope explores
+  // more and a winning scope exploits more; a one-strike action loses a small
+  // part of its score (caution, which fades with age) and the tries fade with
   // wall-clock age so stale actions get tried again sooner. Status adds a
   // Wilson 95% lower bound, the win streak, the last ok and last fail time for
   // every kind and context, and the recent hit rate and trend.
@@ -597,6 +598,21 @@
       return total;
     }
 
+    function totalWins(memory) {
+      const mem = memory || emptyMemory();
+      const stats = mem.stats && isObj(mem.stats) ? mem.stats : {};
+      let wins = 0;
+      Object.keys(stats).forEach(function (kind) {
+        wins += count(stats[kind] && stats[kind].wins);
+      });
+      return wins;
+    }
+
+    function scaleFromHit(hit) {
+      const raw = 1 + (0.5 - hit) * EXPLORE_SPREAD;
+      return Math.max(1 - EXPLORE_SPREAD / 2, Math.min(1 + EXPLORE_SPREAD / 2, raw));
+    }
+
     // Adaptive exploration: after misses (low overall hit rate) the agent
     // explores more, and after wins it exploits more. The bonus is scaled by
     // 1.25 at a 0% hit rate, 1.0 at 50% and 0.75 at 100%, with no tries at 1.
@@ -604,14 +620,31 @@
       const mem = memory || emptyMemory();
       const total = totalTries(mem);
       if (!total) return 1;
-      const stats = mem.stats && isObj(mem.stats) ? mem.stats : {};
-      let wins = 0;
-      Object.keys(stats).forEach(function (kind) {
-        wins += count(stats[kind] && stats[kind].wins);
-      });
-      const hit = wins / total;
-      const raw = 1 + (0.5 - hit) * EXPLORE_SPREAD;
-      return Math.max(1 - EXPLORE_SPREAD / 2, Math.min(1 + EXPLORE_SPREAD / 2, raw));
+      return scaleFromHit(totalWins(mem) / total);
+    }
+
+    // Scope hit rate: the action scope (kind and context) first, then the kind
+    // alone, then the whole memory. Returns null when nothing has been tried.
+    function scopeHitRate(kind, context, memory) {
+      const mem = memory || emptyMemory();
+      if (context != null && context !== "") {
+        const ctx = mem.contexts && mem.contexts[contextKey(kind, context)];
+        if (ctx && count(ctx.tries) > 0) return { rate: count(ctx.wins) / count(ctx.tries), source: "context" };
+      }
+      const s = mem.stats && mem.stats[kind];
+      if (s && count(s.tries) > 0) return { rate: count(s.wins) / count(s.tries), source: "kind" };
+      const total = totalTries(mem);
+      if (!total) return null;
+      return { rate: totalWins(mem) / total, source: "overall" };
+    }
+
+    // Scope-aware exploration: a scope that keeps failing explores more, a
+    // scope that keeps winning exploits more; an untried scope falls back to
+    // its kind and then to the overall hit rate.
+    function exploreScaleFor(kind, context, memory) {
+      const sc = scopeHitRate(String(kind == null ? "" : kind), context, memory);
+      if (!sc) return 1;
+      return scaleFromHit(sc.rate);
     }
 
     function candidateTries(kind, context, memory) {
@@ -679,7 +712,7 @@
       const total = totalTries(mem);
       const n = effectiveTries(kind, context, mem, atIso);
       const explore = Math.sqrt(Math.log(total + 2) / (n + 1));
-      return UCB_C * base * explore * exploreScale(mem);
+      return UCB_C * base * explore * exploreScaleFor(kind, context, mem);
     }
 
     function ucbScore(candidate, memory, atIso) {
@@ -710,7 +743,7 @@
         score: ucbScore(best, memory, atIso),
         bonus: Math.max(0, bonus),
         caution: cautionPenalty(best, memory, atIso),
-        explore_scale: exploreScale(memory),
+        explore_scale: exploreScaleFor(best.kind, best.context, memory),
       };
     }
 
@@ -992,6 +1025,7 @@
             last: c.last || "",
             last_ok: ctxTimes.ok,
             last_fail: ctxTimes.fail,
+            explore_scale: exploreScaleFor(kind, ctx, mem),
           };
         });
         const kindTimes = lastOutcomeTimes(mem.history, kind, null);
@@ -1010,6 +1044,7 @@
           last: s.last || "",
           last_ok: kindTimes.ok,
           last_fail: kindTimes.fail,
+          explore_scale: exploreScaleFor(kind, null, mem),
           contexts: contexts,
         };
       });
@@ -1295,6 +1330,8 @@
       score: scoreCandidate,
       totalTries: totalTries,
       exploreScale: exploreScale,
+      exploreScaleFor: exploreScaleFor,
+      scopeHitRate: scopeHitRate,
       candidateTries: candidateTries,
       effectiveTries: effectiveTries,
       cautionPenalty: cautionPenalty,

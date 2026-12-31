@@ -462,14 +462,17 @@ win, a cooldown before a blocked action is tried again (6 hours, then longer
 after repeated failures), a confidence score per kind and per context, and a
 UCB exploration bonus from the time-decayed tries, scaled by
 `explore_scale` (adaptive exploration: x1.25 at a 0% hit rate, x1.0 at 50%,
-x0.75 at 100% and x1 with no tries). A one-strike action loses a
+x0.75 at 100% and x1 with no tries) and by the action scope hit rate
+(`exploreScaleFor`: the context rate, then the kind rate, then the overall
+rate). A one-strike action loses a
 small part of its score (`cautionPenalty`, 15% for one failure) that fades
 with age (3 day half-life), so a healthy action goes first and an old failure
 stops pulling the action down. `status` also shows a recent rate, a time-aware
 `time_rate`, a Wilson 95% lower bound (`low_bound`), the `win_streak`, the
 `last_ok` and `last_fail` time per kind and context plus an overall confidence
 score and low bound, the recent
-hit rate over the newest outcomes, the `hit_trend`, the `explore_scale`, the last observation time
+hit rate over the newest outcomes, the `hit_trend`, the `explore_scale` overall
+and per scope (the CLI prints `explore NN%` on the kind and context lines), the last observation time
 split into `tests_ms` and `checks_ms` and the `left_ms` left on every blocked
 action. The Node CLI
 is `tools/agent-cli.mjs`; it adds the `line_endings`, `secrets`,
@@ -478,7 +481,8 @@ is `tools/agent-cli.mjs`; it adds the `line_endings`, `secrets`,
 repo), `ci_pins`, `script_syntax`,
 `workflow_timeouts` (with `fix_workflow_timeouts`), `workflow_permissions`,
 `workflow_safety`, `package_scripts` (with `fix_package_scripts`), `test_focus`,
-`tool_paths`, `release_workflow`,
+`tool_paths` (with `fix_tool_paths` for a tool path whose file exists with the
+other extension), `release_workflow`, `check_workflow`, `changelog_format`,
 `userscript_meta` (with `fix_meta_urls`), `whitespace` (with
 `fix_whitespace`) and `changelog_entry` checks. When the tests check fails,
 the README truth action waits, so the failing suite is reported first. Real
@@ -490,7 +494,9 @@ then `agent: nothing to do · hit rate 100% (9/9) · 0 blocked`,
 then `agent: fix README version and test count · hit rate 100% (10/10) · 0 blocked`,
 then `agent: nothing to do · hit rate 100% (10/10) · 0 blocked`,
 then `agent: fix README version and test count · hit rate 100% (11/11) · 0 blocked`,
-then `agent: nothing to do · hit rate 100% (11/11) · 0 blocked`.
+then `agent: nothing to do · hit rate 100% (11/11) · 0 blocked`,
+then `agent: fix README version and test count · hit rate 100% (12/12) · 0 blocked`,
+then `agent: nothing to do · hit rate 100% (12/12) · 0 blocked`.
 The line carries `data-agent` (chosen kind or `idle`), `data-blocked` (blocked
 count) and `data-hit` (hit rate percent). The boot hook adds `agentRun`,
 `agent` and `paintAgent` to `dbg`.

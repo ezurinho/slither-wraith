@@ -9,11 +9,11 @@
       "last": "2026-12-29T21:10:09.335Z"
     },
     "fix_readme_truth": {
-      "wins": 9,
+      "wins": 10,
       "losses": 0,
-      "tries": 9,
+      "tries": 10,
       "streak": 0,
-      "last": "2026-12-31T01:32:52.203Z"
+      "last": "2026-12-31T01:58:05.320Z"
     },
     "write_check_report": {
       "wins": 1,
@@ -25,11 +25,11 @@
   },
   "contexts": {
     "fix_readme_truth::README.md": {
-      "wins": 8,
+      "wins": 9,
       "losses": 0,
-      "tries": 8,
+      "tries": 9,
       "streak": 0,
-      "last": "2026-12-31T01:32:52.203Z"
+      "last": "2026-12-31T01:58:05.320Z"
     },
     "repair_memory::memory": {
       "wins": 1,
@@ -135,22 +135,30 @@
       "score": 0.6247119984667597,
       "ok": true,
       "detail": "README updated: test count"
+    },
+    {
+      "ts": "2026-12-31T01:58:05.320Z",
+      "kind": "fix_readme_truth",
+      "context": "README.md",
+      "score": 0.6287688506156827,
+      "ok": true,
+      "detail": "README updated: version badge, current version"
     }
   ],
   "last_observation": {
-    "ts": "2026-12-31T01:34:09.222Z",
-    "version": "6.82.0",
-    "checks_ok": 28,
+    "ts": "2026-12-31T02:01:32.506Z",
+    "version": "6.83.0",
+    "checks_ok": 30,
     "checks_failed": 0,
     "failing": [],
-    "tests_total": 672,
-    "tests_passed": 672,
+    "tests_total": 0,
+    "tests_passed": 0,
     "tests_failed": 0,
     "errors": 0,
     "chosen": "",
-    "ms": 3567,
-    "tests_ms": 0,
-    "checks_ms": 3567
+    "ms": 313,
+    "tests_ms": 2,
+    "checks_ms": 311
   },
   "test_cache": {
     "fp": "7bd8941a15a876120305dfab6b3ee8447089f987ecaa388e065613f6fbc48707",
@@ -162,11 +170,11 @@
   },
   "ci_cache": {
     "repo": "ezurinho/slither-wraith",
-    "at": "2026-12-31T01:34:09.220Z",
+    "at": "2026-12-31T01:58:05.252Z",
     "last": {
       "status": "completed",
       "conclusion": "success",
-      "headSha": "531ac55d3937e829652ec2c878817460a454a6e5",
+      "headSha": "50834910752ae27a3b0050df3b4f3118cc8aa057",
       "workflow": "Release"
     }
   }

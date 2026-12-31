@@ -59,7 +59,9 @@ const README_AGENT_SECTION = [
   '   changelog entry, the docs, the English check, the memory file, the CI',
   '   workflows and the unit tests. Focused or skipped tests are reported by',
   '   `test_focus`, missing tool files named in the docs or workflows by',
-  '   `tool_paths`, and the release workflow steps by `release_workflow`. Every',
+  '   `tool_paths`, the release workflow steps by `release_workflow`, the CI',
+  '   workflow steps by `check_workflow` and the CHANGELOG headings by',
+  '   `changelog_format`. Every',
   '   text file is read once per cycle, and `tests_ms` and',
   '   `checks_ms` split how long the test run and the checks took. A',
   '   passing test result is kept in memory with a file fingerprint for up to',
@@ -71,8 +73,10 @@ const README_AGENT_SECTION = [
   '   the kind rate (15%). The best allowed action is picked by its UCB score',
   '   (the score plus a small exploration bonus from the time-decayed tries),',
   '   so a close, uncertain action still gets a fair chance. The bonus is scaled',
-  '   by the overall hit rate (`explore_scale`): more exploration after misses',
-  '   (x1.25 at 0% hit rate) and more exploitation after wins (x0.75 at 100%). A',
+  '   by the action scope hit rate (`exploreScaleFor`): a scope that keeps',
+  '   failing explores more and a winning scope exploits more (x1.25 at a 0% hit',
+  '   rate, x1.0 at 50%, x0.75 at 100%), falling back to the kind and then to',
+  '   the overall hit rate (`explore_scale`). A',
   '   one-strike',
   '   action (one failure, not blocked yet) loses a small part of its score',
   '   (`cautionPenalty`, 15% for one failure), so a healthy action',
@@ -86,7 +90,8 @@ const README_AGENT_SECTION = [
   '   the memory, prune old memory, fix the agent docs, fix the CI Node version,',
   '   fix line endings, fix trailing spaces with `fix_whitespace`, fix the',
   '   changelog top entry, fix the README source layout with `fix_source_layout`,',
-  '   fix a moved doc link with `fix_docs_links`, fix workflow timeouts with',
+  '   fix a moved doc link with `fix_docs_links`, fix a tool path extension with',
+  '   `fix_tool_paths`, fix workflow timeouts with',
   '   `fix_workflow_timeouts`, fix the userscript',
   '   update URLs with `fix_meta_urls`, add a missing standard package script',
   '   with `fix_package_scripts`, write a check report). Nothing is',
@@ -100,7 +105,8 @@ const README_AGENT_SECTION = [
   '   Wilson 95% lower bound (`low_bound`) and the `win_streak` for every action',
   '   kind and context, the rates for each context, the recent hit rate over the',
   '   newest outcomes and the `hit_trend` (up, down or flat), the `last_ok` and',
-  '   `last_fail` time for every kind and context, the `explore_scale`, and a',
+  '   `last_fail` time for every kind and context, the `explore_scale` overall',
+  '   and per scope, and a',
   '   time-aware',
   '   `time_rate` that fades old outcomes (3 day half-life). Idle cycles still',
   '   record the last observation in memory.',
@@ -141,9 +147,15 @@ const README_AGENT_SECTION = [
   'workflows defined, and `fix_package_scripts` only adds a missing standard',
   'script. The `test_focus` check reports focused or skipped tests in `tests/`.',
   'The `tool_paths` check reports `node tools/<file>` commands in the docs,',
-  'workflows and npm scripts that point to a missing file. The `release_workflow`',
+  'workflows and npm scripts that point to a missing file, and `fix_tool_paths`',
+  'rewrites one when the same tool exists with the other extension (.js or',
+  '.mjs). The `release_workflow`',
   'check reports a `release.yml` that lost the tag check, the build, the tests,',
-  'the checksum check or one of the three release assets.',
+  'the checksum check or one of the three release assets. The `check_workflow`',
+  'check reports a `check.yml` that lost a trigger, the build, the tests, the',
+  'build diff check, e2e or domains. The `changelog_format` check reports a',
+  'CHANGELOG heading that is malformed, a bad date, a duplicate version or an',
+  'entry out of order.',
   'The `userscript_meta` check keeps the header update and download',
   'URLs on this repo\'s release files and `fix_meta_urls` repairs them; a missing',
   'header key writes a check report. The `whitespace` check keeps text files',
@@ -183,10 +195,12 @@ const PANEL_AGENT_SECTION = [
   'it, the `workflow_timeouts` check (with `fix_workflow_timeouts`), the',
   '`workflow_permissions` check, the `workflow_safety` check, the',
   '`package_scripts` check (with `fix_package_scripts`), the `test_focus` check,',
-  'the `tool_paths` check, the `release_workflow` check,',
+  'the `tool_paths` check (with `fix_tool_paths`), the `release_workflow` check,',
+  'the `check_workflow` check, the `changelog_format` check,',
   'the `userscript_meta` check (with `fix_meta_urls`) and the `whitespace` check',
-  '(with `fix_whitespace`). The UCB bonus is scaled by the overall hit rate',
-  '(`explore_scale`), status splits observation time into `tests_ms` and',
+  '(with `fix_whitespace`). The UCB bonus is scaled by the action scope hit rate',
+  '(`exploreScaleFor`), falling back to the overall hit rate (`explore_scale`),',
+  'status splits observation time into `tests_ms` and',
   '`checks_ms`, shows `left_ms` for each blocked action and the `last_ok` and',
   '`last_fail` time per kind and context. Report line example:',
   '`agent: fix README version and test count · hit rate 67% (4/6) · 1 blocked`.',
@@ -220,9 +234,14 @@ const SECURITY_AGENT_LINE = [
   '  adds a missing standard script and never overwrites an existing one. Its',
   '  `test_focus` check only reports focused or skipped tests in `tests/`. Its',
   '  `tool_paths` check only reports `node tools/<file>` commands that point to',
-  '  a missing file. Its `release_workflow` check only reports a `release.yml`',
+  '  a missing file, and `fix_tool_paths` only rewrites one when the same tool',
+  '  exists with the other extension (.js or .mjs). Its `release_workflow` check',
+  '  only reports a `release.yml`',
   '  that lost the tag check, the build, the tests, the checksums check or one of',
-  '  the three assets. Its',
+  '  the three assets. Its `check_workflow` check only reports a `check.yml` that',
+  '  lost a trigger, the build, the tests, the build diff check, e2e or domains.',
+  '  Its `changelog_format` check only reports malformed, dated wrong, duplicated',
+  '  or out-of-order CHANGELOG headings. Its',
   '  `userscript_meta` check keeps the header update and download URLs on',
   '  this repo\'s release files and `fix_meta_urls` only rewrites those two',
   '  lines. Its `whitespace` check only trims trailing spaces and adds a missing',
@@ -230,11 +249,12 @@ const SECURITY_AGENT_LINE = [
   '  (`test_cache`) and the last CI run (`ci_cache`) in memory to skip slow work.',
   '  A blocked action waits for a cooldown (6 hours, then longer after repeated',
   '  failures) before it can be tried again, decisions add a UCB exploration',
-  '  bonus with time-decayed tries, and a one-strike action loses a small part',
+  '  bonus with time-decayed tries, scaled by the action scope hit rate',
+  '  (`exploreScaleFor`) with a fallback to the overall hit rate',
+  '  (`explore_scale`), and a one-strike action loses a small part',
   '  of its score (`cautionPenalty`) that fades with age. The status adds a',
   '  time-aware `time_rate`, a Wilson 95% lower bound (`low_bound`), the',
-  '  `win_streak` and the recent hit rate with `hit_trend`. The UCB bonus is',
-  '  scaled by the overall hit rate (`explore_scale`). Status splits the',
+  '  `win_streak` and the recent hit rate with `hit_trend`. Status splits the',
   '  last observation time into `tests_ms` and `checks_ms`, shows `left_ms`',
   '  for each blocked action and the `last_ok` and `last_fail` time per kind and',
   '  context.',
@@ -278,6 +298,10 @@ const README_AGENT_NOTES = [
   { token: 'explore_scale', label: 'README has no explore_scale note', text: '- The UCB exploration bonus is scaled by the overall hit rate (`explore_scale`): more exploration after misses, more exploitation after wins.' },
   { token: 'last_ok', label: 'README has no last_ok note', text: '- `status` shows `last_ok` and `last_fail`, the newest ok and failed time for every kind and context.' },
   { token: 'last_fail', label: 'README has no last_fail note', text: '- `last_fail` is the newest failed time for a kind or context, or empty when it never failed.' },
+  { token: 'fix_tool_paths', label: 'README has no tool paths fix note', text: '- `fix_tool_paths` rewrites a `node tools/<file>` command when the same tool exists with the other extension (.js or .mjs).' },
+  { token: 'changelog_format', label: 'README has no changelog format check note', text: '- `changelog_format` checks that every CHANGELOG heading is well formed, a date when given is a real day, versions are unique and go newest first.' },
+  { token: 'check_workflow', label: 'README has no check workflow note', text: '- `check_workflow` checks that `check.yml` keeps both triggers, the build, the tests, the build diff check, e2e and domains.' },
+  { token: 'exploreScaleFor', label: 'README has no scope explore note', text: '- The exploration bonus follows the action scope hit rate (`exploreScaleFor`): an untried scope falls back to its kind, then to the overall hit rate.' },
 ];
 
 const PANEL_AGENT_NOTES = [
@@ -310,6 +334,10 @@ const PANEL_AGENT_NOTES = [
   { token: 'explore_scale', label: 'PANEL has no explore_scale note', text: '- The UCB bonus is scaled by the overall hit rate (`explore_scale`).' },
   { token: 'last_ok', label: 'PANEL has no last_ok note', text: '- Status shows the `last_ok` and `last_fail` time per kind and context.' },
   { token: 'last_fail', label: 'PANEL has no last_fail note', text: '- `last_fail` is the newest failed time, or empty when the action never failed.' },
+  { token: 'fix_tool_paths', label: 'PANEL has no tool paths fix note', text: '- `fix_tool_paths` rewrites a tool path when the same tool exists with the other extension.' },
+  { token: 'changelog_format', label: 'PANEL has no changelog format check note', text: '- `changelog_format` checks the CHANGELOG headings, dates, duplicates and order.' },
+  { token: 'check_workflow', label: 'PANEL has no check workflow note', text: '- `check_workflow` checks that `check.yml` keeps its triggers and test steps.' },
+  { token: 'exploreScaleFor', label: 'PANEL has no scope explore note', text: '- The UCB bonus follows the action scope hit rate (`exploreScaleFor`) with a fallback to the overall hit rate.' },
 ];
 
 function readText(file) {
@@ -1027,35 +1055,139 @@ function scanTestFocus(rootDir, reader) {
 }
 
 // Every node tools/<file> command named in the README, the workflows and the
-// npm scripts must point to a tool file that exists.
+// npm scripts must point to a tool file that exists. A broken path that matches
+// the same tool with the other extension (.js or .mjs) gets a `next` path so
+// fix_tool_paths can rewrite it.
 function scanToolPaths(rootDir, reader, pkg) {
   const read = reader ? (file) => reader.lf(file) : readLf;
   const refs = [];
   const missing = [];
-  const scanText = (label, text) => {
+  const broken = [];
+  const note = (file, line, label, rel) => {
+    const hit = label + ': ' + rel + ' is missing';
+    if (!missing.includes(hit)) missing.push(hit);
+    if (!broken.some((b) => b.file === file && b.line === line && b.raw === rel)) {
+      broken.push({ file: file, line: line, raw: rel, target: rel, next: '' });
+    }
+  };
+  const scanText = (file, label, text) => {
     const re = /\bnode\s+(tools\/[A-Za-z0-9._\/-]+\.m?js)\b/g;
-    let m;
-    while ((m = re.exec(text))) {
-      const rel = m[1];
-      if (!refs.includes(rel)) refs.push(rel);
-      if (!exists(path.join(rootDir, rel))) {
-        const hit = label + ': ' + rel + ' is missing';
-        if (!missing.includes(hit)) missing.push(hit);
+    const lines = text.split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(lines[i]))) {
+        const rel = m[1];
+        if (!refs.includes(rel)) refs.push(rel);
+        if (!exists(path.join(rootDir, rel))) note(file, i + 1, label, rel);
       }
     }
   };
-  scanText('README.md', read(path.join(rootDir, 'README.md')));
-  for (const name of workflowFiles(rootDir)) scanText('.github/workflows/' + name, read(path.join(rootDir, '.github', 'workflows', name)));
+  scanText('README.md', 'README.md', read(path.join(rootDir, 'README.md')));
+  for (const name of workflowFiles(rootDir)) {
+    const rel = '.github/workflows/' + name;
+    scanText(rel, rel, read(path.join(rootDir, rel)));
+  }
   const scripts = pkg && pkg.scripts && typeof pkg.scripts === 'object' && !Array.isArray(pkg.scripts) ? pkg.scripts : {};
+  const pkgText = read(path.join(rootDir, 'package.json'));
+  const pkgLines = pkgText.split('\n');
   for (const name of Object.keys(scripts).sort()) {
-    if (typeof scripts[name] === 'string') scanText('package.json script ' + name, scripts[name]);
+    if (typeof scripts[name] !== 'string') continue;
+    const re = /\bnode\s+(tools\/[A-Za-z0-9._\/-]+\.m?js)\b/g;
+    let m;
+    while ((m = re.exec(scripts[name]))) {
+      const rel = m[1];
+      if (!refs.includes(rel)) refs.push(rel);
+      if (!exists(path.join(rootDir, rel))) {
+        let line = 1;
+        for (let i = 0; i < pkgLines.length; i += 1) {
+          if (pkgLines[i].includes(rel)) { line = i + 1; break; }
+        }
+        note('package.json', line, 'package.json script ' + name, rel);
+      }
+    }
+  }
+  for (const b of broken) {
+    let alt = '';
+    if (/\.js$/.test(b.raw)) alt = b.raw.slice(0, -3) + '.mjs';
+    else if (/\.mjs$/.test(b.raw)) alt = b.raw.slice(0, -4) + '.js';
+    if (alt && exists(path.join(rootDir, alt))) b.next = alt;
   }
   const ok = missing.length === 0;
   return {
     ok,
     refs: refs.length,
     hits: missing.slice(0, 8),
+    broken: broken.slice(0, 20),
     detail: ok ? refs.length + ' tool paths in the docs and workflows exist' : missing.slice(0, 8).join('; '),
+  };
+}
+
+// The changelog is the release record: every heading must be a clean version
+// line, a date when given must be a real day, versions must be unique and go
+// from newest to oldest.
+function scanChangelogFormat(rootDir, reader) {
+  const file = path.join(rootDir, 'CHANGELOG.md');
+  if (!exists(file)) return { ok: false, entries: 0, hits: ['CHANGELOG.md is missing'], detail: 'CHANGELOG.md is missing' };
+  const text = reader ? reader.lf(file) : readLf(file);
+  const lines = text.split('\n');
+  const hits = [];
+  const seen = {};
+  let entries = 0;
+  let prev = null;
+  const headingRe = /^## (\d+)\.(\d+)\.(\d+)(?: - (\d{4}-\d{2}-\d{2}))?\s*$/;
+  for (let i = 0; i < lines.length && hits.length < 8; i += 1) {
+    if (!/^## /.test(lines[i])) continue;
+    entries += 1;
+    const m = headingRe.exec(lines[i]);
+    if (!m) { hits.push('CHANGELOG.md:' + (i + 1) + ': bad heading'); continue; }
+    const version = m[1] + '.' + m[2] + '.' + m[3];
+    if (seen[version]) hits.push('CHANGELOG.md:' + (i + 1) + ': duplicate version ' + version);
+    seen[version] = true;
+    if (m[4]) {
+      const d = new Date(m[4] + 'T00:00:00Z');
+      if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== m[4]) hits.push('CHANGELOG.md:' + (i + 1) + ': bad date ' + m[4]);
+    }
+    const cur = [Number(m[1]), Number(m[2]), Number(m[3])];
+    if (prev && (prev[0] - cur[0] || prev[1] - cur[1] || prev[2] - cur[2]) <= 0) {
+      hits.push('CHANGELOG.md:' + (i + 1) + ': version ' + version + ' is not older than the entry above');
+    }
+    prev = cur;
+  }
+  if (!entries) hits.push('CHANGELOG.md has no version entries');
+  const ok = hits.length === 0;
+  return {
+    ok,
+    entries: entries,
+    hits: hits.slice(0, 8),
+    detail: ok ? entries + ' CHANGELOG entries are well formed and newest first' : hits.slice(0, 8).join('; '),
+  };
+}
+
+// The CI workflow must keep both triggers and the steps that guard every push:
+// build, checks, the build diff check and the browser suites.
+function scanCheckWorkflow(rootDir, reader) {
+  const file = path.join(rootDir, '.github', 'workflows', 'check.yml');
+  if (!exists(file)) return { ok: false, hits: ['check.yml is missing'], detail: 'check workflow is missing' };
+  const text = reader ? reader.lf(file) : readLf(file);
+  const need = [
+    ['push:', 'push trigger'],
+    ['pull_request:', 'pull request trigger'],
+    ['npm run build', 'build step'],
+    ['npm run check', 'check step'],
+    ['git diff --exit-code', 'build no diff check'],
+    ['npm run test:e2e', 'browser e2e step'],
+    ['npm run test:domains', 'domains step'],
+  ];
+  const missing = [];
+  for (const [needle, label] of need) {
+    if (!text.includes(needle)) missing.push('check.yml has no ' + label);
+  }
+  const ok = missing.length === 0;
+  return {
+    ok,
+    hits: missing.slice(0, 8),
+    detail: ok ? 'check workflow keeps both triggers, the build, the tests, the build diff check, e2e and domains' : missing.slice(0, 8).join('; '),
   };
 }
 
@@ -1512,6 +1644,8 @@ export function createNodeAgent(rootDir, options) {
     const testFocus = scanTestFocus(root, reader);
     const toolPaths = scanToolPaths(root, reader, pkg);
     const releaseWorkflow = scanReleaseWorkflow(root, reader);
+    const checkWorkflow = scanCheckWorkflow(root, reader);
+    const changelogFormat = scanChangelogFormat(root, reader);
     const changelogHead = parseChangelogHead(changelog, version);
     const changelogEntryOk = changelogHead.ok;
 
@@ -1560,6 +1694,10 @@ export function createNodeAgent(rootDir, options) {
     if (!security.includes('explore_scale')) agentDocsBad.push('SECURITY has no explore_scale note');
     if (!security.includes('last_ok')) agentDocsBad.push('SECURITY has no last_ok note');
     if (!security.includes('last_fail')) agentDocsBad.push('SECURITY has no last_fail note');
+    if (!security.includes('fix_tool_paths')) agentDocsBad.push('SECURITY has no tool paths fix note');
+    if (!security.includes('changelog_format')) agentDocsBad.push('SECURITY has no changelog format check note');
+    if (!security.includes('check_workflow')) agentDocsBad.push('SECURITY has no check workflow note');
+    if (!security.includes('exploreScaleFor')) agentDocsBad.push('SECURITY has no scope explore note');
     const agentDocsOk = agentDocsBad.length === 0;
 
     const releaseBad = [];
@@ -1615,19 +1753,21 @@ export function createNodeAgent(rootDir, options) {
       { name: 'docs_links', ok: docsLinks.ok, detail: docsLinks.detail, broken: docsLinks.broken },
       { name: 'ci_pins', ok: ciPinsOk, detail: ciPinsOk ? 'all ' + ciPins.total + ' workflow actions are pinned to a commit SHA' : ciPins.hits.join('; ') },
       { name: 'changelog_entry', ok: changelogEntryOk, detail: changelogHead.detail },
+      { name: 'changelog_format', ok: changelogFormat.ok, detail: changelogFormat.detail },
       { name: 'tests', ok: testsOk, detail: testsSkipped ? 'tests skipped' : tests.total ? tests.passed + '/' + tests.total + ' tests passed' + (tests.failed ? ', ' + tests.failed + ' failed' : '') + (tests.cached ? ' (cached)' : '') : 'no tests ran' },
       { name: 'test_focus', ok: testFocus.ok, detail: testFocus.detail },
       { name: 'readme_truth', ok: readmeOk, detail: readmeOk ? 'README version and test count are current' : readmeBad.join('; ') },
       { name: 'agent_docs', ok: agentDocsOk, detail: agentDocsOk ? 'README, PANEL and SECURITY cover the repo agent' : agentDocsBad.join('; ') },
       { name: 'release_docs', ok: releaseOk, detail: releaseOk ? 'CHANGELOG and research note are current' : releaseBad.join('; ') },
       { name: 'release_workflow', ok: releaseWorkflow.ok, detail: releaseWorkflow.detail },
+      { name: 'check_workflow', ok: checkWorkflow.ok, detail: checkWorkflow.detail },
       { name: 'english', ok: englishOk, detail: englishOk ? 'no Spanish leftovers in ' + english.files + ' files' : english.hits.join('; ') },
       { name: 'memory_valid', ok: memoryOk, detail: memoryDetail },
       { name: 'memory_health', ok: healthOk, detail: healthDetail },
       { name: 'ci_workflows', ok: ciOk, detail: ciDetail },
       { name: 'ci_node', ok: ciNode.ok, detail: ciNode.detail },
       { name: 'package_scripts', ok: packageScripts.ok, detail: packageScripts.detail, missing_required: packageScripts.missing_required, missing_refs: packageScripts.missing_refs },
-      { name: 'tool_paths', ok: toolPaths.ok, detail: toolPaths.detail },
+      { name: 'tool_paths', ok: toolPaths.ok, detail: toolPaths.detail, broken: toolPaths.broken },
       { name: 'workflow_timeouts', ok: wfTimeouts.ok, detail: wfTimeouts.detail },
       { name: 'workflow_permissions', ok: wfPermissions.ok, detail: wfPermissions.detail },
       { name: 'workflow_safety', ok: wfSafety.ok, detail: wfSafety.detail },
@@ -1717,6 +1857,11 @@ export function createNodeAgent(rootDir, options) {
         return { kind: 'fix_changelog_entry', context: 'CHANGELOG.md', title: 'fix the CHANGELOG top entry', reason: 'CHANGELOG does not start with the current version and date', base: 0.6, expected: 'CHANGELOG starts with the current version and date' };
       },
       (obs) => {
+        const c = check(obs, 'changelog_format');
+        if (!c || c.ok) return null;
+        return { kind: 'write_check_report', context: 'changelog_format', title: 'write a check report for the CHANGELOG format', reason: 'a CHANGELOG heading is malformed, duplicated or out of order', base: 0.5, expected: '.agent/check-report.md lists the bad CHANGELOG entries' };
+      },
+      (obs) => {
         const c = check(obs, 'secrets');
         if (!c || c.ok) return null;
         return { kind: 'write_check_report', context: 'secrets', title: 'write a check report for the secrets check', reason: 'token-like strings were found in repo text', base: 0.76, expected: '.agent/check-report.md lists the file and line' };
@@ -1775,6 +1920,11 @@ export function createNodeAgent(rootDir, options) {
       },
       (obs) => {
         const c = check(obs, 'tool_paths');
+        if (!c || c.ok || !Array.isArray(c.broken) || !c.broken.some((b) => b && b.next)) return null;
+        return { kind: 'fix_tool_paths', context: 'tools', title: 'fix the tool paths', reason: 'a tool file moved to the other extension', base: 0.6, expected: 'every node tools command points to an existing tool file' };
+      },
+      (obs) => {
+        const c = check(obs, 'tool_paths');
         if (!c || c.ok) return null;
         return { kind: 'write_check_report', context: 'tool_paths', title: 'write a check report for the tool paths', reason: 'the docs or workflows call a tool file that is missing', base: 0.5, expected: '.agent/check-report.md lists the missing tool files' };
       },
@@ -1802,6 +1952,11 @@ export function createNodeAgent(rootDir, options) {
         const c = check(obs, 'release_workflow');
         if (!c || c.ok) return null;
         return { kind: 'write_check_report', context: 'release_workflow', title: 'write a check report for the release workflow', reason: 'release.yml lost the tag check, build, tests, checksums or an asset', base: 0.5, expected: '.agent/check-report.md lists the missing release steps' };
+      },
+      (obs) => {
+        const c = check(obs, 'check_workflow');
+        if (!c || c.ok) return null;
+        return { kind: 'write_check_report', context: 'check_workflow', title: 'write a check report for the CI workflow', reason: 'check.yml lost a trigger or a test step', base: 0.5, expected: '.agent/check-report.md lists the missing CI steps' };
       },
       (obs) => {
         const c = check(obs, 'english');
@@ -1925,6 +2080,35 @@ export function createNodeAgent(rootDir, options) {
         }
         if (!fixedLinks) return { ok: true, changed: false, detail: 'no doc links can be fixed automatically' };
         return { ok: true, changed: true, detail: 'fixed ' + fixedLinks + ' doc link' + (fixedLinks === 1 ? '' : 's') + ' in ' + changedFiles + ' file' + (changedFiles === 1 ? '' : 's') };
+      },
+      fix_tool_paths: () => {
+        const res = scanToolPaths(root, null, readPkg(root));
+        const fixes = (res.broken || []).filter((b) => b && b.next);
+        if (!fixes.length) return { ok: true, changed: false, detail: 'no tool paths can be fixed automatically' };
+        const byFile = {};
+        for (const f of fixes) {
+          if (!byFile[f.file]) byFile[f.file] = [];
+          if (!byFile[f.file].some((x) => x.raw === f.raw)) byFile[f.file].push(f);
+        }
+        let fixedPaths = 0;
+        let changedFiles = 0;
+        for (const rel of Object.keys(byFile).sort()) {
+          const file = path.join(root, rel);
+          if (!exists(file)) continue;
+          const before = readLf(file);
+          let text = before;
+          for (const f of byFile[rel]) {
+            if (!text.includes(f.raw)) continue;
+            text = text.split(f.raw).join(f.next);
+            fixedPaths += 1;
+          }
+          if (text !== before) {
+            fs.writeFileSync(file, text);
+            changedFiles += 1;
+          }
+        }
+        if (!fixedPaths) return { ok: true, changed: false, detail: 'no tool paths can be fixed automatically' };
+        return { ok: true, changed: true, detail: 'fixed ' + fixedPaths + ' tool path' + (fixedPaths === 1 ? '' : 's') + ' in ' + changedFiles + ' file' + (changedFiles === 1 ? '' : 's') };
       },
       fix_changelog_entry: () => {
         const changelogPath = path.join(root, 'CHANGELOG.md');
@@ -2157,7 +2341,11 @@ export function createNodeAgent(rootDir, options) {
             !text.includes('fix_docs_links') ||
             !text.includes('explore_scale') ||
             !text.includes('last_ok') ||
-            !text.includes('last_fail')
+            !text.includes('last_fail') ||
+            !text.includes('fix_tool_paths') ||
+            !text.includes('changelog_format') ||
+            !text.includes('check_workflow') ||
+            !text.includes('exploreScaleFor')
           ) {
             fs.writeFileSync(securityPath, text.replace(/\s*$/, '\n\n') + SECURITY_AGENT_LINE);
             notes.push('SECURITY agent note');
@@ -2241,7 +2429,8 @@ function printStatus(summary) {
         + (s.low_bound != null ? ', low ' + Math.round(s.low_bound * 100) + '%' : '')
         + (s.win_streak ? ', win streak ' + s.win_streak : '')
         + (s.last_ok ? ', last ok ' + shortStamp(s.last_ok) : '')
-        + (s.last_fail ? ', last fail ' + shortStamp(s.last_fail) : ''));
+        + (s.last_fail ? ', last fail ' + shortStamp(s.last_fail) : '')
+        + (s.explore_scale != null ? ', explore ' + Math.round(s.explore_scale * 100) + '%' : ''));
       const ctxNames = Object.keys(s.contexts || {});
       for (const ctx of ctxNames) {
         const c = s.contexts[ctx];
@@ -2253,7 +2442,8 @@ function printStatus(summary) {
           + (c.low_bound != null ? ', low ' + Math.round(c.low_bound * 100) + '%' : '')
           + (c.win_streak ? ', win streak ' + c.win_streak : '')
           + (c.last_ok ? ', last ok ' + shortStamp(c.last_ok) : '')
-          + (c.last_fail ? ', last fail ' + shortStamp(c.last_fail) : ''));
+          + (c.last_fail ? ', last fail ' + shortStamp(c.last_fail) : '')
+          + (c.explore_scale != null ? ', explore ' + Math.round(c.explore_scale * 100) + '%' : ''));
       }
     }
     if (summary.confidence != null) {

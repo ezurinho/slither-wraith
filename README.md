@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.82.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.83.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.82.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.83.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -605,6 +605,7 @@ every config key.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
 - **6.61.0 real Play button, joining state, champion message and win record**: auto join and auto restart now use the game's own `play_btn` button object and wait while `want_play` or `connecting` is true, so a disabled Play button is never clicked and a slow join does not count extra loops. The header tag and diagnostics row say `joining` / `game joining` while the next race loads. The menu guard also covers the code entry box (`entering_code`, `menu open · code`) and the skin builder (`building_skin`). New `champion message` row (`championMsg`, 140 chars) fills the game Save Message box (`#victory` / `window.victory`) on a win, and `sl.champ` keeps `champion wins N · best X` on the lifetime card. Sound cues add a rising `champion` cue. The `reset defaults` and `reset panel` buttons now share one row so both fit on screen. `setBoost` writes `slither.wmd` directly when the page has no `setAcceleration`. Tests: `tests/features661.test.js` (12 checks) and browser e2e block 10ae; 437 unit tests. Research note `docs/research/round-6.61.0.md` lists the sources.
+- **6.83.0 repo agent: scope-aware exploration, tool path fixes, changelog format and CI workflow checks**: the UCB exploration bonus now follows the action scope hit rate (`exploreScaleFor`): the context rate, then the kind rate, then the overall rate, with x1.25 at 0% hit rate, x1.0 at 50%, x0.75 at 100% and x1 with no tries. `pickAllowed` reports the picked scope's `explore_scale`, `summarize` adds `explore_scale` to every kind and context, and the CLI prints `explore NN%` on the kind and context lines. `tool_paths` now returns `broken` entries with a `next` path (the same tool with the other extension, .js or .mjs), and the new `fix_tool_paths` action rewrites the README, workflow or package.json command when that sibling exists. New report-only checks: `changelog_format` (every CHANGELOG heading is well formed, a date when given is real, versions are unique and newest first) and `check_workflow` (`check.yml` keeps both triggers, the build, the tests, the build diff check, e2e and domains). The repo now has 30 checks. Tests: `tests/features683.test.js` (14 checks); 686 unit tests. Real run: `agent: fix README version and test count · hit rate 100% (12/12) · 0 blocked`, then `agent: nothing to do · hit rate 100% (12/12) · 0 blocked`. See the `Repo agent` section and `docs/research/round-6.83.0.md`.
 - **6.82.0 repo agent: adaptive exploration, last ok and last fail times, tool paths and release workflow checks**: the UCB exploration bonus is now scaled by the overall hit rate (`explore_scale`): more exploration after misses (x1.25 at 0% hit rate) and more exploitation after wins (x0.75 at 100%, x1.0 at 50%, no tries at x1). Status adds `last_ok` and `last_fail`, the newest ok and failed time for every action kind and context, and the CLI prints `last ok 2026-12-29 20:00` and `explore: 88% bonus scale`. New checks: `tool_paths` reports `node tools/<file>` commands in the README, workflows and npm scripts that point to a missing file; `release_workflow` reports a `release.yml` that lost the tag check, build, tests, checksum check or one of the three assets. New action: `fix_docs_links` rewrites a moved doc link when exactly one file in the repo has that file name, so a renamed or moved doc file no longer leaves a broken link (otherwise a check report is written). Tests: `tests/features682.test.js` (12 checks); 672 unit tests. Real run: `agent: fix README version and test count · hit rate 100% (11/11) · 0 blocked`, then `agent: nothing to do · hit rate 100% (11/11) · 0 blocked`. See the `Repo agent` section and `docs/research/round-6.82.0.md`.
 - **6.81.0 repo agent: scope-aware recent rate, docs links, package scripts and test focus checks**: the 30% recent part of the learned rate now follows the action's own scope (`contextRecentRate`), so a fresh win or loss in one scope lifts or lowers that scope without dragging every other scope of the same kind; a scope without history still falls back to the kind recent rate. The observation records `checks_ms` next to `ms` and `tests_ms`, and `status` splits `(tests N ms) · checks N ms` and shows `left_ms` for every blocked action with the time left (`(in 5h 59m)` or `(ready)`). New checks: `docs_links` keeps every relative link in README, CHANGELOG, SECURITY, PANEL and the research notes on an existing file and writes a check report; `package_scripts` keeps the standard npm scripts and every `npm run` command in the docs and workflows defined, and `fix_package_scripts` adds only a missing standard script (never overwrites one); `test_focus` reports focused or skipped tests in `tests/`. Tests: `tests/features681.test.js` (13 checks); 660 unit tests. Real run: `agent: fix README version and test count · hit rate 100% (10/10) · 0 blocked`, then `agent: nothing to do · hit rate 100% (10/10) · 0 blocked`. See the `Repo agent` section and `docs/research/round-6.81.0.md`.
 - **6.80.0 repo agent: header and workflow safety checks, whitespace clean-up, time-decayed caution and recent trend**: the one-strike caution (`cautionPenalty`, 15%) now fades with wall-clock age (3 day half-life), so an old one-off failure does not keep a fresh try down forever. Status adds the recent hit rate over the newest 12 outcomes, the `recent_tries` count and the `hit_trend` (`up`, `down` or `flat`), and the CLI prints `recent: NN% hit (last N) · trend up`. New checks: `userscript_meta` keeps the userscript header update and download URLs on this repo's release files and `fix_meta_urls` repairs them (a missing header key writes a check report); `workflow_safety` reports a `pull_request_target` trigger or a `github.event` value used in a run line; `whitespace` keeps text files free of trailing spaces and makes sure each file ends with a newline, and `fix_whitespace` cleans them. Tests: `tests/features680.test.js` (10 checks); 647 unit tests. Real run: `agent: fix README version and test count · hit rate 100% (9/9) · 0 blocked`, then `agent: nothing to do · hit rate 100% (9/9) · 0 blocked`. See the `Repo agent` section and `docs/research/round-6.80.0.md`.
@@ -741,7 +742,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # joins src/ into the userscript, then writes meta and SHA256SUMS.txt
-npm run check   # syntax, version sync and 672 unit tests
+npm run check   # syntax, version sync and 686 unit tests
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```
@@ -768,11 +769,12 @@ It runs the same loop as the other ezurinho repos:
    links (`docs_links`), the CI action pins (`ci_pins`), the package scripts
    (`package_scripts`), the workflow timeouts (`workflow_timeouts`), top-level
    permissions (`workflow_permissions`) and workflow safety (`workflow_safety`),
-   the changelog top entry (`changelog_entry`), the docs, the English check,
+   the changelog top entry (`changelog_entry`), the changelog headings
+   (`changelog_format`), the docs, the English check,
    the memory file, the CI workflows and the unit tests. Focused or skipped
    tests are reported by `test_focus`, missing tool files named in the docs or
-   workflows by `tool_paths`, and the release workflow steps by
-   `release_workflow`. Every text file is
+   workflows by `tool_paths`, the release workflow steps by
+   `release_workflow` and the CI workflow steps by `check_workflow`. Every text file is
    read once per cycle. A
    passing test result is kept in memory with a file fingerprint for up to
    30 minutes, so the next cycle in the same tree reuses it. A fresh CI lookup
@@ -790,9 +792,11 @@ It runs the same loop as the other ezurinho repos:
    the score plus a small exploration bonus from the time-decayed tries
    (`UCB`, `0.1 * base * sqrt(ln(total tries + 2) / (decayed tries + 1))`), so
    a close, uncertain action gets a fair chance next to a well-known one. The
-   bonus uses adaptive exploration (`explore_scale`): it is x1.25 at a 0% hit
-   rate (more exploration after misses), x1.0 at 50%, x0.75 at 100% (more
-   exploitation after wins) and x1 with no tries. A
+   bonus uses adaptive exploration (`explore_scale`) and follows the action
+   scope hit rate (`exploreScaleFor`): a scope that keeps failing explores more
+   and a winning scope exploits more (x1.25 at a 0% hit rate, x1.0 at 50%,
+   x0.75 at 100%, x1 with no tries), falling back to the kind rate and then to
+   the overall rate. A
    one-strike action (one failure, not blocked yet) loses a small part of its
    score (`cautionPenalty`, 15% for one failure), so a healthy
    action goes first and the failing one is not blocked by a quick retry.
@@ -807,7 +811,8 @@ It runs the same loop as the other ezurinho repos:
    lines, rebuild the bundle, refresh checksums, fix line endings with
    `fix_line_endings`, fix trailing spaces with `fix_whitespace`, fix the
    changelog top entry with `fix_changelog_entry`, fix the README source layout
-   with `fix_source_layout`, fix a moved doc link with `fix_docs_links`, fix
+   with `fix_source_layout`, fix a moved doc link with `fix_docs_links`, fix a
+   tool path extension with `fix_tool_paths`, fix
    workflow timeouts with `fix_workflow_timeouts`,
    fix the userscript update URLs with `fix_meta_urls`, add a missing standard
    package script with `fix_package_scripts`, fix the README version
@@ -828,7 +833,8 @@ It runs the same loop as the other ezurinho repos:
    kind and context (old outcomes fade with a 3 day half-life), the overall
    confidence score, the rates for each context, the recent hit rate over the
    newest outcomes, the `hit_trend` (`up`, `down` or `flat`) and the
-   `explore_scale`.
+   `explore_scale` overall and per scope (the CLI prints `explore NN%` on the
+   kind and context lines).
    `memory_health` flags expired blocks, a
    long history, an old CI cache or a failed test cache, and `prune_memory`
    cleans them. Idle cycles still record the last observation in memory.
@@ -845,7 +851,9 @@ then `agent: nothing to do · hit rate 100% (9/9) · 0 blocked`,
 then `agent: fix README version and test count · hit rate 100% (10/10) · 0 blocked`,
 then `agent: nothing to do · hit rate 100% (10/10) · 0 blocked`,
 then `agent: fix README version and test count · hit rate 100% (11/11) · 0 blocked`,
-then `agent: nothing to do · hit rate 100% (11/11) · 0 blocked`.
+then `agent: nothing to do · hit rate 100% (11/11) · 0 blocked`,
+then `agent: fix README version and test count · hit rate 100% (12/12) · 0 blocked`,
+then `agent: nothing to do · hit rate 100% (12/12) · 0 blocked`.
 
 ```sh
 node tools/agent-cli.mjs run             # one cycle: observe, decide, act, learn
@@ -879,9 +887,13 @@ every `npm run` command in the docs and workflows defined, and
 `fix_package_scripts` only adds a missing standard script. The `test_focus`
 check reports focused or skipped tests in `tests/`. The `tool_paths` check
 reports `node tools/<file>` commands in the README, workflows and npm scripts
-that point to a missing file. The `release_workflow` check reports a
+that point to a missing file, and `fix_tool_paths` rewrites one when the same
+tool exists with the other extension (.js or .mjs). The `release_workflow` check reports a
 `release.yml` that lost the tag check, the build, the tests, the checksum
-check or one of the three release assets.
+check or one of the three release assets. The `check_workflow` check reports a
+`check.yml` that lost a trigger, the build, the tests, the build diff check,
+e2e or domains. The `changelog_format` check reports a CHANGELOG heading that
+is malformed, a bad date, a duplicate version or an entry out of order.
 The `line_endings` check keeps LF line endings and `fix_line_endings` converts
 CRLF files back to LF. The `secrets` check scans repo text for token-like
 strings and reports only the file and line. The `changelog_entry` check keeps

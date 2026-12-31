@@ -297,18 +297,26 @@ Do not open a public issue for a vulnerability.
   standard script and never overwrites an existing one. Its `test_focus` check
   only reports focused or skipped tests in `tests/`. Its `tool_paths` check
   only reports `node tools/<file>` commands in the docs, workflows and npm
-  scripts that point to a missing file. Its `release_workflow` check only
+  scripts that point to a missing file, and `fix_tool_paths` only rewrites one
+  when the same tool exists with the other extension (.js or .mjs). Its
+  `release_workflow` check only
   reports a `release.yml` that lost the tag trigger, the build, the tests, the
-  checksum check or one of the release assets. It caches a passing test
+  checksum check or one of the release assets. Its `check_workflow` check only
+  reports a `check.yml` that lost a trigger, the build, the tests, the build
+  diff check, e2e or domains. Its `changelog_format` check only reports
+  malformed, dated wrong, duplicated or out-of-order CHANGELOG headings. It
+  caches a passing test
   run
   (`test_cache`) and the last CI run (`ci_cache`) in memory to skip slow work.
   A blocked action waits for a cooldown (6 hours, then longer after repeated
   failures) before it can be tried again, decisions add a UCB exploration
-  bonus from the time-decayed tries scaled by `explore_scale` from the overall
-  hit rate, and a one-strike action loses a small
+  bonus from the time-decayed tries scaled by the action scope hit rate
+  (`exploreScaleFor`) with a fallback to the overall hit rate
+  (`explore_scale`), and a one-strike action loses a small
   part of its score (`cautionPenalty`) that fades with age. The status adds a
   time-aware `time_rate`, a Wilson 95% lower bound (`low_bound`), the
-  `win_streak`, the `last_ok` and `last_fail` time, the `explore_scale` and
+  `win_streak`, the `last_ok` and `last_fail` time, the `explore_scale` overall
+  and per scope and
   the recent hit rate with `hit_trend`, splits the last
   observation time into `tests_ms` and `checks_ms` and shows `left_ms` for
   each blocked action.
