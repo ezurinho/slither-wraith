@@ -306,7 +306,11 @@ Do not open a public issue for a vulnerability.
   diff check, e2e or domains. Its `changelog_format` check only reports
   malformed, dated wrong, duplicated or out-of-order CHANGELOG headings. Its
   `docs_research` check only reports a recent CHANGELOG version without its
-  research note, and only writes a check report. It
+  research note, and only writes a check report. Its `research_notes` check
+  only reports a research note that does not name its version or a recent
+  CHANGELOG version without its note. Its `package_meta` check only reports
+  stale package.json metadata, and `fix_package_meta` only rewrites the name,
+  license, author, repository, engines and private fields. It
   caches a passing test
   run
   (`test_cache`) and the last CI run (`ci_cache`) in memory to skip slow work.
@@ -318,7 +322,8 @@ Do not open a public issue for a vulnerability.
   one-strike action loses a small
   part of its score (`cautionPenalty`) that fades with age. The status adds a
   time-aware `time_rate`, a Wilson 95% lower bound (`low_bound`), the
-  `win_streak`, the `last_ok` and `last_fail` time, the `explore_scale` overall
+  `win_streak`, the `last_ok` and `last_fail` time and the `last_ok_detail`
+  and `last_fail_detail`, the `explore_scale` overall
   and per scope and
   the recent hit rate with `hit_trend`, splits the last
   observation time into `tests_ms` and `checks_ms` and shows `left_ms` and the

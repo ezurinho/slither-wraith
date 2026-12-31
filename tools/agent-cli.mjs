@@ -38,6 +38,15 @@ const STANDARD_SCRIPTS = {
   'test:domains': 'node tools/domains-check.js',
 };
 const DOC_LINK_FILES = ['README.md', 'CHANGELOG.md', 'SECURITY.md', path.join('docs', 'PANEL.md')];
+const PACKAGE_META = {
+  name: 'slither-wraith',
+  license: 'MIT',
+  author: 'ezurinho',
+  repositoryType: 'git',
+  repositoryUrl: 'git+https://github.com/ezurinho/slither-wraith.git',
+  nodeEngine: '>=22',
+};
+const RESEARCH_COVER_FROM = '6.75.0';
 
 // Words and characters that only show up when a Spanish leftover slips in.
 const SPANISH_CHARS = /[¿¡ñáéíóúü]/i;
@@ -61,8 +70,9 @@ const README_AGENT_SECTION = [
   '   `test_focus`, missing tool files named in the docs or workflows by',
   '   `tool_paths`, the release workflow steps by `release_workflow`, the CI',
   '   workflow steps by `check_workflow`, the CHANGELOG headings by',
-  '   `changelog_format` and the newest CHANGELOG versions by `docs_research`',
-  '   (their research notes). Every',
+  '   `changelog_format`, the newest CHANGELOG versions by `docs_research`',
+  '   (their research notes) and the research note index by `research_notes`.',
+  '   The package metadata is checked by `package_meta`. Every',
   '   text file is read once per cycle, and `tests_ms` and',
   '   `checks_ms` split how long the test run and the checks took. A',
   '   passing test result is kept in memory with a file fingerprint for up to',
@@ -97,7 +107,8 @@ const README_AGENT_SECTION = [
   '   `fix_tool_paths`, fix workflow timeouts with',
   '   `fix_workflow_timeouts`, fix the userscript',
   '   update URLs with `fix_meta_urls`, add a missing standard package script',
-  '   with `fix_package_scripts`, write a check report). Nothing is',
+  '   with `fix_package_scripts`, fix package metadata with `fix_package_meta`,',
+  '   write a check report). Nothing is',
   '   destructive and nothing is published.',
   '4. **Learn**: save every result in `.agent/memory.json`. A win raises the',
   '   action rate and clears its failure streak. Two failures in a row for the',
@@ -109,7 +120,8 @@ const README_AGENT_SECTION = [
   '   Wilson 95% lower bound (`low_bound`) and the `win_streak` for every action',
   '   kind and context, the rates for each context, the recent hit rate over the',
   '   newest outcomes and the `hit_trend` (up, down or flat), the `last_ok` and',
-  '   `last_fail` time for every kind and context, the `explore_scale` overall',
+  '   `last_fail` time and the `last_ok_detail` and `last_fail_detail` for every',
+  '   kind and context, the `explore_scale` overall',
   '   and per scope, and a',
   '   time-aware',
   '   `time_rate` that fades old outcomes (3 day half-life). Idle cycles still',
@@ -160,7 +172,11 @@ const README_AGENT_SECTION = [
   'build diff check, e2e or domains. The `changelog_format` check reports a',
   'CHANGELOG heading that is malformed, a bad date, a duplicate version or an',
   'entry out of order. The `docs_research` check reports a recent CHANGELOG',
-  'version without its `docs/research/round-<version>.md` note.',
+  'version without its `docs/research/round-<version>.md` note. The',
+  '`research_notes` check reports a research note that does not name its',
+  'version or a recent CHANGELOG version without its note. The `package_meta`',
+  'check reports a stale package.json name, license, author, repository,',
+  'engines or private field, and `fix_package_meta` repairs them.',
   'The `userscript_meta` check keeps the header update and download',
   'URLs on this repo\'s release files and `fix_meta_urls` repairs them; a missing',
   'header key writes a check report. The `whitespace` check keeps text files',
@@ -202,15 +218,17 @@ const PANEL_AGENT_SECTION = [
   '`package_scripts` check (with `fix_package_scripts`), the `test_focus` check,',
   'the `tool_paths` check (with `fix_tool_paths`), the `release_workflow` check,',
   'the `check_workflow` check, the `changelog_format` check, the `docs_research`',
-  'check,',
+  'check, the `research_notes` check, the `package_meta` check (with',
+  '`fix_package_meta`),',
   'the `userscript_meta` check (with `fix_meta_urls`) and the `whitespace` check',
   '(with `fix_whitespace`). The UCB bonus is scaled by the action scope hit rate',
   '(`exploreScaleFor`), falling back to the overall hit rate (`explore_scale`),',
   'the cycle report adds `chosen_margin` and `chosen_explore_scale`, a blocked',
   'entry keeps the failure detail, and',
   'status splits observation time into `tests_ms` and',
-  '`checks_ms`, shows `left_ms` for each blocked action and the `last_ok` and',
-  '`last_fail` time per kind and context. Report line example:',
+  '`checks_ms`, shows `left_ms` for each blocked action, the `last_ok` and',
+  '`last_fail` time and the `last_ok_detail` and `last_fail_detail` per kind and',
+  'context. Report line example:',
   '`agent: fix README version and test count · hit rate 67% (4/6) · 1 blocked`.',
   '',
 ].join('\n');
@@ -251,7 +269,11 @@ const SECURITY_AGENT_LINE = [
   '  Its `changelog_format` check only reports malformed, dated wrong, duplicated',
   '  or out-of-order CHANGELOG headings. Its `docs_research` check only reports',
   '  a recent CHANGELOG version without its research note, and only writes a',
-  '  check report. Its',
+  '  check report. Its `research_notes` check only reports a research note that',
+  '  does not name its version or a recent CHANGELOG version without its note.',
+  '  Its `package_meta` check only reports stale package.json metadata, and',
+  '  `fix_package_meta` only rewrites the name, license, author, repository,',
+  '  engines and private fields. Its',
   '  `userscript_meta` check keeps the header update and download URLs on',
   '  this repo\'s release files and `fix_meta_urls` only rewrites those two',
   '  lines. Its `whitespace` check only trims trailing spaces and adds a missing',
@@ -267,8 +289,9 @@ const SECURITY_AGENT_LINE = [
   '  time-aware `time_rate`, a Wilson 95% lower bound (`low_bound`), the',
   '  `win_streak` and the recent hit rate with `hit_trend`. Status splits the',
   '  last observation time into `tests_ms` and `checks_ms`, shows `left_ms`',
-  '  for each blocked action and the `last_ok` and `last_fail` time per kind and',
-  '  context. The cycle report adds `chosen_margin` and `chosen_explore_scale`.',
+  '  for each blocked action, the `last_ok` and `last_fail` time and the',
+  '  `last_ok_detail` and `last_fail_detail` per kind and context. The cycle',
+  '  report adds `chosen_margin` and `chosen_explore_scale`.',
   '',
 ].join('\n');
 
@@ -316,6 +339,10 @@ const README_AGENT_NOTES = [
   { token: 'docs_research', label: 'README has no research notes check note', text: '- `docs_research` checks that the newest CHANGELOG versions have a research note in `docs/research/`.' },
   { token: 'chosen_margin', label: 'README has no chosen_margin note', text: '- The cycle report adds `chosen_margin`, the UCB score gap between the chosen action and the runner-up.' },
   { token: 'chosen_explore_scale', label: 'README has no chosen_explore_scale note', text: '- The cycle report adds `chosen_explore_scale`, the exploration scale of the chosen action.' },
+  { token: 'package_meta', label: 'README has no package meta check note', text: '- `package_meta` checks the package.json name, license, author, repository, engines and private fields.' },
+  { token: 'fix_package_meta', label: 'README has no package meta fix note', text: '- `fix_package_meta` repairs the package.json metadata fields when they are stale.' },
+  { token: 'research_notes', label: 'README has no research notes index note', text: '- `research_notes` checks that every research note names its version and every recent CHANGELOG version has its note.' },
+  { token: 'last_fail_detail', label: 'README has no last fail detail note', text: '- `status` shows the last ok and last fail detail (`last_ok_detail`, `last_fail_detail`) for every kind and context.' },
 ];
 
 const PANEL_AGENT_NOTES = [
@@ -355,6 +382,10 @@ const PANEL_AGENT_NOTES = [
   { token: 'docs_research', label: 'PANEL has no research notes check note', text: '- `docs_research` checks that the newest CHANGELOG versions have a research note.' },
   { token: 'chosen_margin', label: 'PANEL has no chosen_margin note', text: '- The cycle report adds `chosen_margin`, the UCB score gap to the runner-up.' },
   { token: 'chosen_explore_scale', label: 'PANEL has no chosen_explore_scale note', text: '- The cycle report adds `chosen_explore_scale`, the exploration scale of the chosen action.' },
+  { token: 'package_meta', label: 'PANEL has no package meta check note', text: '- `package_meta` checks package.json metadata and `fix_package_meta` repairs it.' },
+  { token: 'fix_package_meta', label: 'PANEL has no package meta fix note', text: '- `fix_package_meta` sets stale package.json name, license, author, repository, engines and private fields.' },
+  { token: 'research_notes', label: 'PANEL has no research notes index note', text: '- `research_notes` checks that every research note names its version and recent versions have their note.' },
+  { token: 'last_fail_detail', label: 'PANEL has no last fail detail note', text: '- `status` shows `last_ok_detail` and `last_fail_detail` for every kind and context.' },
 ];
 
 function readText(file) {
@@ -1237,6 +1268,89 @@ function scanDocsResearch(rootDir, reader) {
   };
 }
 
+// package.json metadata should match this repo: name, license, author,
+// repository, engines and private. The fix action only rewrites these fields.
+function scanPackageMeta(rootDir, reader) {
+  const file = path.join(rootDir, 'package.json');
+  if (!exists(file)) return { ok: false, detail: 'package.json is missing', issues: [], fixable: false };
+  let pkg;
+  try {
+    pkg = JSON.parse(reader ? reader.text(file) : readText(file));
+  } catch (_) {
+    return { ok: false, detail: 'package.json is not valid JSON', issues: [], fixable: false };
+  }
+  if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg)) {
+    return { ok: false, detail: 'package.json is not a JSON object', issues: [], fixable: false };
+  }
+  const issues = [];
+  if (pkg.name !== PACKAGE_META.name) issues.push('name is not ' + PACKAGE_META.name);
+  if (pkg.license !== PACKAGE_META.license) issues.push('license is not ' + PACKAGE_META.license);
+  if (pkg.author !== PACKAGE_META.author) issues.push('author is not ' + PACKAGE_META.author);
+  const repo = pkg.repository && typeof pkg.repository === 'object' && !Array.isArray(pkg.repository) ? pkg.repository : null;
+  if (!repo) issues.push('repository is missing');
+  else {
+    if (repo.type !== PACKAGE_META.repositoryType) issues.push('repository type is not ' + PACKAGE_META.repositoryType);
+    if (repo.url !== PACKAGE_META.repositoryUrl) issues.push('repository url is not ' + PACKAGE_META.repositoryUrl);
+  }
+  const engines = pkg.engines && typeof pkg.engines === 'object' && !Array.isArray(pkg.engines) ? pkg.engines : null;
+  if (!engines) issues.push('engines is missing');
+  else if (engines.node !== PACKAGE_META.nodeEngine) issues.push('engines.node is not ' + PACKAGE_META.nodeEngine);
+  if (pkg.private !== true) issues.push('private is not true');
+  const ok = issues.length === 0;
+  return { ok, detail: ok ? 'package.json metadata is current' : issues.join('; '), issues, fixable: true };
+}
+
+function versionAtLeast(a, b) {
+  const x = String(a).split('.').map(Number);
+  const y = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    const d = (Number.isFinite(x[i]) ? x[i] : 0) - (Number.isFinite(y[i]) ? y[i] : 0);
+    if (d !== 0) return d > 0;
+  }
+  return true;
+}
+
+// The research notes index: every note names its version and every CHANGELOG
+// version from 6.75.0 on has its note in docs/research/.
+function scanResearchNotes(rootDir, reader) {
+  const file = path.join(rootDir, 'CHANGELOG.md');
+  if (!exists(file)) return { ok: false, hits: ['CHANGELOG.md is missing'], detail: 'CHANGELOG.md is missing' };
+  const text = reader ? reader.lf(file) : readLf(file);
+  const versions = [];
+  const headingRe = /^## (\d+\.\d+\.\d+)(?:\s|$)/;
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = headingRe.exec(lines[i]);
+    if (m && !versions.includes(m[1])) versions.push(m[1]);
+  }
+  const recent = versions.filter((v) => versionAtLeast(v, RESEARCH_COVER_FROM));
+  const hits = [];
+  for (const v of recent) {
+    if (!exists(path.join(rootDir, 'docs', 'research', 'round-' + v + '.md'))) hits.push('docs/research/round-' + v + '.md is missing');
+  }
+  const dir = path.join(rootDir, 'docs', 'research');
+  if (!exists(dir)) hits.push('docs/research is missing');
+  else {
+    const names = fs.readdirSync(dir).filter((n) => /^round-.*\.md$/.test(n)).sort();
+    for (const name of names) {
+      const v = name.slice('round-'.length, -'.md'.length);
+      const rel = 'docs/research/' + name;
+      if (!/^\d+\.\d+\.\d+$/.test(v)) {
+        hits.push(rel + ' has a bad name');
+        continue;
+      }
+      const note = reader ? reader.lf(path.join(dir, name)) : readLf(path.join(dir, name));
+      if (!note.includes(v)) hits.push(rel + ' does not name ' + v);
+    }
+  }
+  const ok = hits.length === 0;
+  return {
+    ok,
+    hits: hits.slice(0, 8),
+    detail: ok ? 'all ' + recent.length + ' recent research notes match the CHANGELOG' : hits.slice(0, 8).join('; '),
+  };
+}
+
 // The release workflow is the last step of every release: it must keep the tag
 // check against package.json, the build, the tests, the checksum check and the
 // upload of the three release files.
@@ -1693,6 +1807,8 @@ export function createNodeAgent(rootDir, options) {
     const checkWorkflow = scanCheckWorkflow(root, reader);
     const changelogFormat = scanChangelogFormat(root, reader);
     const docsResearch = scanDocsResearch(root, reader);
+    const packageMeta = scanPackageMeta(root, reader);
+    const researchNotes = scanResearchNotes(root, reader);
     const changelogHead = parseChangelogHead(changelog, version);
     const changelogEntryOk = changelogHead.ok;
 
@@ -1748,6 +1864,11 @@ export function createNodeAgent(rootDir, options) {
     if (!security.includes('docs_research')) agentDocsBad.push('SECURITY has no research notes check note');
     if (!security.includes('chosen_margin')) agentDocsBad.push('SECURITY has no chosen_margin note');
     if (!security.includes('chosen_explore_scale')) agentDocsBad.push('SECURITY has no chosen_explore_scale note');
+    if (!security.includes('package_meta')) agentDocsBad.push('SECURITY has no package meta check note');
+    if (!security.includes('fix_package_meta')) agentDocsBad.push('SECURITY has no package meta fix note');
+    if (!security.includes('research_notes')) agentDocsBad.push('SECURITY has no research notes index note');
+    if (!security.includes('last_fail_detail')) agentDocsBad.push('SECURITY has no last fail detail note');
+    if (!security.includes('last_ok_detail')) agentDocsBad.push('SECURITY has no last ok detail note');
     const agentDocsOk = agentDocsBad.length === 0;
 
     const releaseBad = [];
@@ -1810,6 +1931,8 @@ export function createNodeAgent(rootDir, options) {
       { name: 'agent_docs', ok: agentDocsOk, detail: agentDocsOk ? 'README, PANEL and SECURITY cover the repo agent' : agentDocsBad.join('; ') },
       { name: 'release_docs', ok: releaseOk, detail: releaseOk ? 'CHANGELOG and research note are current' : releaseBad.join('; ') },
       { name: 'docs_research', ok: docsResearch.ok, detail: docsResearch.detail },
+      { name: 'package_meta', ok: packageMeta.ok, detail: packageMeta.detail, issues: packageMeta.issues, fixable: packageMeta.fixable },
+      { name: 'research_notes', ok: researchNotes.ok, detail: researchNotes.detail, hits: researchNotes.hits },
       { name: 'release_workflow', ok: releaseWorkflow.ok, detail: releaseWorkflow.detail },
       { name: 'check_workflow', ok: checkWorkflow.ok, detail: checkWorkflow.detail },
       { name: 'english', ok: englishOk, detail: englishOk ? 'no Spanish leftovers in ' + english.files + ' files' : english.hits.join('; ') },
@@ -2003,6 +2126,21 @@ export function createNodeAgent(rootDir, options) {
         const c = check(obs, 'docs_research');
         if (!c || c.ok) return null;
         return { kind: 'write_check_report', context: 'docs_research', title: 'write a check report for the research notes', reason: 'a recent version has no research note', base: 0.5, expected: '.agent/check-report.md lists the missing research notes' };
+      },
+      (obs) => {
+        const c = check(obs, 'package_meta');
+        if (!c || c.ok || !c.fixable) return null;
+        return { kind: 'fix_package_meta', context: 'package.json', title: 'fix package.json metadata', reason: 'package.json name, license, author, repository, engines or private is stale', base: 0.55, expected: 'package.json metadata matches the repo' };
+      },
+      (obs) => {
+        const c = check(obs, 'package_meta');
+        if (!c || c.ok) return null;
+        return { kind: 'write_check_report', context: 'package_meta', title: 'write a check report for package.json metadata', reason: 'package.json metadata is stale or unreadable', base: 0.5, expected: '.agent/check-report.md lists the package.json metadata problems' };
+      },
+      (obs) => {
+        const c = check(obs, 'research_notes');
+        if (!c || c.ok) return null;
+        return { kind: 'write_check_report', context: 'research_notes', title: 'write a check report for the research notes index', reason: 'a research note does not name its version or a recent version has no note', base: 0.5, expected: '.agent/check-report.md lists the research note problems' };
       },
       (obs) => {
         const c = check(obs, 'release_workflow');
@@ -2279,6 +2417,26 @@ export function createNodeAgent(rootDir, options) {
         fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
         return { ok: true, changed: true, detail: 'package.json scripts added: ' + added.join(', ') };
       },
+      fix_package_meta: () => {
+        const pkgPath = path.join(root, 'package.json');
+        if (!exists(pkgPath)) return { ok: false, changed: false, detail: 'package.json is missing' };
+        let pkg;
+        try { pkg = JSON.parse(readLf(pkgPath)); } catch (_) { pkg = null; }
+        if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg)) return { ok: false, changed: false, detail: 'package.json is not a JSON object' };
+        const notes = [];
+        if (pkg.name !== PACKAGE_META.name) { pkg.name = PACKAGE_META.name; notes.push('name'); }
+        if (pkg.license !== PACKAGE_META.license) { pkg.license = PACKAGE_META.license; notes.push('license'); }
+        if (pkg.author !== PACKAGE_META.author) { pkg.author = PACKAGE_META.author; notes.push('author'); }
+        if (!pkg.repository || typeof pkg.repository !== 'object' || Array.isArray(pkg.repository)) pkg.repository = {};
+        if (pkg.repository.type !== PACKAGE_META.repositoryType) { pkg.repository.type = PACKAGE_META.repositoryType; notes.push('repository type'); }
+        if (pkg.repository.url !== PACKAGE_META.repositoryUrl) { pkg.repository.url = PACKAGE_META.repositoryUrl; notes.push('repository url'); }
+        if (!pkg.engines || typeof pkg.engines !== 'object' || Array.isArray(pkg.engines)) pkg.engines = {};
+        if (pkg.engines.node !== PACKAGE_META.nodeEngine) { pkg.engines.node = PACKAGE_META.nodeEngine; notes.push('engines.node'); }
+        if (pkg.private !== true) { pkg.private = true; notes.push('private'); }
+        if (!notes.length) return { ok: true, changed: false, detail: 'package.json metadata is already current' };
+        fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+        return { ok: true, changed: true, detail: 'package.json metadata updated: ' + notes.join(', ') };
+      },
       fix_meta_urls: () => {
         const headerPath = path.join(root, 'src', '000-header.js');
         if (!exists(headerPath)) return { ok: false, changed: false, detail: 'src/000-header.js is missing' };
@@ -2404,7 +2562,12 @@ export function createNodeAgent(rootDir, options) {
             !text.includes('exploreScaleFor') ||
             !text.includes('docs_research') ||
             !text.includes('chosen_margin') ||
-            !text.includes('chosen_explore_scale')
+            !text.includes('chosen_explore_scale') ||
+            !text.includes('package_meta') ||
+            !text.includes('fix_package_meta') ||
+            !text.includes('research_notes') ||
+            !text.includes('last_fail_detail') ||
+            !text.includes('last_ok_detail')
           ) {
             fs.writeFileSync(securityPath, text.replace(/\s*$/, '\n\n') + SECURITY_AGENT_LINE);
             notes.push('SECURITY agent note');
@@ -2487,8 +2650,8 @@ function printStatus(summary) {
         + (s.time_rate != null ? ', time ' + Math.round(s.time_rate * 100) + '%' : '')
         + (s.low_bound != null ? ', low ' + Math.round(s.low_bound * 100) + '%' : '')
         + (s.win_streak ? ', win streak ' + s.win_streak : '')
-        + (s.last_ok ? ', last ok ' + shortStamp(s.last_ok) : '')
-        + (s.last_fail ? ', last fail ' + shortStamp(s.last_fail) : '')
+        + (s.last_ok ? ', last ok ' + shortStamp(s.last_ok) + (s.last_ok_detail ? ' (' + s.last_ok_detail + ')' : '') : '')
+        + (s.last_fail ? ', last fail ' + shortStamp(s.last_fail) + (s.last_fail_detail ? ' (' + s.last_fail_detail + ')' : '') : '')
         + (s.explore_scale != null ? ', explore ' + Math.round(s.explore_scale * 100) + '%' : ''));
       const ctxNames = Object.keys(s.contexts || {});
       for (const ctx of ctxNames) {
@@ -2500,8 +2663,8 @@ function printStatus(summary) {
           + (c.time_rate != null ? ', time ' + Math.round(c.time_rate * 100) + '%' : '')
           + (c.low_bound != null ? ', low ' + Math.round(c.low_bound * 100) + '%' : '')
           + (c.win_streak ? ', win streak ' + c.win_streak : '')
-          + (c.last_ok ? ', last ok ' + shortStamp(c.last_ok) : '')
-          + (c.last_fail ? ', last fail ' + shortStamp(c.last_fail) : '')
+          + (c.last_ok ? ', last ok ' + shortStamp(c.last_ok) + (c.last_ok_detail ? ' (' + c.last_ok_detail + ')' : '') : '')
+          + (c.last_fail ? ', last fail ' + shortStamp(c.last_fail) + (c.last_fail_detail ? ' (' + c.last_fail_detail + ')' : '') : '')
           + (c.explore_scale != null ? ', explore ' + Math.round(c.explore_scale * 100) + '%' : ''));
       }
     }

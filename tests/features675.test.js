@@ -37,7 +37,7 @@ function fakeAgent(options) {
     now: () => opts.now || '2026-12-29T20:00:00.000Z',
     readMemory: () => (opts.nullMemory ? null : memory),
     writeMemory: (mem) => { memory = mem; writes.push(mem); },
-    observe: () => opts.observation || { version: '6.84.0', checks: [], errors: [], tests: { total: 1, passed: 1, failed: 0, skipped: 0, command: 'fake' }, timestamp: '2026-12-29T20:00:00.000Z' },
+    observe: () => opts.observation || { version: '6.85.0', checks: [], errors: [], tests: { total: 1, passed: 1, failed: 0, skipped: 0, command: 'fake' }, timestamp: '2026-12-29T20:00:00.000Z' },
     rules: opts.rules || [],
     actions: actions,
   });
@@ -395,8 +395,8 @@ test('cli: sync_version fixes the header and the VERSION constant', () => {
     assert.equal(rep.chosen.kind, 'sync_version');
     assert.equal(rep.result.ok, true);
     assert.equal(rep.result.changed, true);
-    assert.ok(fs.readFileSync(headerPath, 'utf8').includes('// @version      6.84.0'));
-    assert.ok(fs.readFileSync(keysPath, 'utf8').includes('const VERSION = "6.84.0";'));
+    assert.ok(fs.readFileSync(headerPath, 'utf8').includes('// @version      6.85.0'));
+    assert.ok(fs.readFileSync(keysPath, 'utf8').includes('const VERSION = "6.85.0";'));
     const again = runJson(dir, ['run', '--no-tests']);
     assert.notEqual(again.chosen && again.chosen.kind, 'sync_version', 'the fixed version check passes next time');
   } finally {
@@ -461,8 +461,8 @@ test('cli: fix_readme_truth updates the badge, current version and test count', 
     assert.equal(rep.result.ok, true);
     assert.equal(rep.result.changed, true);
     const fixed = fs.readFileSync(readmePath, 'utf8');
-    assert.ok(fixed.includes('Download-v6.84.0-'));
-    assert.ok(fixed.includes('Current version: **6.84.0**'));
+    assert.ok(fixed.includes('Download-v6.85.0-'));
+    assert.ok(fixed.includes('Current version: **6.85.0**'));
     assert.ok(fixed.includes('# syntax, version sync and 2 unit tests'));
     const again = runJson(dir, ['run']);
     assert.equal(again.chosen, null, 'README is clean after the fix');
@@ -763,11 +763,11 @@ function agentTextOf(app) {
 
 /* ---------------- panel tests ---------------- */
 
-test('the userscript carries 6.84.0 and builds the repo agent core before boot', () => {
-  assert.equal(VERSION, '6.84.0');
-  assert.ok(source.includes('// @version      6.84.0'));
-  assert.ok(source.includes('const VERSION = "6.84.0";'));
-  assert.ok(meta.includes('// @version      6.84.0'));
+test('the userscript carries 6.85.0 and builds the repo agent core before boot', () => {
+  assert.equal(VERSION, '6.85.0');
+  assert.ok(source.includes('// @version      6.85.0'));
+  assert.ok(source.includes('const VERSION = "6.85.0";'));
+  assert.ok(meta.includes('// @version      6.85.0'));
   assert.ok(build.sourceFiles().every((n) => /^\d{3}-[a-z0-9-]+\.js$/.test(n)), 'numbered files keep the build contract');
   assert.ok(!build.sourceFiles().includes('agent.js'), 'agent.js is a loose module');
   const assembled = build.assemble();
@@ -813,7 +813,7 @@ test('boot runs one agent cycle, writes sl.agent memory and shows the line', () 
   const after = JSON.parse(app.store.get('sl.agent'));
   assert.equal(after.history.length, 1, 'nothing to do leaves memory alone');
   const obs = agent.observe();
-  assert.equal(obs.version, '6.84.0');
+  assert.equal(obs.version, '6.85.0');
   assert.equal(obs.tests.total, 0);
   assert.equal(obs.tests.command, 'not run in the browser');
   const names = obs.checks.map((c) => c.name).join(',');
@@ -908,13 +908,13 @@ test('the agent line stays visible in simple mode on every tab and follows the l
   assert.ok(css.includes('.sob[data-theme="light"]{'), 'the light skin defines its own palette');
 });
 
-test('the docs describe the 6.84.0 repo agent in simple English', () => {
+test('the docs describe the 6.85.0 repo agent in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.84.0.md'), 'utf8');
-  assert.ok(readme.includes('6.84.0'), 'README names 6.84.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.85.0.md'), 'utf8');
+  assert.ok(readme.includes('6.85.0'), 'README names 6.85.0');
   assert.ok(readme.includes('## Repo agent'), 'README has the Repo agent section');
   assert.ok(readme.includes('node tools/agent-cli.mjs run'), 'README lists the CLI command');
   assert.ok(readme.includes('.agent/memory.json'), 'README lists the memory file');
@@ -925,9 +925,9 @@ test('the docs describe the 6.84.0 repo agent in simple English', () => {
   assert.ok(panel.includes('sl.agent'), 'PANEL lists sl.agent');
   assert.ok(security.includes('sl.agent'), 'SECURITY lists sl.agent');
   assert.ok(security.includes('tools/agent-cli.mjs'), 'SECURITY mentions the CLI');
-  assert.ok(changelog.includes('## 6.84.0'), 'CHANGELOG has the 6.84.0 entry');
+  assert.ok(changelog.includes('## 6.85.0'), 'CHANGELOG has the 6.85.0 entry');
   assert.ok(changelog.includes('Repo agent'), 'CHANGELOG names the repo agent');
-  assert.ok(research.includes('6.84.0'), 'round 6.84.0 research note exists');
+  assert.ok(research.includes('6.85.0'), 'round 6.85.0 research note exists');
   assert.ok(research.includes('Repo agent') || research.includes('repo agent'), 'the research note covers the agent');
   assert.ok(fs.existsSync(path.join(root, 'docs', 'research', 'round-6.75.0.md')), 'the 6.75.0 note is kept');
 });

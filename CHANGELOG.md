@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.85.0 - 2026-12-30
+
+- **Last outcome details per scope.** `lastOutcomeDetails(history, kind, context)` returns the newest ok and failed detail for a kind and optional context, each cut to `BLOCK_DETAIL_MAX` (160) chars. `summarize` adds `last_ok_detail` and `last_fail_detail` to every kind and context entry; a later win keeps the newest failure detail and an empty detail stays empty. The CLI `status` prints the detail in parentheses after the `last_ok` and `last_fail` time.
+- **New check `package_meta` and action `fix_package_meta`.** `scanPackageMeta` checks the package.json `name`, `license`, `author`, `repository.type`, `repository.url`, `engines.node` and `private` fields. `fix_package_meta` (base 0.55, context `package.json`) rewrites only the stale fields with the 2 space JSON style; an unreadable package.json writes a check report (scope `package_meta`, base 0.5).
+- **New check `research_notes`.** `scanResearchNotes` checks that every `docs/research/round-<version>.md` note names its version and that every CHANGELOG version from 6.75.0 on has its note; a missing note, a bad note name or a note that does not name its version writes a check report (scope `research_notes`, base 0.5). The repo now has 33 checks.
+- **Docs and tests.** README, `docs/PANEL.md`, `SECURITY.md` and `docs/research/round-6.85.0.md` cover the new learning, check and action. `tests/features685.test.js` (14 checks) proves the last outcome details, `package_meta` with `fix_package_meta`, `research_notes`, the clean fixture cycle with 33 checks, the status detail lines, the dry-run report, the real repo copy cycle, the browser adapter and the docs.
+- Tests: `tests/features685.test.js` (14 checks); 714 unit tests. Version bumped to 6.85.0 everywhere; script, meta and SHA256SUMS.txt rebuilt. Real run: `agent: fix README version and test count · hit rate 100% (14/14) · 0 blocked`, then `agent: nothing to do · hit rate 100% (14/14) · 0 blocked`.
+
 ## 6.84.0 - 2026-12-30
 
 - **Blocked entries keep the failure detail.** `applyOutcome` saves the failure `detail` (cut to `BLOCK_DETAIL_MAX` 160 chars) on the blocked entry when it blocks or updates it, `sanitizeMemory` and `validateMemory` keep and check it, and `summarize` adds `detail` only when the entry has one. The CLI `status` prints ` · <detail>` between `since ...` and `until ...`.

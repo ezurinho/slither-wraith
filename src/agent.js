@@ -134,6 +134,33 @@
       return { ok: ok, fail: fail };
     }
 
+    // Newest ok and failed detail for one kind (and optional context), so
+    // status can show why an action last worked and why it last failed.
+    function lastOutcomeDetails(history, kind, context) {
+      const list = Array.isArray(history) ? history : [];
+      const withContext = context != null;
+      const want = String(context == null ? "repo" : context);
+      let ok = "";
+      let fail = "";
+      let gotOk = false;
+      let gotFail = false;
+      for (let i = list.length - 1; i >= 0; i -= 1) {
+        const h = list[i];
+        if (!h || h.kind !== kind) continue;
+        if (withContext && h.context !== want) continue;
+        const detail = typeof h.detail === "string" ? h.detail.slice(0, BLOCK_DETAIL_MAX) : "";
+        if (h.ok && !gotOk) {
+          ok = detail;
+          gotOk = true;
+        } else if (!h.ok && !gotFail) {
+          fail = detail;
+          gotFail = true;
+        }
+        if (gotOk && gotFail) break;
+      }
+      return { ok: ok, fail: fail };
+    }
+
     // Wins and tries over the newest outcomes (any kind), so status can show
     // whether the agent is doing better or worse than its all-time hit rate.
     function recentOutcomes(history, windowSize) {
@@ -1017,6 +1044,7 @@
           const c = mem.contexts[key];
           const ctx = key.slice(prefix.length);
           const ctxTimes = lastOutcomeTimes(mem.history, kind, ctx);
+          const ctxDetails = lastOutcomeDetails(mem.history, kind, ctx);
           contexts[ctx] = {
             wins: c.wins,
             losses: c.losses,
@@ -1032,10 +1060,13 @@
             last: c.last || "",
             last_ok: ctxTimes.ok,
             last_fail: ctxTimes.fail,
+            last_ok_detail: ctxDetails.ok,
+            last_fail_detail: ctxDetails.fail,
             explore_scale: exploreScaleFor(kind, ctx, mem),
           };
         });
         const kindTimes = lastOutcomeTimes(mem.history, kind, null);
+        const kindDetails = lastOutcomeDetails(mem.history, kind, null);
         perKind[kind] = {
           wins: s.wins,
           losses: s.losses,
@@ -1051,6 +1082,8 @@
           last: s.last || "",
           last_ok: kindTimes.ok,
           last_fail: kindTimes.fail,
+          last_ok_detail: kindDetails.ok,
+          last_fail_detail: kindDetails.fail,
           explore_scale: exploreScaleFor(kind, null, mem),
           contexts: contexts,
         };
@@ -1370,6 +1403,7 @@
       kindFailureStreak: kindFailureStreak,
       winStreak: winStreak,
       lastOutcomeTimes: lastOutcomeTimes,
+      lastOutcomeDetails: lastOutcomeDetails,
       recentOutcomes: recentOutcomes,
       applyOutcome: applyOutcome,
       observationSummary: observationSummary,
