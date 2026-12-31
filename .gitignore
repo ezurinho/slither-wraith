@@ -1,1 +1,5 @@
 node_modules/
+.agent/memory.archive-*.json
+.agent/check-report.md
+*.log
+*.tmp

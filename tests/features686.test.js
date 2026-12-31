@@ -2,7 +2,7 @@
 
 // Round 6.86: the repo agent keeps improving. These tests prove the momentum
 // bonus on a win streak, the block and recovery counts, the workflow_concurrency
-// check with fix_workflow_concurrency, the clean fixture cycle with 34 checks,
+// check with fix_workflow_concurrency, the clean fixture cycle with 35 checks,
 // the status lines, the real repo copy cycle and the browser adapter.
 // Every test is offline: no live game, no network, no gh call.
 const test = require('node:test');
@@ -246,7 +246,7 @@ function copyDir(from, to) {
 
 function makeFixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slither-agent686-'));
-  for (const name of ['package.json', 'README.md', 'CHANGELOG.md', 'SECURITY.md', 'slither-wraith.user.js', 'slither-wraith.meta.js', 'SHA256SUMS.txt']) {
+  for (const name of ['package.json', 'README.md', 'CHANGELOG.md', 'SECURITY.md', '.gitignore', 'slither-wraith.user.js', 'slither-wraith.meta.js', 'SHA256SUMS.txt']) {
     fs.copyFileSync(path.join(root, name), path.join(dir, name));
   }
   copyDir(path.join(root, 'src'), path.join(dir, 'src'));
@@ -397,17 +397,17 @@ test('cli: workflow_concurrency catches a wrong block and reports a release canc
   }
 });
 
-test('cli: a clean fixture passes all 34 checks and caches tests', () => {
+test('cli: a clean fixture passes all 35 checks and caches tests', () => {
   const dir = makeFixture();
   try {
     seedMemory(dir);
     fixtureReadmeCount(dir, 2);
     const r1 = runJson(dir, ['run']);
     assert.equal(r1.chosen, null, 'the clean fixture has nothing to do');
-    assert.equal(r1.observation.checks.length, 34);
+    assert.equal(r1.observation.checks.length, 35);
     for (const c of r1.observation.checks) assert.equal(c.ok, true, c.name + ' is ok: ' + c.detail);
     const checks = Object.fromEntries(r1.observation.checks.map((c) => [c.name, c]));
-    for (const name of ['workflow_concurrency', 'package_meta', 'research_notes', 'docs_research', 'release_docs', 'changelog_format', 'check_workflow', 'tool_paths']) {
+    for (const name of ['workflow_concurrency', 'package_meta', 'research_notes', 'docs_research', 'release_docs', 'changelog_format', 'check_workflow', 'tool_paths', 'gitignore']) {
       assert.ok(checks[name], 'observation has the ' + name + ' check');
     }
     assert.equal(checks.workflow_concurrency.detail, 'check.yml cancels stale runs and release.yml never cancels a release');
@@ -418,7 +418,7 @@ test('cli: a clean fixture passes all 34 checks and caches tests', () => {
     assert.equal(r1.observation.tests.total, 2);
     const mem1 = readMemoryFile(dir);
     assert.equal(mem1.test_cache.total, 2);
-    assert.equal(mem1.last_observation.checks_ok, 34);
+    assert.equal(mem1.last_observation.checks_ok, 35);
     assert.equal(core.validateMemory(mem1).ok, true);
     const r2 = runJson(dir, ['run']);
     assert.equal(r2.chosen, null);
@@ -481,7 +481,7 @@ test('cli: a real repo copy passes the new checks and fixes a stale README badge
 
     const r1 = runJson(dir, ['run', '--no-tests']);
     const c1 = Object.fromEntries(r1.observation.checks.map((c) => [c.name, c]));
-    assert.equal(r1.observation.checks.length, 34);
+    assert.equal(r1.observation.checks.length, 35);
     assert.equal(c1.workflow_concurrency.ok, true, c1.workflow_concurrency.detail);
     assert.equal(c1.package_meta.ok, true, c1.package_meta.detail);
     assert.equal(c1.research_notes.ok, true, c1.research_notes.detail);
@@ -562,11 +562,11 @@ test('browser adapter: shared core shows momentum and block counts in status', (
 
 /* ---------------- build and docs tests ---------------- */
 
-test('the userscript carries 6.86.0 and the new agent tokens', () => {
-  assert.equal(VERSION, '6.86.0');
-  assert.ok(source.includes('// @version      6.86.0'));
-  assert.ok(source.includes('const VERSION = "6.86.0";'));
-  assert.ok(meta.includes('// @version      6.86.0'));
+test('the userscript carries 6.87.0 and the new agent tokens', () => {
+  assert.equal(VERSION, '6.87.0');
+  assert.ok(source.includes('// @version      6.87.0'));
+  assert.ok(source.includes('const VERSION = "6.87.0";'));
+  assert.ok(meta.includes('// @version      6.87.0'));
   const assembled = build.assemble();
   const agentAt = assembled.indexOf('var SlitherWraithAgentCore = (function () {');
   const bootAt = assembled.indexOf('/* ---------------- boot ---------------- */');
@@ -581,13 +581,13 @@ test('the userscript carries 6.86.0 and the new agent tokens', () => {
   assert.ok(!/gradient\(/.test(source), 'the agent line adds no gradients');
 });
 
-test('the docs describe the 6.86.0 agent checks, learning and real run', () => {
+test('the docs describe the 6.87.0 agent checks, learning and real run', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.86.0.md'), 'utf8');
-  assert.ok(readme.includes('6.86.0'), 'README names 6.86.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.87.0.md'), 'utf8');
+  assert.ok(readme.includes('6.87.0'), 'README names 6.87.0');
   assert.ok(readme.includes('## Repo agent'), 'README has the Repo agent section');
   for (const term of ['workflow_concurrency', 'fix_workflow_concurrency', 'momentumBonus', 'chosen_momentum', 'recoveries', 'blocks', 'package_meta', 'fix_package_meta', 'research_notes', 'last_fail_detail', 'last_ok_detail', 'docs_research', 'chosen_margin', 'chosen_explore_scale', 'fix_tool_paths', 'changelog_format', 'check_workflow', 'exploreScaleFor', 'tool_paths', 'explore_scale', 'last_ok', 'last_fail', 'adaptive exploration', 'recent hit rate']) {
     assert.ok(readme.includes(term), 'README explains ' + term);
@@ -616,8 +616,8 @@ test('the docs describe the 6.86.0 agent checks, learning and real run', () => {
     assert.ok(changelog.includes(term), 'CHANGELOG names ' + term);
   }
   assert.ok(panel.includes(line15), 'PANEL shows the 6.86 real run line');
-  assert.ok(changelog.includes('## 6.86.0'), 'CHANGELOG has the 6.86.0 entry');
-  assert.ok(research.includes('6.86.0'), 'round 6.86.0 research note exists');
+  assert.ok(changelog.includes('## 6.87.0'), 'CHANGELOG has the 6.87.0 entry');
+  assert.ok(research.includes('6.87.0'), 'round 6.87.0 research note exists');
   for (const term of ['workflow_concurrency', 'fix_workflow_concurrency', 'momentumBonus', 'chosen_momentum', 'recoveries', 'blocks', 'package_meta', 'fix_package_meta', 'research_notes', 'last_fail_detail', 'last_ok_detail', 'docs_research', 'chosen_margin', 'chosen_explore_scale', 'fix_tool_paths', 'changelog_format', 'check_workflow', 'exploreScaleFor', 'tool_paths', 'release_workflow', 'fix_docs_links', 'explore_scale', 'last_ok', 'last_fail', 'adaptive exploration', 'recent hit rate', 'scope', 'line_endings', 'fix_line_endings', 'secrets', 'changelog_entry', 'ci_cache', '30 minutes', '10 minutes', 'cooldown', 'confidence', 'source_layout', 'fix_source_layout', 'ci_pins', 'UCB', 'time_rate', 'time-aware', 'read once per cycle', '3 day half-life', 'cautionPenalty', 'low_bound', 'win_streak', 'script_syntax', 'workflow_timeouts', 'fix_workflow_timeouts', 'workflow_permissions', 'tests_ms', 'Wilson', 'userscript_meta', 'fix_meta_urls', 'workflow_safety', 'whitespace', 'fix_whitespace', 'hit_trend', 'caution fades', 'docs_links', 'package_scripts', 'fix_package_scripts', 'test_focus', 'checks_ms', 'left_ms', line7, line9, clean9, line10, clean10, line11, clean11, line12, clean12, line13, clean13, realLine, cleanLine, line15, clean15]) {
     assert.ok(research.includes(term), 'the research note covers ' + term);
   }

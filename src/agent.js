@@ -12,11 +12,13 @@
   // more and a winning scope exploits more; a one-strike action loses a small
   // part of its score (caution, which fades with age) and the tries fade with
   // wall-clock age so stale actions get tried again sooner. A scope on a win
-  // streak of 2 or more gets a small momentum bonus that fades with age, and
-  // every block and recovery is counted per kind and context. Status adds a
-  // Wilson 95% lower bound, the win streak, the momentum, the block and
-  // recovery counts, the last ok and last fail time for every kind and
-  // context, and the recent hit rate and trend.
+  // streak of 2 or more gets a small momentum bonus that fades with age, a
+  // scope whose block cooldown has ended gets a small retry bonus so the agent
+  // tries it again, and every block and recovery is counted per kind and
+  // context. Status adds a Wilson 95% lower bound, the win streak, the
+  // momentum, the retry bonus, the block and recovery counts, the last ok and
+  // last fail time for every kind and context, and the recent hit rate and
+  // trend.
   var SlitherWraithAgentCore = (function () {
     "use strict";
 
@@ -36,6 +38,7 @@
     const MOMENTUM_STEP = 0.01;
     const MOMENTUM_CAP = 2;
     const MOMENTUM_MIN = 2;
+    const RETRY_BONUS = 0.05;
     const WILSON_Z = 1.96;
     const BLOCK_DETAIL_MAX = 160;
     const HISTORY_WARN = 150;
@@ -783,6 +786,22 @@
       return base * Math.pow(0.5, Math.max(0, now - lastTs) / TIME_HALF_LIFE_MS);
     }
 
+    // Retry bonus: a scope that is still in the blocked list but has waited
+    // out its cooldown gets a small score bonus, so the agent tries it again
+    // instead of leaving it buried by its old losses. A fresh failure re-blocks
+    // it and a win clears the entry, so the bonus goes away either way.
+    function retryBonus(candidate, memory, atIso) {
+      const mem = memory || emptyMemory();
+      const c = isObj(candidate) ? candidate : {};
+      const kind = String(c.kind == null ? "" : c.kind);
+      if (!kind) return 0;
+      const context = String(c.context == null ? "repo" : c.context);
+      const entry = blockEntry(kind, context, mem);
+      if (!entry) return 0;
+      if (isBlocked(kind, context, mem, atIso || nowIso())) return 0;
+      return RETRY_BONUS;
+    }
+
     // UCB exploration: a candidate tried fewer times gets a bigger bonus, so
     // a close, uncertain action gets a fair chance next to a well-known one.
     function ucbBonus(candidate, memory, atIso) {
@@ -800,7 +819,7 @@
     function ucbScore(candidate, memory, atIso) {
       const score = candidate && Number.isFinite(Number(candidate.score)) ? Number(candidate.score) : 0;
       const penalty = cautionPenalty(candidate, memory, atIso);
-      return score * (1 - penalty) + ucbBonus(candidate, memory, atIso) + momentumBonus(candidate, memory, atIso);
+      return score * (1 - penalty) + ucbBonus(candidate, memory, atIso) + momentumBonus(candidate, memory, atIso) + retryBonus(candidate, memory, atIso);
     }
 
     // Pick the allowed candidate with the highest UCB score. Ties keep the
@@ -826,6 +845,7 @@
         bonus: Math.max(0, bonus),
         caution: cautionPenalty(best, memory, atIso),
         momentum: momentumBonus(best, memory, atIso),
+        retry: retryBonus(best, memory, atIso),
         explore_scale: exploreScaleFor(best.kind, best.context, memory),
       };
     }
@@ -1118,6 +1138,7 @@
             low_bound: wilsonLower(c.wins, c.losses),
             win_streak: winStreak(mem.history, kind, ctx),
             momentum: momentumBonus({ kind: kind, context: ctx }, mem, nowValue),
+            retry: retryBonus({ kind: kind, context: ctx }, mem, nowValue),
             last: c.last || "",
             last_ok: ctxTimes.ok,
             last_fail: ctxTimes.fail,
@@ -1126,6 +1147,13 @@
             explore_scale: exploreScaleFor(kind, ctx, mem),
           };
         });
+        let kindRetry = 0;
+        for (let i = 0; i < mem.blocked.length; i += 1) {
+          const b = mem.blocked[i];
+          if (!b || b.kind !== kind) continue;
+          const r = retryBonus({ kind: kind, context: b.context }, mem, nowValue);
+          if (r > kindRetry) kindRetry = r;
+        }
         const kindTimes = lastOutcomeTimes(mem.history, kind, null);
         const kindDetails = lastOutcomeDetails(mem.history, kind, null);
         perKind[kind] = {
@@ -1142,6 +1170,7 @@
           low_bound: wilsonLower(s.wins, s.losses),
           win_streak: winStreak(mem.history, kind, null),
           momentum: momentumBonus({ kind: kind, context: null }, mem, nowValue),
+          retry: kindRetry,
           streak: s.streak,
           last: s.last || "",
           last_ok: kindTimes.ok,
@@ -1365,6 +1394,7 @@
             chosen_ucb: picked ? picked.score : 0,
             chosen_caution: chosen ? cautionPenalty(chosen, before, at) : 0,
             chosen_momentum: chosen ? momentumBonus(chosen, before, at) : 0,
+            chosen_retry: chosen ? retryBonus(chosen, before, at) : 0,
             chosen_margin: margin,
             chosen_explore_scale: chosenExplore,
             skipped_blocked: skippedBlocked,
@@ -1392,6 +1422,7 @@
           chosen_ucb: picked ? picked.score : 0,
           chosen_caution: chosen ? cautionPenalty(chosen, before, at) : 0,
           chosen_momentum: chosen ? momentumBonus(chosen, before, at) : 0,
+          chosen_retry: chosen ? retryBonus(chosen, before, at) : 0,
           chosen_margin: margin,
           chosen_explore_scale: chosenExplore,
           skipped_blocked: skippedBlocked,
@@ -1432,6 +1463,7 @@
       MOMENTUM_STEP: MOMENTUM_STEP,
       MOMENTUM_CAP: MOMENTUM_CAP,
       MOMENTUM_MIN: MOMENTUM_MIN,
+      RETRY_BONUS: RETRY_BONUS,
       WILSON_Z: WILSON_Z,
       BLOCK_DETAIL_MAX: BLOCK_DETAIL_MAX,
       HISTORY_WARN: HISTORY_WARN,
@@ -1462,6 +1494,7 @@
       effectiveTries: effectiveTries,
       cautionPenalty: cautionPenalty,
       momentumBonus: momentumBonus,
+      retryBonus: retryBonus,
       ucbBonus: ucbBonus,
       ucbScore: ucbScore,
       pickAllowed: pickAllowed,

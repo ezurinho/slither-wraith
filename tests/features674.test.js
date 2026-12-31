@@ -303,7 +303,7 @@ function backupStore() {
 
 
 test('the userscript carries ' + VERSION + ' and the round 6.74 hooks', () => {
-  assert.equal(VERSION, '6.86.0');
+  assert.equal(VERSION, '6.87.0');
   assert.ok(source.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
   assert.ok(meta.includes('// @version      ' + VERSION));
@@ -595,13 +595,13 @@ test('the export days button downloads the saved daily totals as CSV', () => {
   assert.equal(savedText(app), 'exported');
 });
 
-test('the docs describe the 6.86.0 hooks in simple English', () => {
+test('the docs describe the 6.87.0 hooks in simple English', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.86.0.md'), 'utf8');
-  assert.ok(readme.includes('6.86.0'), 'README names 6.86.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.87.0.md'), 'utf8');
+  assert.ok(readme.includes('6.87.0'), 'README names 6.87.0');
   assert.ok(readme.includes('break timer'), 'README mentions the break timer pause');
   assert.ok(readme.includes('export days'), 'README mentions the daily totals export');
   assert.ok(readme.includes('accent swatch'), 'README mentions the accent swatch');
@@ -612,8 +612,8 @@ test('the docs describe the 6.86.0 hooks in simple English', () => {
   assert.ok(security.includes('daysCsv'), 'SECURITY lists daysCsv');
   assert.ok(security.includes('pagehide'), 'SECURITY mentions pagehide');
   assert.ok(security.includes('onBreak'), 'SECURITY mentions the break pause');
-  assert.ok(changelog.includes('## 6.86.0'), 'CHANGELOG has the 6.86.0 entry');
-  assert.ok(research.includes('6.86.0'), 'round 6.86.0 research note exists');
+  assert.ok(changelog.includes('## 6.87.0'), 'CHANGELOG has the 6.87.0 entry');
+  assert.ok(research.includes('6.87.0'), 'round 6.87.0 research note exists');
   assert.ok(meta.includes('// @version      ' + VERSION));
   assert.ok(source.includes('const VERSION = "' + VERSION + '";'));
 });

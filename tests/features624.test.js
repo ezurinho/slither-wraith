@@ -150,8 +150,8 @@ function walk(rootEl, cls, out) {
 }
 
 test('6.24 source contract: week delta helpers, chip and animation exist', () => {
-  assert.match(source, /\/\/ @version\s+6.86.0/);
-  assert.match(source, /const VERSION = "6.86.0";/);
+  assert.match(source, /\/\/ @version\s+6.87.0/);
+  assert.match(source, /const VERSION = "6.87.0";/);
   assert.match(source, /function weekDelta\(daily, todayKey\) \{/);
   assert.match(source, /function weekDeltaLine\(delta\) \{/);
   assert.match(source, /function weekDeltaClass\(delta\) \{/);

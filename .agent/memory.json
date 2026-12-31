@@ -11,13 +11,13 @@
       "last": "2026-12-29T21:10:09.335Z"
     },
     "fix_readme_truth": {
-      "wins": 13,
+      "wins": 14,
       "losses": 0,
-      "tries": 13,
+      "tries": 14,
       "streak": 0,
       "blocks": 0,
       "recoveries": 0,
-      "last": "2026-12-31T05:27:28.657Z"
+      "last": "2026-12-31T05:52:05.025Z"
     },
     "write_check_report": {
       "wins": 1,
@@ -27,17 +27,26 @@
       "blocks": 0,
       "recoveries": 0,
       "last": "2026-12-30T17:51:10.899Z"
+    },
+    "fix_gitignore": {
+      "wins": 1,
+      "losses": 0,
+      "tries": 1,
+      "streak": 0,
+      "blocks": 0,
+      "recoveries": 0,
+      "last": "2026-12-31T05:52:05.690Z"
     }
   },
   "contexts": {
     "fix_readme_truth::README.md": {
-      "wins": 12,
+      "wins": 13,
       "losses": 0,
-      "tries": 12,
+      "tries": 13,
       "streak": 0,
       "blocks": 0,
       "recoveries": 0,
-      "last": "2026-12-31T05:27:28.657Z"
+      "last": "2026-12-31T05:52:05.025Z"
     },
     "repair_memory::memory": {
       "wins": 1,
@@ -56,6 +65,15 @@
       "blocks": 0,
       "recoveries": 0,
       "last": "2026-12-30T17:51:10.899Z"
+    },
+    "fix_gitignore::.gitignore": {
+      "wins": 1,
+      "losses": 0,
+      "tries": 1,
+      "streak": 0,
+      "blocks": 0,
+      "recoveries": 0,
+      "last": "2026-12-31T05:52:05.690Z"
     }
   },
   "blocked": [],
@@ -179,12 +197,28 @@
       "score": 0.6371210839670678,
       "ok": true,
       "detail": "README updated: version badge, current version"
+    },
+    {
+      "ts": "2026-12-31T05:52:05.025Z",
+      "kind": "fix_readme_truth",
+      "context": "README.md",
+      "score": 0.6390826224286063,
+      "ok": true,
+      "detail": "README updated: version badge, current version"
+    },
+    {
+      "ts": "2026-12-31T05:52:05.690Z",
+      "kind": "fix_gitignore",
+      "context": ".gitignore",
+      "score": 0.34375,
+      "ok": true,
+      "detail": ".gitignore updated: added .agent/memory.archive-*.json, .agent/check-report.md, *.log, *.tmp"
     }
   ],
   "last_observation": {
-    "ts": "2026-12-31T05:27:34.135Z",
-    "version": "6.86.0",
-    "checks_ok": 34,
+    "ts": "2026-12-31T05:52:06.108Z",
+    "version": "6.87.0",
+    "checks_ok": 35,
     "checks_failed": 0,
     "failing": [],
     "tests_total": 0,
@@ -192,9 +226,9 @@
     "tests_failed": 0,
     "errors": 0,
     "chosen": "",
-    "ms": 238,
+    "ms": 232,
     "tests_ms": 1,
-    "checks_ms": 237
+    "checks_ms": 231
   },
   "test_cache": {
     "fp": "7bd8941a15a876120305dfab6b3ee8447089f987ecaa388e065613f6fbc48707",
@@ -206,11 +240,11 @@
   },
   "ci_cache": {
     "repo": "ezurinho/slither-wraith",
-    "at": "2026-12-31T05:27:28.647Z",
+    "at": "2026-12-31T05:52:05.014Z",
     "last": {
       "status": "completed",
       "conclusion": "success",
-      "headSha": "bec91539a453336d3317864b6544a35d069a9f28",
+      "headSha": "b2d369cf7c6cfae31df4c7f03c2d414bafdd1387",
       "workflow": "Release"
     }
   }

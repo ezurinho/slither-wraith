@@ -3,8 +3,8 @@
 // built into the userscript (src/agent.js) and adds the Node checks and
 // actions: version lines, build freshness, script syntax, checksums, line
 // endings, secrets, source layout, CI pins, workflow timeouts, permissions,
-// safety and concurrency, changelog entry, README truth, agent docs, English
-// check, memory validity, unit tests and CI state.
+// safety and concurrency, the .gitignore patterns, changelog entry, README
+// truth, agent docs, English check, memory validity, unit tests and CI state.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json]
 //   node tools/agent-cli.mjs status [--json]
@@ -52,6 +52,7 @@ const WORKFLOW_CONCURRENCY_BLOCK = [
   '  group: check-${{ github.ref }}',
   '  cancel-in-progress: true',
 ];
+const GITIGNORE_REQUIRED = ['node_modules/', '.agent/memory.archive-*.json', '.agent/check-report.md', '*.log', '*.tmp'];
 
 // Words and characters that only show up when a Spanish leftover slips in.
 const SPANISH_CHARS = /[¿¡ñáéíóúü]/i;
@@ -65,7 +66,8 @@ const README_AGENT_SECTION = [
   '',
   '1. **Observe**: read the version lines, the build, the script syntax',
   '   (`script_syntax`), the userscript header (`userscript_meta`), `SHA256SUMS.txt`,',
-  '   line endings, trailing spaces (`whitespace`), secrets, the README',
+  '   line endings, trailing spaces (`whitespace`), the `.gitignore` patterns',
+  '   (`gitignore`), secrets, the README',
   '   source layout (`source_layout`), the relative doc links (`docs_links`), the',
   '   CI action pins (`ci_pins`), the package scripts (`package_scripts`), the',
   '   workflow timeouts (`workflow_timeouts`), top-level permissions',
@@ -102,9 +104,12 @@ const README_AGENT_SECTION = [
   '   can go first and the failing one is not blocked by a quick retry. The',
   '   caution fades with wall-clock age (3 day half-life), so an old one-off',
   '   failure does not keep a fresh try down forever. A scope on a win streak',
-  '   of 2 or more gets a small momentum bonus (`momentumBonus`, 2% per extra',
+  '   of 2 or more gets a small momentum bonus (`momentumBonus`, 1% per extra',
   '   win, up to 2 steps) that fades with age too, and the cycle report adds',
-  '   `chosen_momentum`.',
+  '   `chosen_momentum`. A scope whose block cooldown has ended gets a small',
+  '   retry bonus (`retryBonus`, 5%) so the agent tries it again; a fresh',
+  '   failure re-blocks it, a win clears it, and the cycle report adds',
+  '   `chosen_retry`.',
   '3. **Act**: run the best action that is not blocked. When the top action is',
   '   blocked, the agent explores the next allowed action and records that in the',
   '   cycle report. Actions only fix repo files (sync the version lines, rebuild',
@@ -112,7 +117,8 @@ const README_AGENT_SECTION = [
   '   the memory, prune old memory, fix the agent docs, fix the CI Node version,',
   '   fix line endings, fix trailing spaces with `fix_whitespace`, fix the',
   '   changelog top entry, fix the README source layout with `fix_source_layout`,',
-  '   fix a moved doc link with `fix_docs_links`, fix a tool path extension with',
+  '   fix the `.gitignore` patterns with `fix_gitignore`, fix a moved doc link',
+  '   with `fix_docs_links`, fix a tool path extension with',
   '   `fix_tool_paths`, fix workflow timeouts with',
   '   `fix_workflow_timeouts`, fix the check workflow concurrency with',
   '   `fix_workflow_concurrency`, fix the userscript',
@@ -136,8 +142,8 @@ const README_AGENT_SECTION = [
   '   time-aware',
   '   `time_rate` that fades old outcomes (3 day half-life). Every block and',
   '   recovery is counted per kind and context (`blocks` and `recoveries`),',
-  '   and status shows the `momentum` bonus, the block count and the recovery',
-  '   count too. Idle cycles still',
+  '   and status shows the `momentum` bonus, the retry bonus, the block count',
+  '   and the recovery count too. Idle cycles still',
   '   record the last observation in memory.',
   '',
   'The same core (`src/agent.js`) runs inside the userscript and shows one line',
@@ -194,7 +200,9 @@ const README_AGENT_SECTION = [
   'URLs on this repo\'s release files and `fix_meta_urls` repairs them; a missing',
   'header key writes a check report. The `whitespace` check keeps text files',
   'free of trailing spaces and makes sure each file ends with a newline, and',
-  '`fix_whitespace` cleans them. Report line example:',
+  '`fix_whitespace` cleans them. The `gitignore` check keeps `node_modules/`,',
+  '`.agent/memory.archive-*.json`, `.agent/check-report.md`, `*.log` and `*.tmp`',
+  'in `.gitignore`, and `fix_gitignore` adds only the missing lines. Report line example:',
   '`agent: fix README version and test count · hit rate 67% (4/6) · 1 blocked`.',
   '',
 ].join('\n');
@@ -234,17 +242,19 @@ const PANEL_AGENT_SECTION = [
   'check, the `research_notes` check, the `package_meta` check (with',
   '`fix_package_meta`), the `workflow_concurrency` check (with',
   '`fix_workflow_concurrency`),',
-  'the `userscript_meta` check (with `fix_meta_urls`) and the `whitespace` check',
-  '(with `fix_whitespace`). The UCB bonus is scaled by the action scope hit rate',
+  'the `userscript_meta` check (with `fix_meta_urls`), the `whitespace` check',
+  '(with `fix_whitespace`) and the `gitignore` check (with `fix_gitignore`).',
+  'The UCB bonus is scaled by the action scope hit rate',
   '(`exploreScaleFor`), falling back to the overall hit rate (`explore_scale`),',
-  'the cycle report adds `chosen_margin`, `chosen_explore_scale` and',
-  '`chosen_momentum`, a blocked entry keeps the failure detail, and',
+  'the cycle report adds `chosen_margin`, `chosen_explore_scale`,',
+  '`chosen_momentum` and `chosen_retry`, a blocked entry keeps the failure detail, and',
   'status splits observation time into `tests_ms` and',
   '`checks_ms`, shows `left_ms` for each blocked action, the `last_ok` and',
   '`last_fail` time and the `last_ok_detail` and `last_fail_detail` per kind and',
   'context. A scope on a win streak of 2 or more gets a small `momentumBonus`',
-  'that fades with age, and memory and status count every block and recovery as',
-  '`blocks` and `recoveries`. Report line example:',
+  'that fades with age, a scope whose block cooldown has ended gets a small',
+  '`retryBonus` so the agent tries it again, and memory and status count every',
+  'block and recovery as `blocks` and `recoveries`. Report line example:',
   '`agent: fix README version and test count · hit rate 67% (4/6) · 1 blocked`.',
   '',
 ].join('\n');
@@ -293,7 +303,9 @@ const SECURITY_AGENT_LINE = [
   '  `concurrency` block in `check.yml` that cancels stale runs on the same ref,',
   '  and only reports a `release.yml` that cancels a running release;',
   '  `fix_workflow_concurrency` only adds or rewrites that `check.yml` block. Its',
-  '  `userscript_meta` check keeps the header update and download URLs on',
+  '  `gitignore` check only reports missing `.gitignore` patterns, and',
+  '  `fix_gitignore` only adds the missing ignore lines; it never removes a line.',
+  '  Its `userscript_meta` check keeps the header update and download URLs on',
   '  this repo\'s release files and `fix_meta_urls` only rewrites those two',
   '  lines. Its `whitespace` check only trims trailing spaces and adds a missing',
   '  final newline with `fix_whitespace`. It caches a passing test run',
@@ -310,10 +322,11 @@ const SECURITY_AGENT_LINE = [
   '  last observation time into `tests_ms` and `checks_ms`, shows `left_ms`',
   '  for each blocked action, the `last_ok` and `last_fail` time and the',
   '  `last_ok_detail` and `last_fail_detail` per kind and context. The cycle',
-  '  report adds `chosen_margin`, `chosen_explore_scale` and `chosen_momentum`;',
-  '  a scope on a win streak of 2 or more gets a small `momentumBonus` that fades',
-  '  with age, and `blocks` and `recoveries` count every block and recovery per',
-  '  kind and context.',
+  '  report adds `chosen_margin`, `chosen_explore_scale`, `chosen_momentum` and',
+  '  `chosen_retry`; a scope on a win streak of 2 or more gets a small',
+  '  `momentumBonus` that fades with age, a scope whose block cooldown has ended',
+  '  gets a small `retryBonus` for one retry, and `blocks` and `recoveries`',
+  '  count every block and recovery per kind and context.',
   '',
 ].join('\n');
 
@@ -371,6 +384,9 @@ const README_AGENT_NOTES = [
   { token: 'chosen_momentum', label: 'README has no chosen_momentum note', text: '- The cycle report adds `chosen_momentum`, the momentum bonus of the chosen action.' },
   { token: 'blocks', label: 'README has no blocks note', text: '- Memory and status count `blocks` and `recoveries` per kind and context.' },
   { token: 'recoveries', label: 'README has no recoveries note', text: '- `recoveries` counts the wins that cleared a blocked action in that scope.' },
+  { token: 'gitignore', label: 'README has no gitignore check note', text: '- `gitignore` checks that `.gitignore` keeps `node_modules/`, `.agent/memory.archive-*.json`, `.agent/check-report.md`, `*.log` and `*.tmp`, and `fix_gitignore` adds only the missing lines.' },
+  { token: 'retryBonus', label: 'README has no retry bonus note', text: '- A scope whose block cooldown has ended gets a small retry bonus (`retryBonus`, 5%) so the agent tries it again; a fresh failure re-blocks it and a win clears it.' },
+  { token: 'chosen_retry', label: 'README has no chosen_retry note', text: '- The cycle report adds `chosen_retry`, the retry bonus of the chosen action.' },
 ];
 
 const PANEL_AGENT_NOTES = [
@@ -420,6 +436,9 @@ const PANEL_AGENT_NOTES = [
   { token: 'chosen_momentum', label: 'PANEL has no chosen_momentum note', text: '- The cycle report adds `chosen_momentum`.' },
   { token: 'blocks', label: 'PANEL has no blocks note', text: '- Memory and status count `blocks` and `recoveries` per kind and context.' },
   { token: 'recoveries', label: 'PANEL has no recoveries note', text: '- `recoveries` counts the wins that cleared a blocked action.' },
+  { token: 'gitignore', label: 'PANEL has no gitignore check note', text: '- The CLI checks `gitignore` (with `fix_gitignore`) so logs, temp files, check reports and memory archives stay out of git.' },
+  { token: 'retryBonus', label: 'PANEL has no retry bonus note', text: '- A scope whose block cooldown has ended gets a small `retryBonus` for one retry.' },
+  { token: 'chosen_retry', label: 'PANEL has no chosen_retry note', text: '- The cycle report adds `chosen_retry`.' },
 ];
 
 function readText(file) {
@@ -1074,6 +1093,46 @@ function fixWorkflowConcurrencyText(before) {
     ? head.concat(['', ...WORKFLOW_CONCURRENCY_BLOCK, ''], tail)
     : head.concat(['', ...WORKFLOW_CONCURRENCY_BLOCK]);
   return { text: out.join('\n'), changed: true };
+}
+
+// Keep dependencies, memory archives, check reports, logs and temp files out of git.
+function gitignoreNorm(line) {
+  return String(line || '').trim().replace(/\/+$/, '');
+}
+
+function gitignoreLines(text) {
+  return String(text || '').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+}
+
+function scanGitignore(rootDir, reader) {
+  const read = reader ? (file) => reader.lf(file) : readLf;
+  const file = path.join(rootDir, '.gitignore');
+  if (!exists(file)) {
+    return { ok: false, fixable: true, missing: GITIGNORE_REQUIRED.slice(), detail: '.gitignore is missing' };
+  }
+  let stat = null;
+  try { stat = fs.statSync(file); } catch (_) { stat = null; }
+  if (!stat || !stat.isFile()) {
+    return { ok: false, fixable: false, missing: [], detail: '.gitignore is not a file' };
+  }
+  const have = new Set(gitignoreLines(read(file)).map(gitignoreNorm));
+  const missing = GITIGNORE_REQUIRED.filter((p) => !have.has(gitignoreNorm(p)));
+  if (missing.length) {
+    return { ok: false, fixable: true, missing: missing, detail: 'missing .gitignore patterns: ' + missing.join(', ') };
+  }
+  return { ok: true, fixable: false, missing: [], detail: '.gitignore ignores node_modules, memory archives, check reports, logs and temp files' };
+}
+
+function fixGitignoreText(before, missing) {
+  const text = String(before || '');
+  const have = new Set(gitignoreLines(text).map(gitignoreNorm));
+  const add = (Array.isArray(missing) ? missing : []).filter((p) => !have.has(gitignoreNorm(p)));
+  if (!add.length) return { text: text, changed: false };
+  if (!text) {
+    return { text: '# Keep dependencies, local memory archives, check reports, logs and temp files out of git.\n' + add.join('\n') + '\n', changed: true };
+  }
+  const base = text.endsWith('\n') ? text : text + '\n';
+  return { text: base + add.join('\n') + '\n', changed: true };
 }
 
 // Relative links in the docs must point to files that exist in the repo.
@@ -1910,6 +1969,7 @@ export function createNodeAgent(rootDir, options) {
     const userscriptMeta = scanUserscriptMeta(root, reader);
     const wfSafety = scanWorkflowSafety(root, reader);
     const wfConcurrency = scanWorkflowConcurrency(root, reader);
+    const gitignore = scanGitignore(root, reader);
     const whitespace = scanWhitespace(root, reader, textFiles);
     const whitespaceOk = whitespace.hits.length === 0;
     const docsLinks = scanDocLinks(root, reader);
@@ -1988,6 +2048,10 @@ export function createNodeAgent(rootDir, options) {
     if (!security.includes('chosen_momentum')) agentDocsBad.push('SECURITY has no chosen_momentum note');
     if (!security.includes('blocks')) agentDocsBad.push('SECURITY has no blocks note');
     if (!security.includes('recoveries')) agentDocsBad.push('SECURITY has no recoveries note');
+    if (!security.includes('gitignore')) agentDocsBad.push('SECURITY has no gitignore check note');
+    if (!security.includes('fix_gitignore')) agentDocsBad.push('SECURITY has no gitignore fix note');
+    if (!security.includes('retryBonus')) agentDocsBad.push('SECURITY has no retry bonus note');
+    if (!security.includes('chosen_retry')) agentDocsBad.push('SECURITY has no chosen_retry note');
     const agentDocsOk = agentDocsBad.length === 0;
 
     const releaseBad = [];
@@ -2038,6 +2102,7 @@ export function createNodeAgent(rootDir, options) {
       { name: 'checksums', ok: sumsOk, detail: sumsDetail },
       { name: 'line_endings', ok: lineEndingsOk, detail: lineEndingsOk ? 'all ' + lineEndings.files + ' text files use LF' : lineEndings.hits.join('; ') },
       { name: 'whitespace', ok: whitespaceOk, detail: whitespaceOk ? 'all ' + whitespace.files + ' text files are clean' : whitespace.hits.join('; ') },
+      { name: 'gitignore', ok: gitignore.ok, detail: gitignore.detail, missing: gitignore.missing, fixable: gitignore.fixable },
       { name: 'secrets', ok: secretsOk, detail: secretsOk ? 'no secret-like tokens in ' + secrets.files + ' files' : secrets.hits.join('; ') },
       { name: 'source_layout', ok: sourceLayout.ok, detail: sourceLayout.detail },
       { name: 'docs_links', ok: docsLinks.ok, detail: docsLinks.detail, broken: docsLinks.broken },
@@ -2246,6 +2311,16 @@ export function createNodeAgent(rootDir, options) {
         const c = check(obs, 'workflow_concurrency');
         if (!c || c.ok) return null;
         return { kind: 'write_check_report', context: 'workflow_concurrency', title: 'write a check report for the workflow concurrency', reason: 'a workflow has a concurrency problem', base: 0.5, expected: '.agent/check-report.md lists the workflow concurrency problems' };
+      },
+      (obs) => {
+        const c = check(obs, 'gitignore');
+        if (!c || c.ok || !c.fixable) return null;
+        return { kind: 'fix_gitignore', context: '.gitignore', title: 'fix the .gitignore patterns', reason: 'the .gitignore file misses some ignore patterns', base: 0.55, expected: '.gitignore ignores node_modules, memory archives, logs and temp files' };
+      },
+      (obs) => {
+        const c = check(obs, 'gitignore');
+        if (!c || c.ok || c.fixable) return null;
+        return { kind: 'write_check_report', context: 'gitignore', title: 'write a check report for the .gitignore check', reason: 'the .gitignore file has a problem', base: 0.5, expected: '.agent/check-report.md lists the .gitignore problem' };
       },
       (obs) => {
         const c = check(obs, 'release_docs');
@@ -2539,6 +2614,17 @@ export function createNodeAgent(rootDir, options) {
         fs.writeFileSync(checkPath, res.text);
         return { ok: true, changed: true, detail: 'check.yml now cancels stale runs on the same ref' };
       },
+      fix_gitignore: () => {
+        const file = path.join(root, '.gitignore');
+        const scan = scanGitignore(root, null);
+        if (!scan.fixable) return { ok: false, changed: false, detail: scan.detail };
+        const before = exists(file) ? readLf(file) : '';
+        const res = fixGitignoreText(before, scan.missing);
+        if (!res.changed) return { ok: true, changed: false, detail: '.gitignore already has the ignore patterns' };
+        fs.writeFileSync(file, res.text);
+        if (!before) return { ok: true, changed: true, detail: '.gitignore created with the ignore patterns' };
+        return { ok: true, changed: true, detail: '.gitignore updated: added ' + scan.missing.join(', ') };
+      },
       fix_package_scripts: () => {
         const pkgPath = path.join(root, 'package.json');
         if (!exists(pkgPath)) return { ok: false, changed: false, detail: 'package.json is missing' };
@@ -2712,7 +2798,11 @@ export function createNodeAgent(rootDir, options) {
             !text.includes('momentumBonus') ||
             !text.includes('chosen_momentum') ||
             !text.includes('blocks') ||
-            !text.includes('recoveries')
+            !text.includes('recoveries') ||
+            !text.includes('gitignore') ||
+            !text.includes('fix_gitignore') ||
+            !text.includes('retryBonus') ||
+            !text.includes('chosen_retry')
           ) {
             fs.writeFileSync(securityPath, text.replace(/\s*$/, '\n\n') + SECURITY_AGENT_LINE);
             notes.push('SECURITY agent note');
@@ -2799,6 +2889,7 @@ function printStatus(summary) {
         + (s.last_fail ? ', last fail ' + shortStamp(s.last_fail) + (s.last_fail_detail ? ' (' + s.last_fail_detail + ')' : '') : '')
         + (s.explore_scale != null ? ', explore ' + Math.round(s.explore_scale * 100) + '%' : '')
         + (s.momentum ? ', momentum +' + Math.round(s.momentum * 100) + '%' : '')
+        + (s.retry ? ', retry +' + Math.round(s.retry * 100) + '%' : '')
         + (s.blocks ? ', blocks ' + s.blocks : '')
         + (s.recoveries ? ', recoveries ' + s.recoveries : ''));
       const ctxNames = Object.keys(s.contexts || {});
@@ -2815,6 +2906,7 @@ function printStatus(summary) {
           + (c.last_fail ? ', last fail ' + shortStamp(c.last_fail) + (c.last_fail_detail ? ' (' + c.last_fail_detail + ')' : '') : '')
           + (c.explore_scale != null ? ', explore ' + Math.round(c.explore_scale * 100) + '%' : '')
           + (c.momentum ? ', momentum +' + Math.round(c.momentum * 100) + '%' : '')
+          + (c.retry ? ', retry +' + Math.round(c.retry * 100) + '%' : '')
           + (c.blocks ? ', blocks ' + c.blocks : '')
           + (c.recoveries ? ', recoveries ' + c.recoveries : ''));
       }

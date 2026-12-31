@@ -3,7 +3,7 @@
 // Round 6.82: the repo agent keeps improving. These tests prove the adaptive
 // exploration scale, last_ok and last_fail in status, the new checks
 // (tool_paths, release_workflow), the new action (fix_docs_links), the clean
-// fixture cycle with 34 checks, the real repo copy cycle and the browser
+// fixture cycle with 35 checks, the real repo copy cycle and the browser
 // adapter. Every test is offline: no live game, no network, no gh call.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -101,7 +101,7 @@ function copyDir(from, to) {
 
 function makeFixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slither-agent682-'));
-  for (const name of ['package.json', 'README.md', 'CHANGELOG.md', 'SECURITY.md', 'slither-wraith.user.js', 'slither-wraith.meta.js', 'SHA256SUMS.txt']) {
+  for (const name of ['package.json', 'README.md', 'CHANGELOG.md', 'SECURITY.md', '.gitignore', 'slither-wraith.user.js', 'slither-wraith.meta.js', 'SHA256SUMS.txt']) {
     fs.copyFileSync(path.join(root, name), path.join(dir, name));
   }
   copyDir(path.join(root, 'src'), path.join(dir, 'src'));
@@ -242,7 +242,7 @@ test('cli: docs_links and fix_docs_links repair a moved doc file', () => {
     const movedDir = path.join(dir, 'docs', 'renders', 'screens');
     fs.mkdirSync(movedDir, { recursive: true });
     fs.renameSync(oldRender, path.join(movedDir, 'page-1920x1080-carbon.png'));
-    const researchPath = path.join(dir, 'docs', 'research', 'round-6.86.0.md');
+    const researchPath = path.join(dir, 'docs', 'research', 'round-6.87.0.md');
     const research = fs.readFileSync(researchPath, 'utf8');
     fs.writeFileSync(researchPath, research + '\nSee [the panel map](PANEL.md) for the panel line.\n');
 
@@ -250,7 +250,7 @@ test('cli: docs_links and fix_docs_links repair a moved doc file', () => {
     const c1 = r1.observation.checks.find((c) => c.name === 'docs_links');
     assert.equal(c1.ok, false);
     assert.ok(c1.detail.includes('README.md:7: docs/renders/page-1920x1080-carbon.png is missing'), c1.detail);
-    assert.ok(c1.detail.includes('docs/research/round-6.86.0.md:'), c1.detail);
+    assert.ok(c1.detail.includes('docs/research/round-6.87.0.md:'), c1.detail);
     assert.equal(c1.broken.length, 2);
     assert.equal(c1.broken[0].next, 'docs/renders/screens/page-1920x1080-carbon.png');
     assert.equal(c1.broken[1].next, '../PANEL.md');
@@ -294,17 +294,17 @@ test('cli: docs_links reports a broken link with no matching file', () => {
   }
 });
 
-test('cli: a clean fixture passes all 34 checks, caches tests and shows explore and last times', () => {
+test('cli: a clean fixture passes all 35 checks, caches tests and shows explore and last times', () => {
   const dir = makeFixture();
   try {
     seedMemory(dir);
     fixtureReadmeCount(dir, 2);
     const r1 = runJson(dir, ['run']);
     assert.equal(r1.chosen, null, 'the clean fixture has nothing to do');
-    assert.equal(r1.observation.checks.length, 34);
+    assert.equal(r1.observation.checks.length, 35);
     for (const c of r1.observation.checks) assert.equal(c.ok, true, c.name + ' is ok: ' + c.detail);
     const checks = Object.fromEntries(r1.observation.checks.map((c) => [c.name, c]));
-    for (const name of ['tool_paths', 'release_workflow', 'changelog_format', 'check_workflow', 'docs_research', 'package_meta', 'research_notes', 'workflow_concurrency']) {
+    for (const name of ['tool_paths', 'release_workflow', 'changelog_format', 'check_workflow', 'docs_research', 'package_meta', 'research_notes', 'workflow_concurrency', 'gitignore']) {
       assert.ok(checks[name], 'observation has the ' + name + ' check');
     }
     assert.equal(r1.observation.tests.cached, false);
@@ -345,7 +345,7 @@ test('cli: a real repo copy fixes a stale README badge and then finds nothing to
 
     const r1 = runJson(dir, ['run', '--no-tests']);
     const c1 = Object.fromEntries(r1.observation.checks.map((c) => [c.name, c]));
-    assert.equal(r1.observation.checks.length, 34);
+    assert.equal(r1.observation.checks.length, 35);
     assert.equal(c1.tool_paths.ok, true, c1.tool_paths.detail);
     assert.equal(c1.release_workflow.ok, true, c1.release_workflow.detail);
     assert.equal(c1.docs_links.ok, true, c1.docs_links.detail);
@@ -437,11 +437,11 @@ test('browser adapter: shared core saves explore_scale and last times', () => {
 
 /* ---------------- build and docs tests ---------------- */
 
-test('the userscript carries 6.86.0 and the new agent tokens', () => {
-  assert.equal(VERSION, '6.86.0');
-  assert.ok(source.includes('// @version      6.86.0'));
-  assert.ok(source.includes('const VERSION = "6.86.0";'));
-  assert.ok(meta.includes('// @version      6.86.0'));
+test('the userscript carries 6.87.0 and the new agent tokens', () => {
+  assert.equal(VERSION, '6.87.0');
+  assert.ok(source.includes('// @version      6.87.0'));
+  assert.ok(source.includes('const VERSION = "6.87.0";'));
+  assert.ok(meta.includes('// @version      6.87.0'));
   const assembled = build.assemble();
   const agentAt = assembled.indexOf('var SlitherWraithAgentCore = (function () {');
   const bootAt = assembled.indexOf('/* ---------------- boot ---------------- */');
@@ -456,13 +456,13 @@ test('the userscript carries 6.86.0 and the new agent tokens', () => {
   assert.ok(!/gradient\(/.test(source), 'the agent line adds no gradients');
 });
 
-test('the docs describe the 6.86.0 agent checks, learning and real run', () => {
+test('the docs describe the 6.87.0 agent checks, learning and real run', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.86.0.md'), 'utf8');
-  assert.ok(readme.includes('6.86.0'), 'README names 6.86.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.87.0.md'), 'utf8');
+  assert.ok(readme.includes('6.87.0'), 'README names 6.87.0');
   assert.ok(readme.includes('## Repo agent'), 'README has the Repo agent section');
   for (const term of ['tool_paths', 'release_workflow', 'fix_docs_links', 'explore_scale', 'last_ok', 'last_fail', 'adaptive exploration', 'recent hit rate']) {
     assert.ok(readme.includes(term), 'README explains ' + term);
@@ -485,8 +485,8 @@ test('the docs describe the 6.86.0 agent checks, learning and real run', () => {
     assert.ok(changelog.includes(term), 'CHANGELOG names ' + term);
   }
   assert.ok(panel.includes(realLine), 'PANEL shows the 6.82 real run line');
-  assert.ok(changelog.includes('## 6.86.0'), 'CHANGELOG has the 6.86.0 entry');
-  assert.ok(research.includes('6.86.0'), 'round 6.86.0 research note exists');
+  assert.ok(changelog.includes('## 6.87.0'), 'CHANGELOG has the 6.87.0 entry');
+  assert.ok(research.includes('6.87.0'), 'round 6.87.0 research note exists');
   for (const term of ['tool_paths', 'release_workflow', 'fix_docs_links', 'explore_scale', 'last_ok', 'last_fail', 'adaptive exploration', 'recent hit rate', 'scope', line7, line9, clean9, line10, clean10, realLine, cleanLine]) {
     assert.ok(research.includes(term), 'the research note covers ' + term);
   }

@@ -6,9 +6,9 @@ canvas, predicts where bodies will be and steers with human-shaped input.
 
 ![panel](docs/renders/page-1920x1080-carbon.png)
 
-[![Download the latest release](https://img.shields.io/badge/Download-v6.86.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
+[![Download the latest release](https://img.shields.io/badge/Download-v6.87.0-2ea44f?style=for-the-badge&logo=github)](https://github.com/ezurinho/slither-wraith/releases/latest)
 
-Current version: **6.86.0** (see [CHANGELOG.md](CHANGELOG.md)).
+Current version: **6.87.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Install
 
@@ -605,6 +605,7 @@ every config key.
 - **6.44.0 UI pass**: advanced mode gets four tabs (`play`, `stats`, `tune`, `config`) under a sticky tab bar. The header dot has a `live` / `menu` / `off` / `halted` tag and pulses while running. Diagnostics pills have a small dot. Text is 10-13.5 px with tabular numbers. Every skin's `--dim` colour passes 4.5:1 contrast. The light start button uses white text. The theme picker shows a colour dot per skin. Close and chip are labelled buttons. Range input styles only touch the panel. The closed-panel chip no longer cuts off `wraith`.
 - **6.46.0 background play, net guard and pace**: hidden tabs keep playing through a worker-driven game loop pump; a quiet game socket arms the net guard; the session card shows the live pace against the best saved run.
 - **6.61.0 real Play button, joining state, champion message and win record**: auto join and auto restart now use the game's own `play_btn` button object and wait while `want_play` or `connecting` is true, so a disabled Play button is never clicked and a slow join does not count extra loops. The header tag and diagnostics row say `joining` / `game joining` while the next race loads. The menu guard also covers the code entry box (`entering_code`, `menu open · code`) and the skin builder (`building_skin`). New `champion message` row (`championMsg`, 140 chars) fills the game Save Message box (`#victory` / `window.victory`) on a win, and `sl.champ` keeps `champion wins N · best X` on the lifetime card. Sound cues add a rising `champion` cue. The `reset defaults` and `reset panel` buttons now share one row so both fit on screen. `setBoost` writes `slither.wmd` directly when the page has no `setAcceleration`. Tests: `tests/features661.test.js` (12 checks) and browser e2e block 10ae; 437 unit tests. Research note `docs/research/round-6.61.0.md` lists the sources.
+- **6.87.0 repo agent: retry bonus for ready blocks and gitignore check**: a scope whose block cooldown has ended gets a small retry bonus (`retryBonus`, 5%) so the agent tries it again; a fresh failure re-blocks it, a win clears the entry, `ucbScore` adds the bonus, `pickAllowed` reports it as `retry`, `summarize` adds `retry` to every kind and context, the CLI `status` prints `retry +5%`, and the cycle report adds `chosen_retry` on normal and dry runs. New check `gitignore`: `.gitignore` must keep `node_modules/`, `.agent/memory.archive-*.json`, `.agent/check-report.md`, `*.log` and `*.tmp`; new action `fix_gitignore` adds only the missing lines (or creates the file), and a non-file `.gitignore` writes a check report. The repo now has 35 checks. Tests: `tests/features687.test.js` (14 checks); 742 unit tests. Real run: `agent: fix README version and test count · hit rate 100% (16/16) · 0 blocked`, then `agent: fix the .gitignore patterns · hit rate 100% (17/17) · 0 blocked`, then `agent: nothing to do · hit rate 100% (17/17) · 0 blocked`. See the `Repo agent` section and `docs/research/round-6.87.0.md`.
 - **6.86.0 repo agent: momentum bonus, block and recovery counts and workflow concurrency check**: a scope on a win streak of 2 or more gets a small momentum bonus (`momentumBonus`, 1% per extra win, up to 2 steps) that fades with age (3 day half-life), and the cycle report adds `chosen_momentum`. Memory now counts every block and recovery per kind and context (`blocks`, `recoveries`), and `status` prints the `momentum` bonus, the block count and the recovery count next to the existing rates and streaks. New check `workflow_concurrency`: `check.yml` must keep a top-level `concurrency` block with a `group` that uses `github.ref` and `cancel-in-progress: true`, and `release.yml` must never cancel a running release. New action `fix_workflow_concurrency` adds or repairs the `check.yml` concurrency block; a release workflow problem writes a check report. The repo now has 34 checks. Tests: `tests/features686.test.js` (14 checks); 728 unit tests. Real run: `agent: fix README version and test count · hit rate 100% (15/15) · 0 blocked`, then `agent: nothing to do · hit rate 100% (15/15) · 0 blocked`. See the `Repo agent` section and `docs/research/round-6.86.0.md`.
 - **6.85.0 repo agent: last outcome details, package metadata fix and research notes index**: memory now keeps the newest ok and failed result `detail` per kind and context (`last_ok_detail`, `last_fail_detail` in `summarize`), and the CLI `status` prints it after the `last_ok` and `last_fail` time. New check `package_meta` reports a stale package.json name, license, author, repository, engines or private field, and the new action `fix_package_meta` repairs only those fields with the 2 space JSON style; an unreadable package.json writes a check report. New report-only check `research_notes` checks that every `docs/research/round-<version>.md` note names its version and every CHANGELOG version from 6.75.0 on has its note. The repo now has 33 checks. Tests: `tests/features685.test.js` (14 checks); 714 unit tests. Real run: `agent: fix README version and test count · hit rate 100% (14/14) · 0 blocked`, then `agent: nothing to do · hit rate 100% (14/14) · 0 blocked`. See the `Repo agent` section and `docs/research/round-6.85.0.md`.
 - **6.84.0 repo agent: blocked failure detail, decision margin and research notes check**: a blocked entry now keeps the failure `detail` (up to 160 chars) in memory, `summarize` adds it to the blocked list and `status` prints it next to `left_ms` and `until`. The cycle report adds `chosen_margin` (the UCB score gap to the runner-up) and `chosen_explore_scale` (the explore scale of the chosen action) on normal and dry runs. New report-only check: `docs_research` requires a `docs/research/round-<version>.md` note for the newest 3 CHANGELOG versions; a missing note writes a check report. The repo now has 31 checks. Tests: `tests/features684.test.js` (14 checks); 700 unit tests. Real run: `agent: fix README version and test count · hit rate 100% (13/13) · 0 blocked`, then `agent: nothing to do · hit rate 100% (13/13) · 0 blocked`. See the `Repo agent` section and `docs/research/round-6.84.0.md`.
@@ -745,7 +746,7 @@ Node.js 22 or newer is required (`engines` in `package.json`).
 
 ```sh
 npm run build   # joins src/ into the userscript, then writes meta and SHA256SUMS.txt
-npm run check   # syntax, version sync and 728 unit tests
+npm run check   # syntax, version sync and 742 unit tests
 npm run test:e2e  # headless Chromium replica; --shots refreshes docs/renders
 npm run test:domains  # real slither.io and slither.com/io snapshots in headless Chrome
 ```
@@ -767,7 +768,8 @@ It runs the same loop as the other ezurinho repos:
 
 1. **Observe**: read the version lines, the build, the script syntax
    (`script_syntax`), the userscript header (`userscript_meta`), `SHA256SUMS.txt`,
-   line endings (`line_endings`), trailing spaces (`whitespace`), secrets
+   line endings (`line_endings`), trailing spaces (`whitespace`), the
+   `.gitignore` patterns (`gitignore`), secrets
    (`secrets`), the README source layout (`source_layout`), the relative doc
    links (`docs_links`), the CI action pins (`ci_pins`), the package scripts
    (`package_scripts`), the workflow timeouts (`workflow_timeouts`), top-level
@@ -812,9 +814,11 @@ It runs the same loop as the other ezurinho repos:
    suite is reported first even when the README action has a high learned
    rate. The caution fades with wall-clock age (3 day half-life), so an old
    one-off failure does not keep a fresh try down forever. A scope on a win
-   streak of 2 or more gets a small momentum bonus (`momentumBonus`, 2% per
+   streak of 2 or more gets a small momentum bonus (`momentumBonus`, 1% per
    extra win, up to 2 steps) that fades with age too, and the cycle report adds
-   `chosen_momentum`.
+   `chosen_momentum`. A scope whose block cooldown has ended gets a small retry
+   bonus (`retryBonus`, 5%) so the agent tries it again; a fresh failure
+   re-blocks it, a win clears it, and the cycle report adds `chosen_retry`.
 3. **Act**: run the best action that is not blocked. When the top action is
    blocked, the agent explores the next allowed action and records that in the
    cycle report (`explore_reason` is `blocked` or `ucb`, and `chosen_caution`
@@ -822,7 +826,8 @@ It runs the same loop as the other ezurinho repos:
    lines, rebuild the bundle, refresh checksums, fix line endings with
    `fix_line_endings`, fix trailing spaces with `fix_whitespace`, fix the
    changelog top entry with `fix_changelog_entry`, fix the README source layout
-   with `fix_source_layout`, fix a moved doc link with `fix_docs_links`, fix a
+   with `fix_source_layout`, fix the `.gitignore` patterns with `fix_gitignore`,
+   fix a moved doc link with `fix_docs_links`, fix a
    tool path extension with `fix_tool_paths`, fix
    workflow timeouts with `fix_workflow_timeouts`, fix the check workflow
    concurrency with `fix_workflow_concurrency`,
@@ -851,7 +856,7 @@ It runs the same loop as the other ezurinho repos:
    `explore_scale` overall and per scope (the CLI prints `explore NN%` on the
    kind and context lines). Every block and recovery is counted per kind and
    context (`blocks` and `recoveries`), and status shows the `momentum` bonus,
-   the block count and the recovery count too.
+   the retry bonus, the block count and the recovery count too.
    `memory_health` flags expired blocks, a
    long history, an old CI cache or a failed test cache, and `prune_memory`
    cleans them. Idle cycles still record the last observation in memory.
@@ -876,7 +881,10 @@ then `agent: nothing to do · hit rate 100% (13/13) · 0 blocked`,
 then `agent: fix README version and test count · hit rate 100% (14/14) · 0 blocked`,
 then `agent: nothing to do · hit rate 100% (14/14) · 0 blocked`,
 then `agent: fix README version and test count · hit rate 100% (15/15) · 0 blocked`,
-then `agent: nothing to do · hit rate 100% (15/15) · 0 blocked`.
+then `agent: nothing to do · hit rate 100% (15/15) · 0 blocked`,
+then `agent: fix README version and test count · hit rate 100% (16/16) · 0 blocked`,
+then `agent: fix the .gitignore patterns · hit rate 100% (17/17) · 0 blocked`,
+then `agent: nothing to do · hit rate 100% (17/17) · 0 blocked`.
 
 ```sh
 node tools/agent-cli.mjs run             # one cycle: observe, decide, act, learn
@@ -904,7 +912,10 @@ or repairs the `check.yml` block. The `userscript_meta` check
 keeps the header update and download URLs on this repo's release files and
 `fix_meta_urls` repairs them; a missing header key writes a check report. The
 `whitespace` check keeps text files free of trailing spaces and makes sure
-each file ends with a newline, and `fix_whitespace` cleans them.
+each file ends with a newline, and `fix_whitespace` cleans them. The
+`gitignore` check keeps `node_modules/`, `.agent/memory.archive-*.json`,
+`.agent/check-report.md`, `*.log` and `*.tmp` in `.gitignore`, and
+`fix_gitignore` adds only the missing lines.
 The `docs_links` check keeps every relative link in README, CHANGELOG,
 SECURITY, PANEL and the research notes on an existing file: `fix_docs_links`
 rewrites a broken link when exactly one file in the repo has that file name,
@@ -970,5 +981,5 @@ loaded one by one. The build joins the numbered files in name order and puts
 | `250-loop.js` | frame loop, safe tick, finish run, shot on death, random skin per run |
 | `260-keys.js` | rebindable keys, zoom, screenshot, wheel zoom, key repeat guard |
 | `270-update.js` | update check, verified download, stage, rollback |
-| `agent.js` | repo agent pure core, memory learning (context, recency and time-aware rates, UCB exploration, momentum bonus, block and recovery counts, cooldown backoff, confidence, CI cache), browser adapter (joined before boot) |
+| `agent.js` | repo agent pure core, memory learning (context, recency and time-aware rates, UCB exploration, momentum and retry bonuses, block and recovery counts, cooldown backoff, confidence, CI cache), browser adapter (joined before boot) |
 | `280-boot.js` | boot, agent cycle, debug hook, error chip, IIFE close |
