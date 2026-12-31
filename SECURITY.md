@@ -304,7 +304,9 @@ Do not open a public issue for a vulnerability.
   checksum check or one of the release assets. Its `check_workflow` check only
   reports a `check.yml` that lost a trigger, the build, the tests, the build
   diff check, e2e or domains. Its `changelog_format` check only reports
-  malformed, dated wrong, duplicated or out-of-order CHANGELOG headings. It
+  malformed, dated wrong, duplicated or out-of-order CHANGELOG headings. Its
+  `docs_research` check only reports a recent CHANGELOG version without its
+  research note, and only writes a check report. It
   caches a passing test
   run
   (`test_cache`) and the last CI run (`ci_cache`) in memory to skip slow work.
@@ -312,14 +314,16 @@ Do not open a public issue for a vulnerability.
   failures) before it can be tried again, decisions add a UCB exploration
   bonus from the time-decayed tries scaled by the action scope hit rate
   (`exploreScaleFor`) with a fallback to the overall hit rate
-  (`explore_scale`), and a one-strike action loses a small
+  (`explore_scale`), a blocked entry keeps the failure detail, and a
+  one-strike action loses a small
   part of its score (`cautionPenalty`) that fades with age. The status adds a
   time-aware `time_rate`, a Wilson 95% lower bound (`low_bound`), the
   `win_streak`, the `last_ok` and `last_fail` time, the `explore_scale` overall
   and per scope and
   the recent hit rate with `hit_trend`, splits the last
-  observation time into `tests_ms` and `checks_ms` and shows `left_ms` for
-  each blocked action.
+  observation time into `tests_ms` and `checks_ms` and shows `left_ms` and the
+  failure `detail` for each blocked action. The cycle report adds
+  `chosen_margin` and `chosen_explore_scale`.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six

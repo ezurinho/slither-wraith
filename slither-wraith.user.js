@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.83.0
+// @version      6.84.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.83.0";
+  const VERSION = "6.84.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -11053,6 +11053,7 @@
     const TIME_HALF_LIFE_MS = 3 * 24 * 60 * 60 * 1000;
     const CAUTION_PENALTY = 0.15;
     const WILSON_Z = 1.96;
+    const BLOCK_DETAIL_MAX = 160;
     const HISTORY_WARN = 150;
     const HISTORY_TRIM_TO = 100;
     const CACHE_STALE_MS = 24 * 60 * 60 * 1000;
@@ -11228,6 +11229,7 @@
             failures: Math.max(BLOCK_AFTER, count(b.failures) || BLOCK_AFTER),
             since: typeof b.since === "string" ? b.since : "",
             until: typeof b.until === "string" ? b.until : "",
+            detail: typeof b.detail === "string" ? b.detail.slice(0, BLOCK_DETAIL_MAX) : "",
           });
         });
       }
@@ -11379,6 +11381,9 @@
         if (typeof b.since !== "string") return { ok: false, detail: "blocked entry " + i + " has no since time" };
         if (b.until !== undefined && typeof b.until !== "string") {
           return { ok: false, detail: "blocked entry " + i + " has a bad until time" };
+        }
+        if (b.detail !== undefined && typeof b.detail !== "string") {
+          return { ok: false, detail: "blocked entry " + i + " has a bad detail" };
         }
       }
       for (let i = 0; i < raw.history.length; i += 1) {
@@ -11862,12 +11867,14 @@
         const failures = atIndex >= 0 ? Math.max(mem.blocked[atIndex].failures + 1, streak) : streak;
         const atMs = parseTime(at);
         const until = Number.isFinite(atMs) ? new Date(atMs + cooldownFor(failures, cooldownMs)).toISOString() : "";
+        const reason = detail.slice(0, BLOCK_DETAIL_MAX);
         if (atIndex >= 0) {
           mem.blocked[atIndex].failures = failures;
           mem.blocked[atIndex].since = at;
           mem.blocked[atIndex].until = until;
+          mem.blocked[atIndex].detail = reason;
         } else if (streak >= BLOCK_AFTER) {
-          mem.blocked.push({ kind: kind, context: context, failures: failures, since: at, until: until });
+          mem.blocked.push({ kind: kind, context: context, failures: failures, since: at, until: until, detail: reason });
         }
       }
       return mem;
@@ -12090,6 +12097,7 @@
         per_kind: perKind,
         blocked: mem.blocked.map(function (b) {
           const entry = { kind: b.kind, context: b.context, failures: b.failures, since: b.since, until: b.until || "" };
+          if (b.detail) entry.detail = b.detail;
           if (nowIsoValue) {
             const untilMs = blockUntilOf(b, COOLDOWN_MS);
             const nowMs = parseTime(nowIsoValue);
@@ -12257,6 +12265,17 @@
         const topBlocked = !!(top && skippedBlocked.indexOf(top.id) >= 0);
         const explored = !!(chosen && top && top.id !== chosen.id);
         const exploreReason = explored ? (topBlocked ? "blocked" : "ucb") : "";
+        let runnerUp = 0;
+        if (chosen) {
+          for (let i = 0; i < allowed.length; i += 1) {
+            const c = allowed[i];
+            if (!c || c.id === chosen.id) continue;
+            const s = ucbScore(c, before, at);
+            if (s > runnerUp) runnerUp = s;
+          }
+        }
+        const margin = picked ? Math.max(0, picked.score - runnerUp) : 0;
+        const chosenExplore = chosen ? exploreScaleFor(chosen.kind, chosen.context, before) : 0;
         const dry = opts.dryRun === true || opts["dry-run"] === true;
         if (dry) {
           return {
@@ -12270,6 +12289,8 @@
             explore_reason: exploreReason,
             chosen_ucb: picked ? picked.score : 0,
             chosen_caution: chosen ? cautionPenalty(chosen, before, at) : 0,
+            chosen_margin: margin,
+            chosen_explore_scale: chosenExplore,
             skipped_blocked: skippedBlocked,
             observe_ms: observeMs,
             memory: summarize(before, false, at),
@@ -12294,6 +12315,8 @@
           explore_reason: exploreReason,
           chosen_ucb: picked ? picked.score : 0,
           chosen_caution: chosen ? cautionPenalty(chosen, before, at) : 0,
+          chosen_margin: margin,
+          chosen_explore_scale: chosenExplore,
           skipped_blocked: skippedBlocked,
           observe_ms: observeMs,
           memory: summarize(after, false, at),
@@ -12330,6 +12353,7 @@
       TIME_HALF_LIFE_MS: TIME_HALF_LIFE_MS,
       CAUTION_PENALTY: CAUTION_PENALTY,
       WILSON_Z: WILSON_Z,
+      BLOCK_DETAIL_MAX: BLOCK_DETAIL_MAX,
       HISTORY_WARN: HISTORY_WARN,
       HISTORY_TRIM_TO: HISTORY_TRIM_TO,
       CACHE_STALE_MS: CACHE_STALE_MS,

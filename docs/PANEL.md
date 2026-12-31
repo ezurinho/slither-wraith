@@ -473,8 +473,9 @@ stops pulling the action down. `status` also shows a recent rate, a time-aware
 score and low bound, the recent
 hit rate over the newest outcomes, the `hit_trend`, the `explore_scale` overall
 and per scope (the CLI prints `explore NN%` on the kind and context lines), the last observation time
-split into `tests_ms` and `checks_ms` and the `left_ms` left on every blocked
-action. The Node CLI
+split into `tests_ms` and `checks_ms`, the `left_ms` left on every blocked
+action and the failure `detail` kept on a blocked entry. The cycle report adds
+`chosen_margin` and `chosen_explore_scale`. The Node CLI
 is `tools/agent-cli.mjs`; it adds the `line_endings`, `secrets`,
 `source_layout` (with `fix_source_layout`), `docs_links` (with
 `fix_docs_links` for a link whose file name matches exactly one file in the
@@ -483,7 +484,7 @@ repo), `ci_pins`, `script_syntax`,
 `workflow_safety`, `package_scripts` (with `fix_package_scripts`), `test_focus`,
 `tool_paths` (with `fix_tool_paths` for a tool path whose file exists with the
 other extension), `release_workflow`, `check_workflow`, `changelog_format`,
-`userscript_meta` (with `fix_meta_urls`), `whitespace` (with
+`docs_research`, `userscript_meta` (with `fix_meta_urls`), `whitespace` (with
 `fix_whitespace`) and `changelog_entry` checks. When the tests check fails,
 the README truth action waits, so the failing suite is reported first. Real
 repo cycle line:
@@ -496,7 +497,9 @@ then `agent: nothing to do · hit rate 100% (10/10) · 0 blocked`,
 then `agent: fix README version and test count · hit rate 100% (11/11) · 0 blocked`,
 then `agent: nothing to do · hit rate 100% (11/11) · 0 blocked`,
 then `agent: fix README version and test count · hit rate 100% (12/12) · 0 blocked`,
-then `agent: nothing to do · hit rate 100% (12/12) · 0 blocked`.
+then `agent: nothing to do · hit rate 100% (12/12) · 0 blocked`,
+then `agent: fix README version and test count · hit rate 100% (13/13) · 0 blocked`,
+then `agent: nothing to do · hit rate 100% (13/13) · 0 blocked`.
 The line carries `data-agent` (chosen kind or `idle`), `data-blocked` (blocked
 count) and `data-hit` (hit rate percent). The boot hook adds `agentRun`,
 `agent` and `paintAgent` to `dbg`.
@@ -536,7 +539,7 @@ a reload keeps the played time; a sliver under 0.5 s is ignored. The
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 573 unit tests
+npm run check          # syntax, version sync, 700 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 

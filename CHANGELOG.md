@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.84.0 - 2026-12-30
+
+- **Blocked entries keep the failure detail.** `applyOutcome` saves the failure `detail` (cut to `BLOCK_DETAIL_MAX` 160 chars) on the blocked entry when it blocks or updates it, `sanitizeMemory` and `validateMemory` keep and check it, and `summarize` adds `detail` only when the entry has one. The CLI `status` prints ` · <detail>` between `since ...` and `until ...`.
+- **Cycle report shows the decision margin and explore scale.** `run_cycle` adds `chosen_margin` (the UCB score gap between the chosen action and the runner-up, 0 when no action is chosen) and `chosen_explore_scale` (the `exploreScaleFor` scale of the chosen action) to the normal and dry-run reports.
+- **New check `docs_research`.** `scanDocsResearch` reads the newest 3 unique `## X.Y.Z` versions in CHANGELOG.md and requires `docs/research/round-<version>.md` for each; a missing note writes a check report (scope `docs_research`, base 0.5). The repo now has 31 checks.
+- **Docs and tests.** README, `docs/PANEL.md`, `SECURITY.md` and `docs/research/round-6.84.0.md` cover the new learning, report fields and check. `tests/features684.test.js` (14 checks) proves the blocked detail, the report fields, `docs_research`, the clean fixture cycle with 31 checks, the status blocked line, the dry-run report, the real repo copy cycle, the browser adapter and the docs.
+- Tests: `tests/features684.test.js` (14 checks); 700 unit tests. Version bumped to 6.84.0 everywhere; script, meta and SHA256SUMS.txt rebuilt. Real run: `agent: fix README version and test count · hit rate 100% (13/13) · 0 blocked`, then `agent: nothing to do · hit rate 100% (13/13) · 0 blocked`.
+
 ## 6.83.0 - 2026-12-30
 
 - **Scope-aware exploration.** The UCB exploration bonus now follows the action scope hit rate (`exploreScaleFor(kind, context, memory)`): the context hit rate when that scope has tries, then the kind hit rate, then the overall hit rate, with no tries at x1. A 0% hit rate gets x1.25 (more exploration), 50% gets x1.0 and 100% gets x0.75 (more exploitation), clamped to 0.75..1.25. `ucbBonus` uses the scope scale; `pickAllowed` reports the picked scope's `explore_scale`; `summarize` adds `explore_scale` to every kind and context (the top level keeps the overall scale) and the CLI prints `, explore NN%` on the kind and context lines.

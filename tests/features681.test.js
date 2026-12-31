@@ -68,7 +68,7 @@ test('core: effective rate blends the recent rate for the same scope', () => {
 });
 
 test('core: observationSummary and memory keep checks_ms', () => {
-  const obs = { version: '6.83.0', checks: [{ name: 'a', ok: true }], tests: { total: 2, passed: 2, failed: 0, ms: 300 } };
+  const obs = { version: '6.84.0', checks: [{ name: 'a', ok: true }], tests: { total: 2, passed: 2, failed: 0, ms: 300 } };
   const sum = core.observationSummary(obs, NOW, null, 1200);
   assert.equal(sum.ms, 1200);
   assert.equal(sum.tests_ms, 300);
@@ -88,7 +88,7 @@ test('core: observationSummary and memory keep checks_ms', () => {
   assert.ok(core.validateMemory(bad).detail.includes('checks_ms'));
   const cleaned = core.sanitizeMemory({
     version: 1, stats: {}, blocked: [], history: [],
-    last_observation: { ts: NOW, version: '6.83.0', checks_ok: 1, checks_failed: 0, failing: [], tests_total: 0, tests_passed: 0, tests_failed: 0, errors: 0, chosen: '', ms: 1200, tests_ms: 300, checks_ms: 900 },
+    last_observation: { ts: NOW, version: '6.84.0', checks_ok: 1, checks_failed: 0, failing: [], tests_total: 0, tests_passed: 0, tests_failed: 0, errors: 0, chosen: '', ms: 1200, tests_ms: 300, checks_ms: 900 },
   });
   assert.equal(cleaned.last_observation.checks_ms, 900);
   const old = core.sanitizeMemory({
@@ -336,7 +336,7 @@ test('cli: a clean fixture passes all 26 checks, caches tests and splits checks_
       assert.ok(checks[name], 'observation has the ' + name + ' check');
       assert.equal(checks[name].ok, true, name + ' is ok: ' + checks[name].detail);
     }
-    assert.equal(r1.observation.checks.length, 30);
+    assert.equal(r1.observation.checks.length, 31);
     for (const c of r1.observation.checks) assert.equal(c.ok, true, c.name + ' is ok: ' + c.detail);
     assert.equal(r1.observation.tests.cached, false);
     assert.equal(r1.observation.tests.total, 2);
@@ -381,7 +381,7 @@ test('cli: a real repo copy fixes a stale README badge and then finds nothing to
 
     const r1 = runJson(dir, ['run', '--no-tests']);
     const c1 = Object.fromEntries(r1.observation.checks.map((c) => [c.name, c]));
-    assert.equal(r1.observation.checks.length, 30);
+    assert.equal(r1.observation.checks.length, 31);
     assert.equal(c1.docs_links.ok, true, c1.docs_links.detail);
     assert.equal(c1.package_scripts.ok, true, c1.package_scripts.detail);
     assert.equal(c1.test_focus.ok, true, c1.test_focus.detail);
@@ -480,11 +480,11 @@ test('browser adapter: shared core saves checks_ms and keeps the report line', (
 
 /* ---------------- build and docs tests ---------------- */
 
-test('the userscript carries 6.83.0 and the new agent tokens', () => {
-  assert.equal(VERSION, '6.83.0');
-  assert.ok(source.includes('// @version      6.83.0'));
-  assert.ok(source.includes('const VERSION = "6.83.0";'));
-  assert.ok(meta.includes('// @version      6.83.0'));
+test('the userscript carries 6.84.0 and the new agent tokens', () => {
+  assert.equal(VERSION, '6.84.0');
+  assert.ok(source.includes('// @version      6.84.0'));
+  assert.ok(source.includes('const VERSION = "6.84.0";'));
+  assert.ok(meta.includes('// @version      6.84.0'));
   const assembled = build.assemble();
   const agentAt = assembled.indexOf('var SlitherWraithAgentCore = (function () {');
   const bootAt = assembled.indexOf('/* ---------------- boot ---------------- */');
@@ -499,13 +499,13 @@ test('the userscript carries 6.83.0 and the new agent tokens', () => {
   assert.ok(!/gradient\(/.test(source), 'the agent line adds no gradients');
 });
 
-test('the docs describe the 6.83.0 agent checks, learning and real run', () => {
+test('the docs describe the 6.84.0 agent checks, learning and real run', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.83.0.md'), 'utf8');
-  assert.ok(readme.includes('6.83.0'), 'README names 6.83.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.84.0.md'), 'utf8');
+  assert.ok(readme.includes('6.84.0'), 'README names 6.84.0');
   assert.ok(readme.includes('## Repo agent'), 'README has the Repo agent section');
   for (const term of ['docs_links', 'package_scripts', 'fix_package_scripts', 'test_focus', 'checks_ms', 'left_ms', 'recent hit rate', 'scope']) {
     assert.ok(readme.includes(term), 'README explains ' + term);
@@ -530,11 +530,11 @@ test('the docs describe the 6.83.0 agent checks, learning and real run', () => {
   assert.ok(security.includes('test_focus'), 'SECURITY covers test_focus');
   assert.ok(security.includes('checks_ms'), 'SECURITY covers checks_ms');
   assert.ok(security.includes('left_ms'), 'SECURITY covers left_ms');
-  assert.ok(changelog.includes('## 6.83.0'), 'CHANGELOG has the 6.83.0 entry');
+  assert.ok(changelog.includes('## 6.84.0'), 'CHANGELOG has the 6.84.0 entry');
   for (const term of ['docs_links', 'package_scripts', 'fix_package_scripts', 'test_focus', 'checks_ms', 'left_ms', 'recent hit rate']) {
     assert.ok(changelog.includes(term), 'CHANGELOG names ' + term);
   }
-  assert.ok(research.includes('6.83.0'), 'round 6.83.0 research note exists');
+  assert.ok(research.includes('6.84.0'), 'round 6.84.0 research note exists');
   for (const term of ['docs_links', 'package_scripts', 'fix_package_scripts', 'test_focus', 'checks_ms', 'left_ms', 'recent hit rate', 'scope', oldLine, line9, clean9, realLine, cleanLine]) {
     assert.ok(research.includes(term), 'the research note covers ' + term);
   }

@@ -60,8 +60,9 @@ const README_AGENT_SECTION = [
   '   workflows and the unit tests. Focused or skipped tests are reported by',
   '   `test_focus`, missing tool files named in the docs or workflows by',
   '   `tool_paths`, the release workflow steps by `release_workflow`, the CI',
-  '   workflow steps by `check_workflow` and the CHANGELOG headings by',
-  '   `changelog_format`. Every',
+  '   workflow steps by `check_workflow`, the CHANGELOG headings by',
+  '   `changelog_format` and the newest CHANGELOG versions by `docs_research`',
+  '   (their research notes). Every',
   '   text file is read once per cycle, and `tests_ms` and',
   '   `checks_ms` split how long the test run and the checks took. A',
   '   passing test result is kept in memory with a file fingerprint for up to',
@@ -76,7 +77,9 @@ const README_AGENT_SECTION = [
   '   by the action scope hit rate (`exploreScaleFor`): a scope that keeps',
   '   failing explores more and a winning scope exploits more (x1.25 at a 0% hit',
   '   rate, x1.0 at 50%, x0.75 at 100%), falling back to the kind and then to',
-  '   the overall hit rate (`explore_scale`). A',
+  '   the overall hit rate (`explore_scale`). The cycle report adds',
+  '   `chosen_margin` (the UCB score gap to the runner-up) and',
+  '   `chosen_explore_scale`. A',
   '   one-strike',
   '   action (one failure, not blocked yet) loses a small part of its score',
   '   (`cautionPenalty`, 15% for one failure), so a healthy action',
@@ -100,8 +103,9 @@ const README_AGENT_SECTION = [
   '   action rate and clears its failure streak. Two failures in a row for the',
   '   same action and scope block it. A blocked action waits for a cooldown',
   '   (6 hours, then longer after repeated failures) before it can be tried',
-  '   again, and a success clears the block. Status shows the `left_ms` left on',
-  '   every blocked action and a confidence score, a',
+  '   again, and a success clears the block. A blocked entry keeps the failure',
+  '   `detail`, and status shows it next to the `left_ms` left on every blocked',
+  '   action and a confidence score, a',
   '   Wilson 95% lower bound (`low_bound`) and the `win_streak` for every action',
   '   kind and context, the rates for each context, the recent hit rate over the',
   '   newest outcomes and the `hit_trend` (up, down or flat), the `last_ok` and',
@@ -155,7 +159,8 @@ const README_AGENT_SECTION = [
   'check reports a `check.yml` that lost a trigger, the build, the tests, the',
   'build diff check, e2e or domains. The `changelog_format` check reports a',
   'CHANGELOG heading that is malformed, a bad date, a duplicate version or an',
-  'entry out of order.',
+  'entry out of order. The `docs_research` check reports a recent CHANGELOG',
+  'version without its `docs/research/round-<version>.md` note.',
   'The `userscript_meta` check keeps the header update and download',
   'URLs on this repo\'s release files and `fix_meta_urls` repairs them; a missing',
   'header key writes a check report. The `whitespace` check keeps text files',
@@ -196,10 +201,13 @@ const PANEL_AGENT_SECTION = [
   '`workflow_permissions` check, the `workflow_safety` check, the',
   '`package_scripts` check (with `fix_package_scripts`), the `test_focus` check,',
   'the `tool_paths` check (with `fix_tool_paths`), the `release_workflow` check,',
-  'the `check_workflow` check, the `changelog_format` check,',
+  'the `check_workflow` check, the `changelog_format` check, the `docs_research`',
+  'check,',
   'the `userscript_meta` check (with `fix_meta_urls`) and the `whitespace` check',
   '(with `fix_whitespace`). The UCB bonus is scaled by the action scope hit rate',
   '(`exploreScaleFor`), falling back to the overall hit rate (`explore_scale`),',
+  'the cycle report adds `chosen_margin` and `chosen_explore_scale`, a blocked',
+  'entry keeps the failure detail, and',
   'status splits observation time into `tests_ms` and',
   '`checks_ms`, shows `left_ms` for each blocked action and the `last_ok` and',
   '`last_fail` time per kind and context. Report line example:',
@@ -241,7 +249,9 @@ const SECURITY_AGENT_LINE = [
   '  the three assets. Its `check_workflow` check only reports a `check.yml` that',
   '  lost a trigger, the build, the tests, the build diff check, e2e or domains.',
   '  Its `changelog_format` check only reports malformed, dated wrong, duplicated',
-  '  or out-of-order CHANGELOG headings. Its',
+  '  or out-of-order CHANGELOG headings. Its `docs_research` check only reports',
+  '  a recent CHANGELOG version without its research note, and only writes a',
+  '  check report. Its',
   '  `userscript_meta` check keeps the header update and download URLs on',
   '  this repo\'s release files and `fix_meta_urls` only rewrites those two',
   '  lines. Its `whitespace` check only trims trailing spaces and adds a missing',
@@ -251,13 +261,14 @@ const SECURITY_AGENT_LINE = [
   '  failures) before it can be tried again, decisions add a UCB exploration',
   '  bonus with time-decayed tries, scaled by the action scope hit rate',
   '  (`exploreScaleFor`) with a fallback to the overall hit rate',
-  '  (`explore_scale`), and a one-strike action loses a small part',
+  '  (`explore_scale`), a blocked entry keeps the failure detail, and a',
+  '  one-strike action loses a small part',
   '  of its score (`cautionPenalty`) that fades with age. The status adds a',
   '  time-aware `time_rate`, a Wilson 95% lower bound (`low_bound`), the',
   '  `win_streak` and the recent hit rate with `hit_trend`. Status splits the',
   '  last observation time into `tests_ms` and `checks_ms`, shows `left_ms`',
   '  for each blocked action and the `last_ok` and `last_fail` time per kind and',
-  '  context.',
+  '  context. The cycle report adds `chosen_margin` and `chosen_explore_scale`.',
   '',
 ].join('\n');
 
@@ -302,6 +313,9 @@ const README_AGENT_NOTES = [
   { token: 'changelog_format', label: 'README has no changelog format check note', text: '- `changelog_format` checks that every CHANGELOG heading is well formed, a date when given is a real day, versions are unique and go newest first.' },
   { token: 'check_workflow', label: 'README has no check workflow note', text: '- `check_workflow` checks that `check.yml` keeps both triggers, the build, the tests, the build diff check, e2e and domains.' },
   { token: 'exploreScaleFor', label: 'README has no scope explore note', text: '- The exploration bonus follows the action scope hit rate (`exploreScaleFor`): an untried scope falls back to its kind, then to the overall hit rate.' },
+  { token: 'docs_research', label: 'README has no research notes check note', text: '- `docs_research` checks that the newest CHANGELOG versions have a research note in `docs/research/`.' },
+  { token: 'chosen_margin', label: 'README has no chosen_margin note', text: '- The cycle report adds `chosen_margin`, the UCB score gap between the chosen action and the runner-up.' },
+  { token: 'chosen_explore_scale', label: 'README has no chosen_explore_scale note', text: '- The cycle report adds `chosen_explore_scale`, the exploration scale of the chosen action.' },
 ];
 
 const PANEL_AGENT_NOTES = [
@@ -338,6 +352,9 @@ const PANEL_AGENT_NOTES = [
   { token: 'changelog_format', label: 'PANEL has no changelog format check note', text: '- `changelog_format` checks the CHANGELOG headings, dates, duplicates and order.' },
   { token: 'check_workflow', label: 'PANEL has no check workflow note', text: '- `check_workflow` checks that `check.yml` keeps its triggers and test steps.' },
   { token: 'exploreScaleFor', label: 'PANEL has no scope explore note', text: '- The UCB bonus follows the action scope hit rate (`exploreScaleFor`) with a fallback to the overall hit rate.' },
+  { token: 'docs_research', label: 'PANEL has no research notes check note', text: '- `docs_research` checks that the newest CHANGELOG versions have a research note.' },
+  { token: 'chosen_margin', label: 'PANEL has no chosen_margin note', text: '- The cycle report adds `chosen_margin`, the UCB score gap to the runner-up.' },
+  { token: 'chosen_explore_scale', label: 'PANEL has no chosen_explore_scale note', text: '- The cycle report adds `chosen_explore_scale`, the exploration scale of the chosen action.' },
 ];
 
 function readText(file) {
@@ -1191,6 +1208,35 @@ function scanCheckWorkflow(rootDir, reader) {
   };
 }
 
+// The newest CHANGELOG versions are the recent rounds: each one needs its
+// research note in docs/research/round-<version>.md.
+function scanDocsResearch(rootDir, reader) {
+  const file = path.join(rootDir, 'CHANGELOG.md');
+  if (!exists(file)) return { ok: false, versions: [], hits: ['CHANGELOG.md is missing'], detail: 'CHANGELOG.md is missing' };
+  const text = reader ? reader.lf(file) : readLf(file);
+  const versions = [];
+  const headingRe = /^## (\d+\.\d+\.\d+)(?:\s|$)/;
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length && versions.length < 3; i += 1) {
+    if (!/^## /.test(lines[i])) continue;
+    const m = headingRe.exec(lines[i]);
+    if (m && !versions.includes(m[1])) versions.push(m[1]);
+  }
+  const missing = [];
+  for (const v of versions) {
+    const rel = 'docs/research/round-' + v + '.md';
+    if (!exists(path.join(rootDir, 'docs', 'research', 'round-' + v + '.md'))) missing.push(rel + ' is missing');
+  }
+  if (!versions.length) missing.push('CHANGELOG.md has no version entries');
+  const ok = missing.length === 0;
+  return {
+    ok,
+    versions: versions,
+    hits: missing.slice(0, 8),
+    detail: ok ? 'the newest ' + versions.length + ' versions have research notes' : missing.slice(0, 8).join('; '),
+  };
+}
+
 // The release workflow is the last step of every release: it must keep the tag
 // check against package.json, the build, the tests, the checksum check and the
 // upload of the three release files.
@@ -1646,6 +1692,7 @@ export function createNodeAgent(rootDir, options) {
     const releaseWorkflow = scanReleaseWorkflow(root, reader);
     const checkWorkflow = scanCheckWorkflow(root, reader);
     const changelogFormat = scanChangelogFormat(root, reader);
+    const docsResearch = scanDocsResearch(root, reader);
     const changelogHead = parseChangelogHead(changelog, version);
     const changelogEntryOk = changelogHead.ok;
 
@@ -1698,6 +1745,9 @@ export function createNodeAgent(rootDir, options) {
     if (!security.includes('changelog_format')) agentDocsBad.push('SECURITY has no changelog format check note');
     if (!security.includes('check_workflow')) agentDocsBad.push('SECURITY has no check workflow note');
     if (!security.includes('exploreScaleFor')) agentDocsBad.push('SECURITY has no scope explore note');
+    if (!security.includes('docs_research')) agentDocsBad.push('SECURITY has no research notes check note');
+    if (!security.includes('chosen_margin')) agentDocsBad.push('SECURITY has no chosen_margin note');
+    if (!security.includes('chosen_explore_scale')) agentDocsBad.push('SECURITY has no chosen_explore_scale note');
     const agentDocsOk = agentDocsBad.length === 0;
 
     const releaseBad = [];
@@ -1759,6 +1809,7 @@ export function createNodeAgent(rootDir, options) {
       { name: 'readme_truth', ok: readmeOk, detail: readmeOk ? 'README version and test count are current' : readmeBad.join('; ') },
       { name: 'agent_docs', ok: agentDocsOk, detail: agentDocsOk ? 'README, PANEL and SECURITY cover the repo agent' : agentDocsBad.join('; ') },
       { name: 'release_docs', ok: releaseOk, detail: releaseOk ? 'CHANGELOG and research note are current' : releaseBad.join('; ') },
+      { name: 'docs_research', ok: docsResearch.ok, detail: docsResearch.detail },
       { name: 'release_workflow', ok: releaseWorkflow.ok, detail: releaseWorkflow.detail },
       { name: 'check_workflow', ok: checkWorkflow.ok, detail: checkWorkflow.detail },
       { name: 'english', ok: englishOk, detail: englishOk ? 'no Spanish leftovers in ' + english.files + ' files' : english.hits.join('; ') },
@@ -1947,6 +1998,11 @@ export function createNodeAgent(rootDir, options) {
         const c = check(obs, 'release_docs');
         if (!c || c.ok) return null;
         return { kind: 'write_check_report', context: 'release_docs', title: 'write a check report for release docs', reason: 'release docs are missing', base: 0.4, expected: '.agent/check-report.md lists the missing docs' };
+      },
+      (obs) => {
+        const c = check(obs, 'docs_research');
+        if (!c || c.ok) return null;
+        return { kind: 'write_check_report', context: 'docs_research', title: 'write a check report for the research notes', reason: 'a recent version has no research note', base: 0.5, expected: '.agent/check-report.md lists the missing research notes' };
       },
       (obs) => {
         const c = check(obs, 'release_workflow');
@@ -2345,7 +2401,10 @@ export function createNodeAgent(rootDir, options) {
             !text.includes('fix_tool_paths') ||
             !text.includes('changelog_format') ||
             !text.includes('check_workflow') ||
-            !text.includes('exploreScaleFor')
+            !text.includes('exploreScaleFor') ||
+            !text.includes('docs_research') ||
+            !text.includes('chosen_margin') ||
+            !text.includes('chosen_explore_scale')
           ) {
             fs.writeFileSync(securityPath, text.replace(/\s*$/, '\n\n') + SECURITY_AGENT_LINE);
             notes.push('SECURITY agent note');
@@ -2480,7 +2539,7 @@ function printStatus(summary) {
     console.log('blocked:');
     for (const b of summary.blocked) {
       const left = b.left_ms == null ? '' : (b.left_ms > 0 ? ' (in ' + formatLeft(b.left_ms) + ')' : ' (ready)');
-      console.log('  ' + b.kind + ' (' + b.context + ') failed ' + b.failures + ' times since ' + b.since + (b.until ? ' until ' + b.until : '') + left);
+      console.log('  ' + b.kind + ' (' + b.context + ') failed ' + b.failures + ' times since ' + b.since + (b.detail ? ' \u00b7 ' + b.detail : '') + (b.until ? ' until ' + b.until : '') + left);
     }
   }
 }
