@@ -206,6 +206,8 @@ function makeFixture() {
   copyDir(path.join(root, '.github'), path.join(dir, '.github'));
   fs.mkdirSync(path.join(dir, 'docs', 'research'), { recursive: true });
   fs.copyFileSync(path.join(root, 'docs', 'PANEL.md'), path.join(dir, 'docs', 'PANEL.md'));
+  fs.mkdirSync(path.join(dir, 'docs', 'renders'), { recursive: true });
+  fs.copyFileSync(path.join(root, 'docs', 'renders', 'page-1920x1080-carbon.png'), path.join(dir, 'docs', 'renders', 'page-1920x1080-carbon.png'));
   for (const name of fs.readdirSync(path.join(root, 'docs', 'research')).filter((n) => n.endsWith('.md'))) {
     fs.copyFileSync(path.join(root, 'docs', 'research', name), path.join(dir, 'docs', 'research', name));
   }
@@ -506,11 +508,11 @@ test('browser adapter: shared core keeps the report line and adds low bound and 
 
 /* ---------------- build and docs tests ---------------- */
 
-test('the userscript carries 6.80.0 and the new agent tokens', () => {
-  assert.equal(VERSION, '6.80.0');
-  assert.ok(source.includes('// @version      6.80.0'));
-  assert.ok(source.includes('const VERSION = "6.80.0";'));
-  assert.ok(meta.includes('// @version      6.80.0'));
+test('the userscript carries 6.81.0 and the new agent tokens', () => {
+  assert.equal(VERSION, '6.81.0');
+  assert.ok(source.includes('// @version      6.81.0'));
+  assert.ok(source.includes('const VERSION = "6.81.0";'));
+  assert.ok(meta.includes('// @version      6.81.0'));
   const assembled = build.assemble();
   const agentAt = assembled.indexOf('var SlitherWraithAgentCore = (function () {');
   const bootAt = assembled.indexOf('/* ---------------- boot ---------------- */');
@@ -525,13 +527,13 @@ test('the userscript carries 6.80.0 and the new agent tokens', () => {
   assert.ok(!/gradient\(/.test(source), 'the agent line adds no gradients');
 });
 
-test('the docs describe the 6.80.0 agent checks, learning and real run', () => {
+test('the docs describe the 6.81.0 agent checks, learning and real run', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const panel = fs.readFileSync(path.join(root, 'docs', 'PANEL.md'), 'utf8');
   const security = fs.readFileSync(path.join(root, 'SECURITY.md'), 'utf8');
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.80.0.md'), 'utf8');
-  assert.ok(readme.includes('6.80.0'), 'README names 6.80.0');
+  const research = fs.readFileSync(path.join(root, 'docs', 'research', 'round-6.81.0.md'), 'utf8');
+  assert.ok(readme.includes('6.81.0'), 'README names 6.81.0');
   assert.ok(readme.includes('## Repo agent'), 'README has the Repo agent section');
   for (const term of ['cautionPenalty', 'low_bound', 'win_streak', 'script_syntax', 'workflow_timeouts', 'fix_workflow_timeouts', 'workflow_permissions', 'tests_ms', 'Wilson']) {
     assert.ok(readme.includes(term), 'README explains ' + term);
@@ -547,11 +549,11 @@ test('the docs describe the 6.80.0 agent checks, learning and real run', () => {
   assert.ok(security.includes('workflow_timeouts'), 'SECURITY covers workflow_timeouts');
   assert.ok(security.includes('script_syntax'), 'SECURITY covers script_syntax');
   assert.ok(security.includes('low_bound'), 'SECURITY covers low_bound');
-  assert.ok(changelog.includes('## 6.80.0'), 'CHANGELOG has the 6.80.0 entry');
+  assert.ok(changelog.includes('## 6.81.0'), 'CHANGELOG has the 6.81.0 entry');
   for (const term of ['cautionPenalty', 'low_bound', 'win_streak', 'script_syntax', 'workflow_timeouts', 'fix_workflow_timeouts', 'workflow_permissions']) {
     assert.ok(changelog.includes(term), 'CHANGELOG names ' + term);
   }
-  assert.ok(research.includes('6.80.0'), 'round 6.80.0 research note exists');
+  assert.ok(research.includes('6.81.0'), 'round 6.81.0 research note exists');
   for (const term of ['cautionPenalty', 'low_bound', 'win_streak', 'script_syntax', 'workflow_timeouts', 'fix_workflow_timeouts', 'workflow_permissions', 'tests_ms', realLine]) {
     assert.ok(research.includes(term), 'the research note covers ' + term);
   }

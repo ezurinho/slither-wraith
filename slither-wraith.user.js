@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slither Wraith
 // @namespace    https://github.com/ezurinho/slither-wraith
-// @version      6.80.0
+// @version      6.81.0
 // @description  Slither.io autopilot: predictive bodies, cut engine, human input model, session budget and telemetry.
 // @author       ezurinho
 // @homepageURL  https://github.com/ezurinho/slither-wraith
@@ -26,7 +26,7 @@
 
   /* ---------------- update keys ---------------- */
 
-  const VERSION = "6.80.0";
+  const VERSION = "6.81.0";
   const REPO = "ezurinho/slither-wraith";
   const UPDATE_MS = 6 * 60 * 60 * 1000;
   const UPDATE_KEY = "sl.upd.at";
@@ -11266,6 +11266,7 @@
           chosen: typeof o.chosen === "string" ? o.chosen : "",
           ms: count(o.ms),
           tests_ms: count(o.tests_ms),
+          checks_ms: count(o.checks_ms),
         };
       }
       if (isObj(raw.test_cache)) {
@@ -11383,6 +11384,9 @@
         }
         if (o.tests_ms !== undefined && (!Number.isFinite(Number(o.tests_ms)) || Number(o.tests_ms) < 0)) {
           return { ok: false, detail: "last observation has a bad tests_ms" };
+        }
+        if (o.checks_ms !== undefined && (!Number.isFinite(Number(o.checks_ms)) || Number(o.checks_ms) < 0)) {
+          return { ok: false, detail: "last observation has a bad checks_ms" };
         }
       }
       if (raw.test_cache !== undefined && raw.test_cache !== null) {
@@ -11513,13 +11517,15 @@
       return timeWeightedRate(kind, context, memory, atIso);
     }
 
-    // Blend: 55% context rate, 30% recent rate, 15% kind rate.
+    // Blend: 55% context rate, 30% recent rate for the same scope (the kind
+    // recent rate until that scope has outcomes), 15% kind rate.
     function effectiveRate(kind, context, memory) {
       const mem = memory || emptyMemory();
       const base = rate(kind, mem);
       const ctxStats = mem.contexts && mem.contexts[contextKey(kind, context)];
-      const ctx = ctxStats && count(ctxStats.tries) > 0 ? statRate(ctxStats) : base;
-      const rec = recentRate(kind, mem);
+      const hasCtx = !!(ctxStats && count(ctxStats.tries) > 0);
+      const ctx = hasCtx ? statRate(ctxStats) : base;
+      const rec = hasCtx ? contextRecentRate(kind, context, mem) : recentRate(kind, mem);
       if (ctx === base && rec === base) return base;
       return 0.55 * ctx + 0.30 * rec + 0.15 * base;
     }
@@ -11815,6 +11821,7 @@
         chosen: chosen ? String(chosen.kind) + ":" + String(chosen.context == null ? "repo" : chosen.context) : "",
         ms: count(durationMs),
         tests_ms: count(tests.ms),
+        checks_ms: Math.max(0, count(durationMs) - count(tests.ms)),
       };
     }
 
@@ -11995,7 +12002,13 @@
         low_bound: wilsonLower(wins, tries - wins),
         per_kind: perKind,
         blocked: mem.blocked.map(function (b) {
-          return { kind: b.kind, context: b.context, failures: b.failures, since: b.since, until: b.until || "" };
+          const entry = { kind: b.kind, context: b.context, failures: b.failures, since: b.since, until: b.until || "" };
+          if (nowIsoValue) {
+            const untilMs = blockUntilOf(b, COOLDOWN_MS);
+            const nowMs = parseTime(nowIsoValue);
+            entry.left_ms = Number.isFinite(untilMs) && Number.isFinite(nowMs) ? Math.max(0, untilMs - nowMs) : 0;
+          }
+          return entry;
         }),
       };
       if (nowIsoValue) {

@@ -288,14 +288,22 @@ Do not open a public issue for a vulnerability.
   Its `userscript_meta` check keeps the header update and download URLs on
   this repo's release files and `fix_meta_urls` only rewrites or adds those two
   lines. Its `whitespace` check only trims trailing spaces and adds a missing
-  final newline with `fix_whitespace`. It caches a passing test run
+  final newline with `fix_whitespace`. Its `docs_links` check only reports
+  relative links in the docs that point to a missing file. Its
+  `package_scripts` check keeps the standard npm scripts and the commands
+  named in the docs defined, and `fix_package_scripts` only adds a missing
+  standard script and never overwrites an existing one. Its `test_focus` check
+  only reports focused or skipped tests in `tests/`. It caches a passing test
+  run
   (`test_cache`) and the last CI run (`ci_cache`) in memory to skip slow work.
   A blocked action waits for a cooldown (6 hours, then longer after repeated
   failures) before it can be tried again, decisions add a UCB exploration
   bonus from the time-decayed tries, and a one-strike action loses a small
   part of its score (`cautionPenalty`) that fades with age. The status adds a
   time-aware `time_rate`, a Wilson 95% lower bound (`low_bound`), the
-  `win_streak` and the recent hit rate with `hit_trend`.
+  `win_streak` and the recent hit rate with `hit_trend`, splits the last
+  observation time into `tests_ms` and `checks_ms` and shows `left_ms` for
+  each blocked action.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six
