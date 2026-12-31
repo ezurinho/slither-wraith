@@ -2,9 +2,9 @@
 // Repo agent CLI for slither-wraith. It imports the same pure core that is
 // built into the userscript (src/agent.js) and adds the Node checks and
 // actions: version lines, build freshness, script syntax, checksums, line
-// endings, secrets, source layout, CI pins, workflow timeouts and permissions,
-// changelog entry, README truth, agent docs, English check, memory validity,
-// unit tests and CI state.
+// endings, secrets, source layout, CI pins, workflow timeouts, permissions,
+// safety and concurrency, changelog entry, README truth, agent docs, English
+// check, memory validity, unit tests and CI state.
 //
 //   node tools/agent-cli.mjs run [--dry-run] [--json]
 //   node tools/agent-cli.mjs status [--json]
@@ -47,6 +47,11 @@ const PACKAGE_META = {
   nodeEngine: '>=22',
 };
 const RESEARCH_COVER_FROM = '6.75.0';
+const WORKFLOW_CONCURRENCY_BLOCK = [
+  'concurrency:',
+  '  group: check-${{ github.ref }}',
+  '  cancel-in-progress: true',
+];
 
 // Words and characters that only show up when a Spanish leftover slips in.
 const SPANISH_CHARS = /[¿¡ñáéíóúü]/i;
@@ -64,7 +69,8 @@ const README_AGENT_SECTION = [
   '   source layout (`source_layout`), the relative doc links (`docs_links`), the',
   '   CI action pins (`ci_pins`), the package scripts (`package_scripts`), the',
   '   workflow timeouts (`workflow_timeouts`), top-level permissions',
-  '   (`workflow_permissions`) and workflow safety (`workflow_safety`), the',
+  '   (`workflow_permissions`), workflow safety (`workflow_safety`) and',
+  '   workflow concurrency (`workflow_concurrency`), the',
   '   changelog entry, the docs, the English check, the memory file, the CI',
   '   workflows and the unit tests. Focused or skipped tests are reported by',
   '   `test_focus`, missing tool files named in the docs or workflows by',
@@ -95,7 +101,10 @@ const README_AGENT_SECTION = [
   '   (`cautionPenalty`, 15% for one failure), so a healthy action',
   '   can go first and the failing one is not blocked by a quick retry. The',
   '   caution fades with wall-clock age (3 day half-life), so an old one-off',
-  '   failure does not keep a fresh try down forever.',
+  '   failure does not keep a fresh try down forever. A scope on a win streak',
+  '   of 2 or more gets a small momentum bonus (`momentumBonus`, 2% per extra',
+  '   win, up to 2 steps) that fades with age too, and the cycle report adds',
+  '   `chosen_momentum`.',
   '3. **Act**: run the best action that is not blocked. When the top action is',
   '   blocked, the agent explores the next allowed action and records that in the',
   '   cycle report. Actions only fix repo files (sync the version lines, rebuild',
@@ -105,7 +114,8 @@ const README_AGENT_SECTION = [
   '   changelog top entry, fix the README source layout with `fix_source_layout`,',
   '   fix a moved doc link with `fix_docs_links`, fix a tool path extension with',
   '   `fix_tool_paths`, fix workflow timeouts with',
-  '   `fix_workflow_timeouts`, fix the userscript',
+  '   `fix_workflow_timeouts`, fix the check workflow concurrency with',
+  '   `fix_workflow_concurrency`, fix the userscript',
   '   update URLs with `fix_meta_urls`, add a missing standard package script',
   '   with `fix_package_scripts`, fix package metadata with `fix_package_meta`,',
   '   write a check report). Nothing is',
@@ -124,7 +134,10 @@ const README_AGENT_SECTION = [
   '   kind and context, the `explore_scale` overall',
   '   and per scope, and a',
   '   time-aware',
-  '   `time_rate` that fades old outcomes (3 day half-life). Idle cycles still',
+  '   `time_rate` that fades old outcomes (3 day half-life). Every block and',
+  '   recovery is counted per kind and context (`blocks` and `recoveries`),',
+  '   and status shows the `momentum` bonus, the block count and the recovery',
+  '   count too. Idle cycles still',
   '   record the last observation in memory.',
   '',
   'The same core (`src/agent.js`) runs inside the userscript and shows one line',
@@ -219,16 +232,19 @@ const PANEL_AGENT_SECTION = [
   'the `tool_paths` check (with `fix_tool_paths`), the `release_workflow` check,',
   'the `check_workflow` check, the `changelog_format` check, the `docs_research`',
   'check, the `research_notes` check, the `package_meta` check (with',
-  '`fix_package_meta`),',
+  '`fix_package_meta`), the `workflow_concurrency` check (with',
+  '`fix_workflow_concurrency`),',
   'the `userscript_meta` check (with `fix_meta_urls`) and the `whitespace` check',
   '(with `fix_whitespace`). The UCB bonus is scaled by the action scope hit rate',
   '(`exploreScaleFor`), falling back to the overall hit rate (`explore_scale`),',
-  'the cycle report adds `chosen_margin` and `chosen_explore_scale`, a blocked',
-  'entry keeps the failure detail, and',
+  'the cycle report adds `chosen_margin`, `chosen_explore_scale` and',
+  '`chosen_momentum`, a blocked entry keeps the failure detail, and',
   'status splits observation time into `tests_ms` and',
   '`checks_ms`, shows `left_ms` for each blocked action, the `last_ok` and',
   '`last_fail` time and the `last_ok_detail` and `last_fail_detail` per kind and',
-  'context. Report line example:',
+  'context. A scope on a win streak of 2 or more gets a small `momentumBonus`',
+  'that fades with age, and memory and status count every block and recovery as',
+  '`blocks` and `recoveries`. Report line example:',
   '`agent: fix README version and test count · hit rate 67% (4/6) · 1 blocked`.',
   '',
 ].join('\n');
@@ -273,7 +289,10 @@ const SECURITY_AGENT_LINE = [
   '  does not name its version or a recent CHANGELOG version without its note.',
   '  Its `package_meta` check only reports stale package.json metadata, and',
   '  `fix_package_meta` only rewrites the name, license, author, repository,',
-  '  engines and private fields. Its',
+  '  engines and private fields. Its `workflow_concurrency` check requires a',
+  '  `concurrency` block in `check.yml` that cancels stale runs on the same ref,',
+  '  and only reports a `release.yml` that cancels a running release;',
+  '  `fix_workflow_concurrency` only adds or rewrites that `check.yml` block. Its',
   '  `userscript_meta` check keeps the header update and download URLs on',
   '  this repo\'s release files and `fix_meta_urls` only rewrites those two',
   '  lines. Its `whitespace` check only trims trailing spaces and adds a missing',
@@ -291,7 +310,10 @@ const SECURITY_AGENT_LINE = [
   '  last observation time into `tests_ms` and `checks_ms`, shows `left_ms`',
   '  for each blocked action, the `last_ok` and `last_fail` time and the',
   '  `last_ok_detail` and `last_fail_detail` per kind and context. The cycle',
-  '  report adds `chosen_margin` and `chosen_explore_scale`.',
+  '  report adds `chosen_margin`, `chosen_explore_scale` and `chosen_momentum`;',
+  '  a scope on a win streak of 2 or more gets a small `momentumBonus` that fades',
+  '  with age, and `blocks` and `recoveries` count every block and recovery per',
+  '  kind and context.',
   '',
 ].join('\n');
 
@@ -343,6 +365,12 @@ const README_AGENT_NOTES = [
   { token: 'fix_package_meta', label: 'README has no package meta fix note', text: '- `fix_package_meta` repairs the package.json metadata fields when they are stale.' },
   { token: 'research_notes', label: 'README has no research notes index note', text: '- `research_notes` checks that every research note names its version and every recent CHANGELOG version has its note.' },
   { token: 'last_fail_detail', label: 'README has no last fail detail note', text: '- `status` shows the last ok and last fail detail (`last_ok_detail`, `last_fail_detail`) for every kind and context.' },
+  { token: 'workflow_concurrency', label: 'README has no workflow concurrency check note', text: '- `workflow_concurrency` checks that `check.yml` cancels stale runs on the same ref and `release.yml` never cancels a running release.' },
+  { token: 'fix_workflow_concurrency', label: 'README has no workflow concurrency fix note', text: '- `fix_workflow_concurrency` adds or repairs the `check.yml` concurrency block.' },
+  { token: 'momentumBonus', label: 'README has no momentum note', text: '- A scope on a win streak of 2 or more gets a small momentum bonus (`momentumBonus`, 1% per extra win, up to 2 steps) that fades with age.' },
+  { token: 'chosen_momentum', label: 'README has no chosen_momentum note', text: '- The cycle report adds `chosen_momentum`, the momentum bonus of the chosen action.' },
+  { token: 'blocks', label: 'README has no blocks note', text: '- Memory and status count `blocks` and `recoveries` per kind and context.' },
+  { token: 'recoveries', label: 'README has no recoveries note', text: '- `recoveries` counts the wins that cleared a blocked action in that scope.' },
 ];
 
 const PANEL_AGENT_NOTES = [
@@ -386,6 +414,12 @@ const PANEL_AGENT_NOTES = [
   { token: 'fix_package_meta', label: 'PANEL has no package meta fix note', text: '- `fix_package_meta` sets stale package.json name, license, author, repository, engines and private fields.' },
   { token: 'research_notes', label: 'PANEL has no research notes index note', text: '- `research_notes` checks that every research note names its version and recent versions have their note.' },
   { token: 'last_fail_detail', label: 'PANEL has no last fail detail note', text: '- `status` shows `last_ok_detail` and `last_fail_detail` for every kind and context.' },
+  { token: 'workflow_concurrency', label: 'PANEL has no workflow concurrency check note', text: '- The CLI checks `workflow_concurrency` (with `fix_workflow_concurrency`): `check.yml` cancels stale runs and `release.yml` never cancels a release.' },
+  { token: 'fix_workflow_concurrency', label: 'PANEL has no workflow concurrency fix note', text: '- `fix_workflow_concurrency` adds or repairs the `check.yml` concurrency block.' },
+  { token: 'momentumBonus', label: 'PANEL has no momentum note', text: '- A scope on a win streak of 2 or more gets a small momentum bonus (`momentumBonus`) that fades with age.' },
+  { token: 'chosen_momentum', label: 'PANEL has no chosen_momentum note', text: '- The cycle report adds `chosen_momentum`.' },
+  { token: 'blocks', label: 'PANEL has no blocks note', text: '- Memory and status count `blocks` and `recoveries` per kind and context.' },
+  { token: 'recoveries', label: 'PANEL has no recoveries note', text: '- `recoveries` counts the wins that cleared a blocked action.' },
 ];
 
 function readText(file) {
@@ -962,6 +996,84 @@ function scanWorkflowSafety(rootDir, reader) {
   }
   const ok = hits.length === 0;
   return { ok, detail: ok ? 'workflows have safe triggers and run lines' : hits.join('; '), hits };
+}
+
+// Top-level block of one YAML key: the key line plus every indented line
+// under it. Trailing blank lines are left outside the block.
+function findTopLevelBlock(lines, key) {
+  const re = new RegExp('^' + key + ':\\s*(.*)$');
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = re.exec(lines[i]);
+    if (!m) continue;
+    let end = i + 1;
+    while (end < lines.length && (/^[ \t]+\S/.test(lines[end]) || lines[end].trim() === '')) end += 1;
+    while (end > i + 1 && lines[end - 1].trim() === '') end -= 1;
+    return { start: i, end: end, inline: m[1].trim(), lines: lines.slice(i, end) };
+  }
+  return null;
+}
+
+// The CI workflow cancels stale runs on the same ref so a new push does not
+// race an old one; the release workflow must never cancel a running release.
+function scanWorkflowConcurrency(rootDir, reader) {
+  const read = reader ? (file) => reader.lf(file) : readLf;
+  const dir = path.join(rootDir, '.github', 'workflows');
+  const checkFile = path.join(dir, 'check.yml');
+  const issues = [];
+  let checkFixable = false;
+  if (!exists(checkFile)) {
+    issues.push('check.yml is missing');
+  } else {
+    const lines = read(checkFile).split('\n');
+    const block = findTopLevelBlock(lines, 'concurrency');
+    if (!block) {
+      issues.push('check.yml has no top-level concurrency block');
+      checkFixable = true;
+    } else {
+      const body = block.lines.join('\n');
+      const before = issues.length;
+      if (block.inline) issues.push('check.yml concurrency is not a block');
+      if (!/^\s+group:\s*\S+/m.test(body)) issues.push('check.yml concurrency has no group');
+      else if (!body.includes('github.ref')) issues.push('check.yml concurrency group does not use github.ref');
+      if (!/^\s+cancel-in-progress:\s*true\s*(#.*)?$/m.test(body)) issues.push('check.yml concurrency does not cancel in progress');
+      if (issues.length > before) checkFixable = true;
+    }
+  }
+  let releaseIssue = false;
+  const releaseFile = path.join(dir, 'release.yml');
+  if (exists(releaseFile)) {
+    const block = findTopLevelBlock(read(releaseFile).split('\n'), 'concurrency');
+    if (block && /^\s+cancel-in-progress:\s*true\s*(#.*)?$/m.test(block.lines.join('\n'))) {
+      issues.push('release.yml cancels a running release');
+      releaseIssue = true;
+    }
+  }
+  const ok = issues.length === 0;
+  return {
+    ok,
+    fixable: checkFixable && !releaseIssue,
+    issues,
+    detail: ok ? 'check.yml cancels stale runs and release.yml never cancels a release' : issues.join('; '),
+  };
+}
+
+function fixWorkflowConcurrencyText(before) {
+  const lines = String(before || '').split('\n');
+  const block = findTopLevelBlock(lines, 'concurrency');
+  if (block) {
+    if (block.lines.join('\n') === WORKFLOW_CONCURRENCY_BLOCK.join('\n')) return { text: before, changed: false };
+    const out = lines.slice(0, block.start).concat(WORKFLOW_CONCURRENCY_BLOCK, lines.slice(block.end));
+    return { text: out.join('\n'), changed: true };
+  }
+  const jobsAt = lines.findIndex((l) => /^jobs:\s*(#.*)?$/.test(l));
+  const insertAt = jobsAt >= 0 ? jobsAt : lines.length;
+  const head = lines.slice(0, insertAt);
+  while (head.length && head[head.length - 1].trim() === '') head.pop();
+  const tail = lines.slice(insertAt);
+  const out = tail.length
+    ? head.concat(['', ...WORKFLOW_CONCURRENCY_BLOCK, ''], tail)
+    : head.concat(['', ...WORKFLOW_CONCURRENCY_BLOCK]);
+  return { text: out.join('\n'), changed: true };
 }
 
 // Relative links in the docs must point to files that exist in the repo.
@@ -1797,6 +1909,7 @@ export function createNodeAgent(rootDir, options) {
     const wfPermissions = scanWorkflowPermissions(root, reader);
     const userscriptMeta = scanUserscriptMeta(root, reader);
     const wfSafety = scanWorkflowSafety(root, reader);
+    const wfConcurrency = scanWorkflowConcurrency(root, reader);
     const whitespace = scanWhitespace(root, reader, textFiles);
     const whitespaceOk = whitespace.hits.length === 0;
     const docsLinks = scanDocLinks(root, reader);
@@ -1869,6 +1982,12 @@ export function createNodeAgent(rootDir, options) {
     if (!security.includes('research_notes')) agentDocsBad.push('SECURITY has no research notes index note');
     if (!security.includes('last_fail_detail')) agentDocsBad.push('SECURITY has no last fail detail note');
     if (!security.includes('last_ok_detail')) agentDocsBad.push('SECURITY has no last ok detail note');
+    if (!security.includes('workflow_concurrency')) agentDocsBad.push('SECURITY has no workflow concurrency check note');
+    if (!security.includes('fix_workflow_concurrency')) agentDocsBad.push('SECURITY has no workflow concurrency fix note');
+    if (!security.includes('momentumBonus')) agentDocsBad.push('SECURITY has no momentum note');
+    if (!security.includes('chosen_momentum')) agentDocsBad.push('SECURITY has no chosen_momentum note');
+    if (!security.includes('blocks')) agentDocsBad.push('SECURITY has no blocks note');
+    if (!security.includes('recoveries')) agentDocsBad.push('SECURITY has no recoveries note');
     const agentDocsOk = agentDocsBad.length === 0;
 
     const releaseBad = [];
@@ -1945,6 +2064,7 @@ export function createNodeAgent(rootDir, options) {
       { name: 'workflow_timeouts', ok: wfTimeouts.ok, detail: wfTimeouts.detail },
       { name: 'workflow_permissions', ok: wfPermissions.ok, detail: wfPermissions.detail },
       { name: 'workflow_safety', ok: wfSafety.ok, detail: wfSafety.detail },
+      { name: 'workflow_concurrency', ok: wfConcurrency.ok, detail: wfConcurrency.detail, issues: wfConcurrency.issues, fixable: wfConcurrency.fixable },
     ];
 
     const errors = [];
@@ -2116,6 +2236,16 @@ export function createNodeAgent(rootDir, options) {
         const c = check(obs, 'workflow_safety');
         if (!c || c.ok) return null;
         return { kind: 'write_check_report', context: 'workflow_safety', title: 'write a check report for workflow safety', reason: 'a workflow uses an unsafe trigger or expression', base: 0.55, expected: '.agent/check-report.md lists the unsafe workflow lines' };
+      },
+      (obs) => {
+        const c = check(obs, 'workflow_concurrency');
+        if (!c || c.ok || !c.fixable) return null;
+        return { kind: 'fix_workflow_concurrency', context: 'check.yml', title: 'fix the workflow concurrency', reason: 'check.yml does not cancel stale runs on the same ref', base: 0.55, expected: 'check.yml cancels stale runs on the same ref' };
+      },
+      (obs) => {
+        const c = check(obs, 'workflow_concurrency');
+        if (!c || c.ok) return null;
+        return { kind: 'write_check_report', context: 'workflow_concurrency', title: 'write a check report for the workflow concurrency', reason: 'a workflow has a concurrency problem', base: 0.5, expected: '.agent/check-report.md lists the workflow concurrency problems' };
       },
       (obs) => {
         const c = check(obs, 'release_docs');
@@ -2400,6 +2530,15 @@ export function createNodeAgent(rootDir, options) {
         return { ok: true, changed: true, detail: 'CI Node version set to ' + ci.need + ' in ' + notes.join(', ') };
       },
       fix_workflow_timeouts: () => applyWorkflowTimeouts(root),
+      fix_workflow_concurrency: () => {
+        const checkPath = path.join(root, '.github', 'workflows', 'check.yml');
+        if (!exists(checkPath)) return { ok: false, changed: false, detail: 'check.yml is missing' };
+        const before = readLf(checkPath);
+        const res = fixWorkflowConcurrencyText(before);
+        if (!res.changed) return { ok: true, changed: false, detail: 'workflow concurrency is already current' };
+        fs.writeFileSync(checkPath, res.text);
+        return { ok: true, changed: true, detail: 'check.yml now cancels stale runs on the same ref' };
+      },
       fix_package_scripts: () => {
         const pkgPath = path.join(root, 'package.json');
         if (!exists(pkgPath)) return { ok: false, changed: false, detail: 'package.json is missing' };
@@ -2567,7 +2706,13 @@ export function createNodeAgent(rootDir, options) {
             !text.includes('fix_package_meta') ||
             !text.includes('research_notes') ||
             !text.includes('last_fail_detail') ||
-            !text.includes('last_ok_detail')
+            !text.includes('last_ok_detail') ||
+            !text.includes('workflow_concurrency') ||
+            !text.includes('fix_workflow_concurrency') ||
+            !text.includes('momentumBonus') ||
+            !text.includes('chosen_momentum') ||
+            !text.includes('blocks') ||
+            !text.includes('recoveries')
           ) {
             fs.writeFileSync(securityPath, text.replace(/\s*$/, '\n\n') + SECURITY_AGENT_LINE);
             notes.push('SECURITY agent note');
@@ -2652,7 +2797,10 @@ function printStatus(summary) {
         + (s.win_streak ? ', win streak ' + s.win_streak : '')
         + (s.last_ok ? ', last ok ' + shortStamp(s.last_ok) + (s.last_ok_detail ? ' (' + s.last_ok_detail + ')' : '') : '')
         + (s.last_fail ? ', last fail ' + shortStamp(s.last_fail) + (s.last_fail_detail ? ' (' + s.last_fail_detail + ')' : '') : '')
-        + (s.explore_scale != null ? ', explore ' + Math.round(s.explore_scale * 100) + '%' : ''));
+        + (s.explore_scale != null ? ', explore ' + Math.round(s.explore_scale * 100) + '%' : '')
+        + (s.momentum ? ', momentum +' + Math.round(s.momentum * 100) + '%' : '')
+        + (s.blocks ? ', blocks ' + s.blocks : '')
+        + (s.recoveries ? ', recoveries ' + s.recoveries : ''));
       const ctxNames = Object.keys(s.contexts || {});
       for (const ctx of ctxNames) {
         const c = s.contexts[ctx];
@@ -2665,7 +2813,10 @@ function printStatus(summary) {
           + (c.win_streak ? ', win streak ' + c.win_streak : '')
           + (c.last_ok ? ', last ok ' + shortStamp(c.last_ok) + (c.last_ok_detail ? ' (' + c.last_ok_detail + ')' : '') : '')
           + (c.last_fail ? ', last fail ' + shortStamp(c.last_fail) + (c.last_fail_detail ? ' (' + c.last_fail_detail + ')' : '') : '')
-          + (c.explore_scale != null ? ', explore ' + Math.round(c.explore_scale * 100) + '%' : ''));
+          + (c.explore_scale != null ? ', explore ' + Math.round(c.explore_scale * 100) + '%' : '')
+          + (c.momentum ? ', momentum +' + Math.round(c.momentum * 100) + '%' : '')
+          + (c.blocks ? ', blocks ' + c.blocks : '')
+          + (c.recoveries ? ', recoveries ' + c.recoveries : ''));
       }
     }
     if (summary.confidence != null) {

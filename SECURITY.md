@@ -310,7 +310,11 @@ Do not open a public issue for a vulnerability.
   only reports a research note that does not name its version or a recent
   CHANGELOG version without its note. Its `package_meta` check only reports
   stale package.json metadata, and `fix_package_meta` only rewrites the name,
-  license, author, repository, engines and private fields. It
+  license, author, repository, engines and private fields. Its
+  `workflow_concurrency` check requires a `concurrency` block in `check.yml`
+  that cancels stale runs on the same ref, and only reports a `release.yml`
+  that cancels a running release; `fix_workflow_concurrency` only adds or
+  rewrites that `check.yml` block. It
   caches a passing test
   run
   (`test_cache`) and the last CI run (`ci_cache`) in memory to skip slow work.
@@ -320,15 +324,17 @@ Do not open a public issue for a vulnerability.
   (`exploreScaleFor`) with a fallback to the overall hit rate
   (`explore_scale`), a blocked entry keeps the failure detail, and a
   one-strike action loses a small
-  part of its score (`cautionPenalty`) that fades with age. The status adds a
+  part of its score (`cautionPenalty`) that fades with age. A scope on a win
+  streak of 2 or more gets a small `momentumBonus` that fades with age. The status adds a
   time-aware `time_rate`, a Wilson 95% lower bound (`low_bound`), the
   `win_streak`, the `last_ok` and `last_fail` time and the `last_ok_detail`
   and `last_fail_detail`, the `explore_scale` overall
   and per scope and
   the recent hit rate with `hit_trend`, splits the last
   observation time into `tests_ms` and `checks_ms` and shows `left_ms` and the
-  failure `detail` for each blocked action. The cycle report adds
-  `chosen_margin` and `chosen_explore_scale`.
+  failure `detail` for each blocked action, and counts every block and
+  recovery per kind and context (`blocks` and `recoveries`). The cycle report
+  adds `chosen_margin`, `chosen_explore_scale` and `chosen_momentum`.
 - Caught script errors stay in the local F6 log and the diagnostics pill; they
   are never sent anywhere.
 - The only network reads are the public GitHub release lookup (once per six

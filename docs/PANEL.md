@@ -467,7 +467,9 @@ x0.75 at 100% and x1 with no tries) and by the action scope hit rate
 rate). A one-strike action loses a
 small part of its score (`cautionPenalty`, 15% for one failure) that fades
 with age (3 day half-life), so a healthy action goes first and an old failure
-stops pulling the action down. `status` also shows a recent rate, a time-aware
+stops pulling the action down. A scope on a win streak of 2 or more gets a
+small momentum bonus (`momentumBonus`, 1% per extra win, up to 2 steps) that
+fades with age too. `status` also shows a recent rate, a time-aware
 `time_rate`, a Wilson 95% lower bound (`low_bound`), the `win_streak`, the
 `last_ok` and `last_fail` time per kind and context plus an overall confidence
 score and low bound, the recent
@@ -475,8 +477,10 @@ hit rate over the newest outcomes, the `hit_trend`, the `explore_scale` overall
 and per scope (the CLI prints `explore NN%` on the kind and context lines), the last observation time
 split into `tests_ms` and `checks_ms`, the `left_ms` left on every blocked
 action, the failure `detail` kept on a blocked entry and the `last_ok_detail`
-and `last_fail_detail` per kind and context. The cycle report adds
-`chosen_margin` and `chosen_explore_scale`. The Node CLI
+and `last_fail_detail` per kind and context. Memory counts every block and
+recovery per kind and context (`blocks` and `recoveries`), and status prints
+the `momentum` bonus, the block count and the recovery count too. The cycle
+report adds `chosen_margin`, `chosen_explore_scale` and `chosen_momentum`. The Node CLI
 is `tools/agent-cli.mjs`; it adds the `line_endings`, `secrets`,
 `source_layout` (with `fix_source_layout`), `docs_links` (with
 `fix_docs_links` for a link whose file name matches exactly one file in the
@@ -486,7 +490,8 @@ repo), `ci_pins`, `script_syntax`,
 `tool_paths` (with `fix_tool_paths` for a tool path whose file exists with the
 other extension), `release_workflow`, `check_workflow`, `changelog_format`,
 `docs_research`, `research_notes`, `package_meta` (with `fix_package_meta`),
-`userscript_meta` (with `fix_meta_urls`), `whitespace` (with
+`workflow_concurrency` (with `fix_workflow_concurrency`), `userscript_meta`
+(with `fix_meta_urls`), `whitespace` (with
 `fix_whitespace`) and `changelog_entry` checks. When the tests check fails,
 the README truth action waits, so the failing suite is reported first. Real
 repo cycle line:
@@ -503,7 +508,9 @@ then `agent: nothing to do · hit rate 100% (12/12) · 0 blocked`,
 then `agent: fix README version and test count · hit rate 100% (13/13) · 0 blocked`,
 then `agent: nothing to do · hit rate 100% (13/13) · 0 blocked`,
 then `agent: fix README version and test count · hit rate 100% (14/14) · 0 blocked`,
-then `agent: nothing to do · hit rate 100% (14/14) · 0 blocked`.
+then `agent: nothing to do · hit rate 100% (14/14) · 0 blocked`,
+then `agent: fix README version and test count · hit rate 100% (15/15) · 0 blocked`,
+then `agent: nothing to do · hit rate 100% (15/15) · 0 blocked`.
 The line carries `data-agent` (chosen kind or `idle`), `data-blocked` (blocked
 count) and `data-hit` (hit rate percent). The boot hook adds `agentRun`,
 `agent` and `paintAgent` to `dbg`.
@@ -543,7 +550,7 @@ a reload keeps the played time; a sliver under 0.5 s is ignored. The
 
 ```sh
 npm run build          # meta + SHA256SUMS (script and meta) from the script header
-npm run check          # syntax, version sync, 714 unit tests
+npm run check          # syntax, version sync, 728 unit tests
 npm run test:e2e       # headless Chromium replica; add --shots for docs/renders
 ```
 

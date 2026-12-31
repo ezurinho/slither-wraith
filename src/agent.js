@@ -11,9 +11,12 @@
   // then the kind, then the overall hit rate) so a failing scope explores
   // more and a winning scope exploits more; a one-strike action loses a small
   // part of its score (caution, which fades with age) and the tries fade with
-  // wall-clock age so stale actions get tried again sooner. Status adds a
-  // Wilson 95% lower bound, the win streak, the last ok and last fail time for
-  // every kind and context, and the recent hit rate and trend.
+  // wall-clock age so stale actions get tried again sooner. A scope on a win
+  // streak of 2 or more gets a small momentum bonus that fades with age, and
+  // every block and recovery is counted per kind and context. Status adds a
+  // Wilson 95% lower bound, the win streak, the momentum, the block and
+  // recovery counts, the last ok and last fail time for every kind and
+  // context, and the recent hit rate and trend.
   var SlitherWraithAgentCore = (function () {
     "use strict";
 
@@ -30,6 +33,9 @@
     const EXPLORE_SPREAD = 0.5;
     const TIME_HALF_LIFE_MS = 3 * 24 * 60 * 60 * 1000;
     const CAUTION_PENALTY = 0.15;
+    const MOMENTUM_STEP = 0.01;
+    const MOMENTUM_CAP = 2;
+    const MOMENTUM_MIN = 2;
     const WILSON_Z = 1.96;
     const BLOCK_DETAIL_MAX = 160;
     const HISTORY_WARN = 150;
@@ -195,6 +201,8 @@
             losses: losses,
             tries: tries,
             streak: count(s.streak),
+            blocks: count(s.blocks),
+            recoveries: count(s.recoveries),
             last: typeof s.last === "string" ? s.last : "",
           };
           if (!Object.prototype.hasOwnProperty.call(s, "streak")) needKindStreak.push(kind);
@@ -214,6 +222,8 @@
             losses: losses,
             tries: tries,
             streak: count(s.streak),
+            blocks: count(s.blocks),
+            recoveries: count(s.recoveries),
             last: typeof s.last === "string" ? s.last : "",
           };
           if (!Object.prototype.hasOwnProperty.call(s, "streak")) needCtxStreak.push(key);
@@ -266,7 +276,7 @@
       const derived = {};
       out.history.forEach(function (h) {
         const key = contextKey(h.kind, h.context);
-        if (!derived[key]) derived[key] = { wins: 0, losses: 0, tries: 0, streak: 0, last: "" };
+        if (!derived[key]) derived[key] = { wins: 0, losses: 0, tries: 0, streak: 0, blocks: 0, recoveries: 0, last: "" };
         const s = derived[key];
         s.tries += 1;
         if (h.ok) s.wins += 1;
@@ -356,6 +366,11 @@
         if (s.streak !== undefined && (!Number.isFinite(Number(s.streak)) || Number(s.streak) < 0)) {
           return { ok: false, detail: "stat " + kind + " has a bad streak" };
         }
+        for (const field of ["blocks", "recoveries"]) {
+          if (s[field] !== undefined && (!Number.isFinite(Number(s[field])) || Number(s[field]) < 0)) {
+            return { ok: false, detail: "stat " + kind + " has a bad " + field };
+          }
+        }
         if (typeof s.last !== "string") return { ok: false, detail: "stat " + kind + " has a bad last time" };
       }
       if (raw.contexts !== undefined) {
@@ -372,6 +387,11 @@
           }
           if (c.streak !== undefined && (!Number.isFinite(Number(c.streak)) || Number(c.streak) < 0)) {
             return { ok: false, detail: "context " + key + " has a bad streak" };
+          }
+          for (const field of ["blocks", "recoveries"]) {
+            if (c[field] !== undefined && (!Number.isFinite(Number(c[field])) || Number(c[field]) < 0)) {
+              return { ok: false, detail: "context " + key + " has a bad " + field };
+            }
           }
           if (typeof c.last !== "string") return { ok: false, detail: "context " + key + " has a bad last time" };
         }
@@ -733,6 +753,36 @@
       return CAUTION_PENALTY * Math.pow(0.5, age / TIME_HALF_LIFE_MS);
     }
 
+    // Momentum: a scope on a win streak of 2 or more gets a small score bonus
+    // (1% per extra win, up to 2 steps) so a proven action keeps going first.
+    // The bonus stays below the scope exploration gap, so a failing scope still
+    // explores. It fades with wall-clock age (3 day half-life) like the
+    // caution, and a fresh failure resets the streak and the bonus with it.
+    function momentumBonus(candidate, memory, atIso) {
+      const mem = memory || emptyMemory();
+      const c = isObj(candidate) ? candidate : {};
+      const kind = String(c.kind == null ? "" : c.kind);
+      const withContext = c.context != null;
+      const context = withContext ? String(c.context) : null;
+      const history = Array.isArray(mem.history) ? mem.history : [];
+      const streak = winStreak(history, kind, context);
+      if (streak < MOMENTUM_MIN) return 0;
+      const steps = Math.min(streak - (MOMENTUM_MIN - 1), MOMENTUM_CAP);
+      const base = MOMENTUM_STEP * steps;
+      if (atIso == null) return base;
+      let lastTs = NaN;
+      for (let i = history.length - 1; i >= 0; i -= 1) {
+        const h = history[i];
+        if (!h || h.kind !== kind) continue;
+        if (withContext && h.context !== context) continue;
+        lastTs = parseTime(h.ts);
+        break;
+      }
+      const now = parseTime(atIso);
+      if (!Number.isFinite(lastTs) || !Number.isFinite(now)) return base;
+      return base * Math.pow(0.5, Math.max(0, now - lastTs) / TIME_HALF_LIFE_MS);
+    }
+
     // UCB exploration: a candidate tried fewer times gets a bigger bonus, so
     // a close, uncertain action gets a fair chance next to a well-known one.
     function ucbBonus(candidate, memory, atIso) {
@@ -750,7 +800,7 @@
     function ucbScore(candidate, memory, atIso) {
       const score = candidate && Number.isFinite(Number(candidate.score)) ? Number(candidate.score) : 0;
       const penalty = cautionPenalty(candidate, memory, atIso);
-      return score * (1 - penalty) + ucbBonus(candidate, memory, atIso);
+      return score * (1 - penalty) + ucbBonus(candidate, memory, atIso) + momentumBonus(candidate, memory, atIso);
     }
 
     // Pick the allowed candidate with the highest UCB score. Ties keep the
@@ -775,6 +825,7 @@
         score: ucbScore(best, memory, atIso),
         bonus: Math.max(0, bonus),
         caution: cautionPenalty(best, memory, atIso),
+        momentum: momentumBonus(best, memory, atIso),
         explore_scale: exploreScaleFor(best.kind, best.context, memory),
       };
     }
@@ -845,26 +896,33 @@
       mem.history.push({ ts: at, kind: kind, context: context, score: score, ok: ok, detail: detail });
       if (mem.history.length > HISTORY_MAX) mem.history = mem.history.slice(-HISTORY_MAX);
 
-      const prev = mem.stats[kind] || { wins: 0, losses: 0, tries: 0, streak: 0, last: "" };
+      const atIndex = mem.blocked.findIndex(function (b) {
+        return b.kind === kind && b.context === context;
+      });
+      const recovered = ok && atIndex >= 0 ? 1 : 0;
+      const blockedNow = !ok && atIndex < 0 && failureStreak(mem.history, kind, context) >= BLOCK_AFTER ? 1 : 0;
+
+      const prev = mem.stats[kind] || { wins: 0, losses: 0, tries: 0, streak: 0, blocks: 0, recoveries: 0, last: "" };
       mem.stats[kind] = {
         wins: count(prev.wins) + (ok ? 1 : 0),
         losses: count(prev.losses) + (ok ? 0 : 1),
         tries: count(prev.tries) + 1,
         streak: ok ? 0 : count(prev.streak) + 1,
+        blocks: count(prev.blocks) + blockedNow,
+        recoveries: count(prev.recoveries) + recovered,
         last: at,
       };
-      const prevCtx = mem.contexts[key] || { wins: 0, losses: 0, tries: 0, streak: 0, last: "" };
+      const prevCtx = mem.contexts[key] || { wins: 0, losses: 0, tries: 0, streak: 0, blocks: 0, recoveries: 0, last: "" };
       mem.contexts[key] = {
         wins: count(prevCtx.wins) + (ok ? 1 : 0),
         losses: count(prevCtx.losses) + (ok ? 0 : 1),
         tries: count(prevCtx.tries) + 1,
         streak: ok ? 0 : count(prevCtx.streak) + 1,
+        blocks: count(prevCtx.blocks) + blockedNow,
+        recoveries: count(prevCtx.recoveries) + recovered,
         last: at,
       };
 
-      const atIndex = mem.blocked.findIndex(function (b) {
-        return b.kind === kind && b.context === context;
-      });
       if (ok) {
         if (atIndex >= 0) mem.blocked.splice(atIndex, 1);
       } else {
@@ -1050,6 +1108,8 @@
             losses: c.losses,
             tries: c.tries,
             streak: c.streak,
+            blocks: c.blocks,
+            recoveries: c.recoveries,
             rate: statRate(c),
             recent_rate: contextRecentRate(kind, ctx, mem),
             time_rate: contextTimeRecentRate(kind, ctx, mem, nowValue),
@@ -1057,6 +1117,7 @@
             confidence_label: contextConfidenceLabel(kind, ctx, mem),
             low_bound: wilsonLower(c.wins, c.losses),
             win_streak: winStreak(mem.history, kind, ctx),
+            momentum: momentumBonus({ kind: kind, context: ctx }, mem, nowValue),
             last: c.last || "",
             last_ok: ctxTimes.ok,
             last_fail: ctxTimes.fail,
@@ -1071,6 +1132,8 @@
           wins: s.wins,
           losses: s.losses,
           tries: s.tries,
+          blocks: s.blocks,
+          recoveries: s.recoveries,
           rate: rate(kind, mem),
           recent_rate: recentRate(kind, mem),
           time_rate: timeRecentRate(kind, mem, nowValue),
@@ -1078,6 +1141,7 @@
           confidence_label: confidenceLabel(kind, mem),
           low_bound: wilsonLower(s.wins, s.losses),
           win_streak: winStreak(mem.history, kind, null),
+          momentum: momentumBonus({ kind: kind, context: null }, mem, nowValue),
           streak: s.streak,
           last: s.last || "",
           last_ok: kindTimes.ok,
@@ -1300,6 +1364,7 @@
             explore_reason: exploreReason,
             chosen_ucb: picked ? picked.score : 0,
             chosen_caution: chosen ? cautionPenalty(chosen, before, at) : 0,
+            chosen_momentum: chosen ? momentumBonus(chosen, before, at) : 0,
             chosen_margin: margin,
             chosen_explore_scale: chosenExplore,
             skipped_blocked: skippedBlocked,
@@ -1326,6 +1391,7 @@
           explore_reason: exploreReason,
           chosen_ucb: picked ? picked.score : 0,
           chosen_caution: chosen ? cautionPenalty(chosen, before, at) : 0,
+          chosen_momentum: chosen ? momentumBonus(chosen, before, at) : 0,
           chosen_margin: margin,
           chosen_explore_scale: chosenExplore,
           skipped_blocked: skippedBlocked,
@@ -1363,6 +1429,9 @@
       EXPLORE_SPREAD: EXPLORE_SPREAD,
       TIME_HALF_LIFE_MS: TIME_HALF_LIFE_MS,
       CAUTION_PENALTY: CAUTION_PENALTY,
+      MOMENTUM_STEP: MOMENTUM_STEP,
+      MOMENTUM_CAP: MOMENTUM_CAP,
+      MOMENTUM_MIN: MOMENTUM_MIN,
       WILSON_Z: WILSON_Z,
       BLOCK_DETAIL_MAX: BLOCK_DETAIL_MAX,
       HISTORY_WARN: HISTORY_WARN,
@@ -1392,6 +1461,7 @@
       candidateTries: candidateTries,
       effectiveTries: effectiveTries,
       cautionPenalty: cautionPenalty,
+      momentumBonus: momentumBonus,
       ucbBonus: ucbBonus,
       ucbScore: ucbScore,
       pickAllowed: pickAllowed,

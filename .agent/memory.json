@@ -6,36 +6,46 @@
       "losses": 0,
       "tries": 1,
       "streak": 0,
+      "blocks": 0,
+      "recoveries": 0,
       "last": "2026-12-29T21:10:09.335Z"
     },
     "fix_readme_truth": {
-      "wins": 12,
+      "wins": 13,
       "losses": 0,
-      "tries": 12,
+      "tries": 13,
       "streak": 0,
-      "last": "2026-12-31T03:38:58.214Z"
+      "blocks": 0,
+      "recoveries": 0,
+      "last": "2026-12-31T05:27:28.657Z"
     },
     "write_check_report": {
       "wins": 1,
       "losses": 0,
       "tries": 1,
       "streak": 0,
+      "blocks": 0,
+      "recoveries": 0,
       "last": "2026-12-30T17:51:10.899Z"
     }
   },
   "contexts": {
     "fix_readme_truth::README.md": {
-      "wins": 11,
+      "wins": 12,
       "losses": 0,
-      "tries": 11,
+      "tries": 12,
       "streak": 0,
-      "last": "2026-12-31T03:38:58.214Z"
+      "blocks": 0,
+      "recoveries": 0,
+      "last": "2026-12-31T05:27:28.657Z"
     },
     "repair_memory::memory": {
       "wins": 1,
       "losses": 0,
       "tries": 1,
       "streak": 0,
+      "blocks": 0,
+      "recoveries": 0,
       "last": "2026-12-29T21:10:09.335Z"
     },
     "write_check_report::tests": {
@@ -43,6 +53,8 @@
       "losses": 0,
       "tries": 1,
       "streak": 0,
+      "blocks": 0,
+      "recoveries": 0,
       "last": "2026-12-30T17:51:10.899Z"
     }
   },
@@ -159,12 +171,20 @@
       "score": 0.6348091213492121,
       "ok": true,
       "detail": "README updated: version badge, current version"
+    },
+    {
+      "ts": "2026-12-31T05:27:28.657Z",
+      "kind": "fix_readme_truth",
+      "context": "README.md",
+      "score": 0.6371210839670678,
+      "ok": true,
+      "detail": "README updated: version badge, current version"
     }
   ],
   "last_observation": {
-    "ts": "2026-12-31T03:43:40.191Z",
-    "version": "6.85.0",
-    "checks_ok": 33,
+    "ts": "2026-12-31T05:27:34.135Z",
+    "version": "6.86.0",
+    "checks_ok": 34,
     "checks_failed": 0,
     "failing": [],
     "tests_total": 0,
@@ -172,9 +192,9 @@
     "tests_failed": 0,
     "errors": 0,
     "chosen": "",
-    "ms": 311,
+    "ms": 238,
     "tests_ms": 1,
-    "checks_ms": 310
+    "checks_ms": 237
   },
   "test_cache": {
     "fp": "7bd8941a15a876120305dfab6b3ee8447089f987ecaa388e065613f6fbc48707",
@@ -186,11 +206,11 @@
   },
   "ci_cache": {
     "repo": "ezurinho/slither-wraith",
-    "at": "2026-12-31T03:38:58.203Z",
+    "at": "2026-12-31T05:27:28.647Z",
     "last": {
       "status": "completed",
       "conclusion": "success",
-      "headSha": "fdaa1d3632e72f5adfa03263cbb8f5c90f79ca22",
+      "headSha": "bec91539a453336d3317864b6544a35d069a9f28",
       "workflow": "Release"
     }
   }
